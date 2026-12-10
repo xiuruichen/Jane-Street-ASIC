@@ -29,7 +29,7 @@ module fp_top (
     output wire [7:0] uio_oe
 );
   localparam NE = 3;
-  localparam TINY = 1;
+  localparam TINY = 0;
 
   // ---- registered inputs ----
   reg [7:0] ui_q;

@@ -15,6 +15,7 @@ from decimal import Decimal
 from librelane.config import Variable
 from librelane.steps import Step
 from librelane.steps.odb import OdbpyStep
+from librelane.steps.openroad import GlobalRouting
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -43,3 +44,13 @@ class ExtendPowerStripes(OdbpyStep):
         if self.config["EXTEND_STRIPES_SRAM_ARRAY_EVERY_OTHER"]:
             cmd += ["--sram-array-every-other"]
         return cmd
+
+
+@Step.factory.register()
+class GlobalRoutingCongestion(GlobalRouting):
+    """Stock global routing plus -congestion_report_file (spike diagnostics)."""
+    id = "Project.GlobalRoutingCongestion"
+    name = "Global Routing (congestion report)"
+
+    def get_script_path(self):
+        return os.path.join(HERE, "grt_cong.tcl")

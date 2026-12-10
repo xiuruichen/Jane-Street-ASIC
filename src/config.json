@@ -21,7 +21,6 @@
 
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
-  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
 
   "//": "RUN_LINTER, LINTER_INCLUDE_PDK_MODELS - Disabling the linter is not recommended!",
   "RUN_LINTER": 1,
@@ -40,13 +39,18 @@
   },
 
   "//": "FP2 step 3b: hard placement blockages over the dead ends of the macro layout: the 42 um sliver right of the macros (x 1678.88 to the core edge) and the two 33 um slots between the macro columns. Cells there reach the rest of the logic only across the macros, where Metal3 has zero capacity.",
-  "FP2_PLACEMENT_BLOCKAGES": ["1678.88,3.78,1721.28,706.86", "1229.28,3.78,1262.24,122.56"],
+  "FP2_PLACEMENT_BLOCKAGES": ["1678.88,3.78,1721.28,706.86", "1229.28,3.78,1262.24,122.56", "1229.28,585.9,1262.24,706.86"],
 
   "//": "FP3: each engine's logic is fenced into one half of the area below y 585 (engine 0 x 29-900 around imem0 at x 812.64; engine 1 the bay x 900-1678.88, y 122.56-514.08 between the macro rows: a box that contains a whole macro (imem1, dmem) makes the negotiation legalizer leave about 15 cells off the rows, DPL-0033). The strip above y 585 (x < 1262) is the free-for-all region for the shared glue logic: gpl treats everything outside the fences as the top-level region, so the fences must not cover it (GPL-0301 otherwise). Needs engine_skeleton kept as a hierarchy cell in synthesis (keep_hierarchy attribute): after flattening only the instance name prefix tells which engine a cell belongs to.",
   "FP3_FENCES": [],
 
   "//": "FP3: the post-CTS resizer already loads all three STA corners (rc1); the post-global-route repair is off by default, so nothing after CTS sees the slow corner with routed parasitics.",
   "RUN_POST_GRT_RESIZER_TIMING": 1,
+  "//": "FP3 harden 2 levers: Metal1 as a second horizontal routing layer, GRT adjustment 0.15 (default 0.3), post-GRT design repair on, more post-GRT hold margin. Top slot blockage back (dmem's left edge channel).",
+  "RT_MIN_LAYER": "Metal1",
+  "GRT_ADJUSTMENT": 0.15,
+  "RUN_POST_GRT_DESIGN_REPAIR": 1,
+  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.15,
 
   "//": "Macro views straight from the PDK (sg13cmos5l_sram is a link to sg13g2_sram).",
   "//": "FP2 step 3b: two columns at x = 812.64 and 1262.24 (= 3.36 + 18 / 28 x 44.96, same stripe phase), right of the I/O pins (top left). Bottom row FS (pins up), top row N (pins down): all four pin faces open into one 390 um bay.",

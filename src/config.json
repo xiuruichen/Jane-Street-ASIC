@@ -39,18 +39,18 @@
     "substituting_steps": { "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes", "+OpenROAD.TapEndcapInsertion": "Project.PlacementBlockage", "OpenROAD.GlobalRouting": "Project.GlobalRoutingCongestion" }
   },
 
-  "//": "FP2 step 3a: hard placement blockage over the 42 um sliver right of the macro column (x 1678.88 to the core edge): cells placed there reach the rest of the logic only across the macros, where Metal3 has zero capacity.",
-  "FP2_PLACEMENT_BLOCKAGES": ["1678.88,3.78,1721.28,706.86"],
+  "//": "FP2 step 3b: hard placement blockages over the dead ends of the macro layout: the 42 um sliver right of the macros (x 1678.88 to the core edge) and the two 33 um slots between the macro columns. Cells there reach the rest of the logic only across the macros, where Metal3 has zero capacity.",
+  "FP2_PLACEMENT_BLOCKAGES": ["1678.88,3.78,1721.28,706.86", "1229.28,3.78,1262.24,122.56", "1229.28,585.9,1262.24,706.86"],
 
   "//": "Macro views straight from the PDK (sg13cmos5l_sram is a link to sg13g2_sram).",
-  "//": "FP2: all four macros in one column at x = 1262.24 (= 3.36 + 28 x 44.96, same stripe phase), right of the I/O pins (top left). FS faces its pins up, N faces them down; pairs share a pin-face channel.",
+  "//": "FP2 step 3b: two columns at x = 812.64 and 1262.24 (= 3.36 + 18 / 28 x 44.96, same stripe phase), right of the I/O pins (top left). Bottom row FS (pins up), top row N (pins down): all four pin faces open into one 390 um bay.",
   "//": "towards the logic. x = 3.36 puts the macro's power columns right under the PDN stripes (defined by FP_PDN_* below).",
   "MACROS": {
     "RM_IHPSG13_1P_256x32_c2_bm_bist": {
       "instances": {
-        "core.imem0": { "location": [1262.24, 3.78], "orientation": "FS" },
-        "core.imem1": { "location": [1262.24, 192.78], "orientation": "N" },
-        "core.imem2": { "location": [1262.24, 325.08], "orientation": "FS" }
+        "core.imem0": { "location": [812.64, 3.78], "orientation": "FS" },
+        "core.imem1": { "location": [1262.24, 3.78], "orientation": "FS" },
+        "core.imem2": { "location": [812.64, 585.9], "orientation": "N" }
       },
       "gds": ["pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_256x32_c2_bm_bist.gds"],
       "lef": ["pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_256x32_c2_bm_bist.lef"],

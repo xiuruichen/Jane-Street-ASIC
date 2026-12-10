@@ -15,8 +15,7 @@ def main(reader, regions):
     dbu = block.getDefUnits()
     for r in regions:
         x0, y0, x1, y1 = [int(round(float(v) * dbu)) for v in r.split(",")]
-        b = odb.dbBlockage_create(block, x0, y0, x1, y1)
-        b.setSoft(False)
+        odb.dbBlockage_create(block, x0, y0, x1, y1)
         print(f"[INFO] placement blockage {r} um")
 
 

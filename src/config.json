@@ -46,8 +46,10 @@
 
   "//": "FP3: the post-CTS resizer already loads all three STA corners (rc1); the post-global-route repair is off by default, so nothing after CTS sees the slow corner with routed parasitics.",
   "RUN_POST_GRT_RESIZER_TIMING": 1,
-  "//": "FP3 harden 2 levers: Metal1 as a second horizontal routing layer, GRT adjustment 0.15 (default 0.3), post-GRT design repair on, more post-GRT hold margin. Top slot blockage back (dmem's left edge channel).",
-  "RT_MIN_LAYER": "Metal1",
+  "//": "FP3 harden 3: lean engine (R0), Metal2 as min routing layer again (harden 2 with Metal1: DRT 0 but LVS 3882 errors, clk shorted to power in the extracted netlist); was: Metal1 as a second horizontal routing layer, GRT adjustment 0.15 (default 0.3), post-GRT design repair on, more post-GRT hold margin. Top slot blockage back (dmem's left edge channel).",
+  "RT_MIN_LAYER": "Metal2",
+  "GRT_RESIZER_SETUP_SLACK_MARGIN": 0.5,
+  "PL_RESIZER_SETUP_SLACK_MARGIN": 0.5,
   "GRT_ADJUSTMENT": 0.15,
   "RUN_POST_GRT_DESIGN_REPAIR": 1,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.15,

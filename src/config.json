@@ -15,9 +15,9 @@
   "//": "Users have reported that values up to 80 worked well for them.",
   "PL_TARGET_DENSITY_PCT": 60,
 
-  "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
+  "//": "FP2 step 1: 20 ns because the tiny-logic stubs are not timing-driven (slow corner -1.6 ns at 14 ns, typ corner +4.2 ns, so repair_timing saw no violation). CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
   "//": "The value is in nanoseconds, so 20ns == 50MHz.",
-  "CLOCK_PERIOD": 14,
+  "CLOCK_PERIOD": 20,
 
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,

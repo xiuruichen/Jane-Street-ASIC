@@ -19,7 +19,7 @@ module tt_um_polyglot (
     input  wire       rst_n     // reset_n - low to reset
 );
 
-  polyglot_core core (
+  fp_top core (
       .clk    (clk),
       .rst_n  (rst_n),
       .ui_in  (ui_in),

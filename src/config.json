@@ -45,7 +45,9 @@
   "MACROS": {
     "RM_IHPSG13_1P_256x32_c2_bm_bist": {
       "instances": {
-        "core.imem0": { "location": [3.36, 3.78], "orientation": "FS" }
+        "core.imem0": { "location": [3.36, 3.78], "orientation": "FS" },
+        "core.imem1": { "location": [452.96, 3.78], "orientation": "FS" },
+        "core.imem2": { "location": [3.36, 585.9], "orientation": "N" }
       },
       "gds": ["pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_256x32_c2_bm_bist.gds"],
       "lef": ["pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_256x32_c2_bm_bist.lef"],
@@ -54,13 +56,31 @@
         "*_fast_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_256x32_c2_bm_bist_fast_1p32V_m55C.lib"],
         "*_slow_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_256x32_c2_bm_bist_slow_1p08V_125C.lib"]
       }
+    },
+    "RM_IHPSG13_1P_512x32_c2_bm_bist": {
+      "instances": {
+        "core.dmem": { "location": [902.56, 514.08], "orientation": "N" }
+      },
+      "gds": ["pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_512x32_c2_bm_bist.gds"],
+      "lef": ["pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_512x32_c2_bm_bist.lef"],
+      "lib": {
+        "*_typ_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_512x32_c2_bm_bist_typ_1p20V_25C.lib"],
+        "*_fast_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_512x32_c2_bm_bist_fast_1p32V_m55C.lib"],
+        "*_slow_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_512x32_c2_bm_bist_slow_1p08V_125C.lib"]
+      }
     }
   },
 
   "//": "The SRAM has two supply rails (VDD!, VDDARRAY!) and one ground rail (VSS!).",
   "PDN_MACRO_CONNECTIONS": [
     "core.imem0 VPWR VGND VDD! VSS!",
-    "core.imem0 VPWR VGND VDDARRAY! VSS!"
+    "core.imem0 VPWR VGND VDDARRAY! VSS!",
+    "core.imem1 VPWR VGND VDD! VSS!",
+    "core.imem1 VPWR VGND VDDARRAY! VSS!",
+    "core.imem2 VPWR VGND VDD! VSS!",
+    "core.imem2 VPWR VGND VDDARRAY! VSS!",
+    "core.dmem VPWR VGND VDD! VSS!",
+    "core.dmem VPWR VGND VDDARRAY! VSS!"
   ],
 
   "//": "PDN: Skip connecting the SRAM by pdngen; it is powered by ExtendPowerStripes instead.",

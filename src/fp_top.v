@@ -231,9 +231,16 @@ module fp_top (
       default: pc_sel = dm_dout[7:0];
     endcase
   end
-  assign uo_out = pc_sel;
+  // outputs registered: the OR-fold observability tree must not be a port-timing path
+  reg [7:0] uo_q, uio_q;
+  assign uo_out = uo_q;
   wire [7:0] dm_fold = dm_dout[7:0] ^ dm_dout[15:8] ^ dm_dout[23:16] ^ dm_dout[31:24];
-  assign uio_out = (obs_flat[7:0] | obs_flat[15:8] | obs_flat[23:16]) ^ dm_fold ^ xo_p[7:0] ^ xo_p[15:8]
-                   ^ xo_oe[7:0] ^ xo_oe[15:8];
+  wire [7:0] uio_d = (obs_flat[7:0] | obs_flat[15:8] | obs_flat[23:16]) ^ dm_fold ^ xo_p[7:0] ^ xo_p[15:8]
+                     ^ xo_oe[7:0] ^ xo_oe[15:8];
+  always @(posedge clk) begin
+    uo_q  <= pc_sel;
+    uio_q <= uio_d;
+  end
+  assign uio_out = uio_q;
   assign uio_oe = {8{is_run & ui_q[0]}};
 endmodule

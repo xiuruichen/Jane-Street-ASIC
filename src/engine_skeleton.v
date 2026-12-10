@@ -2,7 +2,7 @@
 // Not functionally exact; contains the area-dominant state and datapath.
 // Variants (via -D): ONE_BANK = 1 CRC bank instead of 2; FIFO_DEPTH=2 (default 4).
 `ifndef FIFO_DEPTH
-`define FIFO_DEPTH 4
+`define FIFO_DEPTH 2
 `endif
 
 module crc_bank (

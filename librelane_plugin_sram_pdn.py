@@ -11,6 +11,7 @@ in src/config.json runs the step right after OpenROAD.GeneratePDN.
 """
 import os
 from decimal import Decimal
+from typing import List
 
 from librelane.config import Variable
 from librelane.steps import Step
@@ -54,3 +55,23 @@ class GlobalRoutingCongestion(GlobalRouting):
 
     def get_script_path(self):
         return os.path.join(HERE, "grt_cong.tcl")
+
+
+@Step.factory.register()
+class PlacementBlockage(OdbpyStep):
+    """Hard placement blockages from config (spike): keeps cells out of dead-end regions."""
+    id = "Project.PlacementBlockage"
+    name = "Placement Blockages"
+
+    config_vars = [
+        Variable("FP2_PLACEMENT_BLOCKAGES", List[str], "Regions x0,y0,x1,y1 (um) where no cell may be placed.", default=[]),
+    ]
+
+    def get_script_path(self):
+        return os.path.join(HERE, "odb_blockage.py")
+
+    def get_command(self):
+        cmd = super().get_command()
+        for r in self.config["FP2_PLACEMENT_BLOCKAGES"]:
+            cmd += ["--region", r]
+        return cmd

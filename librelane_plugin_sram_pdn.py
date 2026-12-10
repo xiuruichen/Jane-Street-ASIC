@@ -65,6 +65,7 @@ class PlacementBlockage(OdbpyStep):
 
     config_vars = [
         Variable("FP2_PLACEMENT_BLOCKAGES", List[str], "Regions x0,y0,x1,y1 (um) where no cell may be placed.", default=[]),
+        Variable("FP3_FENCES", List[str], "Placement regions 'prefix:x0,y0,x1,y1' (um): instances whose name starts with prefix are fenced into the box.", default=[]),
     ]
 
     def get_script_path(self):
@@ -74,4 +75,6 @@ class PlacementBlockage(OdbpyStep):
         cmd = super().get_command()
         for r in self.config["FP2_PLACEMENT_BLOCKAGES"]:
             cmd += ["--region", r]
+        for f in self.config["FP3_FENCES"]:
+            cmd += ["--fence", f]
         return cmd

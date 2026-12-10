@@ -17,7 +17,7 @@
 
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
   "//": "The value is in nanoseconds, so 20ns == 50MHz.",
-  "CLOCK_PERIOD": 14,
+  "CLOCK_PERIOD": 16.67,
 
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
@@ -40,7 +40,13 @@
   },
 
   "//": "FP2 step 3b: hard placement blockages over the dead ends of the macro layout: the 42 um sliver right of the macros (x 1678.88 to the core edge) and the two 33 um slots between the macro columns. Cells there reach the rest of the logic only across the macros, where Metal3 has zero capacity.",
-  "FP2_PLACEMENT_BLOCKAGES": ["1678.88,3.78,1721.28,706.86", "1229.28,3.78,1262.24,122.56", "1229.28,585.9,1262.24,706.86"],
+  "FP2_PLACEMENT_BLOCKAGES": ["1678.88,3.78,1721.28,706.86", "1229.28,3.78,1262.24,122.56"],
+
+  "//": "FP3: each engine's logic is fenced into the half of the die around its IMEM (engine 0: imem0 at x 812.64; engine 1: imem1 at x 1262.24). Needs engine_skeleton kept as a hierarchy cell in synthesis (keep_hierarchy attribute): after flattening only the instance name prefix tells which engine a cell belongs to.",
+  "FP3_FENCES": ["core.g_eng[0].:29,3.78,900,706.86", "core.g_eng[1].:900,3.78,1678.88,706.86"],
+
+  "//": "FP3: the post-CTS resizer already loads all three STA corners (rc1); the post-global-route repair is off by default, so nothing after CTS sees the slow corner with routed parasitics.",
+  "RUN_POST_GRT_RESIZER_TIMING": 1,
 
   "//": "Macro views straight from the PDK (sg13cmos5l_sram is a link to sg13g2_sram).",
   "//": "FP2 step 3b: two columns at x = 812.64 and 1262.24 (= 3.36 + 18 / 28 x 44.96, same stripe phase), right of the I/O pins (top left). Bottom row FS (pins up), top row N (pins down): all four pin faces open into one 390 um bay.",
@@ -49,8 +55,7 @@
     "RM_IHPSG13_1P_256x32_c2_bm_bist": {
       "instances": {
         "core.imem0": { "location": [812.64, 3.78], "orientation": "FS" },
-        "core.imem1": { "location": [1262.24, 3.78], "orientation": "FS" },
-        "core.imem2": { "location": [812.64, 585.9], "orientation": "N" }
+        "core.imem1": { "location": [1262.24, 3.78], "orientation": "FS" }
       },
       "gds": ["pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_256x32_c2_bm_bist.gds"],
       "lef": ["pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_256x32_c2_bm_bist.lef"],
@@ -80,8 +85,6 @@
     "core.imem0 VPWR VGND VDDARRAY! VSS!",
     "core.imem1 VPWR VGND VDD! VSS!",
     "core.imem1 VPWR VGND VDDARRAY! VSS!",
-    "core.imem2 VPWR VGND VDD! VSS!",
-    "core.imem2 VPWR VGND VDDARRAY! VSS!",
     "core.dmem VPWR VGND VDD! VSS!",
     "core.dmem VPWR VGND VDDARRAY! VSS!"
   ],

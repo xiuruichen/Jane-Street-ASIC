@@ -1,5 +1,5 @@
 /*
- * FP2 spike (throwaway, branch fp2-spike): 3 engine slots, 3x 256x32 IMEM, 1x 512x32 DMEM (TDM).
+ * FP3 spike (throwaway, branch fp3-spike): NE engine slots, NE x 256x32 IMEM, 1x 512x32 DMEM (TDM).
  * Timing / area / routability proxy only; NOT the ISA implementation.
  *
  * TINY = 1: each engine slot is a tiny fetch-loop stub (PC + one-entry TX holding register).
@@ -28,7 +28,7 @@ module fp_top (
     output wire [7:0] uio_out,
     output wire [7:0] uio_oe
 );
-  localparam NE = 3;
+  localparam NE = 2;
   localparam TINY = 0;
 
   // ---- registered inputs ----
@@ -70,15 +70,13 @@ module fp_top (
   end
 
   // ---- IMEM macros (explicit instances: instance names are MACROS paths) ----
-  wire [95:0] imem_dout;
-  wire [23:0] pc_flat;
-  wire [23:0] pcn_flat;
+  wire [63:0] imem_dout;
+  wire [15:0] pc_flat;
+  wire [15:0] pcn_flat;
   wire [7:0] ia0 = halted ? ld_addr : pcn_flat[7:0];
   wire [7:0] ia1 = halted ? ld_addr : pcn_flat[15:8];
-  wire [7:0] ia2 = halted ? ld_addr : pcn_flat[23:16];
   wire wen0 = is_wr & (tsel_q == 2'd0);
   wire wen1 = is_wr & (tsel_q == 2'd1);
-  wire wen2 = is_wr & (tsel_q == 2'd2);
 
   RM_IHPSG13_1P_256x32_c2_bm_bist imem0 (
       .A_CLK(clk), .A_MEN(men_q), .A_WEN(wen0), .A_REN(~wen0), .A_ADDR(ia0), .A_DIN(wlatch),
@@ -90,26 +88,21 @@ module fp_top (
       .A_DLY(1'b1), .A_DOUT(imem_dout[63:32]), .A_BM(32'hFFFFFFFF),
       .A_BIST_CLK(1'b0), .A_BIST_EN(1'b0), .A_BIST_MEN(1'b0), .A_BIST_WEN(1'b0), .A_BIST_REN(1'b0),
       .A_BIST_ADDR(8'd0), .A_BIST_DIN(32'd0), .A_BIST_BM(32'd0));
-  RM_IHPSG13_1P_256x32_c2_bm_bist imem2 (
-      .A_CLK(clk), .A_MEN(men_q), .A_WEN(wen2), .A_REN(~wen2), .A_ADDR(ia2), .A_DIN(wlatch),
-      .A_DLY(1'b1), .A_DOUT(imem_dout[95:64]), .A_BM(32'hFFFFFFFF),
-      .A_BIST_CLK(1'b0), .A_BIST_EN(1'b0), .A_BIST_MEN(1'b0), .A_BIST_WEN(1'b0), .A_BIST_REN(1'b0),
-      .A_BIST_ADDR(8'd0), .A_BIST_DIN(32'd0), .A_BIST_BM(32'd0));
 
   // instruction valid one cycle after run starts (SRAM read latency); only used by the TINY stubs
   reg valid;
   always @(posedge clk) valid <= is_run;
 
   // ---- DMEM TDM (slot = cycle mod 3) ----
-  reg [1:0] slot;
+  reg slot;
   always @(posedge clk) begin
-    if (!men_q) slot <= 2'd0;
-    else slot <= (slot == 2'd2) ? 2'd0 : slot + 2'd1;
+    if (!men_q) slot <= 1'b0;
+    else slot <= ~slot;
   end
-  wire [95:0] txf_flat;
-  wire [2:0] txfe_flat;
-  wire [31:0] d_req = (slot == 2'd0) ? txf_flat[31:0] : (slot == 2'd1) ? txf_flat[63:32] : txf_flat[95:64];
-  wire d_empty = (slot == 2'd0) ? txfe_flat[0] : (slot == 2'd1) ? txfe_flat[1] : txfe_flat[2];
+  wire [63:0] txf_flat;
+  wire [1:0] txfe_flat;
+  wire [31:0] d_req = slot ? txf_flat[63:32] : txf_flat[31:0];
+  wire d_empty = slot ? txfe_flat[1] : txfe_flat[0];
   wire dm_we = d_req[31] & ~d_empty;
   wire [8:0] dm_addr = d_req[8:0] & {9{~d_empty}};
   wire [31:0] dm_dout;
@@ -119,7 +112,7 @@ module fp_top (
       .A_BIST_CLK(1'b0), .A_BIST_EN(1'b0), .A_BIST_MEN(1'b0), .A_BIST_WEN(1'b0), .A_BIST_REN(1'b0),
       .A_BIST_ADDR(9'd0), .A_BIST_DIN(32'd0), .A_BIST_BM(32'd0));
   // read data returns one cycle later to the requesting engine
-  reg [1:0] slot_q;
+  reg slot_q;
   reg rd_q;
   always @(posedge clk) begin
     slot_q <= slot;
@@ -128,7 +121,7 @@ module fp_top (
 
   // ---- pin crossbar stub ----
   wire [15:0] pool = {data_q, ui_q};          // engine inputs: all 16 input pins
-  wire [47:0] pout_flat, poe_flat;
+  wire [31:0] pout_flat, poe_flat;
   reg [15:0] xo_p, xo_oe;
   integer j;
   always @* begin
@@ -136,14 +129,13 @@ module fp_top (
       case (owner[2*j +: 2])
         2'd0: begin xo_p[j] = pout_flat[j];      xo_oe[j] = poe_flat[j]; end
         2'd1: begin xo_p[j] = pout_flat[16 + j]; xo_oe[j] = poe_flat[16 + j]; end
-        2'd2: begin xo_p[j] = pout_flat[32 + j]; xo_oe[j] = poe_flat[32 + j]; end
         default: begin xo_p[j] = 1'b0; xo_oe[j] = 1'b0; end
       endcase
     end
   end
 
   // ---- engines ----
-  wire [11:0] hash_flat;
+  wire [7:0] hash_flat;
   genvar i;
   generate
     for (i = 0; i < NE; i = i + 1) begin : g_eng
@@ -258,7 +250,6 @@ module fp_top (
     case (tsel_q)
       2'd0: pc_sel = pc_flat[7:0];
       2'd1: pc_sel = pc_flat[15:8];
-      2'd2: pc_sel = pc_flat[23:16];
       default: pc_sel = dm_dout[7:0];
     endcase
   end
@@ -266,7 +257,7 @@ module fp_top (
   assign uo_out = uo_q;
   wire [7:0] dm_fold = dm_dout[7:0] ^ dm_dout[15:8] ^ dm_dout[23:16] ^ dm_dout[31:24];
   wire [7:0] uio_d = dm_fold ^ xo_p[7:0] ^ xo_p[15:8] ^ xo_oe[7:0] ^ xo_oe[15:8]
-                     ^ {4'd0, hash_flat[3:0] ^ hash_flat[7:4] ^ hash_flat[11:8]};
+                     ^ {4'd0, hash_flat[3:0] ^ hash_flat[7:4]};
   always @(posedge clk) begin
     uo_q  <= pc_sel;
     uio_q <= uio_d;

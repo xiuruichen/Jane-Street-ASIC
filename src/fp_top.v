@@ -1,6 +1,12 @@
 /*
- * FP spike (throwaway, branch fp-spike): 3 engine skeletons, 3x 256x32 IMEM, 1x 512x32 DMEM (TDM).
- * Timing / area / power-connectivity proxy only; NOT the ISA implementation.
+ * FP2 spike (throwaway, branch fp2-spike): 3 engine slots, 3x 256x32 IMEM, 1x 512x32 DMEM (TDM).
+ * Timing / area / routability proxy only; NOT the ISA implementation.
+ *
+ * TINY = 1: each engine slot is a tiny fetch-loop stub (PC + one-entry TX holding register).
+ *           Used for the 4-macro power/LVS/precheck gate (FP2 step 1): macros plus almost no logic.
+ * TINY = 0: each engine slot is an engine_skeleton (FP2 step 2): per-engine local observability
+ *           only (pc, pins, TX FIFO head, plus a 4-bit state hash register). No global OR-fold, no shared
+ *           instruction-valid gate.
  *
  * Host interface (ui_in registered):
  *   ui_in[7:6] mode: 00 run, 01 set addr (uio_in), 10 shift byte into wlatch, 11 write + addr++
@@ -22,8 +28,8 @@ module fp_top (
     output wire [7:0] uio_out,
     output wire [7:0] uio_oe
 );
-  localparam BW = 1024;
-  localparam NE = 2;  // run 3: engine 2 removed (ladder step 3, N=2); imem2 macro kept for the 4-macro floorplan
+  localparam NE = 3;
+  localparam TINY = 1;
 
   // ---- registered inputs ----
   reg [7:0] ui_q;
@@ -69,7 +75,7 @@ module fp_top (
   wire [23:0] pcn_flat;
   wire [7:0] ia0 = halted ? ld_addr : pcn_flat[7:0];
   wire [7:0] ia1 = halted ? ld_addr : pcn_flat[15:8];
-  wire [7:0] ia2 = halted ? ld_addr : 8'd0;
+  wire [7:0] ia2 = halted ? ld_addr : pcn_flat[23:16];
   wire wen0 = is_wr & (tsel_q == 2'd0);
   wire wen1 = is_wr & (tsel_q == 2'd1);
   wire wen2 = is_wr & (tsel_q == 2'd2);
@@ -90,7 +96,7 @@ module fp_top (
       .A_BIST_CLK(1'b0), .A_BIST_EN(1'b0), .A_BIST_MEN(1'b0), .A_BIST_WEN(1'b0), .A_BIST_REN(1'b0),
       .A_BIST_ADDR(8'd0), .A_BIST_DIN(32'd0), .A_BIST_BM(32'd0));
 
-  // instruction valid one cycle after run starts (SRAM read latency)
+  // instruction valid one cycle after run starts (SRAM read latency); only used by the TINY stubs
   reg valid;
   always @(posedge clk) valid <= is_run;
 
@@ -137,63 +143,104 @@ module fp_top (
   end
 
   // ---- engines ----
-  wire [23:0] obs_flat;
+  wire [11:0] hash_flat;
   genvar i;
   generate
     for (i = 0; i < NE; i = i + 1) begin : g_eng
-      wire [31:0] instr = imem_dout[32*i +: 32] & {32{valid}};
       wire host_push = cmd_wr & (cmd == 2'd1) & (cmd_eng == i);
       wire ret_push = rd_q & (slot_q == i);
       wire cfg_we = cmd_wr & (cmd == 2'd0) & (cmd_eng == i);
-
       wire [7:0] pc_o, pc_next_o;
       wire [15:0] pins_out, pins_oe;
-      wire [31:0] x_o, y_o, isr_o, osr_o;
-      wire [5:0] isr_cnt_o, osr_cnt_o;
-      wire [4:0] dly_o;
-      wire [15:0] tmr_o, matchv_o, matchm_o;
-      wire [31:0] alu_o;
-      wire [23:0] div_acc_o;
-      wire tick_o;
-      wire [31:0] crc_a_o, crc_res_o;
-      wire crc_ok_o;
-      wire [5:0] crca_width_o;
-      wire [31:0] crca_poly_o, crca_init_o, crca_xorout_o, crca_residue_o;
-      wire [1:0] crca_ref_o;
-      wire [31:0] crc_b_o;
-      wire [5:0] crcb_width_o;
-      wire [31:0] crcb_poly_o, crcb_init_o, crcb_xorout_o, crcb_residue_o;
-      wire [1:0] crcb_ref_o;
-      wire [31:0] ltx_buf_o, lrx_buf_o;
-      wire [5:0] ltx_cnt_o, lrx_cnt_o;
-      wire ltx_lvl_o, lrx_err_o;
-      wire [3:0] ltx_stuff_o, lrx_stuff_o;
-      wire [31:0] txf_dout, rxf_dout, cfg_tx_o, cfg_rx_o;
-      wire [2:0] txf_count, rxf_count;
-      wire txf_empty, txf_full, rxf_empty, rxf_full;
-      wire [15:0] side_o;
+      wire [31:0] txf_dout;
+      wire txf_empty;
+      wire [3:0] hsh;
 
-      engine_skeleton eng (
-          .clk(clk), .rst(eng_rst), .instr(instr),
-          .pins_in(pool), .jmp_pin(ui_q[1 + i]), .irq_in({5'd0, ui_q[3:1]}),
-          .cfg_we(cfg_we), .cfg_sel(cmd_sel), .cfg_data(wlatch),
-          .tx_push(host_push | ret_push), .tx_din(host_push ? wlatch : dm_dout),
-          .rx_pop(data_q[i]), .ltx_pop_host(data_q[3 + i]),
-          .pc_o(pc_o), .pc_next_o(pc_next_o), .pins_out(pins_out), .pins_oe(pins_oe),
-          .x_o(x_o), .y_o(y_o), .isr_o(isr_o), .osr_o(osr_o),
-          .isr_cnt_o(isr_cnt_o), .osr_cnt_o(osr_cnt_o), .dly_o(dly_o), .tmr_o(tmr_o),
-          .matchv_o(matchv_o), .matchm_o(matchm_o), .alu_o(alu_o), .div_acc_o(div_acc_o), .tick_o(tick_o),
-          .crc_a_o(crc_a_o), .crc_res_o(crc_res_o), .crc_ok_o(crc_ok_o),
-          .crca_width_o(crca_width_o), .crca_poly_o(crca_poly_o), .crca_init_o(crca_init_o),
-          .crca_xorout_o(crca_xorout_o), .crca_residue_o(crca_residue_o), .crca_ref_o(crca_ref_o),
-          .crc_b_o(crc_b_o),
-          .crcb_width_o(crcb_width_o), .crcb_poly_o(crcb_poly_o), .crcb_init_o(crcb_init_o),
-          .crcb_xorout_o(crcb_xorout_o), .crcb_residue_o(crcb_residue_o), .crcb_ref_o(crcb_ref_o),
-          .ltx_buf_o(ltx_buf_o), .ltx_cnt_o(ltx_cnt_o), .ltx_lvl_o(ltx_lvl_o), .ltx_stuff_o(ltx_stuff_o),
-          .lrx_buf_o(lrx_buf_o), .lrx_cnt_o(lrx_cnt_o), .lrx_stuff_o(lrx_stuff_o), .lrx_err_o(lrx_err_o),
-          .txf_dout(txf_dout), .txf_count(txf_count), .txf_empty(txf_empty), .txf_full(txf_full),
-          .rxf_dout(rxf_dout), .rxf_count(rxf_count), .rxf_empty(rxf_empty), .rxf_full(rxf_full),
-          .cfg_tx_o(cfg_tx_o), .cfg_rx_o(cfg_rx_o), .side_o(side_o));
+      if (TINY) begin : g_tiny
+        wire [31:0] instr = imem_dout[32*i +: 32] & {32{valid}};
+        reg [7:0] pc;
+        reg [31:0] head;
+        reg head_v;
+        always @(posedge clk) begin
+          if (eng_rst) begin pc <= 8'd0; head_v <= 1'b0; head <= 32'd0; end
+          else begin
+            pc <= pc_next_o;
+            if (host_push) begin head <= wlatch; head_v <= 1'b1; end
+          end
+        end
+        assign pc_next_o = (instr[31:29] == 3'd0) ? instr[7:0] : pc + 8'd1;
+        assign pc_o = pc;
+        assign pins_out = {pc, pc} ^ {pool[7:0], pool[15:8]};
+        assign pins_oe = {16{pc[0]}};
+        assign txf_dout = head;
+        assign txf_empty = ~head_v;
+        assign hsh = 4'd0;
+        wire _unused_t = &{1'b0, cfg_we, ret_push, cmd_sel, 1'b0};
+      end else begin : g_skel
+        wire [31:0] instr = imem_dout[32*i +: 32];
+        wire [31:0] x_o, y_o, isr_o, osr_o;
+        wire [5:0] isr_cnt_o, osr_cnt_o;
+        wire [4:0] dly_o;
+        wire [15:0] tmr_o, matchv_o, matchm_o;
+        wire [31:0] alu_o;
+        wire [23:0] div_acc_o;
+        wire tick_o;
+        wire [31:0] crc_a_o, crc_res_o;
+        wire crc_ok_o;
+        wire [5:0] crca_width_o;
+        wire [31:0] crca_poly_o, crca_init_o, crca_xorout_o, crca_residue_o;
+        wire [1:0] crca_ref_o;
+        wire [31:0] crc_b_o;
+        wire [5:0] crcb_width_o;
+        wire [31:0] crcb_poly_o, crcb_init_o, crcb_xorout_o, crcb_residue_o;
+        wire [1:0] crcb_ref_o;
+        wire [31:0] ltx_buf_o, lrx_buf_o;
+        wire [5:0] ltx_cnt_o, lrx_cnt_o;
+        wire ltx_lvl_o, lrx_err_o;
+        wire [3:0] ltx_stuff_o, lrx_stuff_o;
+        wire [31:0] rxf_dout, cfg_tx_o, cfg_rx_o;
+        wire [2:0] txf_count, rxf_count;
+        wire txf_full, rxf_empty, rxf_full;
+        wire [15:0] side_o;
+
+        engine_skeleton eng (
+            .clk(clk), .rst(eng_rst), .instr(instr),
+            .pins_in(pool), .jmp_pin(ui_q[1 + i]), .irq_in({5'd0, ui_q[3:1]}),
+            .cfg_we(cfg_we), .cfg_sel(cmd_sel), .cfg_data(wlatch),
+            .tx_push(host_push | ret_push), .tx_din(host_push ? wlatch : dm_dout),
+            .rx_pop(data_q[i]), .ltx_pop_host(data_q[3 + i]),
+            .pc_o(pc_o), .pc_next_o(pc_next_o), .pins_out(pins_out), .pins_oe(pins_oe),
+            .x_o(x_o), .y_o(y_o), .isr_o(isr_o), .osr_o(osr_o),
+            .isr_cnt_o(isr_cnt_o), .osr_cnt_o(osr_cnt_o), .dly_o(dly_o), .tmr_o(tmr_o),
+            .matchv_o(matchv_o), .matchm_o(matchm_o), .alu_o(alu_o), .div_acc_o(div_acc_o), .tick_o(tick_o),
+            .crc_a_o(crc_a_o), .crc_res_o(crc_res_o), .crc_ok_o(crc_ok_o),
+            .crca_width_o(crca_width_o), .crca_poly_o(crca_poly_o), .crca_init_o(crca_init_o),
+            .crca_xorout_o(crca_xorout_o), .crca_residue_o(crca_residue_o), .crca_ref_o(crca_ref_o),
+            .crc_b_o(crc_b_o),
+            .crcb_width_o(crcb_width_o), .crcb_poly_o(crcb_poly_o), .crcb_init_o(crcb_init_o),
+            .crcb_xorout_o(crcb_xorout_o), .crcb_residue_o(crcb_residue_o), .crcb_ref_o(crcb_ref_o),
+            .ltx_buf_o(ltx_buf_o), .ltx_cnt_o(ltx_cnt_o), .ltx_lvl_o(ltx_lvl_o), .ltx_stuff_o(ltx_stuff_o),
+            .lrx_buf_o(lrx_buf_o), .lrx_cnt_o(lrx_cnt_o), .lrx_stuff_o(lrx_stuff_o), .lrx_err_o(lrx_err_o),
+            .txf_dout(txf_dout), .txf_count(txf_count), .txf_empty(txf_empty), .txf_full(txf_full),
+            .rxf_dout(rxf_dout), .rxf_count(rxf_count), .rxf_empty(rxf_empty), .rxf_full(rxf_full),
+            .cfg_tx_o(cfg_tx_o), .cfg_rx_o(cfg_rx_o), .side_o(side_o));
+
+        // Local observability: a 4-bit hash register of the datapath state words (engine-local XOR trees, no
+        // cross-engine nets). The remaining state is observable through pc, pins and the TX FIFO head.
+        reg [3:0] hash;
+        always @(posedge clk) begin
+          if (eng_rst) hash <= 4'd0;
+          else hash <= {hash[2:0], hash[3]} ^ {
+              ^{x_o, y_o, isr_o, osr_o, dly_o, isr_cnt_o, osr_cnt_o},
+              ^{alu_o, div_acc_o, tmr_o, matchv_o, matchm_o, tick_o, side_o},
+              ^{crc_a_o, crc_b_o, crc_res_o, crc_ok_o, crca_width_o, crcb_width_o, crca_ref_o, crcb_ref_o},
+              ^{ltx_buf_o, lrx_buf_o, ltx_cnt_o, lrx_cnt_o, ltx_lvl_o, lrx_err_o, ltx_stuff_o, lrx_stuff_o,
+                rxf_dout, cfg_tx_o, cfg_rx_o, txf_count, rxf_count, txf_full, rxf_full, rxf_empty}};
+        end
+        assign hsh = hash;
+        wire _unused_s = &{1'b0, crca_poly_o, crca_init_o, crca_xorout_o, crca_residue_o,
+                           crcb_poly_o, crcb_init_o, crcb_xorout_o, crcb_residue_o, 1'b0};
+      end
 
       assign pc_flat[8*i +: 8] = pc_o;
       assign pcn_flat[8*i +: 8] = pc_next_o;
@@ -201,35 +248,9 @@ module fp_top (
       assign poe_flat[16*i +: 16] = pins_oe;
       assign txf_flat[32*i +: 32] = txf_dout;
       assign txfe_flat[i] = txf_empty;
-
-      // Observability: OR-fold every engine output (keeps all state alive; cheap vs an XOR tree).
-      // BW must be >= the concatenated width (checked by the flop count after synthesis).
-      wire [BW-1:0] bus = {
-          pc_o, pc_next_o, pins_out, pins_oe, x_o, y_o, isr_o, osr_o, isr_cnt_o, osr_cnt_o, dly_o,
-          tmr_o, matchv_o, matchm_o, alu_o, div_acc_o, tick_o, crc_a_o, crc_res_o, crc_ok_o,
-          crca_width_o, crca_poly_o, crca_init_o, crca_xorout_o, crca_residue_o, crca_ref_o,
-          crc_b_o, crcb_width_o, crcb_poly_o, crcb_init_o, crcb_xorout_o, crcb_residue_o, crcb_ref_o,
-          ltx_buf_o, ltx_cnt_o, ltx_lvl_o, ltx_stuff_o, lrx_buf_o, lrx_cnt_o, lrx_stuff_o, lrx_err_o,
-          txf_dout, txf_count, txf_empty, txf_full, rxf_dout, rxf_count, rxf_empty, rxf_full,
-          cfg_tx_o, cfg_rx_o, side_o};
-      reg [7:0] fold;
-      integer k;
-      always @* begin
-        fold = 8'd0;
-        for (k = 0; k < BW; k = k + 8) fold = fold | bus[k +: 8];
-      end
-      assign obs_flat[8*i +: 8] = fold;
+      assign hash_flat[4*i +: 4] = hsh;
     end
   endgenerate
-  // engine 2 absent: tie its flat slices
-  assign pc_flat[23:16] = 8'd0;
-  assign pcn_flat[23:16] = 8'd0;
-  assign pout_flat[47:32] = 16'd0;
-  assign poe_flat[47:32] = 16'd0;
-  assign txf_flat[95:64] = 32'd0;
-  assign txfe_flat[2] = 1'b1;
-  assign obs_flat[23:16] = 8'd0;
-  wire [7:0] i2_fold = imem_dout[71:64] ^ imem_dout[79:72] ^ imem_dout[87:80] ^ imem_dout[95:88];
 
   // ---- outputs ----
   reg [7:0] pc_sel;
@@ -241,12 +262,11 @@ module fp_top (
       default: pc_sel = dm_dout[7:0];
     endcase
   end
-  // outputs registered: the OR-fold observability tree must not be a port-timing path
   reg [7:0] uo_q, uio_q;
   assign uo_out = uo_q;
   wire [7:0] dm_fold = dm_dout[7:0] ^ dm_dout[15:8] ^ dm_dout[23:16] ^ dm_dout[31:24];
-  wire [7:0] uio_d = (obs_flat[7:0] | obs_flat[15:8] | obs_flat[23:16]) ^ dm_fold ^ xo_p[7:0] ^ xo_p[15:8]
-                     ^ xo_oe[7:0] ^ xo_oe[15:8] ^ i2_fold;
+  wire [7:0] uio_d = dm_fold ^ xo_p[7:0] ^ xo_p[15:8] ^ xo_oe[7:0] ^ xo_oe[15:8]
+                     ^ {4'd0, hash_flat[3:0] ^ hash_flat[7:4] ^ hash_flat[11:8]};
   always @(posedge clk) begin
     uo_q  <= pc_sel;
     uio_q <= uio_d;

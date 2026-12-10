@@ -40,14 +40,14 @@
   },
 
   "//": "Macro views straight from the PDK (sg13cmos5l_sram is a link to sg13g2_sram).",
-  "//": "The instance sits at the bottom left, flipped (FS) so that its pins (on its bottom edge) face up",
+  "//": "FP2: all four macros in one column at x = 1262.24 (= 3.36 + 28 x 44.96, same stripe phase), right of the I/O pins (top left). FS faces its pins up, N faces them down; pairs share a pin-face channel.",
   "//": "towards the logic. x = 3.36 puts the macro's power columns right under the PDN stripes (defined by FP_PDN_* below).",
   "MACROS": {
     "RM_IHPSG13_1P_256x32_c2_bm_bist": {
       "instances": {
-        "core.imem0": { "location": [3.36, 3.78], "orientation": "FS" },
-        "core.imem1": { "location": [452.96, 3.78], "orientation": "FS" },
-        "core.imem2": { "location": [3.36, 585.9], "orientation": "N" }
+        "core.imem0": { "location": [1262.24, 3.78], "orientation": "FS" },
+        "core.imem1": { "location": [1262.24, 192.78], "orientation": "N" },
+        "core.imem2": { "location": [1262.24, 325.08], "orientation": "FS" }
       },
       "gds": ["pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_256x32_c2_bm_bist.gds"],
       "lef": ["pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_256x32_c2_bm_bist.lef"],
@@ -59,7 +59,7 @@
     },
     "RM_IHPSG13_1P_512x32_c2_bm_bist": {
       "instances": {
-        "core.dmem": { "location": [902.56, 514.08], "orientation": "N" }
+        "core.dmem": { "location": [1262.24, 514.08], "orientation": "N" }
       },
       "gds": ["pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_512x32_c2_bm_bist.gds"],
       "lef": ["pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_512x32_c2_bm_bist.lef"],

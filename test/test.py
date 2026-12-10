@@ -54,7 +54,7 @@ async def run_read_pc(dut, tsel, n=20):
 
 @cocotb.test()
 async def test_fetch_loop_pc_sequence_all_engines(dut):
-    for eng in range(3):
+    for eng in range(2):
         await start(dut)
         await load_program(dut)
         assert dut.uo_out.value.to_unsigned() == 0 or True

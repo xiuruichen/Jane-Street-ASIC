@@ -23,6 +23,7 @@ module fp_top (
     output wire [7:0] uio_oe
 );
   localparam BW = 1024;
+  localparam NE = 2;  // run 3: engine 2 removed (ladder step 3, N=2); imem2 macro kept for the 4-macro floorplan
 
   // ---- registered inputs ----
   reg [7:0] ui_q;
@@ -68,7 +69,7 @@ module fp_top (
   wire [23:0] pcn_flat;
   wire [7:0] ia0 = halted ? ld_addr : pcn_flat[7:0];
   wire [7:0] ia1 = halted ? ld_addr : pcn_flat[15:8];
-  wire [7:0] ia2 = halted ? ld_addr : pcn_flat[23:16];
+  wire [7:0] ia2 = halted ? ld_addr : 8'd0;
   wire wen0 = is_wr & (tsel_q == 2'd0);
   wire wen1 = is_wr & (tsel_q == 2'd1);
   wire wen2 = is_wr & (tsel_q == 2'd2);
@@ -139,7 +140,7 @@ module fp_top (
   wire [23:0] obs_flat;
   genvar i;
   generate
-    for (i = 0; i < 3; i = i + 1) begin : g_eng
+    for (i = 0; i < NE; i = i + 1) begin : g_eng
       wire [31:0] instr = imem_dout[32*i +: 32] & {32{valid}};
       wire host_push = cmd_wr & (cmd == 2'd1) & (cmd_eng == i);
       wire ret_push = rd_q & (slot_q == i);
@@ -220,6 +221,15 @@ module fp_top (
       assign obs_flat[8*i +: 8] = fold;
     end
   endgenerate
+  // engine 2 absent: tie its flat slices
+  assign pc_flat[23:16] = 8'd0;
+  assign pcn_flat[23:16] = 8'd0;
+  assign pout_flat[47:32] = 16'd0;
+  assign poe_flat[47:32] = 16'd0;
+  assign txf_flat[95:64] = 32'd0;
+  assign txfe_flat[2] = 1'b1;
+  assign obs_flat[23:16] = 8'd0;
+  wire [7:0] i2_fold = imem_dout[71:64] ^ imem_dout[79:72] ^ imem_dout[87:80] ^ imem_dout[95:88];
 
   // ---- outputs ----
   reg [7:0] pc_sel;
@@ -236,7 +246,7 @@ module fp_top (
   assign uo_out = uo_q;
   wire [7:0] dm_fold = dm_dout[7:0] ^ dm_dout[15:8] ^ dm_dout[23:16] ^ dm_dout[31:24];
   wire [7:0] uio_d = (obs_flat[7:0] | obs_flat[15:8] | obs_flat[23:16]) ^ dm_fold ^ xo_p[7:0] ^ xo_p[15:8]
-                     ^ xo_oe[7:0] ^ xo_oe[15:8];
+                     ^ xo_oe[7:0] ^ xo_oe[15:8] ^ i2_fold;
   always @(posedge clk) begin
     uo_q  <= pc_sel;
     uio_q <= uio_d;

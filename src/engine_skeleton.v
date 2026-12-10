@@ -140,7 +140,6 @@ module line_rx (
     end
 endmodule
 
-(* keep_hierarchy *)
 module engine_skeleton (
     input clk, input rst,
     input [31:0] instr,

@@ -40,10 +40,10 @@
   },
 
   "//": "FP2 step 3b: hard placement blockages over the dead ends of the macro layout: the 42 um sliver right of the macros (x 1678.88 to the core edge) and the two 33 um slots between the macro columns. Cells there reach the rest of the logic only across the macros, where Metal3 has zero capacity.",
-  "FP2_PLACEMENT_BLOCKAGES": ["1678.88,3.78,1721.28,706.86", "1229.28,3.78,1262.24,140", "1225,492,1262.24,514.08"],
+  "FP2_PLACEMENT_BLOCKAGES": ["1678.88,3.78,1721.28,706.86", "1229.28,3.78,1262.24,122.56"],
 
   "//": "FP3: each engine's logic is fenced into one half of the area below y 585 (engine 0 x 29-900 around imem0 at x 812.64; engine 1 the bay x 900-1678.88, y 122.56-514.08 between the macro rows: a box that contains a whole macro (imem1, dmem) makes the negotiation legalizer leave about 15 cells off the rows, DPL-0033). The strip above y 585 (x < 1262) is the free-for-all region for the shared glue logic: gpl treats everything outside the fences as the top-level region, so the fences must not cover it (GPL-0301 otherwise). Needs engine_skeleton kept as a hierarchy cell in synthesis (keep_hierarchy attribute): after flattening only the instance name prefix tells which engine a cell belongs to.",
-  "FP3_FENCES": ["core.g_eng[0].:29,3.78,900,585", "core.g_eng[1].:900,122.56,1678.88,514.08"],
+  "FP3_FENCES": [],
 
   "//": "FP3: the post-CTS resizer already loads all three STA corners (rc1); the post-global-route repair is off by default, so nothing after CTS sees the slow corner with routed parasitics.",
   "RUN_POST_GRT_RESIZER_TIMING": 1,

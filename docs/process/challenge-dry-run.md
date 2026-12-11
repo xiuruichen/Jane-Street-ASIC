@@ -15,8 +15,8 @@ A full pass through [`outsider-challenge.md`](outsider-challenge.md) with a fake
 | 15:13:10 | all 7 SIRC tests pass, including the real 60 MHz clock run (one fix on the way: frame period was 46.2 ms, timer reload 73 changed to 71) |
 | 15:14:53 | seal written (`seal.json`), OpenTimestamps stamp submitted (`seal.json.ots`, Bitcoin confirmation pending) |
 | 15:14:59 | pick commit `e1a274ef...9898` written to `pick-commit.txt` (would be a public issue comment) |
-| 15:15:44 | reveal: `verify_pick.py` prints "MATCHES the commit"; commit `f5697c5` |
-| 15:15:45 | firmware, test and tools committed (`d37caa9`) |
+| 15:15:44 | reveal: `verify_pick.py` prints "MATCHES the commit"; commit `4d85ed3` (hash after rebase onto main) |
+| 15:15:45 | firmware, test and tools committed (`34d2b79`, hash after rebase onto main) |
 
 `verify_no_rtl_change.sh dd3f0ac HEAD` reported `rtl`, `src` and `info.yaml` byte-identical at the freeze and at every commit after it (it prints the tree hashes), and listed only firmware, test, script and docs files as changed. `seal_gds.py verify` reported "seal OK" for the GDS.
 

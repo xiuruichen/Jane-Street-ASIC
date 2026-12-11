@@ -33,12 +33,12 @@ int main() {
       if (scanf("%llx %llx %llx %llx", &a, &b, &c, &d) != 4) return 1;
       top->in0 = a; top->in1 = b; top->in2 = c; top->in3 = d;
       top->clk = 0; top->eval();
-      printf("%llx %llx %llx %llx\n", (unsigned long long)top->out0, (unsigned long long)top->out1,
-             (unsigned long long)top->out2, (unsigned long long)top->out3);
+      printf("%llx %llx %llx %llx %llx\n", (unsigned long long)top->out0, (unsigned long long)top->out1,
+             (unsigned long long)top->out2, (unsigned long long)top->out3, (unsigned long long)top->out4);
       top->clk = 1; top->eval();
       top->clk = 0; top->eval();
-      printf("%llx %llx %llx %llx\n", (unsigned long long)top->out0, (unsigned long long)top->out1,
-             (unsigned long long)top->out2, (unsigned long long)top->out3);
+      printf("%llx %llx %llx %llx %llx\n", (unsigned long long)top->out0, (unsigned long long)top->out1,
+             (unsigned long long)top->out2, (unsigned long long)top->out3, (unsigned long long)top->out4);
     }
     fflush(stdout);
   }

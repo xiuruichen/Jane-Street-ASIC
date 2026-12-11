@@ -13,7 +13,7 @@ from hypothesis import given, settings, strategies as st
 from crc_ref import M32, CrcRef, cfg_writes
 from proc import proc
 
-OPS = st.sampled_from(["step", "step", "step", "step", "load", "write", "rewrite", "rewrite_hi", "nop"])
+OPS = st.sampled_from(["step", "step", "step", "step", "load", "write", "rewrite", "rewrite_hi", "bank", "nop"])
 
 
 @st.composite
@@ -21,69 +21,72 @@ def streams(draw):
     width = draw(st.integers(1, 32))
     mask = (1 << width) - 1
     val = st.one_of(st.integers(0, M32), st.integers(0, mask), st.sampled_from([0, mask, 1, mask >> 1]))
-    first = [
-        ("write", 0, width | draw(st.integers(0, 1)) << 8 | draw(st.integers(0, 1)) << 9 | draw(st.integers(0, 3)) << 6),
-        ("write", 1, draw(val)), ("write", 2, draw(val)), ("write", 3, draw(val)), ("write", 4, draw(val)),
-        ("load", 0, 0),
-    ]
+    first = []
+    for bank in (0, 1):
+        w = width if bank == 0 else draw(st.integers(1, 32))
+        first += [
+            ("write", bank, 0, w | draw(st.integers(0, 1)) << 8 | draw(st.integers(0, 1)) << 9 | draw(st.integers(0, 3)) << 6),
+            ("write", bank, 1, draw(val)), ("write", bank, 2, draw(val)), ("write", bank, 3, draw(val)),
+            ("write", bank, 4, draw(val))]
+    first += [("load", 0, 0, 0), ("bank", 1, 0, 0), ("load", 0, 0, 0), ("bank", 0, 0, 0)]
     n = draw(st.integers(20, 120))
     ev = []
     for _ in range(n):
         k = draw(OPS)
+        bank = draw(st.integers(0, 1))
         if k == "step":
-            ev.append(("step", 0, draw(st.integers(0, 1))))
+            ev.append(("step", 0, 0, draw(st.integers(0, 1))))
         elif k == "write":
             sel = draw(st.integers(0, 4))
             v = draw(st.integers(1, 32)) | draw(st.integers(0, 3)) << 8 if sel == 0 else draw(val)
-            ev.append(("write", sel, v))
+            ev.append(("write", bank, sel, v))
         elif k in ("rewrite", "rewrite_hi"):
-            ev.append((k, draw(st.integers(0, 4)), draw(st.integers(0, M32))))
+            ev.append((k, bank, draw(st.integers(0, 4)), draw(st.integers(0, M32))))
+        elif k == "bank":
+            ev.append(("bank", bank, 0, 0))
         else:
-            ev.append((k, draw(st.integers(0, 7)), 0))
+            ev.append((k, 0, draw(st.integers(0, 7)), 0))
     return first + ev, draw(st.integers(0, 2**31))
 
 
 def run_stream(events, seed):
-    ref = CrcRef()
+    refs = [CrcRef(), CrcRef()]
     ins = [dict(clear=1)] * 2
-    plan = []  # per clk: (event) after the 2 clear clks
-    sel = 0
-    for ev in events:
-        kind, a, b = ev
+    plan = []
+    sel, abank, wbank = 0, 0, 0
+    for kind, bank, a, b in events:
         d = {}
-        if kind == "write":
-            sel = a
-            d = dict(crc_cfg_we=1, crc_sel=sel, crc_wdata=b)
-        elif kind in ("rewrite", "rewrite_hi"):
-            sel = a
-            cur = ref.raw["ctl" if sel == 0 else ("poly", "init", "xorout", "residue")[sel - 1]]
-            # rewrite the same raw value, or (hi) the same value with bits above the width flipped
-            v = cur
-            if kind == "rewrite_hi" and sel > 0:
-                v = cur ^ (b & ~((1 << ref.cfg.width) - 1) & M32)
-            d = dict(crc_cfg_we=1, crc_sel=sel, crc_wdata=v)
-            kind, b = "write", v
+        if kind in ("write", "rewrite", "rewrite_hi"):
+            wbank, sel, ref = bank, a, refs[bank]
+            if kind == "write":
+                v = b
+            else:
+                cur = ref.raw["ctl" if sel == 0 else ("poly", "init", "xorout", "residue")[sel - 1]]
+                v = cur
+                if kind == "rewrite_hi" and sel > 0:
+                    v = cur ^ (b & ~((1 << ref.cfg.width) - 1) & M32)
+            d = dict(crc_cfg_we=1, crc_wbank=wbank, crc_sel=sel, crc_wdata=v)
+            ref.write(sel, v)
+        elif kind == "bank":
+            abank = bank
         elif kind == "load":
-            d = dict(crc_load=1, crc_sel=sel)
+            refs[abank].crc.reset()
+            d = dict(crc_load=1)
         elif kind == "step":
-            d = dict(crc_step=1, crc_bit=b, crc_sel=sel)
+            refs[abank].crc.feed_bit(b)
+            d = dict(crc_step=1, crc_bit=b)
         else:
-            sel = a % 8
-            d = dict(crc_sel=sel)
-        plan.append((kind, sel, b))
+            wbank, sel = bank, a % 8
+        d.update(crc_abank=abank, crc_sel=sel, crc_wbank=wbank)
         ins.append(d)
-        # model
-        if kind == "write":
-            ref.write(sel, b)
-        elif kind == "load":
-            ref.crc.reset()
-        elif kind == "step":
-            ref.crc.feed_bit(b)
-        plan[-1] = (plan[-1], ref.crc.raw, ref.crc.ok(), ref.crc.value(), ref.rdata(sel))
+        act = refs[abank].crc
+        plan.append(((kind, bank, a, b), refs[0].crc.raw, refs[1].crc.raw, act.ok(), act.value(),
+                     refs[wbank].rdata(sel)))
     outs = proc().run(ins, seed)
-    for i, ((desc, raw, ok, val, rd), (pre, post)) in enumerate(zip(plan, outs[2:])):
-        got = (post["crc"], post["crc_ok"], post["crc_result"], post["crc_rdata"])
-        assert got == (raw, int(ok), val, rd), f"clk {i} {desc}: rtl {got} model {(raw, int(ok), val, rd)}"
+    for i, ((desc, ra, rb, ok, val, rd), (pre, post)) in enumerate(zip(plan, outs[2:])):
+        got = (post["crc_a"], post["crc_b"], post["crc_ok"], post["crc_result"], post["crc_rdata"])
+        want = (ra, rb, int(ok), val, rd)
+        assert got == want, f"clk {i} {desc}: rtl {got} model {want}"
 
 
 @settings(max_examples=int(os.environ.get("CODER_EXAMPLES", 500)), deadline=None)
@@ -96,11 +99,11 @@ def test_crc_reset_state():
     ref = CrcRef()
     outs = proc().run([dict(clear=1)] * 2 + [dict(crc_sel=s) for s in range(6)], 7)
     for s, (pre, post) in enumerate(outs[2:]):
-        assert (post["crc"], post["crc_ok"], post["crc_result"], post["crc_rdata"]) == (0, 0, 0, ref.rdata(s))
+        assert (post["crc_a"], post["crc_ok"], post["crc_result"], post["crc_rdata"]) == (0, 0, 0, ref.rdata(s))
 
 
 def test_crc_inert_bank_never_ok():
     random.seed(3)
     ins = [dict(clear=1)] * 2 + [dict(crc_step=1, crc_bit=random.randint(0, 1)) for _ in range(64)]
     outs = proc().run(ins, 5)
-    assert all(post["crc_ok"] == 0 and post["crc"] == 0 for _, post in outs[2:])
+    assert all(post["crc_ok"] == 0 and post["crc_a"] == 0 for _, post in outs[2:])

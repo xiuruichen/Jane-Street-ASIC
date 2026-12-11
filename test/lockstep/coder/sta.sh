@@ -13,7 +13,7 @@ mkdir -p "$OUT"
 STD=$PDK_ROOT/ihp-sg13cmos5l/libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_slow_1p08V_125C.lib
 PERIOD_PS=$(python3 -c "print(int($PERIOD*1000))")
 printf 'set_driving_cell sg13cmos5l_buf_2\nset_load 0.03\n' > "$OUT/abc.constr"
-for M in crc_bank line_tx line_rx; do
+for M in crc_reg crc_core line_tx line_rx; do
   yosys -q -l "$OUT/$M.ylog" -p "read_verilog -sv ../../../rtl/$M.sv; hierarchy -check -top $M; synth -flatten -top $M; \
     dfflibmap -liberty $STD; abc -D $PERIOD_PS -constr $OUT/abc.constr -liberty $STD; opt_clean -purge; \
     hilomap -hicell sg13cmos5l_tiehi L_HI -locell sg13cmos5l_tielo L_LO; write_verilog -noattr -noexpr $OUT/$M.v"

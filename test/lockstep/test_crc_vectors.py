@@ -44,7 +44,7 @@ def test_check_value(name, cfg, check):
 def test_residue(name, cfg, check):
     post = drive(cfg, wire_bits(cfg, MSG) + crc_bits(cfg, check))
     assert post["crc_ok"] == 1, f"{name}: CRC_OK not set after message + CRC"
-    assert post["crc"] == cfg.residue
+    assert post["crc_a"] == cfg.residue
     bad = drive(cfg, wire_bits(cfg, MSG[:-1] + b"X") + crc_bits(cfg, check))
     assert bad["crc_ok"] == 0
 
@@ -61,10 +61,10 @@ def test_bank_reload_and_inert():
     cfg = C.CRC32_ETH
     ins = [dict(clear=1)] * 2 + [dict(crc_cfg_we=1, crc_sel=s, crc_wdata=v) for s, v in cfg_writes(cfg)]
     ins += [dict(crc_load=1)] + [dict(crc_step=1, crc_bit=1)] * 5
-    mid = proc().run(ins, 2)[-1][1]["crc"]
+    mid = proc().run(ins, 2)[-1][1]["crc_a"]
     assert mid != cfg.init
     # same value again: keeps; hi bits only differ (width 32: none) -> use poly rewrite of the same value
-    same = proc().run([dict(crc_cfg_we=1, crc_sel=1, crc_wdata=cfg.poly)], None)[-1][1]["crc"]
+    same = proc().run([dict(crc_cfg_we=1, crc_sel=1, crc_wdata=cfg.poly)], None)[-1][1]["crc_a"]
     assert same == mid
-    chg = proc().run([dict(crc_cfg_we=1, crc_sel=1, crc_wdata=cfg.poly ^ 1)], None)[-1][1]["crc"]
+    chg = proc().run([dict(crc_cfg_we=1, crc_sel=1, crc_wdata=cfg.poly ^ 1)], None)[-1][1]["crc_a"]
     assert chg == cfg.init

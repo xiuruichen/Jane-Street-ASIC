@@ -7,7 +7,7 @@ from __future__ import annotations
 IN_FIELDS = [
     ("clear", 1), ("rebuild", 1),
     # crc_bank
-    ("crc_cfg_we", 1), ("crc_sel", 3), ("crc_wdata", 32), ("crc_step", 1), ("crc_bit", 1), ("crc_load", 1),
+    ("crc_cfg_we", 1), ("crc_wbank", 1), ("crc_abank", 1), ("crc_sel", 3), ("crc_wdata", 32), ("crc_step", 1), ("crc_bit", 1), ("crc_load", 1),
     # line_tx
     ("tx_tick", 1), ("tx_cfg_we", 1), ("tx_cfg_imm", 12), ("force_we", 1), ("force_imm", 4), ("push_en", 1),
     ("push_n", 6), ("push_data", 32), ("unf_clr", 1), ("tx_rebuild_cfg", 11),
@@ -16,7 +16,7 @@ IN_FIELDS = [
     ("flag_clr", 3), ("rx_rebuild_cfg", 11),
 ]
 OUT_FIELDS = [
-    ("crc", 32), ("crc_result", 32), ("crc_rdata", 32), ("crc_ok", 1),
+    ("crc_a", 32), ("crc_b", 32), ("crc_result", 32), ("crc_rdata", 32), ("crc_ok", 1),
     ("p", 1), ("n", 1), ("oe_release", 1), ("ltx_cnt", 6), ("ltx_buf", 32), ("tx_empty", 1), ("tx_en", 1),
     ("force_pending", 1), ("force_active", 1), ("tx_sent", 1), ("line_unf", 1), ("tx_imm", 11),
     ("force_imm_q", 4), ("tx_level", 1), ("tx_ones", 5), ("tx_slot", 1), ("tx_second", 1), ("tx_stuff", 1),
@@ -24,7 +24,7 @@ OUT_FIELDS = [
     ("both_low", 1), ("flag_ovf", 1), ("flag_stuff", 1), ("flag_lerr", 1), ("rx_prev", 1), ("rx_ones", 5),
     ("rx_slot", 1), ("rx_first", 1), ("rx_hunting", 1),
 ]
-NIN, NOUT = 4, 4
+NIN, NOUT = 4, 5
 
 
 def total(fields) -> int:
@@ -67,26 +67,56 @@ def gen_sv() -> str:
         sh += w
     for name, w in OUT_FIELDS:
         L.append(f"  logic [{w - 1}:0] o_{name};")
-    L += ["  logic o_unused;",
-          "  crc_bank u_crc (.clk(clk), .clear(i_clear), .cfg_we(i_crc_cfg_we), .cfg_sel(i_crc_sel),",
-          "      .cfg_wdata(i_crc_wdata), .step(i_crc_step), .bit_in(i_crc_bit), .load_init(i_crc_load),",
-          "      .crc(o_crc), .ok(o_crc_ok), .result(o_crc_result), .cfg_rdata(o_crc_rdata));",
-          "  line_tx u_tx (.clk(clk), .clear(i_clear), .tick(i_tx_tick), .rebuild(i_rebuild),",
-          "      .rebuild_cfg(i_tx_rebuild_cfg), .cfg_we(i_tx_cfg_we), .cfg_imm(i_tx_cfg_imm),",
-          "      .force_we(i_force_we), .force_imm(i_force_imm), .push_en(i_push_en), .push_n(i_push_n),",
-          "      .push_data(i_push_data), .unf_clr(i_unf_clr), .p(o_p), .n(o_n), .oe_release(o_oe_release),",
-          "      .ltx_cnt(o_ltx_cnt), .ltx_buf(o_ltx_buf), .tx_empty(o_tx_empty), .tx_en(o_tx_en),",
-          "      .force_pending(o_force_pending), .force_active(o_force_active), .tx_sent(o_tx_sent),",
-          "      .line_unf(o_line_unf), .tx_imm(o_tx_imm), .force_imm_q(o_force_imm_q), .st_level(o_tx_level),",
-          "      .st_ones(o_tx_ones), .st_slot(o_tx_slot), .st_second(o_tx_second), .st_stuff(o_tx_stuff));",
-          "  line_rx u_rx (.clk(clk), .clear(i_clear), .tick(i_rx_tick), .rebuild(i_rebuild),",
-          "      .rebuild_cfg(i_rx_rebuild_cfg), .cfg_we(i_rx_cfg_we), .cfg_imm(i_rx_cfg_imm),",
-          "      .pop_en(i_pop_en), .pop_n(i_pop_n), .p_in(i_p_in), .n_in(i_n_in), .flag_clr(i_flag_clr),",
-          "      .dec_valid(o_dec_valid), .dec_bit(o_dec_bit), .rx_cnt(o_rx_cnt), .rx_buf(o_rx_buf),",
-          "      .rx_en(o_rx_en), .rx_imm(o_rx_imm), .both_low(o_both_low), .flag_line_ovf(o_flag_ovf),",
-          "      .flag_stuff_err(o_flag_stuff), .flag_line_err(o_flag_lerr), .st_prev(o_rx_prev),",
-          "      .st_ones(o_rx_ones), .st_slot(o_rx_slot), .st_first(o_rx_first), .st_hunting(o_rx_hunting));",
-          "  assign o_unused = 1'b0;"]
+    L += [
+        "  logic [5:0] wa, wb, w_eff, w_act, w_ld; logic ra, rb, r_act, chg;",
+        "  logic [31:0] pa, pb, ia, ib, xa, xb, sa, sb, init_eff, rdata_w, p_act, i_act, x_act, s_act, r_in, step_val, ld_val, init_ld;",
+        "  logic [31:0] cra, crb;",
+        "  logic o_unused;",
+        "  crc_cfg_store u_cs (.clk(clk), .clear(i_clear), .we(i_crc_cfg_we), .wbank(i_crc_wbank), .sel(i_crc_sel),",
+        "      .wdata(i_crc_wdata), .width_a(wa), .width_b(wb), .refout_a(ra), .refout_b(rb), .poly_a(pa), .poly_b(pb),",
+        "      .init_a(ia), .init_b(ib), .xorout_a(xa), .xorout_b(xb), .residue_a(sa), .residue_b(sb), .changed(chg),",
+        "      .width_eff(w_eff), .init_eff(init_eff), .rdata(rdata_w));",
+        "  crc_actmux u_mux (.bank(i_crc_abank), .crc_a(cra), .crc_b(crb), .width_a(wa), .width_b(wb), .refout_a(ra),",
+        "      .refout_b(rb), .poly_a(pa), .poly_b(pb), .init_a(ia), .init_b(ib), .xorout_a(xa), .xorout_b(xb),",
+        "      .residue_a(sa), .residue_b(sb), .crc(r_in), .poly(p_act), .init(i_act), .xorout(x_act), .residue(s_act),",
+        "      .width(w_act), .refout(r_act));",
+        "  assign w_ld = i_crc_cfg_we ? w_eff : w_act;",
+        "  assign init_ld = i_crc_cfg_we ? init_eff : i_act;",
+        "  crc_core u_core (.reg_in(r_in), .width(w_act), .poly(p_act), .xorout(x_act), .residue(s_act), .refout(r_act),",
+        "      .bit_in(i_crc_bit), .w_ld(w_ld), .init_ld(init_ld), .step_val(step_val), .ld_val(ld_val),",
+        "      .result(o_crc_result), .ok(o_crc_ok));",
+        "  wire ld_a = i_crc_cfg_we ? (chg && !i_crc_wbank) : (i_crc_load && !i_crc_abank);",
+        "  wire ld_b = i_crc_cfg_we ? (chg && i_crc_wbank) : (i_crc_load && i_crc_abank);",
+        "  wire st_en = !i_crc_cfg_we && !i_crc_load && i_crc_step;",
+        "  crc_reg u_ba (.clk(clk), .clear(i_clear), .ld(ld_a), .ld_val(ld_val), .st(st_en && !i_crc_abank), .st_val(step_val), .crc(cra));",
+        "  crc_reg u_bb (.clk(clk), .clear(i_clear), .ld(ld_b), .ld_val(ld_val), .st(st_en && i_crc_abank), .st_val(step_val), .crc(crb));",
+        "  assign o_crc_a = cra; assign o_crc_b = crb; assign o_crc_rdata = rdata_w;",
+        "  logic [10:0] tcfg, rcfg, timm, rimm; logic ten, ren, fen, fp, fn, frel, evr, evd, eve, evfr, evff, rxw, rxr, ten_q, ren_q;",
+        "  logic [3:0] fimm;",
+        "  line_cfg_store u_ls (.clk(clk), .clear(i_clear), .rebuild(i_rebuild), .tx_rebuild_cfg(i_tx_rebuild_cfg),",
+        "      .rx_rebuild_cfg(i_rx_rebuild_cfg), .tx_cfg_we(i_tx_cfg_we), .tx_cfg_imm(i_tx_cfg_imm),",
+        "      .force_we(i_force_we), .force_imm(i_force_imm), .rx_cfg_we(i_rx_cfg_we), .rx_cfg_imm(i_rx_cfg_imm),",
+        "      .tx_cfg(tcfg), .rx_cfg(rcfg), .tx_en(ten), .rx_en(ren), .f_en(fen), .f_p(fp), .f_n(fn), .f_rel(frel),",
+        "      .ev_rst(evr), .ev_dis(evd), .ev_en_rise(eve), .ev_f_rise(evfr), .ev_f_fall(evff), .rx_ev_we(rxw),",
+        "      .rx_ev_rst(rxr), .tx_imm(timm), .rx_imm(rimm), .tx_en_q(ten_q), .rx_en_q(ren_q), .force_imm_q(fimm));",
+        "  assign o_tx_imm = timm; assign o_rx_imm = rimm; assign o_tx_en = ten_q; assign o_rx_en = ren_q;",
+        "  assign o_force_imm_q = fimm;",
+        "  line_tx u_tx (.clk(clk), .clear(i_clear), .tick(i_tx_tick), .rebuild(i_rebuild), .cfg(tcfg), .en(ten),",
+        "      .f_en(fen), .f_p(fp), .f_n(fn), .f_rel(frel), .ev_rst(evr), .ev_dis(evd), .ev_en_rise(eve),",
+        "      .ev_f_rise(evfr), .ev_f_fall(evff), .push_en(i_push_en), .push_n(i_push_n),",
+        "      .push_data(i_push_data), .unf_clr(i_unf_clr), .p(o_p), .n(o_n), .oe_release(o_oe_release),",
+        "      .ltx_cnt(o_ltx_cnt), .ltx_buf(o_ltx_buf), .tx_empty(o_tx_empty),",
+        "      .force_pending(o_force_pending), .force_active(o_force_active), .tx_sent(o_tx_sent),",
+        "      .line_unf(o_line_unf), .st_level(o_tx_level),",
+        "      .st_ones(o_tx_ones), .st_slot(o_tx_slot), .st_second(o_tx_second), .st_stuff(o_tx_stuff));",
+        "  line_rx u_rx (.clk(clk), .clear(i_clear), .tick(i_rx_tick), .rebuild(i_rebuild), .cfg(rcfg), .en(ren),",
+        "      .ev_we(rxw), .ev_rst(rxr),",
+        "      .pop_en(i_pop_en), .pop_n(i_pop_n), .p_in(i_p_in), .n_in(i_n_in), .flag_clr(i_flag_clr),",
+        "      .dec_valid(o_dec_valid), .dec_bit(o_dec_bit), .rx_cnt(o_rx_cnt), .rx_buf(o_rx_buf),",
+        "      .both_low(o_both_low), .flag_line_ovf(o_flag_ovf),",
+        "      .flag_stuff_err(o_flag_stuff), .flag_line_err(o_flag_lerr), .st_prev(o_rx_prev),",
+        "      .st_ones(o_rx_ones), .st_slot(o_rx_slot), .st_first(o_rx_first), .st_hunting(o_rx_hunting));",
+        "  assign o_unused = 1'b0;"]
     names = [n for n, _ in OUT_FIELDS]
     pad = 64 * NOUT - total(OUT_FIELDS)
     cat = ", ".join(f"o_{n}" for n in reversed(names))

@@ -20,7 +20,7 @@ jobs:
       - name: Install python deps
         run: pip install -e "sw[dev]"
       - name: Lint (-Wall) each module
-        run: for t in crc_bank line_tx line_rx; do verilator --lint-only -Wall --top-module $t rtl/$t.sv; done
+        run: for t in crc_bank crc_reg crc_core crc_actmux line_tx line_rx; do verilator --lint-only -Wall --top-module $t rtl/$t.sv; done
       - name: Build the standalone Verilator process (make -j2)
         run: make -C test/lockstep/coder
       - name: CRC bank and line coder lockstep vs the model (500 examples each)

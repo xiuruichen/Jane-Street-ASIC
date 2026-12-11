@@ -2,8 +2,12 @@
 // queued line force. Mirrors sw/polyglot/coder.py TxCoder and the TX half of sw/polyglot/engine_line.py LinePort
 // (docs/isa.md "LINE port" and "Per-clk order").
 //
-// One clk, in model order: host `rebuild` (wins over everything) | CFG write (`cfg_we` CODER_TX or `force_we`
-// LINE_FORCE; one per instruction) + `push_en` (OUT LINE / CRC EMIT, the engine guarantees ltx_cnt + push_n <= 32)
+// Configuration is owned by the regmap (no copies here): `cfg`/`en`/`f_*` are the EFFECTIVE values of this clk
+// (post-write), and the regmap supplies one-clk event pulses computed at write time from old vs new values:
+// ev_rst (CFG CODER_TX with mode change or en 0->1), ev_dis (CFG with en=0), ev_en_rise (CFG with en 0->1),
+// ev_f_rise / ev_f_fall (LINE_FORCE en 0->1 / 1->0). `rebuild` (host reconfigure) resets all state; the regmap
+// supplies the rebuilt config as the effective `cfg` in that clk.
+// One clk, in model order: host `rebuild` (wins over everything) | CFG write events + `push_en` (OUT LINE / CRC EMIT, the engine guarantees ltx_cnt + push_n <= 32)
 // -> then, if `tick` and line_tx_en, one TX slot that sees the post-write config/buffer (the instruction runs
 // before the slot). Outputs are registered, i.e. the PRE-slot state of the next clk, which is what JMP conds
 // (LTX_EMPTY ...) and the engine snapshot read.
@@ -16,12 +20,18 @@ module line_tx (
     input  logic        clk,
     input  logic        clear,
     input  logic        tick,         // divider tick: the TX slot runs
-    input  logic        rebuild,      // host reconfigure: rebuild the TX half of the LinePort from rebuild_cfg
-    input  logic [10:0] rebuild_cfg,  // coder config (CODER_TX imm [10:0], line_tx_en = 0)
-    input  logic        cfg_we,       // CFG CODER_TX
-    input  logic [11:0] cfg_imm,      // [3:0] mode [4] inv [5] idle [9:6] stuff_len [10] diff [11] line_tx_en
-    input  logic        force_we,     // CFG LINE_FORCE
-    input  logic [3:0]  force_imm,    // [0] en [1] p [2] n [3] release_oe
+    input  logic        rebuild,
+    input  logic [10:0] cfg,          // effective CODER_TX [3:0] mode [4] inv [5] idle [9:6] stuff_len [10] diff
+    input  logic        en,           // effective line_tx_en
+    input  logic        f_en,         // effective LINE_FORCE en/p/n/release_oe
+    input  logic        f_p,
+    input  logic        f_n,
+    input  logic        f_rel,
+    input  logic        ev_rst,
+    input  logic        ev_dis,
+    input  logic        ev_en_rise,
+    input  logic        ev_f_rise,
+    input  logic        ev_f_fall,
     input  logic        push_en,
     input  logic [5:0]  push_n,
     input  logic [31:0] push_data,
@@ -32,13 +42,10 @@ module line_tx (
     output logic [5:0]  ltx_cnt,
     output logic [31:0] ltx_buf,
     output logic        tx_empty,     // cond LTX_EMPTY (pre-slot state)
-    output logic        tx_en,
     output logic        force_pending,
     output logic        force_active,
     output logic        tx_sent,
     output logic        line_unf,
-    output logic [10:0] tx_imm,
-    output logic [3:0]  force_imm_q,
     output logic        st_level,
     output logic [4:0]  st_ones,
     output logic        st_slot,
@@ -46,8 +53,7 @@ module line_tx (
     output logic        st_stuff
 );
   // state
-  logic        en_q, f_en_q, f_p_q, f_n_q, f_rel_q, f_pend_q, f_act_q, sent_q;
-  logic [10:0] cfg_q;
+  logic        f_pend_q, f_act_q, sent_q;
   logic        lvl_q, half_q, second_q, sp_q;
   logic [4:0]  ones_q;
   logic [31:0] buf_q;
@@ -56,22 +62,18 @@ module line_tx (
 
   // next state
   logic [10:0] cfg_a;
-  logic        en_a, f_en_a, f_p_a, f_n_a, f_rel_a, f_pend_a, f_act_a, sent_a;
+  logic        en_a, f_pend_a, f_act_a, sent_a;
   logic        lvl_a, half_a, second_a, sp_a;
   logic [4:0]  ones_a, ones_inc;
   logic [31:0] buf_a, shifted, therm;
   logic [5:0]  cnt_a;
   logic        out_p_a, out_n_a, unf_set;
-  logic        idle_lvl, need, have_bit, eff, enc, first_v, rst_coder, pl;
+  logic        idle_lvl, need, have_bit, eff, enc, first_v, pl;
 
   always_comb begin
     // ---- stage A: CFG / force / push effects of this clk's instruction ----
-    cfg_a    = cfg_q;
-    en_a     = en_q;
-    f_en_a   = f_en_q;
-    f_p_a    = f_p_q;
-    f_n_a    = f_n_q;
-    f_rel_a  = f_rel_q;
+    cfg_a    = cfg;
+    en_a     = en;
     f_pend_a = f_pend_q;
     f_act_a  = f_act_q;
     lvl_a    = lvl_q;
@@ -80,13 +82,8 @@ module line_tx (
     sp_a     = sp_q;
     ones_a   = ones_q;
     sent_a   = sent_q;
-    if (cfg_we) begin
-      cfg_a = cfg_imm[10:0];
-      en_a  = cfg_imm[11];
-    end
-    idle_lvl  = cfg_a[10] ? ~cfg_a[4] : cfg_a[5];  // diff: idle level forced so that p = 1 on the wire
-    rst_coder = cfg_we && ((cfg_imm[3:0] != cfg_q[3:0]) || (cfg_imm[11] && !en_q));
-    if (rst_coder) begin
+    idle_lvl = cfg_a[10] ? ~cfg_a[4] : cfg_a[5];  // diff: idle level forced so that p = 1 on the wire
+    if (ev_rst) begin
       lvl_a    = idle_lvl;
       ones_a   = '0;
       half_a   = 1'b0;
@@ -94,32 +91,24 @@ module line_tx (
       sp_a     = 1'b0;
       sent_a   = 1'b0;
     end
-    if (cfg_we) begin
-      if (!cfg_imm[11]) begin
-        f_pend_a = 1'b0;
-        f_act_a  = 1'b0;
-      end else if (!en_q && f_en_q) begin
-        f_pend_a = 1'b1;
-      end
+    if (ev_dis) begin
+      f_pend_a = 1'b0;
+      f_act_a  = 1'b0;
+    end else if (ev_en_rise && f_en) begin
+      f_pend_a = 1'b1;
     end
-    if (force_we) begin
-      f_en_a  = force_imm[0];
-      f_p_a   = force_imm[1];
-      f_n_a   = force_imm[2];
-      f_rel_a = force_imm[3];
-      if (force_imm[0] && !f_en_q) begin
-        f_pend_a = en_a;
-      end else if (!force_imm[0] && f_en_q) begin
-        f_pend_a = 1'b0;
-        f_act_a  = 1'b0;
-        if (f_act_q) begin  // an active force ends: idle reset
-          lvl_a    = idle_lvl;
-          ones_a   = '0;
-          half_a   = 1'b0;
-          second_a = 1'b0;
-          sp_a     = 1'b0;
-          sent_a   = 1'b0;
-        end
+    if (ev_f_rise) begin
+      f_pend_a = en_a;
+    end else if (ev_f_fall) begin
+      f_pend_a = 1'b0;
+      f_act_a  = 1'b0;
+      if (f_act_q) begin  // an active force ends: idle reset
+        lvl_a    = idle_lvl;
+        ones_a   = '0;
+        half_a   = 1'b0;
+        second_a = 1'b0;
+        sp_a     = 1'b0;
+        sent_a   = 1'b0;
       end
     end
 
@@ -143,8 +132,8 @@ module line_tx (
     if (tick && en_a) begin
       need = !half_a && !sp_a;
       if (f_act_a) begin
-        out_p_a = f_p_a;
-        out_n_a = f_n_a;
+        out_p_a = f_p;
+        out_n_a = f_n;
       end else if (f_pend_a && need && cnt_a == 6'd0) begin
         f_pend_a = 1'b0;
         f_act_a  = 1'b1;
@@ -154,8 +143,8 @@ module line_tx (
         second_a = 1'b0;
         sp_a     = 1'b0;
         sent_a   = 1'b0;
-        out_p_a  = f_p_a;
-        out_n_a  = f_n_a;
+        out_p_a  = f_p;
+        out_n_a  = f_n;
       end else begin
         have_bit = need && (cnt_a != 6'd0);
         if (!have_bit && need && sent_a) unf_set = 1'b1;
@@ -213,16 +202,10 @@ module line_tx (
 
   always_ff @(posedge clk) begin
     if (clear || rebuild) begin
-      cfg_q    <= clear ? 11'd0 : rebuild_cfg;
-      en_q     <= 1'b0;
-      f_en_q   <= 1'b0;
-      f_p_q    <= 1'b0;
-      f_n_q    <= 1'b0;
-      f_rel_q  <= 1'b0;
       f_pend_q <= 1'b0;
       f_act_q  <= 1'b0;
       sent_q   <= 1'b0;
-      lvl_q    <= clear ? 1'b0 : (rebuild_cfg[10] ? ~rebuild_cfg[4] : rebuild_cfg[5]);
+      lvl_q    <= clear ? 1'b0 : (cfg[10] ? ~cfg[4] : cfg[5]);
       half_q   <= 1'b0;
       second_q <= 1'b0;
       sp_q     <= 1'b0;
@@ -233,12 +216,6 @@ module line_tx (
       out_n_q  <= 1'b0;
       unf_q    <= clear ? 1'b0 : (unf_q & ~unf_clr);
     end else begin
-      cfg_q    <= cfg_a;
-      en_q     <= en_a;
-      f_en_q   <= f_en_a;
-      f_p_q    <= f_p_a;
-      f_n_q    <= f_n_a;
-      f_rel_q  <= f_rel_a;
       f_pend_q <= f_pend_a;
       f_act_q  <= f_act_a;
       sent_q   <= sent_a;
@@ -257,20 +234,18 @@ module line_tx (
 
   assign p             = out_p_q;
   assign n             = out_n_q;
-  assign oe_release    = f_act_q && f_rel_q;
+  assign oe_release    = f_act_q && f_rel;
   assign ltx_cnt       = cnt_q;
   assign ltx_buf       = buf_q;
   assign tx_empty      = (cnt_q == 6'd0) && !half_q && !sp_q && !f_pend_q;
-  assign tx_en         = en_q;
   assign force_pending = f_pend_q;
   assign force_active  = f_act_q;
   assign tx_sent       = sent_q;
   assign line_unf      = unf_q;
-  assign tx_imm        = cfg_q;
-  assign force_imm_q   = {f_rel_q, f_n_q, f_p_q, f_en_q};
   assign st_level      = lvl_q;
   assign st_ones       = ones_q;
   assign st_slot       = half_q;
   assign st_second     = second_q;
   assign st_stuff      = sp_q;
+  wire unused_ok = &{1'b0, cfg_a[3:2]};  // mode bits 3:2 are reserved
 endmodule

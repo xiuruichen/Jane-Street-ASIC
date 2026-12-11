@@ -1,0 +1,27 @@
+name: coder
+on: [push, workflow_dispatch]
+jobs:
+  coder:
+    runs-on: ubuntu-24.04
+    env:
+      OSS_CAD_DATE: "2026-12-09"
+      VERILATOR_PIN: "Verilator 5.055 devel rev v5.054-582-g3b026d650"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          version: ${{ env.OSS_CAD_DATE }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verilator version is the pinned one
+        run: verilator --version | grep -F "$VERILATOR_PIN"
+      - name: Install python deps
+        run: pip install -e "sw[dev]"
+      - name: Lint (-Wall) each module
+        run: for t in crc_bank line_tx line_rx; do verilator --lint-only -Wall --top-module $t rtl/$t.sv; done
+      - name: Build the standalone Verilator process (make -j2)
+        run: make -C test/lockstep/coder
+      - name: CRC bank and line coder lockstep vs the model (500 examples each)
+        run: python -m pytest -q test/lockstep/test_crc_lockstep.py test/lockstep/test_crc_vectors.py test/lockstep/test_coder_lockstep.py test/lockstep/test_coder_vectors.py

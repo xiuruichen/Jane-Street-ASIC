@@ -61,7 +61,7 @@ module crc_bank (
   wire [4:0]  msb_idx = width_q[5] ? 5'd31 : (width_q[4:0] - 5'd1);
   wire        fb      = reg_q[msb_idx] ^ bit_in;
   wire [31:0] step_nx = ((reg_q << 1) ^ (fb ? poly_q : 32'd0)) & m_cur;
-  wire [31:0] init_nx = (we_init ? cfg_wdata : init_q) & m_next;
+  wire [31:0] init_nx = (we_init ? cfg_wdata : init_q) & m_next;  // also the CRC RESET value (m_next == m_cur without a ctl write)
 
   always_ff @(posedge clk) begin
     if (clear) begin
@@ -86,7 +86,7 @@ module crc_bank (
       if (cfg_we) begin
         if (reload_cfg) reg_q <= init_nx;
       end else if (load_init) begin
-        reg_q <= init_q & m_cur;
+        reg_q <= init_nx;
       end else if (step) begin
         reg_q <= step_nx;
       end

@@ -105,7 +105,7 @@ module line_rx (
     lg        = 1'b0;
     skip_bit  = 1'b0;
     ones_inc  = '0;
-    if (tick && en_a) begin
+    if (tick && en_a && !rebuild && !clear) begin
       bl_a = cfg_a[10] && !p_in && !n_in;
       if (bl_a) begin
         prev_a  = cfg_a[5];  // _reset

@@ -124,7 +124,7 @@ module line_tx (
     end
 
     // push: append push_data at position cnt_q; bits below cnt_q keep the old buffer
-    shifted = push_data << cnt_q;
+    shifted = push_data << cnt_q[4:0];  // cnt_q == 32 only with push_n == 0
     for (int i = 0; i < 32; i++) therm[i] = (6'(i) < cnt_q);
     buf_a = (buf_q & therm) | (shifted & ~therm);
     cnt_a = push_en ? (cnt_q + push_n) : cnt_q;
@@ -231,7 +231,7 @@ module line_tx (
       cnt_q    <= '0;
       out_p_q  <= 1'b0;
       out_n_q  <= 1'b0;
-      unf_q    <= clear ? 1'b0 : unf_q;
+      unf_q    <= clear ? 1'b0 : (unf_q & ~unf_clr);
     end else begin
       cfg_q    <= cfg_a;
       en_q     <= en_a;

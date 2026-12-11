@@ -1,7 +1,8 @@
 // Persistent Verilator process for the standalone CRC / line-coder lockstep tests.
-// Protocol (stdin, text): "B <n> <seed>": run n clks with a fresh model randomized from <seed> (x-initial
-// unique); then n lines of "<in0> <in1> <in2> <in3>" (hex). Per clk two reply lines of 4 hex words: the outputs
-// after the inputs settle but before the clock edge (pre), then after the edge (post). "Q" quits.
+// Protocol (stdin, text): "B <n> <seed>": fresh model randomized from <seed> (x-initial unique), then run n clks;
+// "C <n>": run n more clks on the same model (closed-loop tests); "Q" quits. Each command is followed by n lines
+// "<in0> <in1> <in2> <in3>" (hex). Per clk two reply lines of 4 hex words: the outputs after the inputs settle but
+// before the clock edge (pre), then after the edge (post).
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -10,15 +11,23 @@
 
 int main() {
   char cmd[8];
+  VerilatedContext* ctx = nullptr;
+  Vcoder_wrap* top = nullptr;
   while (scanf("%7s", cmd) == 1) {
     if (cmd[0] == 'Q') break;
-    int n; unsigned seed;
-    if (scanf("%d %u", &n, &seed) != 2) return 1;
-    auto* ctx = new VerilatedContext;
-    ctx->randReset(2);
-    ctx->randSeed((int)seed);
-    auto* top = new Vcoder_wrap{ctx};
-    top->clk = 0; top->in0 = top->in1 = top->in2 = top->in3 = 0; top->eval();
+    int n;
+    if (cmd[0] == 'B') {
+      unsigned seed;
+      if (scanf("%d %u", &n, &seed) != 2) return 1;
+      if (top) { top->final(); delete top; delete ctx; }
+      ctx = new VerilatedContext;
+      ctx->randReset(2);
+      ctx->randSeed((int)seed);
+      top = new Vcoder_wrap{ctx};
+      top->clk = 0; top->in0 = top->in1 = top->in2 = top->in3 = 0; top->eval();
+    } else if (scanf("%d", &n) != 1 || !top) {
+      return 1;
+    }
     for (int i = 0; i < n; i++) {
       unsigned long long a, b, c, d;
       if (scanf("%llx %llx %llx %llx", &a, &b, &c, &d) != 4) return 1;
@@ -32,9 +41,6 @@ int main() {
              (unsigned long long)top->out2, (unsigned long long)top->out3);
     }
     fflush(stdout);
-    top->final();
-    delete top;
-    delete ctx;
   }
   return 0;
 }

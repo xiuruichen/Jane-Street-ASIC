@@ -325,3 +325,60 @@ class SpiMasterModel:
                 v |= x << (i if self.lsb else self.bits - 1 - i)
             out.append(v)
         return out
+
+
+# ---------------------------------------------------------------------------
+# P10 helpers: protocol-breadth firmware tests
+# ---------------------------------------------------------------------------
+def first_change(rec, net: str, level: int | None = None) -> int:
+    """Clk of the first value change of ``net`` (to ``level`` if given)."""
+    return next(c for c, v in rec.changes[net] if level is None or v == level)
+
+
+def sigrok_run(tmp_path, b, nets, decoder, ann, *, start=None, f_clk=60_000_000,
+               real=False, downsample=1, name="t.vcd"):
+    """Write the recorded nets to a VCD and run one sigrok decoder chain.
+    ``f_clk`` stretches/shrinks the time base (a "pretend" clock) so that a
+    time-scaled run is seen by the decoder with the real protocol timing."""
+    from polyglot.trace import sigrok, write_vcd
+    vcd = tmp_path / name
+    write_vcd(vcd, b.rec, list(nets), f_clk=f_clk, real=real, start=start or 0)
+    return sigrok(vcd, decoder, ann, downsample=downsample)
+
+
+def bits_lsb(v: int, n: int) -> list[int]:
+    return [(v >> i) & 1 for i in range(n)]
+
+
+def bits_msb(v: int, n: int) -> list[int]:
+    return [(v >> (n - 1 - i)) & 1 for i in range(n)]
+
+
+def run_until_idle(b, net_changes, quiet_clks: int, limit: int, step: int = 4096):
+    """Run until ``net_changes`` (a list from Recorder.changes) has been quiet for
+    ``quiet_clks`` after at least one change, or ``limit`` clks passed."""
+    for _ in range(0, int(limit), step):
+        b.run(step)
+        if net_changes and b.host.cycle - net_changes[-1][0] > quiet_clks:
+            return True
+    return False
+
+
+def slice_rec(rec, nets, a: int, b: int):
+    """New Recorder holding only the changes of ``nets`` in clks ``(a, b]``
+    (the level at ``a`` becomes the initial value). Used to feed a decoder one
+    frame at a time."""
+    from polyglot.trace import Recorder
+    r = Recorder(list(nets))
+    for n in nets:
+        r.changes[n] = [(a, rec.level_at(n, a))] + [(c, v) for c, v in rec.changes[n] if a < c <= b]
+        r._last[n] = r.changes[n][-1][1]
+    r.end = b + 1
+    return r
+
+
+class _View:
+    """Minimal stand-in for a Bench exposing only ``rec`` (for sigrok_run)."""
+
+    def __init__(self, rec):
+        self.rec = rec

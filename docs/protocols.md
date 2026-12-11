@@ -67,3 +67,19 @@ USB low-speed packet formatting follows USB 2.0 chapters 7–9. The Ethernet tes
 - **1-Wire**: write-0 low 61 us then about 10 us recovery (slot about 73 us); read slots low 6 us, sample about 12 us after the falling edge (limit 15 us), checked with devices that release the line at 4 us and hold it to 14 us.
 - **WS2812**: latch needs the line low for at least 280 us (WS2812B datasheet); the original WS2812 needed 50 us.
 - `.include` is not part of pasm; no firmware needs it.
+
+
+# Protocol breadth (P10)
+
+Counting rule: one program is one `.pasm` file with its own test and an independent oracle; baud or format variants of one file (the UART `.define` formats above) are not counted. Total P9 + P10 programs: see the last row of the table. Every firmware has a header with its instruction count, engine and pin use, timing limits, oracle and spec; `sw/tests/test_fw_catalog.py` checks that the stated instruction count equals the assembled size. All programs run on the cycle-exact `Chip` model at f_clk = 60 MHz, N = 2 (each uses one engine unless a row says otherwise).
+
+Oracle classes: **sigrok** = a sigrok-cli protocol decoder on the recorded pins (the strongest, independent of this repo); **3rd-party** = a third-party Python library (scapy, crcmod); **self-oracle** = a hand-written reference model from the public spec in `sw/tests/fw_models.py` (marked as such, weakest). For receivers the stimulus is validated by the oracle and the firmware output must equal it.
+
+Time scaling: sim speed is about 60 k clks/s, so long frames (NEC 108 ms, RC-5 25 ms) run with a divider scaled by the `FCLK` define (same instruction stream) and the VCD time base scaled by the same factor, so sigrok sees the real protocol timing.
+
+| # | Protocol | Firmware | Instr. | Engines | Oracle | Rates / modes tested | Spec |
+|---|---|---|---|---|---|---|---|
+| 1 | IR NEC TX (38 kHz carrier) | `ir_nec_tx.pasm` | 31 | 1 | sigrok `ir_nec` (cd_freq 38000) | 3 frames, scaled time | NEC IR protocol |
+| 2 | IR NEC RX (demodulated) | `ir_nec_rx.pasm` | 22 | 1 | sigrok `ir_nec` on the stimulus + word check | normal, repeat codes, +-20 % timing | NEC IR protocol |
+| 3 | IR RC-5 TX (Manchester) | `ir_rc5_tx.pasm` | 4 | 1 | sigrok `ir_rc5` | address/command/toggle, scaled time | Philips RC-5 |
+| 4 | PS/2 device TX | `ps2_device_tx.pasm` | 62 | 1 | sigrok `ps2` + 10-16.7 kHz / 30-50 us timing check | 7 bytes incl. 0x00, 0xFF | PS/2 (Chapweske) |

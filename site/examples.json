@@ -1,0 +1,42 @@
+{
+  "default": {
+    "clks": 60000,
+    "pins": [0, 1, 2, 13, 14, 15],
+    "tx": {"mode": "words", "data": ""},
+    "decoders": []
+  },
+  "recipes": {
+    "uart_tx_line": {
+      "defines": {"BAUD": 115200},
+      "tx": {"mode": "text", "data": "Hello, Lyrebird!"},
+      "clks": 95000,
+      "pins": [14],
+      "decoders": [{"kind": "uart", "pin": 14}]
+    },
+    "uart_tx": {
+      "tx": {"mode": "text", "data": "Hi"},
+      "clks": 3000,
+      "pins": [14],
+      "decoders": [{"kind": "uart", "pin": 14, "baud": 1000000}]
+    },
+    "uart_rx_line": {
+      "defines": {"BAUD": 115200},
+      "clks": 25000,
+      "pins": [11],
+      "stim": {"kind": "uart", "pin": 11, "baud": 115200, "text": "Hi!"},
+      "decoders": [{"kind": "uart", "pin": 11}]
+    },
+    "ws2812_tx": {
+      "tx": {"mode": "words", "data": "0xFF000000, 0x00FF0000, 0x0000FF00"},
+      "clks": 24000,
+      "pins": [14],
+      "decoders": [{"kind": "ws2812", "pin": 14}]
+    },
+    "spi_ctrl": {
+      "tx": {"mode": "words", "data": "0xA5, 0x3C"},
+      "clks": 3000,
+      "pins": [0, 1, 2],
+      "decoders": [{"kind": "spi", "sck": 0, "mosi": 1, "cs": 2, "mode": 0, "bits": 8}]
+    }
+  }
+}

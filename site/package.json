@@ -1,0 +1,7 @@
+{
+  "name": "lyrebird-site",
+  "private": true,
+  "description": "Static site and playground for Lyrebird. Build: python site/build.py. Smoke test: node site/test/smoke.mjs site/dist",
+  "type": "module",
+  "devDependencies": { "playwright": "1.56.1" }
+}

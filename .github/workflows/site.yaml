@@ -1,0 +1,119 @@
+name: site
+
+# Builds the Lyrebird website and playground (site/) and deploys it to GitHub Pages.
+#
+# Pages has ONE deployment per repository. The Tiny Tapeout `viewer` job in gds.yaml
+# also deploys to Pages (a redirect to the 3D GDS viewer at the site root) after every
+# gds run on main. To keep both, this workflow
+#   - nests the GDS viewer under /gds/ (rebuilt here from the latest successful gds
+#     run's tt_submission and gds_render artifacts), and
+#   - re-deploys after every completed gds run on main (workflow_run), so the site is
+#     restored right after the viewer job replaces it.
+# Removing the `viewer` job from gds.yaml would end the race; that file is not ours to edit.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "sw/polyglot/**"
+      - "sw/firmware/**"
+      - "sw/tests/fw_helpers.py"
+      - "docs/**"
+      - "README.md"
+      - ".github/workflows/site.yaml"
+  workflow_run:
+    workflows: [gds]
+    types: [completed]
+    branches: [main]
+  pull_request:
+    paths:
+      - "site/**"
+      - ".github/workflows/site.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.event_name == 'pull_request' && github.ref || 'pages' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read   # download artifacts of the gds run
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Build site
+        run: |
+          pip install markdown
+          python site/build.py --out site/dist
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Install Playwright
+        working-directory: site
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Smoke test (assemble, run, decode UART in headless Chromium; then offline)
+        working-directory: site
+        run: node test/smoke.mjs dist
+
+      - name: Nest the GDS viewer under /gds/
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(gh run list --workflow gds.yaml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId' || true)
+          if [ -z "$run_id" ]; then
+            echo "::notice::no successful gds run on main yet; /gds/ not published"
+            exit 0
+          fi
+          mkdir -p _gds site/dist/gds
+          gh run download "$run_id" -n tt_submission -D _gds/tt_submission
+          gh run download "$run_id" -n gds_render -D site/dist/gds
+          cp _gds/tt_submission/*.gds site/dist/gds/tinytapeout.gds
+          cp _gds/tt_submission/*.oas site/dist/gds/tinytapeout.oas
+          PDK=$(jq -r '.PDK' _gds/tt_submission/pdk.json)
+          cat > site/dist/gds/index.html <<EOF
+          <!DOCTYPE html>
+          <html lang="en"><head><meta charset="UTF-8"><title>Redirecting to the 3D GDS viewer...</title></head>
+          <body><p>Opening the <a href="https://gds-viewer.tinytapeout.com/">Tiny Tapeout GDS viewer</a>...</p>
+          <script>
+            location.href = "https://gds-viewer.tinytapeout.com/?pdk=${PDK}&model=" + encodeURIComponent(new URL("tinytapeout.oas", location.href).href);
+          </script></body></html>
+          EOF
+          echo "viewer from gds run $run_id"
+
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request'
+        with:
+          path: site/dist
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

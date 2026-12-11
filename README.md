@@ -1,5 +1,7 @@
 # Lyrebird: a protocol-emulator ASIC
 
+Website and playground: https://xiuruichen.github.io/Jane-Street-ASIC/
+
 > **Name change:** this project was called *Polyglot* until Dec 11, 2026. It is now **Lyrebird**, after the bird that imitates any sound it hears. Code identifiers (`sw/polyglot/`, `tt_um_polyglot`, `polyglot_chip`) are renamed in one atomic commit during the current RTL fix round; until then the old names in paths and commands are correct.
 
 **A small array of cycle-exact bit engines that speaks any serial protocol as firmware, with the line coding, CRC and clock recovery in hardware instead of in the program.**

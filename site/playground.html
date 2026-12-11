@@ -1,0 +1,82 @@
+<div class="pg">
+<h1>Playground</h1>
+<p class="muted small">Assemble pasm firmware, run it on the cycle-exact Lyrebird chip model (2 engines, 60 MHz) and look at the pins.
+This is the repository's own Python model and assembler, running in your browser through Pyodide; nothing is re-implemented in JavaScript.
+It simulates the <em>model</em>, not the RTL or silicon.</p>
+
+<div class="pg-status" id="pg-status" data-state="loading" role="status" aria-live="polite">
+  <span class="dot"></span><span id="pg-msg">Starting Python runtime (about 10 MB the first time, cached afterwards)...</span>
+  <span class="muted" id="pg-offline"></span>
+</div>
+
+<div class="pg-grid">
+<div>
+  <div class="card">
+    <h2>Firmware</h2>
+    <div class="row">
+      <label for="example">Example</label>
+      <select id="example" aria-label="Example firmware"></select>
+      <span class="hint" id="example-info"></span>
+    </div>
+    <div class="editor">
+      <pre class="gutter mono" id="gutter" aria-hidden="true"></pre>
+      <textarea id="src" spellcheck="false" aria-label="pasm source" wrap="off"></textarea>
+    </div>
+    <div class="row">
+      <button class="btn primary" id="btn-assemble" disabled>Assemble</button>
+      <span class="hint">Loaded into engine 0. Runs <code>sw/polyglot/asm</code>.</span>
+    </div>
+    <div class="out" id="asm-out" aria-live="polite"></div>
+  </div>
+</div>
+
+<div>
+  <div class="card">
+    <h2>Run</h2>
+    <div class="row"><label for="defines">Defines (<code>-D</code>)</label>
+      <input type="text" id="defines" size="34" placeholder="BAUD=115200 DATA_BITS=8" spellcheck="false"></div>
+    <div class="row"><label for="tx-mode">Host TX data</label>
+      <select id="tx-mode"><option value="text">text (one word per byte)</option><option value="words">32-bit words (dec or 0x hex)</option></select></div>
+    <textarea class="small" id="tx-data" spellcheck="false" aria-label="Host TX data pushed into engine 0's TX ring"></textarea>
+    <div class="row"><label><input type="checkbox" id="stim-on"> Drive a UART frame stream into pin P</label>
+      <input type="number" id="stim-pin" value="11" min="0" max="12" style="width:4rem"> at <input type="number" id="stim-baud" value="115200" style="width:6rem"> baud:
+      <input type="text" id="stim-text" size="10" value="Hi!"></div>
+    <div class="row"><label for="clks">Clocks to run</label>
+      <input type="number" id="clks" value="95000" min="100" max="4000000" step="1000">
+      <span class="hint" id="clks-time"></span></div>
+    <div class="row"><label>Record pins</label></div>
+    <div class="pins" id="pins"></div>
+    <div class="row">
+      <button class="btn primary" id="btn-run" disabled>Run</button>
+      <button class="btn" id="btn-stop" disabled>Stop</button>
+      <div class="progress"><div id="bar"></div></div>
+    </div>
+    <p class="hint">Inputs P8-P12 show what is driven into the chip; undriven outputs read low. Up to 4,000,000 clks.</p>
+  </div>
+  <div class="card results" id="results">
+    <h2>Results</h2>
+    <div id="res-body" data-state="idle"><span class="muted">Nothing run yet.</span></div>
+  </div>
+</div>
+</div>
+
+<div class="card">
+  <h2>Waveform</h2>
+  <div class="wave">
+    <div class="wave-tools">
+      <button class="btn" id="z-in" aria-label="Zoom in">+</button>
+      <button class="btn" id="z-out" aria-label="Zoom out">-</button>
+      <button class="btn" id="z-fit">Fit</button>
+      <button class="btn" id="btn-vcd" disabled>Download VCD</button>
+      <span class="hint">Wheel to zoom, drag to pan.</span>
+      <span class="readout" id="readout"></span>
+    </div>
+    <canvas id="wave" aria-label="Pin waveform"></canvas>
+  </div>
+  <div class="row"><strong class="small">Decoders</strong>
+    <button class="btn" id="dec-add" style="padding:.15rem .6rem">+ add</button>
+    <span class="hint">UART and WS2812 use <code>polyglot.refdec</code>; SPI is decoded by <code>site/static/playground.py</code> (refdec has no SPI decoder).
+    The VCD draws 1 clk as 1 ns, like the README's sigrok recipe.</span></div>
+  <div id="decoders"></div>
+</div>
+</div>

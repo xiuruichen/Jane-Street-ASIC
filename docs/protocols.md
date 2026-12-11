@@ -97,3 +97,8 @@ Time scaling: sim speed is about 60 k clks/s, so long frames (NEC 108 ms, RC-5 2
 | 16 | APA102 / SK9822 LED strip | `apa102_tx.pasm` | 34 | 1 | sigrok `spi` byte stream + bit-level frame reference (`rgb_led_spi` is WS2801 only) | 3 LEDs, 5 MHz | APA102 datasheet |
 | 17 | MAX7219 display driver | `max7219_display.pasm` | 50 | 1 | sigrok `spi` + `max7219` | init plus 3 digit writes, 2.5 MHz | MAX7219 datasheet |
 | 18 | Modbus RTU master (CRC-16/MODBUS on CRC unit) | `modbus_rtu_master.pasm` | 34 | 1 | crcmod + UART reference; sigrok `uart` + `modbus` (first frame, CRC correct) | 3 frames, 9600 baud | Modbus over serial line V1.02 |
+| 19 | SK6812 RGBW LED strip | `sk6812_rgbw_tx.pasm` | 4 | 1 | self-oracle: pulse-width decoder (sigrok `rgb_led_ws281x` has no RGBW mode) | 6 LEDs, 800 kHz, +-150 ns | SK6812 RGBW datasheet |
+| 20 | MDIO clause 22 management write | `mdio_mgmt_write.pasm` | 16 | 1 | sigrok `mdio` (PHY, register, data) | 3 writes, 2.5 MHz | IEEE 802.3 cl. 22 |
+| 21 | HDLC framer (flags, stuffing, FCS-16) | `hdlc_tx.pasm` | 32 | 1 | crcmod CRC-16/X-25 + bit-level deframer (self-oracle for framing) | 5 frames incl. stuffing runs, 64 kbit/s | ISO/IEC 13239 |
+| 22 | DShot600 throttle frame | `dshot600_tx.pasm` | 24 | 1 | self-oracle: pulse-width decoder + nibble-XOR CRC (no sigrok decoder) | 5 frames, 600 kbit/s | Betaflight DShot notes |
+| 23 | SPI NOR flash command sender | `spiflash_cmd.pasm` | 15 | 1 | sigrok `spi` + `spiflash` (command, address, data) | 6 commands, 5 MHz | JEDEC SPI NOR (W25Q-class) |

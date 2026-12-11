@@ -88,3 +88,8 @@ Time scaling: sim speed is about 60 k clks/s, so long frames (NEC 108 ms, RC-5 2
 | 7 | DMX512 TX (break, MAB, start code) | `dmx512_tx.pasm` | 20 | 1 | sigrok `dmx512` + break/MAB timing check | 3 packets, 120-slot packet | ANSI E1.11 |
 | 8 | MIDI TX with running status | `midi_tx.pasm` | 32 | 1 | sigrok `uart` (31250) + `midi` decoder, expected wire bytes from the MIDI 1.0 running-status rules | channel, program change, real-time, system common | MIDI 1.0 |
 | 9 | LIN 2.x master (break, sync, PID parity, checksum) | `lin_master.pasm` | 80 | 1 | sigrok `uart` + `lin` (versions 1 and 2) + spec PID table | classic and enhanced checksum, 11 IDs | LIN 2.1 |
+| 10 | Wiegand-26 TX (parity from the CRC unit) | `wiegand_tx.pasm` | 35 | 1 | sigrok `wiegand` + pulse-train reference | 4 cards, both parity bits (banks A even, B odd) | SIA AC-01 26-bit |
+| 11 | DALI forward frame TX (Manchester) | `dali_tx.pasm` | 11 | 1 | sigrok `dali` (addresses, commands) | 3 frames | IEC 62386-101 |
+| 12 | Servo / PWM (50 Hz, width from host) | `pwm_servo.pasm` | 12 | 1 | sigrok `pwm` (duty, period) + period check | 1000/2000/1500 us, width held | RC servo PWM |
+| 13 | Stepper STEP/DIR with acceleration ramp | `stepper_stepdir.pasm` | 34 | 1 | sigrok `stepper_motor` (position) + step/ramp reference | 30 fwd, 20 rev, 1 step, ramp 2000 to 400 us | STEP/DIR drivers |
+| 14 | Quadrature encoder generator | `quadrature_gen.pasm` | 18 | 1 | sigrok `graycode` (counts) + Gray-code reference | forward and reverse cycles | A/B quadrature |

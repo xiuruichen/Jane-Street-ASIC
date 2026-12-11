@@ -1,42 +1,126 @@
 {
   "default": {
     "clks": 60000,
-    "pins": [0, 1, 2, 13, 14, 15],
-    "tx": {"mode": "words", "data": ""},
+    "pins": [
+      0,
+      1,
+      2,
+      13,
+      14,
+      15
+    ],
+    "tx": {
+      "mode": "words",
+      "data": ""
+    },
     "decoders": []
   },
   "recipes": {
     "uart_tx_line": {
-      "defines": {"BAUD": 115200},
-      "tx": {"mode": "text", "data": "Hello, Lyrebird!"},
+      "defines": {
+        "BAUD": 115200
+      },
+      "tx": {
+        "mode": "text",
+        "data": "Hello, Lyrebird!"
+      },
       "clks": 95000,
-      "pins": [14],
-      "decoders": [{"kind": "uart", "pin": 14}]
+      "pins": [
+        14
+      ],
+      "decoders": [
+        {
+          "kind": "uart",
+          "pin": 14
+        }
+      ]
     },
     "uart_tx": {
-      "tx": {"mode": "text", "data": "Hi"},
+      "tx": {
+        "mode": "text",
+        "data": "Hi"
+      },
       "clks": 3000,
-      "pins": [14],
-      "decoders": [{"kind": "uart", "pin": 14, "baud": 1000000}]
+      "pins": [
+        14
+      ],
+      "decoders": [
+        {
+          "kind": "uart",
+          "pin": 14,
+          "baud": 1000000
+        }
+      ]
     },
     "uart_rx_line": {
-      "defines": {"BAUD": 115200},
+      "defines": {
+        "BAUD": 115200
+      },
       "clks": 25000,
-      "pins": [11],
-      "stim": {"kind": "uart", "pin": 11, "baud": 115200, "text": "Hi!"},
-      "decoders": [{"kind": "uart", "pin": 11}]
+      "pins": [
+        11
+      ],
+      "stim": {
+        "kind": "uart",
+        "pin": 11,
+        "baud": 115200,
+        "text": "Hi!"
+      },
+      "decoders": [
+        {
+          "kind": "uart",
+          "pin": 11
+        }
+      ]
     },
     "ws2812_tx": {
-      "tx": {"mode": "words", "data": "0xFF000000, 0x00FF0000, 0x0000FF00"},
+      "tx": {
+        "mode": "words",
+        "data": "0xFF000000, 0x00FF0000, 0x0000FF00"
+      },
       "clks": 24000,
-      "pins": [14],
-      "decoders": [{"kind": "ws2812", "pin": 14}]
+      "pins": [
+        14
+      ],
+      "decoders": [
+        {
+          "kind": "ws2812",
+          "pin": 14
+        }
+      ]
     },
     "spi_ctrl": {
-      "tx": {"mode": "words", "data": "0xA5, 0x3C"},
+      "tx": {
+        "mode": "words",
+        "data": "0xA5, 0x3C"
+      },
       "clks": 3000,
-      "pins": [0, 1, 2],
-      "decoders": [{"kind": "spi", "sck": 0, "mosi": 1, "cs": 2, "mode": 0, "bits": 8}]
+      "pins": [
+        0,
+        1,
+        2
+      ],
+      "decoders": [
+        {
+          "kind": "spi",
+          "sck": 0,
+          "mosi": 1,
+          "cs": 2,
+          "mode": 0,
+          "bits": 8
+        }
+      ]
+    },
+    "ethernet_tx": {
+      "tx": {
+        "mode": "words",
+        "data": "0x0000000F, 0x00000002, 0x00020200, 0x01000000, 0x00450008, 0x34122F00, 0x11400040, 0x00C086A4, 0x00C00102, 0x00040202, 0x1B000008, 0x65484EA9, 0x206F6C6C, 0x6D6F7266, 0x72794C20, 0x72696265, 0x00000064"
+      },
+      "clks": 6500,
+      "pins": [
+        13,
+        14
+      ]
     }
   }
 }

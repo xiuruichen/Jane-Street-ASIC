@@ -1,4 +1,6 @@
-# Polyglot: a protocol-emulator ASIC
+# Lyrebird: a protocol-emulator ASIC
+
+> **Name change:** this project was called *Polyglot* until Dec 11, 2026. It is now **Lyrebird**, after the bird that imitates any sound it hears. Code identifiers (`sw/polyglot/`, `tt_um_polyglot`, `polyglot_chip`) are renamed in one atomic commit during the current RTL fix round; until then the old names in paths and commands are correct.
 
 **A small array of cycle-exact bit engines that speaks any serial protocol as firmware, with the line coding, CRC and clock recovery in hardware instead of in the program.**
 
@@ -80,7 +82,7 @@ flowchart LR
   SPI -->|"IMEM write, cfg, ctrl, FIFO ops"| E0
   SPI --> E1
   SPI -->|"host slot"| DM
-  subgraph CORE[Polyglot core, N engines, baseline N=2]
+  subgraph CORE[Lyrebird core, N engines, baseline N=2]
     subgraph E0[Engine 0]
       IM0[("IMEM 256x32 SRAM")] --> FE0["fetch / ALU / X Y ISR OSR TMR"]
       FE0 --- LC0["line coder TX/RX + CRC A/B + resync divider"]
@@ -116,7 +118,7 @@ flowchart LR
 
 ## Why not just PIO? PIO and PRU comparison
 
-| | RP2040 PIO | TI PRU | Polyglot |
+| | RP2040 PIO | TI PRU | Lyrebird |
 |---|---|---|---|
 | Timing model | 1 cycle/instruction plus delay | Single-cycle core (clock and memory-access stalls: to verify) | 1 tick plus `delay`; stalls do not consume `delay` |
 | Line coding (NRZI, Manchester, stuffing) | In program code | In program code (to verify) | Hardware, runtime-switchable with `CFG` |
@@ -130,7 +132,7 @@ flowchart LR
 | Loops | `.wrap` | Normal branches | `.wrap` equivalent (ISA v1.2) |
 | General-purpose compute | Minimal | Full 32-bit core | Minimal: add/sub/and/or/xor, X/Y, no multiplier |
 
-What this buys: a PIO program for USB-style framing spends instructions on stuffing, NRZI and CRC; here the same program is a few `OUT LINE` loops. What it costs: Polyglot has less general compute than a PRU and fewer engines than the RP2040. Chip numbers are model-level until silicon-realistic RTL exists. A fuller comparison with a worked example is in the [notebook](docs/writeup/notebook.md) (sections 2 and 3).
+What this buys: a PIO program for USB-style framing spends instructions on stuffing, NRZI and CRC; here the same program is a few `OUT LINE` loops. What it costs: Lyrebird has less general compute than a PRU and fewer engines than the RP2040. Chip numbers are model-level until silicon-realistic RTL exists. A fuller comparison with a worked example is in the [notebook](docs/writeup/notebook.md) (sections 2 and 3).
 
 ## Protocols
 
@@ -241,6 +243,18 @@ Nothing lower on this list may delay anything higher.
 4. **Formal (SymbiYosys):** every instruction retires in 1 + `delay` ticks for any program; a non-interference miter (host traffic cannot change an engine's timing); FIFO/ring safety; defined state after reset; netlist equivalent to RTL.
 5. **Post-freeze challenge:** after `rtl-freeze`, outsiders pick protocols. We commit their pick with a timestamp and the GDS hash, then implement it as firmware on the frozen chip.
 6. **Write-up**, then a short demo video, then a browser playground (the model and `pasm` in Pyodide).
+
+### Measurable targets for submission
+
+| Axis | Target |
+|---|---|
+| Engines | 4 at 60 MHz if the routing test closes; never fewer than 2 |
+| Protocol programs | 110 or more, every one checked by an independent oracle (sigrok, Scapy, third-party models) |
+| Formal | 150 or more SymbiYosys tasks, including any-program timing and the non-interference miter |
+| Mutation testing | 1,500 or more generated RTL mutants, 95% or more killed, every survivor explained |
+| Real hardware | USB enumeration and 10BASE-T on the FPGA bench, every program compared against the model |
+| Post-freeze | Protocols chosen by outsiders after the freeze, sealed with a hash, all implemented on the frozen chip |
+| Presentation | Write-up, browser playground, GDS viewer, one-command judge replay |
 
 ### Schedule
 

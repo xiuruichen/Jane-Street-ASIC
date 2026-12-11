@@ -172,3 +172,33 @@ bit:
     jmp next                    ; ready for the next byte (line stays high while waiting)
 ```
 
+
+## Timing analysis (`--timing`)
+
+```
+python -m polyglot.asm prog.pasm --timing [-D NAME=INT] [--fclk HZ]   # text report
+python -m polyglot.asm prog.pasm --timing-json                        # same data as JSON
+```
+
+A static analyzer for the rule in [isa.md](isa.md#timing): every instruction costs `1 + delay` ticks, and a stall repeats a tick without consuming `delay`. It works on the assembled words (`sw/polyglot/asm/timing.py`) and reports:
+
+- **Blocks**: start/end pc, labels, ticks (sum of `1 + delay`, no stalls) and clks, successors (`jmp`, `fall`, `wrap`, `jtab`, `timeout`). Every label starts a block. `OUT PC` / `MOV PC` end a block with unknown successors (warning).
+- **Clks.** The divider period is `P = max(div_int*256 + div_frac, 256)` (1/256 clk units). N ticks take `N*P/256` clks on average. For an integer divider this is exact. For a fractional one, N ticks measured tick to tick span `floor(N*P/256)` to `ceil(N*P/256)` clks, so jitter is at most 1 clk and never accumulates; the report shows `mean [min..max, jitter]`. A `SETR DIV`, `CFG DIV_FRAC` or enabled resync invalidates the `.config` divider and prints a warning.
+- **Stalls**: blocking PUSH/PULL, every WAIT, IRQ wait, IN/OUT LINE, IN with autopush, OUT with autopull. Each is marked `unbounded unless timeout`. A WAIT with `timeout` also shows the worst case: `TMR + 1 + delay` ticks, where TMR is bounded by the nearest dominating `SETR TMR` minus the ticks elapsed since it. If no `SETR TMR` dominates, the bound is 65535 and the report says so.
+- **Loops**: found as CFG back-edges (`jmp`, `.wrap`, `jmp x--`/`y--`). Per header: every simple cycle (inner loops count once), ticks and clks per iteration (min..max over paths). A counted loop shows the pass count symbolically (`X+1`, since `jmp x--` tests before it decrements) and the number when a `set x, N` reaches the loop (`total` ticks and clks). Cycle times assume no stalls.
+
+The output is the same for `-D` overrides: they are applied before analysis.
+
+### `.timing` assertions
+
+A `.timing` line is a comment (the assembler ignores it; `--timing` reads it):
+
+```
+; .timing bit = 60 clk                       exact
+; .timing bit = 520.83 clk ±0.5%             tolerance in percent
+; .timing bit = 2*HALF*TICK clk              value may use .define symbols (and -D)
+; .timing bit_period = 8.68 us ±1% at bit    "at LABEL" names the label (default: the NAME)
+; .timing t = 1 tick at tick                 one divider period (line-coder firmware has no bit loop)
+```
+
+Units are `clk`, `tick`, `ns`, `us` (ns/us use `--fclk`, default 60000000); the tolerance may also be `±N clk|tick|ns|us`. `LABEL` names the loop or block that starts there: the measured value is the cycle time of every simple cycle through that label (mean clks, so a fractional divider is checked on its exact average), or, if the label starts no loop, the block's own ticks. Each cycle must be within tolerance. Any violation (or an unparsable line or unknown label) prints `FAIL`, and the exit status is 2. Put the lines in the header comment block of the file.

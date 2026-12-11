@@ -1,3 +1,9 @@
+; Instructions : 18 (of 256)
+; Engines/pins : 1 engine. TMS = P0, TDI = P1, TCK = P2, TDO = P8.
+; Timing       : TCK 3.75 MHz in the scan loop (16 clks per period).
+; Oracle       : Python TAP state-machine model with an IDCODE register (test_fw_jtag.py; self-oracle).
+; Spec         : IEEE 1149.1
+;
 ; JTAG controller, TMS=P0, TDI=P1, TCK=P2, TDO=P8.
 ; TX ring: two words, a count minus one (0..15), then interleaved TMS/TDI
 ; pairs (first pair in [1:0], TMS low bit). RX: right-aligned TDO bits,

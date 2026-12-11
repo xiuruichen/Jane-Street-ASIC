@@ -3,7 +3,7 @@
 ; Instructions : 34 (of 256)
 ; Engines/pins : 1 engine. TX = PIN (default P14), TX line coder (NRZ, idle high).
 ;                RS-485 driver enable is not generated here.
-; Protocol     : 9600 baud 8N1 (the sigrok decoder default). Frame = address, function,
+; Protocol     : 9600 or 19200 baud (BAUD) 8N1. Frame = address, function,
 ;                data, CRC low byte, CRC high byte; >= 3.5 character times of silence
 ;                between frames (about 6 ms here, after every request).
 ; CRC          : bank A must be loaded by the host as CRC-16/MODBUS (width 16, poly
@@ -20,11 +20,12 @@
 ;                Spec: Modbus over serial line V1.02.
 .define PIN 14
 .define FCLK 60000000
+.define BAUD 9600
 
 .config {
     out_base=PIN out_count=1
     set_base=PIN set_count=1
-    baud=9600 fclk=FCLK
+    baud=BAUD fclk=FCLK
     out_shift_right=1 in_shift_right=1
 }
     set pins, 1

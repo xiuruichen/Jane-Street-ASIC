@@ -1,3 +1,9 @@
+; Instructions : 25 (of 256)
+; Engines/pins : 1 engine. CLK = P0, DATA = P1 (inputs, external pull-ups).
+; Timing       : 10 to 16.7 kHz device clock; incomplete frame dropped after a clock timeout.
+; Oracle       : pin stimulus model of a PS/2 device with parity and stop checks (test_fw_ps2.py; self-oracle).
+; Spec         : PS/2 keyboard/mouse interface (IBM)
+;
 ; PS/2 keyboard/mouse to host, open-drain CLK on P0 and DATA on P1.
 ; Requires external pull-ups. This receiver never drives either line.
 ; RX word: [7:0] byte, [8] received odd parity, [9] received stop bit,

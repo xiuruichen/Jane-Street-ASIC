@@ -1,3 +1,9 @@
+; Instructions : 29 (of 256)
+; Engines/pins : 1 engine. RX = P11 through the RX line decoder with edge resync.
+; Timing       : 9600 baud to 3 Mbaud; tolerance measured from -5 percent to +5 percent.
+; Oracle       : in-repo decoder and sigrok-cli uart (test_fw_uart.py, test_fw_uart_rx_tol.py).
+; Spec         : UART 8N1, 8E1, 7N2
+;
 ; UART RX through the line decoder with edge resync. One firmware, any format.
 ;
 ; Protocol : asynchronous serial, LSB first, idle high. Formats by .define:

@@ -1,3 +1,9 @@
+; Instructions : 46 (of 256)
+; Engines/pins : 1 engine. TXD = P0, RXD = P8 (transceiver, 0 = dominant).
+; Timing       : 500 kbit/s, 120 clks per bit at 60 MHz; software bit stuffing by the host-built frame.
+; Oracle       : peer model on the pins; destuff and CRC-15 polynomial division in test_fw_can.py (self-oracle, no decoder).
+; Spec         : ISO 11898-1 classical base frame
+;
 ; Classical CAN base-format TX at 500 kbit/s, P0=TXD and P8=RXD.
 ; Connect through a CAN transceiver (0 = dominant, 1 = recessive).
 ; TX commands, one per word: 0 dominant, 1 recessive, 2 arbitration recessive,

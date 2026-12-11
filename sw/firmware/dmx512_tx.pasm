@@ -4,7 +4,7 @@
 ; Engines/pins : 1 engine. DMX data out = PIN (default P14), driven by the TX line
 ;                coder (idle high, NRZ); the break is a LINE_FORCE of the low level.
 ; Protocol     : 250 kbaud, frame = start (0) + 8 data LSB first + 2 stop bits.
-;                Packet = BREAK (>= 88 us low) + MAB (>= 8 us high) + slot 0 (start
+;                Packet = BREAK (>= 92 us low) + MAB (>= 12 us high) + slot 0 (start
 ;                code, normally 0x00) + up to 512 channel slots.
 ; Config       : one tick = one bit = 4 us (div = fclk / 250000 = 240 clks); the
 ;                coder emits one NRZ slot per tick.
@@ -20,7 +20,8 @@
 ;                The break starts only after the previous packet has drained (the
 ;                queued force waits for an empty line buffer).
 ; Oracle       : sigrok-cli dmx512 (break, MAB, start code, channel data, errors).
-;                Spec: ANSI E1.11 (USITT DMX512-A).
+;                Spec: ANSI E1.11-2008 (DMX512-A) transmitter minimums:
+;                break >= 92 us, mark after break >= 12 us, 250 kbit/s, 2 stop bits.
 .define PIN 14
 .define FCLK 60000000
 .define BREAK_D 21                  ; filler delay: break = 3 + BREAK_D slots

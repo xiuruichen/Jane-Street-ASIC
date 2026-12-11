@@ -1,3 +1,9 @@
+; Instructions : 70 (of 256)
+; Engines/pins : 1 engine. SDA = P0, SCL = P1, open drain, 7-bit address by .define ADDRESS.
+; Timing       : 100 and 400 kHz masters, no clock stretching by the target.
+; Oracle       : paired with the i2c_ctrl firmware on a shared open-drain bus (test_fw_i2c_target.py); not an independent decoder.
+; Spec         : NXP UM10204 I2C-bus specification
+;
 ; I2C 7-bit target, open-drain SDA=P0 and SCL=P1 with pull-ups on both lines.
 ; The pins must be adjacent, with SCL one above SDA. The target only drives
 ; SDA low. TX supplies read bytes; an empty TX ring returns 0xff. RX receives

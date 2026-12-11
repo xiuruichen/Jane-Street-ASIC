@@ -85,25 +85,29 @@ Time scaling: sim speed is about 60 k clks/s, so long frames (NEC 108 ms, RC-5 2
 | 4 | PS/2 device TX | `ps2_device_tx.pasm` | 62 | 1 | sigrok `ps2` + 10-16.7 kHz / 30-50 us timing check | 7 bytes incl. 0x00, 0xFF | PS/2 (Chapweske) |
 | 5 | PS/2 host receive (checks parity/stop, watchdog) | `ps2_host_rx.pasm` | 98 | 1 | sigrok `ps2` on the stimulus (one frame per run, see limits) + word check | 5 bytes, bad parity, bad stop, stuck-clock abort | PS/2 (Chapweske) |
 | 6 | PS/2 host to device (request-to-send, ACK) | `ps2_host_tx.pasm` | 77 | 1 | self-oracle: Python device model (`Ps2DeviceModel`) from the Chapweske spec | clock 16.7 / 12.5 / 10 kHz, no-device timeout | PS/2 (Chapweske) |
-| 7 | DMX512 TX (break, MAB, start code) | `dmx512_tx.pasm` | 20 | 1 | sigrok `dmx512` + break/MAB timing check | 3 packets, 120-slot packet | ANSI E1.11 |
+| 7 | DMX512 TX (break, MAB, start code) | `dmx512_tx.pasm` | 20 | 1 | sigrok `dmx512` + break/MAB timing check | 3 packets, 120-slot packet; break >= 92 us, MAB >= 12 us asserted | ANSI E1.11-2008 |
 | 8 | MIDI TX with running status | `midi_tx.pasm` | 32 | 1 | sigrok `uart` (31250) + `midi` decoder, expected wire bytes from the MIDI 1.0 running-status rules | channel, program change, real-time, system common | MIDI 1.0 |
-| 9 | LIN 2.x master (break, sync, PID parity, checksum) | `lin_master.pasm` | 80 | 1 | sigrok `uart` + `lin` (versions 1 and 2) + spec PID table | classic and enhanced checksum, 11 IDs | LIN 2.1 |
+| 9 | LIN 2.x master (break, sync, PID parity, checksum) | `lin_master.pasm` | 87 | 1 | sigrok `uart` + `lin` (versions 1 and 2) + spec PID table | classic and enhanced checksum, 11 IDs | LIN 2.1 |
 | 10 | Wiegand-26 TX (parity from the CRC unit) | `wiegand_tx.pasm` | 35 | 1 | sigrok `wiegand` + pulse-train reference | 4 cards, both parity bits (banks A even, B odd) | SIA AC-01 26-bit |
 | 11 | DALI forward frame TX (Manchester) | `dali_tx.pasm` | 11 | 1 | sigrok `dali` (addresses, commands) | 3 frames | IEC 62386-101 |
 | 12 | Servo / PWM (50 Hz, width from host) | `pwm_servo.pasm` | 12 | 1 | sigrok `pwm` (duty, period) + period check | 1000/2000/1500 us, width held | RC servo PWM |
 | 13 | Stepper STEP/DIR with acceleration ramp | `stepper_stepdir.pasm` | 34 | 1 | sigrok `stepper_motor` (position) + step/ramp reference | 30 fwd, 20 rev, 1 step, ramp 2000 to 400 us | STEP/DIR drivers |
 | 14 | Quadrature encoder generator | `quadrature_gen.pasm` | 18 | 1 | sigrok `graycode` (counts) + Gray-code reference | forward and reverse cycles | A/B quadrature |
-| 15 | I2S transmitter, 16-bit stereo | `i2s_tx.pasm` | 12 | 1 | sigrok `i2s` (left/right samples) | 4 stereo samples, 45.8 kHz sample rate | Philips I2S bus spec |
-| 16 | APA102 / SK9822 LED strip | `apa102_tx.pasm` | 34 | 1 | sigrok `spi` byte stream + bit-level frame reference (`rgb_led_spi` is WS2801 only) | 3 LEDs, 5 MHz | APA102 datasheet |
+| 15 | I2S transmitter, 16-bit stereo | `i2s_tx.pasm` | 12 | 1 | sigrok `i2s` (left/right samples) | 4 stereo samples, 48.000 kHz sample rate asserted at 60 MHz | Philips I2S bus spec |
+| 16 | APA102 / SK9822 LED strip | `apa102_tx.pasm` | 34 | 1 | sigrok `spi` byte stream + self-written APA102 frame check (self-oracle for APA102 semantics; `rgb_led_spi` is WS2801 only) | 3 LEDs, 5 MHz | APA102 datasheet |
 | 17 | MAX7219 display driver | `max7219_display.pasm` | 50 | 1 | sigrok `spi` + `max7219` | init plus 3 digit writes, 5 MHz | MAX7219 datasheet |
-| 18 | Modbus RTU master (CRC-16/MODBUS on CRC unit) | `modbus_rtu_master.pasm` | 34 | 1 | crcmod + UART reference; sigrok `uart` + `modbus` (first frame, CRC correct) | 3 frames, 9600 baud | Modbus over serial line V1.02 |
-| 19 | SK6812 RGBW LED strip | `sk6812_rgbw_tx.pasm` | 4 | 1 | self-oracle: pulse-width decoder (sigrok `rgb_led_ws281x` has no RGBW mode) | 6 LEDs, 800 kHz, +-150 ns | SK6812 RGBW datasheet |
+| 18 | Modbus RTU master (CRC-16/MODBUS on CRC unit) | `modbus_rtu_master.pasm` | 34 | 1 | crcmod + UART reference; sigrok `uart` + `modbus` (2 frames, CRC correct, no errors) | 3 frames, 9600 and 19200 baud, silence >= 3.5 characters | Modbus over serial line V1.02 |
+| 19 | SK6812 RGBW LED strip | `sk6812_rgbw_tx.pasm` | 4 | 1 | self-oracle: pulse-width decoder (sigrok `rgb_led_ws281x` has no RGBW mode) | 6 LEDs; T0H 0.3, T1H 0.6, T0L 0.9, T1L 0.6 us nominal, +-0.15 us asserted | SK6812 RGBW datasheet |
 | 20 | MDIO clause 22 management write | `mdio_mgmt_write.pasm` | 16 | 1 | sigrok `mdio` (PHY, register, data) | 3 writes, 2.5 MHz | IEEE 802.3 cl. 22 |
 | 21 | HDLC framer (flags, stuffing, FCS-16) | `hdlc_tx.pasm` | 32 | 1 | crcmod CRC-16/X-25 + bit-level deframer (self-oracle for framing) | 5 frames incl. stuffing runs, 64 kbit/s | ISO/IEC 13239 |
 | 22 | DShot600 throttle frame | `dshot600_tx.pasm` | 24 | 1 | self-oracle: pulse-width decoder + nibble-XOR CRC (no sigrok decoder) | 5 frames, 600 kbit/s | Betaflight DShot notes |
 | 23 | SPI NOR flash command sender | `spiflash_cmd.pasm` | 15 | 1 | sigrok `spi` + `spiflash` (command, address, data) | 6 commands, 5 MHz | JEDEC SPI NOR (W25Q-class) |
-| 24 | HD44780 character LCD, 4-bit | `hd44780_4bit.pasm` | 104 | 1 | sigrok `parallel` (E clock, data and RS) + nibble reassembly | init plus 5 bytes, 10 us tick | Hitachi HD44780U datasheet |
+| 24 | HD44780 character LCD, 4-bit | `hd44780_4bit.pasm` | 102 | 1 | sigrok `parallel` bus capture + self-written HD44780 nibble/byte check (self-oracle for command semantics) | init plus 5 bytes at 60 MHz; power-on 42 ms, 4.3 ms and 120 us delays and per-byte wait asserted | Hitachi HD44780U datasheet |
 | 25 | SENT (SAE J2716) fast-channel frames | `sent_tx.pasm` | 24 | 1 | self-oracle: falling-edge interval decoder and bit-serial CRC-4 (CRC convention from the spec text, unchecked against a third-party implementation) | 4 frames, 3 us tick scaled | SAE J2716 |
+| 26 | Wiegand-26 receiver (parity on the CRC unit) | `wiegand_rx.pasm` | 47 | 1 | sigrok `wiegand` on the stimulus + Python pulse-train words | good cards, bad P1, bad P2, short frame; 20 us / 200 us and 50 us / 400 us and 100 us / 1 ms at 60 MHz | SIA AC-01 |
+| 27 | SMBus write with PEC (CRC-8 on the CRC unit, chained to `i2c_ctrl`) | `smbus_pec_tx.pasm` | 37 | 2 | crcmod CRC-8 + I2C target model + sigrok `i2c` | 1 to 4 data bytes, 100 kHz SCL asserted | SMBus 3.0 |
+| 28 | 24Cxx EEPROM page write and random/sequential read (chained to `i2c_ctrl`) | `eeprom24_rw.pasm` | 76 | 2 | I2C target model + sigrok `i2c` | write 3 bytes, read 4 bytes, 16-bit address | Microchip 24LC32A |
+| 29 | PDM transmitter (first-order sigma-delta) | `pdm_tx.pasm` | 27 | 1 | self-oracle: independent windowed-average decimator (sigrok has no PDM decoder) | 2.4 MHz clock exact, 48 kHz sample rate, 5 densities, ramp | MEMS microphone PDM format |
 
 ## P10 limits and findings
 

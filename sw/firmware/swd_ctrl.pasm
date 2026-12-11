@@ -1,3 +1,9 @@
+; Instructions : 79 (of 256)
+; Engines/pins : 1 engine. SWDIO = P0 (bidirectional), SWCLK = P1.
+; Timing       : one SWCLK per bit, one-cycle turnaround; clock rate as set by the instruction timing in the loop.
+; Oracle       : SWD target stimulus model (request, ACK, parity; test_fw_swd.py; self-oracle).
+; Spec         : Arm Debug Interface v5, SWD protocol
+;
 ; Arm SWD controller: SWDIO=P0 (bidir), SWCLK=P1. Use an external SWDIO pull-up.
 ; TX: two words per command, formatted by swd_transfer_words/swd_raw_words.
 ; RX: ACK (1 OK, 2 WAIT, 4 FAULT, otherwise invalid), plus data and received

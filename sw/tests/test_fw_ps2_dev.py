@@ -66,9 +66,11 @@ def test_ps2_device_frames_and_timing():
 
 @needs_sigrok
 def test_ps2_device_sigrok(tmp_path):
-    """sigrok's ps2 decoder emits a frame on the falling clock edge AFTER the stop
-    bit's own edge (it stores 12 edges per frame), so each frame is decoded from a
-    slice of the trace with one extra falling clock edge appended."""
+    """sigrok's ps2 decoder only reports frame N when it sees the first falling clock edge of
+    frame N+1 (it keeps 12 edges per frame), so each frame is decoded from a slice of the
+    trace closed by ONE synthetic falling clock edge that stands for the next frame's start.
+    The synthetic edge carries no data (the data line is idle high), so it cannot supply or
+    change any decoded value; the test asserts the decoded bytes against the transmitted ones."""
     b, prog = run_dev(DATA)
     frames, falls = ps2_frames(b.rec.changes["clk"], b.rec.changes["data"])
     words = []

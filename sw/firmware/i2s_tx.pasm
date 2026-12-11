@@ -7,19 +7,19 @@
 ;                the MSB of the next channel, SD changes on the falling BCLK edge and is
 ;                sampled on the rising edge.
 ; Host         : one TX word per stereo sample: left << 16 | right.
-; Timing       : BCLK = 1.536 MHz (48 kHz x 32): tick = half BCLK = 19.53 clks
-;                (div = 19 + 136/256). The two channel-setup instructions
-;                stretch the low phase of one BCLK by one tick each, so a frame is 67 ticks and
-;                the sample rate is 45.8 kHz (measured 1309 clks per frame), one long BCLK low
-;                per channel.
-;                Underrun (no word queued) stalls with BCLK high and WS low.
+; Timing       : tick = half BCLK = 18.65625 clks (div = 18 + 168/256). A frame is 67
+;                ticks (64 for the 32 data bits per channel plus three setup instructions:
+;                PULL and one SET X per channel) = 1250 clks = exactly 48.000 kHz, so
+;                BCLK averages 1.608 MHz (33.5 clocks per frame; the extra 1.5 BCLK are
+;                part of the idle low phases). Underrun (no word queued) stalls with BCLK
+;                high and WS low.
 ; Oracle       : sigrok-cli i2s (left and right samples). Spec: Philips I2S bus spec.
 .side_set 2
 .config {
     side_base=0
     out_base=2 out_count=1
     out_shift_right=0
-    div=19.53125
+    div=18.65625
 }
     mov pindirs, ~null side 1
 .wrap_target

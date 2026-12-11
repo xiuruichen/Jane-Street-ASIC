@@ -1,3 +1,9 @@
+; Instructions : 243 (of 256)
+; Engines/pins : 1 engine. D- = P0, D+ = P1.
+; Timing       : 1.5 Mbit/s low speed at 60 MHz (40 clks per bit), NRZI with stuffing.
+; Oracle       : USB host stimulus, exact response interval, sigrok-cli usb_signalling and usb_packet (test_fw_usb_ls.py).
+; Spec         : USB 2.0 chapters 7 to 9
+;
 ; USB low-speed endpoint-zero transport at 60 MHz. P0 = D-, P1 = D+.
 ; An external D- pull-up supplies idle J. The firmware releases both pins
 ; except while replying. The SPI host implements the control request policy.

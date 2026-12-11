@@ -1,3 +1,9 @@
+; Instructions : 89 (of 256)
+; Engines/pins : 1 engine. DQ = P0 (open drain), P14 sink for the CRC tap.
+; Timing       : standard speed; write-0 low 61 us, read slot low 6 us, sample 12 us after the falling edge.
+; Oracle       : Python 1-Wire slave model, crcmod-independent CRC8/MAXIM from crc.py, sigrok-cli onewire_link (test_fw_onewire.py).
+; Spec         : Maxim 1-Wire standard speed, DS18B20 datasheet
+;
 ; 1-Wire controller (master), standard speed: reset/presence, write and read of
 ; single bits and bytes.
 ;

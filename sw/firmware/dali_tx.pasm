@@ -8,9 +8,10 @@
 ;                1 is low then high, a 0 high then low (IEC 62386-101). The firmware
 ;                adds the start bit and the stop time and waits the inter-frame gap.
 ; Host         : one TX word per frame = address << 8 | data.
-; Timing       : two coder slots per bit, tick = 416.7 us (div = fclk / 2400); stop 4
-;                ticks idle, gap before the next frame 32 ticks (13.3 ms >= 9.17 ms
-;                min between frames, 22 Te per IEC 62386).
+; Timing       : two coder slots per bit, tick = 416.7 us (div = fclk / 2400); after
+;                the frame has drained from the coder the line idles for 32 ticks = 13.3 ms,
+;                which covers the 2 stop bit times (4 ticks) and the 9.17 ms (22 Te) minimum
+;                between forward frames of IEC 62386; the test measures the real idle.
 ; Oracle       : sigrok-cli dali (active-low polarity). Spec: IEC 62386-101.
 .define PIN 14
 .define FCLK 60000000
@@ -30,6 +31,7 @@
     mov osr, isr
     out null, 15
     out line, 17
-    nop [3]                         ; stop: 2 bit times of idle (4 slots)
-    nop [31]                        ; inter-frame gap
+drain:
+    jmp !ltx_empty drain            ; the frame has left the coder (it is buffered ahead)
+    nop [31]                        ; stop and inter-frame gap: 32 slots of idle
 .wrap

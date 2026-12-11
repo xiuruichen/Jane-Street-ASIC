@@ -3,7 +3,8 @@
 The 108 ms NEC frame is too long for a unit test at 60 MHz, so the tests run the
 firmware with ``FCLK`` = a smaller "pretend" clock (the divider is scaled, the
 instruction stream is identical) and write the VCD with the same pretend clock,
-so sigrok sees the real protocol timing. The full-rate run is marked slow.
+so sigrok sees the real protocol timing. The real 60 MHz runs (spec timing asserted on
+the trace) are in test_fw_realclock.py, marked slow where they take over 20 s.
 """
 import pytest
 

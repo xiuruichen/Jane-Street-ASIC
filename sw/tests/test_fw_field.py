@@ -95,7 +95,6 @@ def test_hdlc_frames_match_crcmod_and_stuffing():
     got = [f for f in hdlc_deframe(wire_bits(b)) if f[0] is not None]
     assert [d for d, ok in got] == [bytes(f) for f in HFRAMES]
     assert all(ok for d, ok in got)
-    assert [d for d, ok in got] == [bytes(f) for f in HFRAMES]
 
 
 def test_hdlc_flag_is_exactly_six_ones():
@@ -192,14 +191,18 @@ def test_mdio_sigrok(tmp_path):
 # ---- SK6812 RGBW -------------------------------------------------------------------------
 def test_sk6812_rgbw_timing_and_bits():
     px = [0xFF000000, 0x00FF0000, 0x0000FF00, 0x000000FF, 0x12345678, 0xA5A5A5A5]
-    b, prog = run_prog("sk6812_rgbw_tx.pasm", px, len(px) * 75 * 32 + 30000, {"din": lambda b: b.pin(14)})
+    b, prog = run_prog("sk6812_rgbw_tx.pasm", px, len(px) * 72 * 32 + 30000, {"din": lambda b: b.pin(14)})
     from polyglot.refdec import ws2812_pulses
     pulses = ws2812_pulses(b.rec.changes["din"], 60_000_000)
     assert len(pulses) == 32 * len(px)
+    # SK6812 datasheet nominals (ns): T0H 300, T0L 900, T1H 600, T1L 600, each +-150
     for hi, lo in pulses[:-1]:
-        bit = hi > 560
-        assert abs(hi - (750 if bit else 375)) <= 150 and abs(hi + lo - 1250) < 20
-    bits = [1 if hi > 560 else 0 for hi, lo in pulses]
+        bit = hi > 450
+        th, tl = (600, 600) if bit else (300, 900)
+        assert abs(hi - th) <= 150 and abs(lo - tl) <= 150, (hi, lo)
+        assert abs(hi - th) <= 10 and abs(lo - tl) <= 10, (hi, lo)       # this firmware hits them exactly
+        assert abs(hi + lo - 1200) < 10
+    bits = [1 if hi > 450 else 0 for hi, lo in pulses]
     got = [int("".join(map(str, bits[i * 32:i * 32 + 32])), 2) for i in range(len(px))]
     assert got == px
 

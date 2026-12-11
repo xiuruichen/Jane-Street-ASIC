@@ -1,3 +1,9 @@
+; Instructions : 57 (of 256)
+; Engines/pins : 1 engine. P13/P14 = differential line driver inputs (10 = +V, 01 = -V, 00 = zero).
+; Timing       : 10 Mbit/s Manchester at a 60 MHz clock; normal link pulses at the frame gaps (see the test).
+; Oracle       : Manchester waveform decode, binascii.crc32 for the FCS, scapy UDP frame parse (test_fw_ethernet.py).
+; Spec         : IEEE 802.3 clause 14 (10BASE-T)
+;
 ; 10BASE-T transmit at a 60 MHz system clock. P13/P14 are the positive/negative
 ; digital inputs to an external line driver: 10 = +V, 01 = -V, 00 = zero.
 ; TX ring: nonzero header, followed by little-endian packed frame words (no FCS).

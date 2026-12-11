@@ -1,3 +1,9 @@
+; Instructions : 46 (of 256)
+; Engines/pins : 2 engines. Engine 0 UART RX = P11 chained to engine 1 (i2c_ctrl on SCL P0, SDA P1).
+; Timing       : UART 115200 baud in, I2C 400 kHz out.
+; Oracle       : sigrok-cli uart and i2c decoders plus the I2C target log (test_fw_concurrency.py).
+; Spec         : UART 8N1, NXP UM10204
+;
 ; UART -> I2C bridge on ONE engine (engine 0); engine 1 runs i2c_ctrl.pasm and
 ; receives this engine's RX words through the chip's rx_dest chaining. No host in the loop.
 ;

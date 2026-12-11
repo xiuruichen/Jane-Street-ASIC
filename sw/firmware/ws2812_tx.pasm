@@ -1,3 +1,9 @@
+; Instructions : 4 (of 256)
+; Engines/pins : 1 engine. DIN = P14 via side-set.
+; Timing       : 800 kHz, T0H 375 ns, T1H 750 ns, +-150 ns; latch gap at least 280 us.
+; Oracle       : sigrok-cli rgb_led_ws281x plus pulse timing check (test_fw_ws2812.py).
+; Spec         : WS2812B datasheet
+;
 ; WS2812 / NeoPixel transmitter, 800 kHz, 24-bit GRB from the TX FIFO.
 ;
 ; Protocol : one wire, bit period 1.25 us: a 0 is high T0H then low, a 1 is

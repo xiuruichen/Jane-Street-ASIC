@@ -1,4 +1,4 @@
-"""P10: every protocol firmware with a standard header documents its real size.
+"""P10: every firmware has a standard header and documents its real size (a file without one fails).
 
 Header lines checked: ``; Instructions : N`` equals the assembled word count with
 default defines, and the oracle and engine/pin lines exist."""
@@ -9,8 +9,7 @@ import pytest
 
 from fw_helpers import FW, build
 
-FILES = sorted(p.name for p in Path(FW).glob("*.pasm")
-               if re.search(r"^; Instructions\s*:", p.read_text(), re.M))
+FILES = sorted(p.name for p in Path(FW).glob("*.pasm"))   # every firmware, no filtering
 
 
 @pytest.mark.parametrize("name", FILES)

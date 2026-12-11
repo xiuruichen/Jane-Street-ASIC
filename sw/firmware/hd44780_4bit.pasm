@@ -1,6 +1,6 @@
 ; HD44780 character LCD driver, 4-bit bus, write only.
 ;
-; Instructions : 104 (of 256)
+; Instructions : 102 (of 256)
 ; Engines/pins : 1 engine. D4..D7 = P0..P3 (OUT PINS, 4 bits), E = P4 (side-set),
 ;                RS = P5 (SET PINS). R/W is tied low outside the chip.
 ; Protocol     : power-on init by instruction (HD44780U datasheet, figure 24): wait, then
@@ -12,9 +12,11 @@
 ; Timing       : tick = TICK clks (default 600 = 10 us at 60 MHz). E high 2 ticks (min
 ;                230 ns); after every byte a fixed wait of 6 x 33 ticks = 1.98 ms, which is
 ;                longer than the slowest instruction (clear, 1.64 ms), so any byte is safe.
-;                Power-on pause 42 ms, then 4.2 ms and 110 us between the three 0x3 writes.
-; Oracle       : sigrok-cli parallel decoder (E as clock, data bits D4..D7 and RS) plus a
-;                nibble-to-byte reassembly in the test. Spec: Hitachi HD44780U datasheet.
+;                Power-on wait 42.2 ms, then 4.3 ms and 120 us (E fall to the next E rise) between
+;                the three 0x3 writes, then 0.66 ms before the 0x2 and before the first byte.
+; Oracle       : sigrok-cli parallel bus capture (E as clock, D4..D7 and RS) plus a
+;                self-written HD44780 nibble/byte check in the test: self-oracle for the
+;                command semantics (sigrok has no HD44780 decoder). Spec: Hitachi HD44780U datasheet.
 .define TICK 600
 .side_set 1
 .config {
@@ -46,9 +48,9 @@
     set pins, 0 side 0
     pause 128                       ; 42 ms power-on wait
     enib 3
-    pause 13                         ; 4.2 ms
+    pause 13                        ; 4.3 ms
     enib 3
-    pause 4                          ; 110 us
+    nop side 0 [6]                  ; 7 ticks: 120 us from E fall to the next E rise
     enib 3
     pause 2
     enib 2

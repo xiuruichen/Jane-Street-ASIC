@@ -9,8 +9,8 @@
 ;                accelerates from START us per step by RAMP us per step until CRUISE
 ;                (START - n * RAMP must hit CRUISE exactly: the stop test is an XOR
 ;                equality), cruises, and does not decelerate.
-; Timing       : tick = 1 us (div = fclk / 1e6). STEP high 4 us. Interval = value in
-;                ticks + 3 ticks of loop overhead.
+; Timing       : tick = 1 us (div = fclk / 1e6). STEP high 4 us. Step interval = the
+;                programmed value + 11 ticks of loop overhead (14 while ramping).
 ; Oracle       : sigrok-cli stepper_motor (position from STEP/DIR edges).
 .define FCLK 60000000
 .define START 2000

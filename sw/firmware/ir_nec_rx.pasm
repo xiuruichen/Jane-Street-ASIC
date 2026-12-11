@@ -14,9 +14,10 @@
 ;                ~cmd << 24 (LSB-first, first bit in bit 0). A repeat code pushes
 ;                0xFFFFFFFF (cannot be a valid frame: addr and ~addr differ).
 ; Timing       : tick = 25 us (div = fclk / 40000). Thresholds: leader burst
-;                > 6 ms (240 ticks), repeat vs normal at 3.4 ms (136 ticks), bit
+;                > 6 ms (240 ticks), repeat vs normal at 3.2 ms (128 ticks), bit
 ;                0/1 at 1.125 ms (45 ticks). Works for any IR pulse train within
-;                about +-30 % of the nominal NEC timing. A short burst that is not
+;                about -25 % to +30 % of the nominal NEC timing (the normal leader space
+;                is 4.5 ms: 3.375 ms at -25 % is above the 3.2 ms threshold). A short burst that is not
 ;                a leader is ignored (stop bit, noise).
 ; Oracle       : stimulus validated by sigrok-cli ir_nec, firmware words checked.
 ;                Spec: NEC IR transmission protocol.
@@ -36,7 +37,7 @@ idle:
     jmp idle                        ; short burst: stop bit or noise
 lead:
     wait 1 pin 0                    ; the leader burst ends
-    setr tmr, 136
+    setr tmr, 128
     wait 0 pin 0 timeout full       ; next burst within 3.4 ms: repeat code
     mov isr, ~null
     push block

@@ -6,8 +6,8 @@
 ;                2000, centre 1500; any value 1..19999 works as general PWM).
 ; Host         : TX word = pulse width in us. A frame without a new word repeats the
 ;                last width (non-blocking PULL keeps X); the power-on width is 1500.
-; Timing       : tick = 1 us (div = fclk / 1e6). High time = W + 4 ticks, frame =
-;                20000 ticks + 7 ticks (about 0.04 % error, setup instructions).
+; Timing       : tick = 1 us (div = fclk / 1e6). High time = W + 3 ticks, frame =
+;                20008 ticks (0.04 % over 20 ms, from the loop and setup instructions).
 ; Oracle       : sigrok-cli pwm (duty cycle and period annotations).
 ;                Spec: standard RC servo PWM (50 Hz, 1 to 2 ms).
 .define PIN 14

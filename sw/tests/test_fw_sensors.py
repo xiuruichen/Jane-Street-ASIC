@@ -68,9 +68,8 @@ def test_wiegand_sigrok(tmp_path):
     start = min(c for n in ("d0", "d1") for c, v in b.rec.changes[n] if v == 0 and c > 4000) - 3000
     out = sigrok_run(tmp_path, b, ["d0", "d1"], "wiegand:d0=d0:d1=d1:active=low:bitwidth_ms=1",
                      "wiegand=bits", start=start, f_clk=FS, real=True, downsample=100)
-    txt = "".join(t.replace(" ", "") for d, t in out)
-    exp = "".join(str(x) for c in CARDS[:2] for x in wiegand_frame(c))
-    assert exp in txt.replace("'", ""), (txt[:200], exp)
+    exp = [str(x) for c in CARDS[:2] for x in wiegand_frame(c)]
+    assert [t for d, t in out] == exp, ([t for d, t in out], exp)
 
 
 # ---- DALI --------------------------------------------------------------------------

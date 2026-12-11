@@ -1,3 +1,9 @@
+; Instructions : 16 (of 256)
+; Engines/pins : 1 engine. TX = P14 through the TX line coder; parity from CRC bank A.
+; Timing       : 9600 baud to 3 Mbaud, one tick per bit.
+; Oracle       : in-repo decoder and sigrok-cli uart incl. parity and stop bits (test_fw_uart.py).
+; Spec         : UART 8N1, 8E1, 7N2
+;
 ; UART TX through the line coder. One firmware, any frame format.
 ;
 ; Protocol : asynchronous serial, LSB first, idle high. Formats by .define:

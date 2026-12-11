@@ -60,7 +60,7 @@ def test_dmx512_packet_sigrok(tmp_path, pkt):
 
 
 def test_dmx512_break_mab_timing_vs_spec():
-    """E1.11: break >= 88 us, MAB >= 8 us (and <= 1 s)."""
+    """ANSI E1.11-2008 transmitter minimums: break >= 92 us, mark after break >= 12 us."""
     b, prog = dmx_run([[0, 1, 2], [0, 3]])
     ch = b.rec.changes["tx"]
     t = [(c, v) for c, v in ch if c > 5000]          # skip the pre-init low
@@ -68,19 +68,20 @@ def test_dmx512_break_mab_timing_vs_spec():
     brk = [d for c, d in lows if d >= 80 * 60]
     assert len(brk) == 2
     for d in brk:
-        assert 88 * 60 <= d <= 120 * 60, d / 60
+        assert 92 * 60 <= d <= 120 * 60, d / 60
     highs = [(c, nxt - c) for (c, v), (nxt, _) in zip(t, t[1:]) if v == 1]
     after = [d for (c, d) in highs if c in [cc + dd for cc, dd in lows if dd >= 80 * 60]]
-    assert len(after) == 2 and all(8 * 60 <= d <= 100 * 60 for d in after), [d / 60 for d in after]
+    assert len(after) == 2 and all(12 * 60 <= d <= 100 * 60 for d in after), [d / 60 for d in after]
 
 
-def test_dmx512_long_packet_decodes():
-    from polyglot.refdec import uart_decode
+@needs_sigrok
+def test_dmx512_long_packet_decodes_per_sigrok(tmp_path):
     pkt = [0] + [(i * 7 + 3) & 255 for i in range(120)]
     b, prog = dmx_run([pkt])
-    ch = b.rec.changes["tx"]
-    got = uart_decode([(c, v) for c, v in ch if c > 5000], 240, b.rec.end, stop=2)
-    assert [x for x, ok in got if ok][-121:] == pkt
+    txt = dmx_decode(tmp_path, b)
+    assert not [t for t in txt if "nvalid" in t or "rror" in t], txt[:20]
+    assert [int(t.split("/")[0]) for t in txt if "/ 0x" in t] == pkt
+    assert txt.count("Break") == 1 and txt.count("Start code") == 1
 
 
 # ---- MIDI -------------------------------------------------------------------------
@@ -124,14 +125,29 @@ def test_midi_sigrok_uart_and_midi_decoder(tmp_path):
     start = max(first_change(b.rec, "tx", 1) - 1, 0)
     out = sigrok_run(tmp_path, b, ["tx"], f"uart:rx=tx:baudrate={scaled_rate(31250):.0f},midi",
                      "midi", start=start)
-    txt = " ".join(t for d, t in out)
-    assert "Note on" in txt.title().replace("On", "on") or "note on" in txt.lower(), txt[:300]
-    assert "rror" not in txt
+    txt = [t for d, t in out]
+    assert txt == MIDI_ANNOTATIONS, txt
+
+
+MIDI_ANNOTATIONS = [
+    "Channel 1: note on (note = 60 'C4', velocity = 100)",
+    "Channel 1: note on (note = 62 'D4', velocity = 100)",
+    "Channel 1: note off (note = 64 'E4', velocity = 0)",      # 0x90 with velocity 0 is a note off
+    "Channel 1: note off (note = 64 'E4', velocity = 0)",
+    "Channel 1: note off (note = 60 'C4', velocity = 0)",
+    "Channel 2: program change to instrument 6 (assuming Electric Piano 2)",
+    "Channel 2: program change to instrument 7 (assuming Harpsichord)",
+    "Channel 1: control change 'channel volume MSB (formerly main volume)' (param = 0x7f)",
+    "System Realtime: timing clock",
+    "Channel 1: control change 'pan MSB' (param = 0x40)",
+    "System Common: song position pointer 0x01 0x02 (257)",
+    "Channel 1: control change 'channel volume MSB (formerly main volume)' (param = 0x01)",
+]
 
 
 # ---- LIN ----------------------------------------------------------------------------
-LIN_PID = {0x00: 0x80, 0x01: 0xC1, 0x02: 0x42, 0x3C: 0x3C, 0x3D: 0x7D, 0x3E: 0xFE, 0x3F: 0xFF,
-           0x10: 0x50}      # LIN 2.1 spec, protected identifier examples
+LIN_PID = {0x00: 0x80, 0x01: 0xC1, 0x02: 0x42, 0x03: 0x03, 0x04: 0xC4, 0x05: 0x85, 0x06: 0x06, 0x07: 0x47, 0x10: 0x50,
+           0x3C: 0x3C, 0x3D: 0x7D, 0x3E: 0xFE, 0x3F: 0xBF}      # LIN 2.1 protected identifiers
 
 
 def lin_checksum(data, pid=None):
@@ -160,18 +176,34 @@ def lin_wire(b):
     return uart_decode(ch, F / 19200, b.rec.end)
 
 
-@pytest.mark.parametrize("enh", [255, 0])
-def test_lin_master_frames_vs_spec(enh):
-    frames = [(0x01, [0x11, 0x22]), (0x3C, [1, 2, 3, 4, 5, 6, 7, 8]), (0x3D, [0xFF])]
-    b, prog = run_lin(frames, ENH_MASK=enh)
-    got = [x for x, ok in lin_wire(b)]
-    # a break reads as a 0x00 frame with a clear stop bit (framing error); skip those
+def lin_expected_wire(frames, enh=True):
+    """LIN 2.1 reference: sync, protected ID, data, checksum. Diagnostic IDs (0x3C-0x3F) and
+    the classic option use the classic checksum (data only)."""
     exp = []
     for fid, d in frames:
         pid = LIN_PID[fid]
-        exp += [0x55, pid] + d + [lin_checksum(d, pid if enh else None)]
-    data_bytes = [x for x, ok in lin_wire(b) if ok]
-    assert data_bytes == exp
+        use_pid = enh and fid < 0x3C
+        exp += [0x55, pid] + d + [lin_checksum(d, pid if use_pid else None)]
+    return exp
+
+
+@pytest.mark.slow
+def test_lin_master_all_table_ids_enhanced_and_diagnostic():
+    """13 distinct IDs from the spec table; IDs below 0x3C get the enhanced checksum, 0x3C-0x3F
+    the classic one, with no configuration change."""
+    frames = [(fid, [fid ^ 0xA5]) for fid in sorted(LIN_PID)]
+    assert len(frames) == 13
+    b, prog = run_lin(frames)
+    got = [x for x, ok in lin_wire(b) if ok]
+    assert got == lin_expected_wire(frames)
+
+
+def test_lin_master_classic_option_and_diagnostic_ids():
+    frames = [(0x01, [0x11, 0x22]), (0x3C, [1, 2, 3, 4, 5, 6, 7, 8]), (0x3D, [0xFF])]
+    b, prog = run_lin(frames, ENH_MASK=0)
+    assert [x for x, ok in lin_wire(b) if ok] == lin_expected_wire(frames, enh=False)
+    b, prog = run_lin(frames[:2])
+    assert [x for x, ok in lin_wire(b) if ok] == lin_expected_wire(frames[:2])
 
 
 def test_lin_pid_parity_all_ids():
@@ -186,17 +218,23 @@ def test_lin_pid_parity_all_ids():
 
 
 @needs_sigrok
-@pytest.mark.parametrize("fid,data,enh,ver", [(0x10, [0xAB, 0x01], 255, 2), (0x3C, [1, 2, 3], 0, 2),
+@pytest.mark.parametrize("fid,data,enh,ver", [(0x10, [0xAB, 0x01], 255, 2), (0x3C, [1, 2, 3], 255, 2),
                                               (0x22, [0x7F], 0, 1)])
 def test_lin_sigrok(tmp_path, fid, data, enh, ver):
-    """Diagnostic frames (0x3C-0x3F) and LIN 1.x use the classic checksum; sigrok
-    checks the parity and checksum per version."""
+    """Strict: the decoder's full annotation list must be break, sync, ID with a good parity,
+    the data bytes and a checksum with no 'invalid'/'Error' annotation. The decoder checks the
+    classic checksum for LIN 1.x and for the diagnostic IDs, the enhanced one otherwise."""
     b, prog = run_lin([(fid, data)], ENH_MASK=enh)
     start = max(first_change(b.rec, "tx", 1) - 1, 0)
     out = sigrok_run(tmp_path, b, ["tx"], f"uart:rx=tx:baudrate={scaled_rate(19200):.0f},lin:version={ver}",
                      "lin", start=start)
     txt = [t for d, t in out]
-    assert not [t for t in txt if "rror" in t or "nvalid" in t], txt
-    assert any(t.startswith(f"ID: {fid:02X}") and "(ok)" in t for t in txt), txt
-    assert any("Checksum" in t and "valid" in t.lower() and "invalid" not in t.lower() or "Checksum: " in t
-               for t in txt), txt
+    pid = LIN_PID.get(fid, None)
+    if pid is None:
+        p0 = (fid ^ fid >> 1 ^ fid >> 2 ^ fid >> 4) & 1
+        p1 = ~(fid >> 1 ^ fid >> 3 ^ fid >> 4 ^ fid >> 5) & 1
+        pid = fid | p0 << 6 | p1 << 7
+    enhanced = ver == 2 and enh and fid < 0x3C
+    cs = lin_checksum(data, pid if enhanced else None)
+    assert txt == ["Break condition", "Sync", f"ID: {fid:02X} Parity: {pid >> 6} (ok)"] + \
+        [f"Data: 0x{x:02X}" for x in data] + [f"Checksum: 0x{cs:02X}"], txt

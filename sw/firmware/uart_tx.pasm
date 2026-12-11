@@ -1,3 +1,9 @@
+; Instructions : 9 (of 256)
+; Engines/pins : 1 engine. TX = P14.
+; Timing       : 1 Mbaud, half-bit ticks.
+; Oracle       : word and wire check in test_spi_e2e.py. Older software UART, superseded by uart_tx_line.pasm.
+; Spec         : UART 8N1
+;
 ; UART TX, 8N1, LSB first. Output pin PIN (default P14 = uo_out[4]).
 ; One tick = half a bit (ticks_per_bit=2): baud=1000000 at fclk=60 MHz gives
 ; div = 60e6 / (1e6 * 2) = 30 clks per tick, so 60 clks per bit = 1 Mbaud.

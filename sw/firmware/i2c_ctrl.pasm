@@ -1,3 +1,9 @@
+; Instructions : 77 (of 256)
+; Engines/pins : 1 engine. SCL = P0, SDA = P1, open drain.
+; Timing       : 100 kHz (TLOW/THIGH 11/9 ticks) and 400 kHz (12/8 ticks), UM10204 timings measured on the trace.
+; Oracle       : Python I2C target model plus sigrok-cli i2c (test_fw_i2c.py).
+; Spec         : NXP UM10204 I2C-bus specification
+;
 ; I2C controller (master): START / repeated START, address + R/W, ACK/NACK,
 ; write and read bytes, STOP, clock stretching with a timeout.
 ;

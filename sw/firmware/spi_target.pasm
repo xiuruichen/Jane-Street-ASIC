@@ -1,3 +1,9 @@
+; Instructions : 13 (of 256)
+; Engines/pins : 1 engine. MOSI = P8, SCK = P9, CS = P10, MISO = P13.
+; Timing       : master SCK up to clk/8 (the bit loop is 5 instructions).
+; Oracle       : Python SPI master model plus sigrok-cli spi (test_fw_spi_target.py).
+; Spec         : Motorola SPI (modes 0 and 3)
+;
 ; SPI target (slave), modes 0 and 3, MSB- or LSB-first, any frame length.
 ;
 ; Protocol : CS low, FRAME clocks driven by an external master, CS high. One

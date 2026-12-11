@@ -247,3 +247,57 @@ def test_spiflash_sigrok(tmp_path):
                  "Page program (addr 0x012345, 4 bytes): de ad be ef", "Command: Read status register (RDSR)",
                  "Erase sector 4096 (0x001000)", "Command: Read data (READ)"):
         assert want in txt, (want, txt)
+
+
+# ---- SENT ------------------------------------------------------------------------------------
+SENT_CRC = CrcConfig(4, 0xD, 0x5, False, False, 0x0, 0x0)
+SENT_TICK_CLKS = 2          # test time-scale: 1 SENT tick = 2 clks
+
+
+def sent_crc4(nibs):
+    reg = 0x5
+    for n in nibs:
+        for i in (3, 2, 1, 0):
+            fb = (reg >> 3 & 1) ^ (n >> i & 1)
+            reg = (reg << 1) & 0xF
+            if fb:
+                reg ^= 0xD
+    return reg
+
+
+SENT_FRAMES = [(0x0, [1, 2, 3, 4, 5, 6]), (0xF, [0, 0, 0, 0, 0, 0]), (0x5, [15, 14, 13, 12, 11, 10]),
+               (0xA, [0x8, 0x0, 0x7, 0xF, 0x1, 0x2])]
+
+
+def run_sent(frames):
+    words = [st << 24 | sum(n << (20 - 4 * i) for i, n in enumerate(d)) for st, d in frames]
+    return run_prog("sent_tx.pasm", words, len(frames) * (56 + 8 * 27 + 80) * SENT_TICK_CLKS + 4000,
+                    {"sig": lambda b: b.pin(14)}, mod=dict(crc_a=SENT_CRC), TICK=SENT_TICK_CLKS)
+
+
+def sent_decode(b, tick=SENT_TICK_CLKS):
+    """Self-oracle: a sync interval of 56 ticks, then 8 nibble intervals (12 + value ticks)."""
+    falls = [c for c, v in b.rec.changes["sig"] if v == 0 and c > 100]
+    ivals = [round((b2 - a) / tick) for a, b2 in zip(falls, falls[1:])]
+    frames, pauses, i = [], [], 0
+    while i < len(ivals):
+        if ivals[i] == 56 and i + 9 < len(ivals) + 1:
+            seg = ivals[i + 1:i + 9]
+            if len(seg) == 8 and all(12 <= x <= 27 for x in seg):
+                frames.append([x - 12 for x in seg])
+                if i + 9 < len(ivals):
+                    pauses.append(ivals[i + 9])
+                i += 9
+                continue
+        i += 1
+    return frames, pauses
+
+
+def test_sent_frames_nibbles_and_crc():
+    b, prog = run_sent(SENT_FRAMES)
+    got, pauses = sent_decode(b)
+    assert len(got) == len(SENT_FRAMES), got
+    assert pauses and all(12 <= p <= 768 for p in pauses), pauses
+    for g, (st, d) in zip(got, SENT_FRAMES):
+        assert g[0] == st and g[1:7] == d, (g, st, d)
+        assert g[7] == sent_crc4(d)

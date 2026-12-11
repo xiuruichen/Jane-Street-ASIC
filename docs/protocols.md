@@ -71,7 +71,7 @@ USB low-speed packet formatting follows USB 2.0 chapters 7–9. The Ethernet tes
 
 # Protocol breadth (P10)
 
-Counting rule: one program is one `.pasm` file with its own test and an independent oracle; baud or format variants of one file (the UART `.define` formats above) are not counted. Total P9 + P10 programs: see the last row of the table. Every firmware has a header with its instruction count, engine and pin use, timing limits, oracle and spec; `sw/tests/test_fw_catalog.py` checks that the stated instruction count equals the assembled size. All programs run on the cycle-exact `Chip` model at f_clk = 60 MHz, N = 2 (each uses one engine unless a row says otherwise).
+Counting rule: one program is one `.pasm` file with its own test and an independent oracle; baud or format variants of one file (the UART `.define` formats above) are not counted. **Total: 40 programs** = 8 P9 files (uart_tx_line, uart_rx_line, spi_ctrl, spi_target, i2c_ctrl, onewire_ctrl, ws2812_tx, uart_i2c_bridge) + 7 from the P9 follow-up PR (can_tx, ethernet_tx, usb_ls_ep0, i2c_target, ps2_rx, jtag_ctrl, swd_ctrl) + the 25 rows below. The older software-UART files `uart_tx.pasm` and `uart_rx.pasm` are not counted. Every firmware has a header with its instruction count, engine and pin use, timing limits, oracle and spec; `sw/tests/test_fw_catalog.py` checks that the stated instruction count equals the assembled size. All programs run on the cycle-exact `Chip` model at f_clk = 60 MHz, N = 2 (each uses one engine unless a row says otherwise).
 
 Oracle classes: **sigrok** = a sigrok-cli protocol decoder on the recorded pins (the strongest, independent of this repo); **3rd-party** = a third-party Python library (scapy, crcmod); **self-oracle** = a hand-written reference model from the public spec in `sw/tests/fw_models.py` (marked as such, weakest). For receivers the stimulus is validated by the oracle and the firmware output must equal it.
 
@@ -102,3 +102,15 @@ Time scaling: sim speed is about 60 k clks/s, so long frames (NEC 108 ms, RC-5 2
 | 21 | HDLC framer (flags, stuffing, FCS-16) | `hdlc_tx.pasm` | 32 | 1 | crcmod CRC-16/X-25 + bit-level deframer (self-oracle for framing) | 5 frames incl. stuffing runs, 64 kbit/s | ISO/IEC 13239 |
 | 22 | DShot600 throttle frame | `dshot600_tx.pasm` | 24 | 1 | self-oracle: pulse-width decoder + nibble-XOR CRC (no sigrok decoder) | 5 frames, 600 kbit/s | Betaflight DShot notes |
 | 23 | SPI NOR flash command sender | `spiflash_cmd.pasm` | 15 | 1 | sigrok `spi` + `spiflash` (command, address, data) | 6 commands, 5 MHz | JEDEC SPI NOR (W25Q-class) |
+| 24 | HD44780 character LCD, 4-bit | `hd44780_4bit.pasm` | 104 | 1 | sigrok `parallel` (E clock, data and RS) + nibble reassembly | init plus 5 bytes, 10 us tick | Hitachi HD44780U datasheet |
+| 25 | SENT (SAE J2716) fast-channel frames | `sent_tx.pasm` | 24 | 1 | self-oracle: falling-edge interval decoder and bit-serial CRC-4 (CRC convention from the spec text, unchecked against a third-party implementation) | 4 frames, 3 us tick scaled | SAE J2716 |
+
+## P10 limits and findings
+
+- **Software-path protocols run at about one instruction per bit time.** Pin-banged formats (PS/2 host, LIN checksum, MIDI running status, SENT setup) are limited by that; the line coder gives one bit per tick with no per-bit instructions.
+- **CRC unit taps OUT LINE only.** Protocols that need a CRC but not a coder pin (Wiegand parity, DShot, SENT) enable the TX coder on a sink pin (P15) so the CRC sees the data bits. No firmware needed an ISA change for this.
+- **CRC presets are limited** (`crc.py`); MODBUS, X-25, DShot nibble-XOR, SENT CRC-4 and the odd-parity bank are host-loaded `CrcConfig` banks (set in the test via the program config). A `.config crc_a=...` with arbitrary parameters would be nicer.
+- **HDLC** flags are built from two coded 0 bits and six idle-level 1s, because stuffing cannot be switched off without draining the coder; the CRC init 0xF7EF absorbs the leading flag 0 bit that the tap includes.
+- **CAN RX** and any complement-stuffing protocol cannot use the coder (it stuffs after N equal 1s only); the teammate's `can_tx` is software-stuffed.
+- **sigrok quirks**: `ps2` decodes only on the 12th falling edge (frames are decoded one at a time), `dmx512` decodes one packet per run, `lin` version 2 uses the classic checksum for IDs 0x3C-0x3F, `rgb_led_spi` is WS2801 (not APA102), `rgb_led_ws281x` has no RGBW mode, and decoders drop the final item when the VCD ends at the last pin change.
+- **Missing decoders** (self-oracle used): SENT, DShot, SK6812 RGBW, HDLC framing, Manchester/PS2 host-to-device.

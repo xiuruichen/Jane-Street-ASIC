@@ -2,7 +2,3 @@
 # them change. harness.coverage_gaps() fails the test session if an implemented key never changes value and is
 # not listed here, or if a listed pattern's keys do change (stale entry: delete it).
 # pattern            task
-flags                R4     # IRQ flags: IRQ instructions
-e*_irq_set           R4     # IRQ set
-e*_irq_clr           R4     # IRQ clear
-e*_isr_cnt           R4     # only MOV ISR (sets 0) writes ISR in R3; IN/autopush move it

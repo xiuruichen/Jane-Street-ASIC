@@ -39,3 +39,4 @@ test/gate_level_netlist.v
 test/lockstep/build/
 .hypothesis/
 formal/work/
+test/lockstep/build4/

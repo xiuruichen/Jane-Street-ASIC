@@ -34,6 +34,7 @@ import atexit
 import fnmatch
 import json
 import random
+import re
 import subprocess
 import tempfile
 from collections import defaultdict, deque
@@ -46,7 +47,9 @@ from polyglot.engine import EngineConfig
 from polyglot.isa import IMEM_DEPTH
 
 HERE = Path(__file__).resolve().parent
-VPROC = HERE / "build" / "vproc"
+VPROC = HERE / "build" / "vproc"            # FIFO depth 2 (the default build)
+VPROC4 = HERE / "build4" / "vproc"          # FIFO depth 4 (`make -C test/lockstep all4`)
+VPROCS = {2: VPROC, 4: VPROC4}
 CHUNK = 64  # clks per pipe round trip (keeps both pipe directions far below the 64 KiB buffer)
 # engine registers (offset) that exist in RTL so far; each RTL task adds its own
 RTL_REGS = {regmap.E_REGS[n] for n in ("DIV", "WRAP", "PIN_IN", "PIN_OUT", "PIN_SET", "PIN_SIDE", "SHIFT")}
@@ -66,7 +69,11 @@ class Stimulus:
     run: int = 0b11                                   # run mask applied on clk 0
     events: tuple = ()                                # (clk, run, halt, step, restart) masks
     cfg_events: tuple = ()                            # (clk, engine, register name, value): one write per clk
+    fifo_events: tuple = ()                           # (clk, engine, "push"|"pop", word): host TX push / RX pop
     pin_seed: int = 0                                 # seeds the random ui_in[4:0] / uio_in per clk
+    pin_mode: int = 0                                 # 0: every input pin random each clk; 1: slow (each bit flips
+                                                      # with probability 1/8 per clk: waits last, edges are rare);
+                                                      # 2: a mix, mode switches every 64 clks
     pins: bool = True                                 # False: all pins stay 0
     rand_seed: int = 1                                # vproc `R <seed>`: initial flop / memory state
 
@@ -81,12 +88,14 @@ class Result:
 class Vproc:
     """The Verilator process (see vproc.cpp for the line protocol)."""
 
-    def __init__(self, seed: int = 1):
-        if not VPROC.exists():
-            raise RuntimeError(f"{VPROC} missing: run `make -C test/lockstep`")
+    def __init__(self, seed: int = 1, depth: int = 2):
+        exe = VPROCS[depth]
+        if not exe.exists():
+            raise RuntimeError(f"{exe} missing: run `make -C test/lockstep all4`")
         self.seed = seed
+        self.depth = depth
         self.err = tempfile.TemporaryFile("w+")
-        self.p = subprocess.Popen([str(VPROC), str(seed)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        self.p = subprocess.Popen([str(exe), str(seed)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=self.err, text=True, bufsize=1 << 16)
 
     def send(self, text: str) -> None:
@@ -125,15 +134,15 @@ class Vproc:
         self.err.close()
 
 
-_shared: Vproc | None = None
+_shared: dict[int, Vproc] = {}
 
 
-def shared_proc() -> Vproc:
-    global _shared
-    if _shared is None or _shared.p.poll() is not None:
-        _shared = Vproc(1)
-        atexit.register(_shared.close)
-    return _shared
+def shared_proc(depth: int = 2) -> Vproc:
+    p = _shared.get(depth)
+    if p is None or p.p.poll() is not None:
+        p = _shared[depth] = Vproc(1, depth)
+        atexit.register(p.close)
+    return p
 
 
 @dataclass
@@ -143,13 +152,14 @@ class _Clk:
     uio: int = 0
     ctrl: tuple = (0, 0, 0, 0)          # run, halt, step, restart masks
     cfg: tuple | None = None            # (engine, offset, value)
+    fifo: tuple = ()                    # (op, engine, word) host FIFO ops
     phase: str = "run"
 
 
 def _check_config(e: int, cfg: EngineConfig) -> list[tuple[int, int]]:
     """EngineConfig -> [(offset, value)] for the registers RTL implements. Raises if the config needs more."""
     want = dict(regmap.config_words(cfg))
-    base = dict(regmap.config_words(EngineConfig()))
+    base = dict(regmap.config_words(EngineConfig(fifo_depth=cfg.fifo_depth)))  # depth is a build parameter (vproc / vproc4)
     unsupported = sorted(f"{o:#x}" for o in want if o not in RTL_REGS and want[o] != base[o])
     if unsupported:
         raise NotImplementedError(f"engine {e}: config needs registers {unsupported} that RTL does not implement yet "
@@ -180,6 +190,27 @@ def _cfg_events(stim: Stimulus, cycles: int) -> dict[int, tuple]:
     return out
 
 
+def _fifo_events(stim: Stimulus, cycles: int) -> dict[int, list]:
+    out: dict[int, list] = {}
+    seen = set()
+    for clk, eng, op, word in stim.fifo_events:
+        if 0 <= clk < cycles and (clk, eng, op) not in seen:  # one push and one pop per engine per clk
+            seen.add((clk, eng, op))
+            out.setdefault(clk, []).append((op, eng, word & 0xFFFFFFFF))
+    return out
+
+
+def _pin_bits(rng: random.Random, stim: Stimulus, k: int, prev: int) -> int:
+    mode = stim.pin_mode if stim.pin_mode != 2 else (k // 64) % 2
+    if mode == 0:
+        return rng.getrandbits(13)
+    flips = 0
+    for b in range(13):
+        if rng.getrandbits(3) == 0:
+            flips |= 1 << b
+    return prev ^ flips
+
+
 def _fmt(v) -> str:
     return "-" if v is None else f"{v} ({v:#x})"
 
@@ -193,12 +224,15 @@ def run_lockstep(programs: list[list[int]], configs: list[EngineConfig], stimulu
     the initial flop/memory state is random but reproducible from the seed."""
     if n_engines != gen_hw.DBG_N:
         raise NotImplementedError(f"the debug bundle is generated for N={gen_hw.DBG_N}")
-    proc = proc or shared_proc()
+    depths = {c.fifo_depth for c in configs} or {2}
+    if len(depths) != 1:
+        raise ValueError("all engines of a lockstep run must share one fifo_depth (a build-time parameter)")
+    proc = proc or shared_proc(depths.pop())
     seed = stimulus.rand_seed if seed is None else seed
     try:
         res = _run(proc, programs, configs, stimulus, cycles, n_engines, seed)
     except BaseException:
-        if proc is _shared:
+        if proc in _shared.values():
             proc.close()  # unread output may be pending: never reuse a process after a failure
         raise
     proc.check_stderr()
@@ -214,6 +248,8 @@ def _run(proc: Vproc, programs, configs, stim: Stimulus, cycles: int, n: int, se
     writes = [(e, o, v) for e in range(n) for o, v in _check_config(e, configs[e])]
 
     model = Chip(n_engines=n, imems=programs)
+    for eng, c in zip(model.engines, configs):  # fifo_depth is a build parameter, not a register
+        eng.cfg.fifo_depth = c.fifo_depth
     impl = gen_hw.dbg_implemented(n)
     skipped = len(gen_hw.unimplemented_keys(n))
     limits = {k: 1 << w for k, w in impl.items()}
@@ -229,13 +265,14 @@ def _run(proc: Vproc, programs, configs, stim: Stimulus, cycles: int, n: int, se
 
     # ---- the clk schedule: one config write per clk, then the compared clks
     sched = [_Clk(cfg=w, phase="setup") for w in writes]
-    ev, cev = _ctrl_events(stim, cycles), _cfg_events(stim, cycles)
+    ev, cev, fev = _ctrl_events(stim, cycles), _cfg_events(stim, cycles), _fifo_events(stim, cycles)
     rng = random.Random(stim.pin_seed)
+    bits = 0
     for k in range(cycles):
-        bits = rng.getrandbits(13)
+        bits = _pin_bits(rng, stim, k, bits)
         ui = IDLE_UI | (bits & 31) if stim.pins else IDLE_UI
         sched.append(_Clk(ui=ui, uio=(bits >> 5) & 255 if stim.pins else 0, ctrl=ev.get(k, (0, 0, 0, 0)),
-                          cfg=cev.get(k)))
+                          cfg=cev.get(k), fifo=tuple(fev.get(k, ()))))
 
     hist: deque = deque(maxlen=8)
     RUNS += 1
@@ -248,6 +285,8 @@ def _run(proc: Vproc, programs, configs, stim: Stimulus, cycles: int, n: int, se
                 cmds.append("X %d %d %d %d\n" % c.ctrl)
             if c.cfg:
                 cmds.append("C %d %d %d\n" % c.cfg)
+            for op, eng, word in c.fifo:
+                cmds.append(f"T {eng} {word}\n" if op == "push" else f"U {eng}\n")
             cmds.append("S 1\n")
         proc.send("".join(cmds))
         dumps = [proc.read_dump() for _ in part]  # always drain the whole chunk: the pipe stays in sync
@@ -256,7 +295,11 @@ def _run(proc: Vproc, programs, configs, stim: Stimulus, cycles: int, n: int, se
                 model.ctrl(*c.ctrl)
             if c.cfg:
                 model.host_reg_write((c.cfg[0] + 1) << 8 | c.cfg[1], c.cfg[2])
+            for op, eng, word in c.fifo:
+                model.push_tx(eng, word) if op == "push" else model.pop_rx(eng)
             uo, uio, oe = model.step(c.ui, c.uio)
+            while model.host_read_result() is not None:  # the RTL has no host read path yet: keep rq_room true
+                pass
             flat = gen_hw.flatten_snapshot(model.snapshot())
             flat.update(out_uo=uo, out_uio=uio, out_uio_oe=oe)
             diffs = _diff(rtl, flat, impl, limits)
@@ -267,6 +310,9 @@ def _run(proc: Vproc, programs, configs, stim: Stimulus, cycles: int, n: int, se
             if diffs:
                 raise LockstepMismatch(_report(diffs, hist, model.cycle, c.phase))
     return Result(clks=len(sched), compared=len(impl), skipped=skipped)
+
+
+_FIFO_D = re.compile(r"e\d_[tr]x_fifo_d\d$")
 
 
 def _diff(rtl: dict, model: dict, impl: dict, limits: dict) -> list[str]:
@@ -283,6 +329,9 @@ def _diff(rtl: dict, model: dict, impl: dict, limits: dict) -> list[str]:
     bad = []
     for k in impl:
         if k not in model:
+            fm = _FIFO_D.match(k)
+            if fm:  # FIFO content: only the words the model holds are compared
+                continue
             raise RuntimeError(f"implemented key {k} is not a model snapshot key")
         m = model[k]
         if m is None:

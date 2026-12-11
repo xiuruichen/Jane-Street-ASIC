@@ -13,5 +13,15 @@ build/vproc: vproc.cpp $(RTL_SV) $(SIM_SV) $(GEN)
 	  $(RTL_SV) $(SIM_SV) vproc.cpp
 
 clean:
-	rm -rf build
+	rm -rf build build4
 .PHONY: clean
+
+# FIFO depth 4 build (the default build is depth 2): same RTL, parameter FIFO_DEPTH=4 -> build4/vproc
+build4/vproc: vproc.cpp $(RTL_SV) $(SIM_SV) $(GEN)
+	$(VERILATOR) --cc --exe --build -j 2 --top-module polyglot_dbg --Mdir build4 -GFIFO_DEPTH=4 \
+	  -DPOLYGLOT_SIM --x-initial unique --x-assign unique --public-flat-rw -Wno-fatal -Wno-lint -Wno-style \
+	  -I$(ROOT)/rtl/sim -CFLAGS "-O2 -I$(CURDIR)" -o vproc \
+	  $(RTL_SV) $(SIM_SV) vproc.cpp
+
+all4: build/vproc build4/vproc
+.PHONY: all4

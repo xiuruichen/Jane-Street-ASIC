@@ -550,3 +550,35 @@ Projection of the full engine, from the R0 lean skeleton breakdown (`lean_f2`: e
 | **Projected full engine** | **about 117k to 121k** (about 112k to 128k with the R3-versus-skeleton error bars) | |
 
 That is above 110k (N=3 would be closed) and well above 84k (N=4 closed), and within 130k (N=2 fits with about 10k margin). The R3 own logic is already 11.7k larger than the skeleton's engine-own figure, so the lean skeleton alone understates the engine; any N=3 plan needs about 10k saved: the latch CRC/FIFO storage lever (-20.9k, R0) is the only structural candidate. This is a projection, not a measurement; re-run `scripts/area_budget.py` after R4 and R7.
+
+### FP4 harden 7: hybrid N=3 (real engine.sv + filler), 16.67 ns
+
+Date 2026-12-11. Branch `fp4-hybrid` (commit "spike(fp4): harden 7"). Three real `engine` instances (a copy of `rtl/engine.sv` with the ALU adder replaced by the structural Kogge-Stone module `ks_add32`, kept as its own module), each with about 57k um2 of skeleton filler (2 CRC banks, 2 FIFOs, 2 line TX/RX pairs, driven from registered pins, not wired into the engine datapath), 3 IMEM + 1 DMEM, H6 recipe at CLOCK_PERIOD 16.67 (Metal2, GRT 0.15, post-GRT repair, hold margin 0.15, setup margins 0.5, AREA 0, MAX_TRANSITION 0.75).
+
+Adder check. LibreLane has no prefix-adder option (`SYNTH_ADDER_TYPE` is YOSYS, FA, RCA or CSA). With keep_hierarchy alone, ABC's AREA 0 pass turned the adder into a 20-stage o21ai/a21oi chain (4.17 ns, slow lib, no wires). Marking every prefix node `keep` fixed it: OpenSTA on the flow's synthesized netlist (`link_design ks_add32`) gives a 7-cell, 1.76 ns worst path.
+
+| Item | Result |
+|---|---|
+| Synthesis area | 378k um2 (24.8k cells), about 120k per engine plus shared logic |
+| Stdcell post-route | 483,358 um2 (58.9 % total utilization, 49.3 % stdcell), 7,274 timing-repair buffers (93.9k um2) |
+| DRT / LVS | 0 / clean |
+| Setup slow / typ / fast | -1.734 (TNS -31.0) / +5.196 / +9.224 |
+| Hold slow / typ / fast | +0.640 / +0.308 / +0.098 |
+| Result | N=3 at a realistic engine size routes. The flow stops only on deferred slow-corner setup violations. |
+
+Path anatomy (OpenSTA on the final netlist + SPEF, slow corner, worst 10 endpoints; reproduces -1.734). Every path starts at an IMEM macro (clk to Q 5.4-5.5 ns), has 28-34 cells with 11-15 buffers, inverters or hold delay cells, and 11.1-12.5 ns of cell delay; wire delay is 0.0-0.1 ns, so the paths are cell-dominated, not wire-dominated. None passes through `ks_add32`, the divider or the filler.
+- Real engine fetch loop, A_DOUT to the IMEM A_ADDR pin (4 of the 10): -1.173 (imem1 A_ADDR[6]), -0.956, -0.751, -0.734.
+- Real engine PC register, A_DOUT to `f_pc` (1): -0.957.
+- Harness artefact (6): the `uo_out` observability flops, which capture `pc_sel`, a mux of the same next-PC logic. They are the A_ADDR path plus one mux, -1.734 to -0.728. Without the harness mux the real worst case is -1.173.
+- Divider/decrement arithmetic, filler: none in the top 10. The ALU adder is not critical.
+
+What the worst real path is made of (imem1 to A_ADDR[6], arrival 19.3 ns): A_DOUT at 6.8; decode and high-fanout buffering to 12.3 (5.5 ns, 12 cells, 9 of them buf_1); shifter muxes (mux4, inv, mux4, mux2) to 13.8; the JTAB 8-bit `t_base + (sh_lo & mask)` adder as an a221oi/o21ai/nor3 chain to 17.5 (3.7 ns); the next-PC mux; and two hold-fix delay cells (0.67 + 0.88 = 1.55 ns) sitting on the A_ADDR pin itself.
+
+Fix estimates (slack on the real worst path, from -1.17 at 16.67 ns):
+- (a) Slow-corner resizing. The post-GRT timing repair ran on the typical corner only (typ slack +5.2, so it had nothing to fix). Making PNR_CORNERS include the slow corner lets it work. The tt-polyglot flow reports -2.15 to -0.25 (about 1.9 ns) from post-GRT repair on slow parasitics, so expect about +1.5 ns: roughly +0.3. Not enough for +1.0 on its own.
+- (b) Fast adders. The relevant adder is the 8-bit JTAB `jt_addr` add (3.7 ns including its mux), not the decrements or the divider (not on the top paths, expect 0 ns from moving those). A 7-cell prefix adder in the same form as `ks_add32` should save about 1.0-1.5 ns. The harness mux should also be removed (register the next PC before the output mux): +0.56 on the artefact paths.
+- (c) A_DOUT pipeline register plus minimum divider 2. It removes about 5.0 ns (SRAM clk to Q 5.5 minus a flop's 0.5) from every path starting at the SRAM. Slack is about +3.8 at 16.67 ns. It is the only option that clears +1.0 with certainty. The cost is divider 2 minimum: SPI target (max SCK clk/8 to clk/16), SPI controller default TICK 1, and USB LS timing need re-deriving.
+- Combination (a)+(b) is about +1.4 to +2.2 ns of recovery, so about +0.2 to +1.0: close to the gate but not certain.
+
+### Proposed H8 (not run)
+Same hybrid N=3, with (a) PNR_CORNERS set to all three corners, (b) `ks_add8` kept as its own module for the JTAB add, and the harness mux removed; everything else as H7. Expected real worst slack about +0.2 to +1.0 ns at 16.67 ns. If the gate (+1.0) is missed, (c) is the fallback.

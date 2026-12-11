@@ -17,10 +17,19 @@ project:
   # Source files must be in ./src and you must list each source file separately, one per line.
   # Don't forget to also update `PROJECT_SOURCES` in test/Makefile.
   source_files:
-    - "tt_um_polyglot.v"
-    - "fp_top.v"
-    - "engine_skeleton.v"
+    - "isa_pkg.sv"
+    - "fetch.sv"
+    - "divider.sv"
+    - "shifter.sv"
+    - "pin_spread.sv"
+    - "crc_bank.sv"
+    - "fifo.sv"
+    - "ks_add.sv"
+    - "engine_hyb.sv"
+    - "filler.v"
     - "sram_bb.v"
+    - "fp_top.v"
+    - "tt_um_polyglot.v"
 
 # The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
 # This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).

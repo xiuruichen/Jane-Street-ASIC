@@ -266,12 +266,12 @@ def test_dbg_files_on_disk_match_generator():
 def test_every_implemented_key_is_a_port_and_driven():
     ports = DBG_PORTS.read_text()
     sv = DBG_SV.read_text()
-    for k, w in gen_hw.dbg_implemented().items():
+    for k, w in {**gen_hw.dbg_implemented(), **gen_hw.dbg_simonly()}.items():
         assert re.search(rf"output logic (\[{w - 1}:0\] )?{k}\n", ports), k
         assert re.search(rf"assign {k}\s*=", sv), f"polyglot_dbg.sv never drives {k}"
     # and no engine block of polyglot_dbg drives a key outside the generated list
     driven = set(re.findall(r"assign (\w+)\s*=", sv)) - {"clear", "clear_o"}
-    assert driven == set(gen_hw.dbg_implemented())
+    assert driven == set(gen_hw.dbg_implemented()) | set(gen_hw.dbg_simonly())
 
 
 def test_unimplemented_file_is_explicit():

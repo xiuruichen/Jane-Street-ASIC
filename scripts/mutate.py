@@ -1,0 +1,218 @@
+#!/usr/bin/env python3
+"""RTL mutation suite for the lockstep harness (R3 review, fix round 1).
+
+Each mutation is a small, plausible RTL bug (exact string replacement, applied to one file). For each one this
+script applies the patch, rebuilds the Verilator process, runs the lockstep suite at the Hypothesis `ci` profile and
+expects it to FAIL ("killed"). The file is restored in a `finally` block from an in-memory copy (never with git, so
+uncommitted work is safe), and the process is rebuilt from the clean tree at the end. A mutation that survives is a
+harness gap: fix the stimulus or the checks, do not delete the mutation.
+
+Phases per mutation:
+  A. the directed tests (fast): the first failing test is recorded;
+  B. the random straight-line test (500 clks, ci profile): Hypothesis shrinks the failure; the minimal program(s)
+     are recorded (pasm text);
+  C. only if A and B both pass: the 20k-clk long-run test.
+
+Usage (from the repo root, after `source scripts/env.sh` and with the venv active):
+  python3 scripts/mutate.py                # all mutations, writes docs/verification/mutations.md
+  python3 scripts/mutate.py --only 3,5     # a subset
+  python3 scripts/mutate.py --check        # only verify that every patch still applies exactly once
+Exit status 1 when any mutation survived (or a patch no longer applies).
+"""
+from __future__ import annotations
+
+import argparse
+import datetime
+import os
+import re
+import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+REPORT = ROOT / "docs" / "verification" / "mutations.md"
+RANDOM_TIMEOUT = 1500
+DIRECTED_TIMEOUT = 900
+
+
+@dataclass
+class Mutation:
+    name: str
+    why: str                              # what bug class this stands for
+    file: str
+    edits: list[tuple[str, str]]          # (old, new): each `old` must occur exactly once
+
+
+M = Mutation
+MUTATIONS = [
+    M("MOV REV bit order", "per-byte instead of full 32-bit reversal in the shared shifter", "rtl/shifter.sv",
+      [("assign t_r[k] = t[W-1-k];", "assign t_r[k] = t[{k[4:3], 3'd7-k[2:0]}];")]),
+    M("X_DEC post-decrement", "JMP X-- tests x-1 instead of x", "rtl/engine.sv",
+      [("isa_pkg::COND_X_DEC:     cond_t = x_q != '0;", "isa_pkg::COND_X_DEC:     cond_t = (x_q - 32'd1) != '0;")]),
+    M("side-set on a stalled instruction", "side-set decided on the stall of this tick instead of the first tick",
+      "rtl/engine.sv",
+      [("(side_count_q != 5'd0) && !stalled_q;", "(side_count_q != 5'd0) && !stall_now;")]),
+    M("JTAB width mask", "width 0 (= 8 bits) masks to 7 bits", "rtl/engine.sv",
+      [("assign jt_mask = (t_w == 3'd0) ? 8'hFF :", "assign jt_mask = (t_w == 3'd0) ? 8'h7F :")]),
+    M("JTAB base wrap", "base + index becomes base | index (no carry into the wrap)", "rtl/engine.sv",
+      [("assign jt_addr = t_base + (sh_lo[7:0] & jt_mask);", "assign jt_addr = t_base | (sh_lo[7:0] & jt_mask);")]),
+    M("MATCH window", "MATCH looks at the oldest instead of the newest 16 ISR bits", "rtl/engine.sv",
+      [("assign m_win = in_shr_q ? isr_q[31:16] : isr_q[15:0];", "assign m_win = in_shr_q ? isr_q[15:0] : isr_q[31:16];")]),
+    M("SETR TMR priority", "the decrement wins over a SETR TMR on the same tick", "rtl/engine.sv",
+      [("        if (setr_tmr)           tmr_q <= r_imm;\n        else if (tmr_q != '0)   tmr_q <= tmr_q - 16'd1;",
+        "        if (tmr_q != '0)        tmr_q <= tmr_q - 16'd1;\n        else if (setr_tmr)      tmr_q <= r_imm;")]),
+    M("WAIT alt path", "the alternate pc is taken on a timeout even when the condition is met", "rtl/engine.sv",
+      [("assign wait_alt  = w_impl && !w_met && w_to;", "assign wait_alt  = w_impl && w_to;")]),
+    M("ALU SUB carry-in", "SUB without the +1 of the two's complement", "rtl/engine.sv",
+      [("+ {31'd0, alu_sub};", "+ 32'd0;")]),
+    M("illegal MOV op", "the reserved MOV op 3 is not recognised (executes instead of NOP + flag)", "rtl/engine.sv",
+      [("assign ill_mov  = m_op == 2'd3;", "assign ill_mov  = 1'b0;")]),
+    M("X_DEC not taken", "JMP X-- does not decrement when x is zero (the model wraps to 0xFFFFFFFF)", "rtl/engine.sv",
+      [("else if (is_jmp && j_cond == isa_pkg::COND_X_DEC)            x_n = x_q - 32'd1;",
+        "else if (is_jmp && j_cond == isa_pkg::COND_X_DEC && x_q != '0) x_n = x_q - 32'd1;")]),
+    M("side-set vs OUT/SET priority", "an OUT/SET 1 beats a side-set 0 on the chip outputs", "rtl/engine.sv",
+      [("assign chip_out = (out_q & ~smask_sh_q) | (side_on_q ? side_pins_q : 16'h0000);",
+        "assign chip_out = out_q | (side_on_q ? side_pins_q : 16'h0000);")]),
+    M("PIN_SIDE shadow removed", "chip outputs use the live side-set mask (no one-clk model-order shadow)",
+      "rtl/engine.sv",
+      [("assign chip_out = (out_q & ~smask_sh_q) |", "assign chip_out = (out_q & ~smask) |"),
+       ("assign chip_oe  = oe_q | (side_on_q ? smask_sh_q : 16'h0000);",
+        "assign chip_oe  = oe_q | (side_on_q ? smask : 16'h0000);")]),
+    M("DIV shadow compare", "a host DIV write is compared with the live period instead of the last written config",
+      "rtl/engine.sv",
+      [("(cw_div_frac != div_cfg_frac_q || cw_div_int != div_cfg_int_q);",
+        "(cw_div_frac != div_frac_q || cw_div_int != div_int_q);")]),
+    M("MOV PINS gather base", "MOV src PINS rotates by jmp_pin instead of in_base", "rtl/engine.sv",
+      [("(m_src == isa_pkg::MOVREG_PINS) ? {2'b00, in_base_q} : 6'd0;",
+        "(m_src == isa_pkg::MOVREG_PINS) ? {2'b00, jmp_pin_q} : 6'd0;")]),
+]
+
+
+def sh(cmd: list[str], env_extra: dict | None = None, timeout: int | None = None) -> subprocess.CompletedProcess:
+    env = dict(os.environ)
+    env.update(env_extra or {})
+    try:
+        return subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as e:
+        out = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
+        return subprocess.CompletedProcess(cmd, 124, out + "\n[timeout]", "")
+
+
+def build() -> None:
+    r = sh(["make", "-C", "test/lockstep", "-j2"])
+    if r.returncode:
+        raise RuntimeError("vproc build failed (mutation does not compile?):\n" + r.stdout[-2000:] + r.stderr[-2000:])
+
+
+def pytest(args: list[str], timeout: int) -> subprocess.CompletedProcess:
+    return sh([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", "test/lockstep", *args],
+              {"HYPOTHESIS_PROFILE": "ci"}, timeout)
+
+
+def failed(r: subprocess.CompletedProcess) -> bool:
+    """A test failed or errored. The exit status alone is not enough: a partial run (-k) can trip the session's
+    coverage check (exit 1) without any test failing."""
+    return r.returncode == 124 or bool(re.search(r"\b\d+ (failed|error)", r.stdout)) or "Interrupted" in r.stdout
+
+
+def failed_test(out: str) -> str | None:
+    m = re.search(r"^FAILED \S+::(\w+)", out, re.M)
+    return m.group(1) if m else None
+
+
+def programs(out: str) -> str:
+    """The shrunk pasm programs of a failing random test, one line per engine."""
+    parts = []
+    for m in re.finditer(r"--- engine (\d) program \(pasm\) ---\n(.*?)(?=\n(?:E\s*)?\n|\Z)", re.sub(r"^E {3,}", "", out, flags=re.M), re.S):
+        body = "; ".join(x.strip() for x in m.group(2).splitlines() if x.strip())
+        parts.append(f"e{m.group(1)}: {body}")
+    mm = re.search(r"mismatch after model cycle (\d+) \(phase (\w+)\); keys: ([^\n]+)", out)
+    if mm:
+        parts.append(f"first diff at clk {mm.group(1)}: {mm.group(3)}")
+    return " | ".join(parts) or "(no program in output)"
+
+
+def run_one(i: int, mut: Mutation) -> dict:
+    path = ROOT / mut.file
+    original = path.read_text()
+    text = original
+    for old, new in mut.edits:
+        if text.count(old) != 1:
+            raise RuntimeError(f"mutation {i} '{mut.name}': patch text occurs {text.count(old)} times in {mut.file}: {old!r}")
+        text = text.replace(old, new)
+    res = {"i": i, "name": mut.name, "why": mut.why, "killed": False, "by": "", "program": ""}
+    try:
+        path.write_text(text)
+        build()
+        a = pytest(["-k", "not random_straightline and not long_run"], DIRECTED_TIMEOUT)
+        if failed(a):
+            res.update(killed=True, by=f"directed: {failed_test(a.stdout) or 'collection/other'}")
+        b = pytest(["-k", "random_straightline"], RANDOM_TIMEOUT)
+        if failed(b):
+            res.update(killed=True, program=programs(b.stdout))
+            res["by"] = (res["by"] + "; " if res["by"] else "") + "random 500-clk"
+        elif not res["killed"]:
+            c = pytest(["-k", "long_run"], RANDOM_TIMEOUT)
+            if failed(c):
+                res.update(killed=True, by="long 20k-clk", program=programs(c.stdout))
+    finally:
+        path.write_text(original)
+    return res
+
+
+def write_report(results: list[dict]) -> None:
+    killed = sum(r["killed"] for r in results)
+    L = ["# RTL mutation results", "",
+         f"Generated by `scripts/mutate.py` on {datetime.date.today().isoformat()}: {killed} of {len(results)} "
+         "mutations killed by the lockstep suite (Hypothesis `ci` profile, derandomized).", "",
+         "Each mutation is applied to the RTL, the Verilator process is rebuilt, and the lockstep suite must fail. "
+         "The program column is the Hypothesis-shrunk failing input of the random test (pasm). A survivor is a "
+         "harness gap and must be fixed in the stimulus or the checks.", "",
+         "| # | Mutation | Bug class | Result | Caught by | Shrunk program |", "|---|---|---|---|---|---|"]
+    for r in results:
+        L.append(f"| {r['i']} | {r['name']} | {r['why']} | {'killed' if r['killed'] else '**SURVIVED**'} | "
+                 f"{r['by'] or '-'} | {r['program'].replace('|', '/') or '-'} |")
+    REPORT.parent.mkdir(parents=True, exist_ok=True)
+    REPORT.write_text("\n".join(L) + "\n")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--only", help="comma-separated 1-based mutation numbers")
+    ap.add_argument("--check", action="store_true", help="only verify the patches apply exactly once")
+    args = ap.parse_args()
+    chosen = [int(x) for x in args.only.split(",")] if args.only else list(range(1, len(MUTATIONS) + 1))
+    bad = 0
+    for i, m in enumerate(MUTATIONS, 1):
+        text = (ROOT / m.file).read_text()
+        for old, _ in m.edits:
+            if text.count(old) != 1:
+                print(f"mutation {i} '{m.name}': patch text occurs {text.count(old)} times", file=sys.stderr)
+                bad = 1
+    if args.check or bad:
+        print("all patches apply" if not bad else "patches out of date")
+        return bad
+    build()
+    base = pytest(["-k", "not random_straightline and not long_run"], DIRECTED_TIMEOUT)
+    if failed(base):
+        print("the unmutated directed suite fails; fix that first:\n" + base.stdout[-3000:], file=sys.stderr)
+        return 2
+    results = []
+    try:
+        for i in chosen:
+            r = run_one(i, MUTATIONS[i - 1])
+            print(f"[{i}/{len(MUTATIONS)}] {r['name']}: {'killed' if r['killed'] else 'SURVIVED'} ({r['by']})", flush=True)
+            results.append(r)
+    finally:
+        build()  # leave a vproc built from the clean tree
+    if not args.only:
+        write_report(results)
+    survivors = [r for r in results if not r["killed"]]
+    for r in survivors:
+        print(f"SURVIVOR: {r['name']} -- {r['why']}", file=sys.stderr)
+    return 1 if survivors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

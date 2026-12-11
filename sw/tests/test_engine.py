@@ -654,7 +654,8 @@ def _check_illegal(w):
     assert e.x == 9 and e.flags["illegal"]  # sticky
 
 
-def test_illegal_flag_is_cleared_by_host_w1c_and_reset():
+def test_illegal_flag_is_cleared_by_reset():
+    # the host W1C of FLAGS[5] comes with the regmap readback (R6); until then only reset clears the sticky flag
     e = eng([31 << 27])
     run(e, 1)
     assert e.flags["illegal"]

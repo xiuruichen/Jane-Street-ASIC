@@ -30,6 +30,9 @@ module engine #(
     input  logic [15:0]             pins_in,
     output logic [15:0]             pins_out,
     output logic [15:0]             pins_oe,
+    // the same outputs as the chip merge sees them (side-set mask delayed one clk, see `smask_sh_q`)
+    output logic [15:0]             chip_out,
+    output logic [15:0]             chip_oe,
     // shared IRQ flags
     input  logic [7:0]              irq_in,
     output logic [7:0]              irq_set,
@@ -215,24 +218,31 @@ module engine #(
   assign c_bad = (c_sel > isa_pkg::CFGSEL_LINE_FORCE) || ((c_imm & ~c_mask) != '0) ||
                  ((c_sel == isa_pkg::CFGSEL_CODER_TX || c_sel == isa_pkg::CFGSEL_CODER_RX) &&
                   c_imm[3:0] > 4'(isa_pkg::ISA_MAX_CODER_MODE));
-  assign illegal = (i_op > isa_pkg::OP_SETR) ||
-                   (i_op == isa_pkg::OP_JMP && j_cond > 5'(isa_pkg::ISA_MAX_COND)) ||
-                   (i_op == isa_pkg::OP_WAIT &&
-                    ((w_src == isa_pkg::WAITSRC_EDGE && w_idx > 5'(isa_pkg::ISA_EDGE_IDX_MAX)) ||
-                     (w_src == isa_pkg::WAITSRC_IRQ && w_idx > 5'd7))) ||
-                   (i_op == isa_pkg::OP_MOV && m_op == 2'd3) ||
+  // Timing: the ops on the fetch path (JMP, WAIT alt, MOV PC, JTAB) depend only on their OWN reserved-encoding
+  // term, never on the full `illegal` (which includes the CFG mask check); `illegal` feeds only the sticky flag
+  // and the unimplemented-op check.
+  logic ill_op, ill_jmp, ill_wait, ill_mov;
+  assign ill_op   = i_op > isa_pkg::OP_SETR;
+  assign ill_jmp  = j_cond > 5'(isa_pkg::ISA_MAX_COND);
+  assign ill_wait = (w_src == isa_pkg::WAITSRC_EDGE && w_idx > 5'(isa_pkg::ISA_EDGE_IDX_MAX)) ||
+                    (w_src == isa_pkg::WAITSRC_IRQ && w_idx > 5'd7);
+  assign ill_mov  = m_op == 2'd3;
+  assign illegal = ill_op ||
+                   (i_op == isa_pkg::OP_JMP && ill_jmp) ||
+                   (i_op == isa_pkg::OP_WAIT && ill_wait) ||
+                   (i_op == isa_pkg::OP_MOV && ill_mov) ||
                    (i_op == isa_pkg::OP_IRQ && q_clr && q_wait) ||
                    (i_op == isa_pkg::OP_CFG && c_bad);
   assign ok = ~illegal;
 
   logic is_jmp, is_wait, is_mov, is_set, is_setr, is_jtab, is_alu;
-  assign is_jmp  = ok && i_op == isa_pkg::OP_JMP;
-  assign is_wait = ok && i_op == isa_pkg::OP_WAIT;
-  assign is_mov  = ok && i_op == isa_pkg::OP_MOV;
-  assign is_set  = ok && i_op == isa_pkg::OP_SET;
-  assign is_setr = ok && i_op == isa_pkg::OP_SETR;
-  assign is_jtab = ok && i_op == isa_pkg::OP_JTAB;
-  assign is_alu  = ok && i_op >= isa_pkg::OP_ADD && i_op <= isa_pkg::OP_XOR;
+  assign is_jmp  = i_op == isa_pkg::OP_JMP && !ill_jmp;
+  assign is_wait = i_op == isa_pkg::OP_WAIT && !ill_wait;
+  assign is_mov  = i_op == isa_pkg::OP_MOV && !ill_mov;
+  assign is_set  = i_op == isa_pkg::OP_SET;
+  assign is_setr = i_op == isa_pkg::OP_SETR;
+  assign is_jtab = i_op == isa_pkg::OP_JTAB;   // no reserved encodings: a bare opcode compare
+  assign is_alu  = i_op >= isa_pkg::OP_ADD && i_op <= isa_pkg::OP_XOR;
 
   // ---- tick, stall, side-set ---------------------------------------------------------------------------
   logic go, execute, stall_now, adv, side_apply;
@@ -240,6 +250,29 @@ module engine #(
   assign execute = go && (delay_left_q == '0);
   assign adv     = execute && !stall_now;
   assign side_apply = execute && (side_count_q != 5'd0) && !stalled_q;
+
+  // ---- implemented-ops boundary (fix round 1) ----------------------------------------------------------
+  // A legal op, JMP condition or WAIT source that this RTL does not implement yet acts as a NOP. In simulation
+  // that is a hard failure: the sticky `unimpl_q` (read by polyglot_dbg, checked by the lockstep harness) and a
+  // $error. The implemented sets are generated (isa_pkg ISA_IMPL_*, from gen_hw.py), and a test pins the fuzz
+  // op/cond set to them.
+  logic unimpl_now;
+  assign unimpl_now = ok && (!isa_pkg::ISA_IMPL_OPS[i_op] ||
+                             (i_op == isa_pkg::OP_JMP && !isa_pkg::ISA_IMPL_CONDS[j_cond]) ||
+                             (i_op == isa_pkg::OP_WAIT && !isa_pkg::ISA_IMPL_WAIT_SRCS[5'(w_src)]));
+`ifdef POLYGLOT_SIM
+  logic unimpl_q;
+  always_ff @(posedge clk) begin
+    if (clear) begin
+      unimpl_q <= 1'b0;
+    end else if (execute && unimpl_now) begin
+      unimpl_q <= 1'b1;
+`ifndef YOSYS   // yosys cannot elaborate a procedural $error; the sticky bit above is what the harness reads
+      $error("engine: legal but unimplemented op/cond executed (op %0d cond %0d wait src %0d)", i_op, j_cond, w_src);
+`endif
+    end
+  end
+`endif
 
   // ---- JMP condition and WAIT ---------------------------------------------------------------------------
   logic        pin_j, m_hit, cond_t, jmp_taken;
@@ -277,7 +310,7 @@ module engine #(
   // ---- data path: shifter (JTAB, MOV REV, MOV src PINS), MOV, ALU --------------------------------------
   logic [15:0] oe_eff;
   logic [15:0] smask, side_bits, wr_bits, wr_mask;
-  logic [31:0] mov_raw, mov_pre, mov_val, sh_v, sh_fill, sh_y;
+  logic [31:0] mov_raw, mov_pre, mov_val, sh_v, sh_fill, sh_y, sh_lo;
   logic [5:0]  sh_amt;
   logic        mov_via_sh;
   logic [AW-1:0] jt_addr;
@@ -298,20 +331,21 @@ module engine #(
     endcase
   end
   assign mov_via_sh = (m_src == isa_pkg::MOVREG_PINS) || (m_op == isa_pkg::MOVOP_REV);
+  // the shifter inputs are selected by the opcode bits alone (JTAB = op 10; every other op shares the MOV view)
   assign sh_v    = is_jtab ? isr_q : mov_raw;
   assign sh_fill = is_jtab ? 32'h0 : {pins_in, pins_in};
   assign sh_amt  = is_jtab ? {1'b0, t_lo} : (m_src == isa_pkg::MOVREG_PINS) ? {2'b00, in_base_q} : 6'd0;
 
-  shifter u_shift (
+  shifter #(.W(32)) u_shift (
       .v(sh_v), .fill(sh_fill), .amt(sh_amt), .rev_in(1'b0),
-      .rev_out(!is_jtab && m_op == isa_pkg::MOVOP_REV), .y(sh_y));
+      .rev_out(!is_jtab && m_op == isa_pkg::MOVOP_REV), .y(sh_y), .lo(sh_lo));
 
   assign mov_pre = mov_via_sh ? sh_y : mov_raw;
   assign mov_val = (m_op == isa_pkg::MOVOP_INV) ? ~mov_pre : mov_pre;
 
   // JTAB: pc = (base + ISR[lo+width-1:lo]) mod 256, width 0 means 8
   assign jt_mask = (t_w == 3'd0) ? 8'hFF : ((8'd1 << t_w) - 8'd1);
-  assign jt_addr = t_base + (sh_y[7:0] & jt_mask);
+  assign jt_addr = t_base + (sh_lo[7:0] & jt_mask);   // the shifter result before the reverse mux
 
   logic [31:0] alu_a, alu_b, alu_sum, alu_r;
   logic        alu_sub;
@@ -345,6 +379,19 @@ module engine #(
   // line > side > OUT/SET (the line TX lands in Phase 3); side-set pins always have OE forced to 1
   assign pins_out = (out_q & ~smask) | (side_on_q ? side_pins_q : 16'h0000);
   assign pins_oe  = oe_q | (side_on_q ? smask : 16'h0000);
+
+  // Chip-visible outputs. The model's Chip.step merges the pins BEFORE it applies the host ops of the clk, so a
+  // host PIN_SIDE write that changes the side-set mask shows on the chip outputs one clk later than on the
+  // engine's own pins (`pins_out`/`pins_oe`, the debug view). `smask_sh_q` is the side-set mask one clk ago.
+  // TODO(Phase 3): the same one-clk shadow is needed for the line port's out_base/out_count if the model keeps
+  // that merge order for them.
+  logic [15:0] smask_sh_q;
+  always_ff @(posedge clk) begin
+    if (clear) smask_sh_q <= '0;
+    else       smask_sh_q <= smask;
+  end
+  assign chip_out = (out_q & ~smask_sh_q) | (side_on_q ? side_pins_q : 16'h0000);
+  assign chip_oe  = oe_q | (side_on_q ? smask_sh_q : 16'h0000);
 
   // ---- host config writes (accepted only while halted and valid, like regmap._e_write) --------------------
   logic running_n, cfg_ok, cfg_valid, div_wr_chg;
@@ -582,5 +629,5 @@ module engine #(
                      crc_a, crc_a_res, crc_a_cfg, crc_b, crc_b_res, crc_b_cfg, crc_a_ok,
                      crc_b_ok, txf_dout, rxf_dout, txf_empty, txf_full, rxf_empty, rxf_full,
                      txf_count, rxf_count, out_shr_q, autopush_q, autopull_q, push_thr_q, pull_thr_q,
-                     isr_cnt_q, osr_cnt_q, illegal_q, w_alt, sh_y[31:8]};
+                     isr_cnt_q, osr_cnt_q, illegal_q, w_alt, sh_lo[31:8], unimpl_now};
 endmodule

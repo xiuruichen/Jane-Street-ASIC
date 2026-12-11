@@ -1,0 +1,26 @@
+# Ops, JMP conditions and WAIT sources the RTL implemented when this baseline was last raised. It may only grow
+# (sw/tests/test_impl_boundary.py): an RTL task that widens gen_hw.IMPL_* appends its entries here.
+op ADD
+op AND
+op JMP
+op JTAB
+op MOV
+op OR
+op SET
+op SETR
+op SUB
+op WAIT
+op XOR
+cond ALWAYS
+cond MATCH
+cond NOT_MATCH
+cond NOT_PIN
+cond NOT_X
+cond NOT_Y
+cond PIN
+cond TMR_Z
+cond X_DEC
+cond X_NE_Y
+cond Y_DEC
+wait_src GPIO
+wait_src PIN

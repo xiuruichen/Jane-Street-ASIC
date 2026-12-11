@@ -28,7 +28,7 @@ module shifter #(
   for (genvar k = 0; k < W; k++) begin : g_rev
     assign v_r[k] = v[W-1-k];
     assign f_r[k] = fill[W-1-k];
-    assign t_r[k] = t[{k[4:3], 3'd7-k[2:0]}];
+    assign t_r[k] = t[W-1-k];
   end
   assign w  = rev_in ? {f_r, v_r} : {fill, v};
   assign t  = w >> amt;

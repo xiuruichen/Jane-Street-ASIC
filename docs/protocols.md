@@ -118,3 +118,24 @@ Time scaling: sim speed is about 60 k clks/s, so long frames (NEC 108 ms, RC-5 2
 - **CAN RX** and any complement-stuffing protocol cannot use the coder (it stuffs after N equal 1s only); the teammate's `can_tx` is software-stuffed.
 - **sigrok quirks**: `ps2` decodes only on the 12th falling edge (frames are decoded one at a time), `dmx512` decodes one packet per run, `lin` version 2 uses the classic checksum for IDs 0x3C-0x3F, `rgb_led_spi` is WS2801 (not APA102), `rgb_led_ws281x` has no RGBW mode, and decoders drop the final item when the VCD ends at the last pin change.
 - **Missing decoders** (self-oracle used): SENT, DShot, SK6812 RGBW, HDLC framing, Manchester/PS2 host-to-device.
+
+# Protocol breadth (P11)
+
+**Total: 52 programs** (44 after P10 + the 8 rows below; this line is updated with every P11 batch). Same counting rule and oracle classes as P10. Every program below has a test at the real 60 MHz clock that asserts the timing numbers stated in its header on the pin trace. Spec numbers are quoted only where the document states them; other numbers are the measured values of the firmware (the header says which).
+
+| # | Protocol | Firmware | Instr. | Engines | Oracle | Rates / modes tested | Spec |
+|---|---|---|---|---|---|---|---|
+| 45 | UART half-duplex RS-485 with DE control | `uart_rs485_tx.pasm` | 28 | 1 | sigrok `uart` + DE edges vs decoded frame positions | 115200 and 1 Mbaud; DE 2 bit times before the start bit and 1 after the stop bit, asserted | TIA/EIA-485-A (DE timing is a system choice) |
+| 46 | SAE J1708 message TX (bus-idle priority, checksum) | `j1708_tx.pasm` | 66 | 1 | sigrok `uart` (9600 8N1) + checksum rule (sum = 0 mod 256) | priority 1, 2, 3 and 8: idle wait 10 + 2 (p - 1) bit times asserted as a lower bound, start within 5 bit times; a low pulse restarts the wait | SAE J1708 |
+| 47 | NMEA 0183 sentence framer (XOR checksum) | `nmea_tx.pasm` | 126 | 1 | sigrok `uart` + the published GGA example (`*47`) + an XOR reference | 38400 baud (published example, second sentence), 4800 baud (slow test) | NMEA 0183 v4.11 |
+| 48 | IrDA SIR TX (3/16 pulse) | `irda_sir_tx.pasm` | 17 | 1 | self-oracle: pulse train turned back into a UART waveform, decoded by sigrok `uart` (no IrDA decoder exists); pulse widths asserted against the IrDA limits | 115200 (pulse 1.63 us, limits 1.41-2.23 us) and 9600 | IrDA SIR physical layer v1.4 |
+| 49 | MCP3008 10-bit ADC read | `mcp3008_adc.pasm` | 25 | 1 | sigrok `spi` (MOSI and MISO bytes) + MCP3008 model written from the data sheet (self-model) | 8 single-ended channels, differential pairs, 1 MHz, CS high gap >= 500 ns asserted | Microchip DS21295 |
+| 50 | TLC5620 quad DAC | `tlc5620_dac.pasm` | 17 | 1 | sigrok `tlc5620` (DAC select, gain, value, LDAC) | 4 frames, 500 kHz CLK, data setup 1 us, LOAD/LDAC pulses 2 us asserted | TI TLC5620 (SLAS195) |
+| 51 | nRF24L01(+) register and payload transactions | `nrf24l01_xfer.pasm` | 29 | 1 | sigrok `spi` + `nrf24l01` + register-file model (self-model) | R_REGISTER, W_REGISTER (1 and 5 bytes), NOP; 5 MHz; CSN setup and hold >= 2 us asserted | nRF24L01+ product specification v1.0 |
+| 52 | SD card SPI-mode init (CMD0/8/55/ACMD41/58) | `sd_spi_init.pasm` | 67 | 1 | sigrok `spi` + `sdcard_spi` + published CRC7 constants (0x95, 0x87) + card model (self-model) | 80 init clocks at 400 kHz, fast switch to 2 MHz, R1 polling with NCR 1 and 7, no-card timeout | SD Physical Layer Simplified Spec v9.00 |
+
+## P11 limits and findings
+
+- **J1708** has no collision detection on the sent bits and starts 2 to 5 bit times after the idle time (loop and set-up latency).
+- **NMEA** needs 18 instructions per character at one tick per bit, so characters are 18 bit times apart.
+- **sigrok quirks**: `tlc5620` needs `load` and `ldac` as extra channels; `nrf24l01` and `sdcard_spi` stack on `spi` with `cs`.

@@ -1,6 +1,7 @@
 ; Instructions : 22 (of 256)
 ; Engines/pins : 1 engine. SCK = P0, MOSI = P1, CS = P2, MISO = P8.
 ; Timing       : SCK = f_clk / (2 * HALF * TICK); clk/4 to 100 kHz in the tests.
+; .timing bit = 2*HALF*TICK clk at L_in
 ; Oracle       : Python SPI target model plus sigrok-cli spi, 5 configurations (test_fw_spi.py).
 ; Spec         : Motorola SPI (modes 0-3)
 ;

@@ -594,7 +594,7 @@ threshold 110k still met (+23.3k headroom), N=4 threshold 84k missed (-2.7k). Pr
 (R4 + CRC + line coder, 31k to 35k more): about 118k to 122k, so N=2 fits and N=3 would need about 10k less
 (FIFO storage is the obvious lever: 64 flops per FIFO at depth 2). The LibreLane "AREA 0" abc script result is not
 measured here: the first run was stopped by memory pressure (H7 harden running) and the repeat gave the same 86,708,
-which cannot be trusted; `ABC_STRATEGY=area0 scripts/rtl_synth.sh` is in place and the hw job prints both numbers.
+was wrong because the script edit had been lost. Re-measured: AREA 0 script gives engine 80,828 um2 (plain abc 86,708), N=4 threshold 84k then met by +3.2k. The hw job prints both.
 Flat standalone engine with both FIFOs live (sta_top, abc at 14 ns): 92,030 um2.
 
 **Timing** (`STA_GATE=1 scripts/sta_engine.sh`, 16.67 ns, ideal clock, no wires, gate floor 3.0 ns): macro DOUT to any flop

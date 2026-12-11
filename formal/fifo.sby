@@ -1,0 +1,32 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+cover: mode cover
+prove: depth 40
+cover: depth 40
+
+[engines]
+prove: abc pdr
+cover: smtbmc yices
+
+[script]
+plugin -i slang
+read_slang --top f_top -DFORMAL isa_pkg.sv fetch.sv divider.sv crc_bank.sv fifo.sv ks_adder.sv rot16.sv pin_spread.sv shifter.sv engine.sv f_fifo.sv f_top.sv
+prep -top f_top
+
+[files]
+../rtl/isa_pkg.sv
+../rtl/fetch.sv
+../rtl/divider.sv
+../rtl/crc_bank.sv
+../rtl/fifo.sv
+../rtl/ks_adder.sv
+../rtl/rot16.sv
+../rtl/pin_spread.sv
+../rtl/shifter.sv
+../rtl/engine.sv
+f_fifo.sv
+f_top.sv

@@ -4,5 +4,7 @@ set -e
 cd "$(dirname "$0")"
 sby -f -d work/timing timing.sby prove
 sby -f -d work/timing_cover timing.sby cover
+sby -f -d work/fifo fifo.sby prove
+sby -f -d work/fifo_cover fifo.sby cover
 sby -f -d work/reset reset.sby prove
 sby -f -d work/ni ni.sby prove

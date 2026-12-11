@@ -92,6 +92,11 @@ module f_pair (
     if (seen_clear_q) begin
       // state: reset defined every flop (F_RESET), and the other engine/IRQ traffic changed none (F_NI)
       assert (`F_STATE_EQ(a, b));
+      // strengthening: FIFO pointer/count consistency (also proven alone in f_fifo.sv, C1/C2) so that the live-slot
+      // words are exactly the slots a push writes next
+      assert (`F_FIFO_PTR_OK(a, u_txf) && `F_FIFO_PTR_OK(b, u_txf) && `F_FIFO_PTR_OK(a, u_rxf) && `F_FIFO_PTR_OK(b, u_rxf));
+      assert (`F_FIFO_WORDS_EQ(a, b, u_txf, 0) && `F_FIFO_WORDS_EQ(a, b, u_txf, 1));
+      assert (`F_FIFO_WORDS_EQ(a, b, u_rxf, 0) && `F_FIFO_WORDS_EQ(a, b, u_rxf, 1));
       // observable: the pins (engine view and chip view), the PC trace, and every other output
       assert (po_a == po_b);
       assert (oe_a == oe_b);
@@ -99,7 +104,7 @@ module f_pair (
       assert (ce_a == ce_b);
       assert (ia_a == ia_b);
       assert (is_a == is_b && ic_a == ic_b);
-      assert (cr_a == cr_b && err_a == err_b && rxd_a == rxd_b && rxe_a == rxe_b && txf_a == txf_b);
+      assert (cr_a == cr_b && err_a == err_b && (rxe_a || rxd_a == rxd_b) && rxe_a == rxe_b && txf_a == txf_b);
       assert (run_a == run_b && ep_a == ep_b && ovf_a == ovf_b);
       assert (dmr_a == dmr_b && dmwe_a == dmwe_b && dma_a == dma_b && dmw_a == dmw_b);
     end

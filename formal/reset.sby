@@ -14,8 +14,9 @@ cover: smtbmc yices
 
 [script]
 plugin -i slang
-read_slang --top f_pair -DF_RESET isa_pkg.sv fetch.sv divider.sv crc_bank.sv fifo.sv pin_spread.sv shifter.sv engine.sv f_pair.sv
+read_slang --top f_pair -DF_RESET isa_pkg.sv fetch.sv divider.sv crc_bank.sv fifo.sv ks_adder.sv rot16.sv pin_spread.sv shifter.sv engine.sv f_pair.sv
 prep -top f_pair
+memory_map
 
 [files]
 ../rtl/isa_pkg.sv
@@ -23,6 +24,8 @@ prep -top f_pair
 ../rtl/divider.sv
 ../rtl/crc_bank.sv
 ../rtl/fifo.sv
+../rtl/ks_adder.sv
+../rtl/rot16.sv
 ../rtl/pin_spread.sv
 ../rtl/shifter.sv
 ../rtl/engine.sv

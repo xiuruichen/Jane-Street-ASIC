@@ -6,7 +6,7 @@ import re, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-E, F = "rtl/engine.sv", "rtl/fetch.sv"
+E, F, FI = "rtl/engine.sv", "rtl/fetch.sv", "rtl/fifo.sv"
 MUTANTS = [
     # name, sby file, file, old, new
     ("T-stall-consumes-delay", "timing", E, "else if (!stall_now)     delay_left_q <= i_delay;",
@@ -26,6 +26,17 @@ MUTANTS = [
      "assign wr_val  = (is_set ? s_imm : mov_val[15:0]) ^ dm_rdata[15:0];"),
     ("N-irq-leaks-into-delay", "ni", E, "else if (!stall_now)     delay_left_q <= i_delay;",
      "else if (!stall_now)     delay_left_q <= irq_in[0] ? DW'(0) : i_delay;"),
+    # F1 (c) FIFO invariants and the engine's FIFO rules
+    ("C-fifo-overflow", "fifo", FI, "assign push_ok = push && (!full || pop_ok);", "assign push_ok = push;"),
+    ("C-fifo-underflow", "fifo", FI, "assign pop_ok  = pop && (!empty || push);", "assign pop_ok  = pop;"),
+    ("C-fifo-wrong-head", "fifo", FI, "assign dout    = mem[rd_q];", "assign dout    = mem[wr_q];"),
+    ("C-fifo-count-no-decrement", "fifo", FI, "else if (pop_ok && !push_ok) count_q <= count_q - CW'(1);",
+     "else if (pop_ok && !push_ok) count_q <= count_q;"),
+    ("C-pull-empty-copies-y", "fifo", E, "osr_q     <= txf_empty ? x_q : txf_dout;", "osr_q     <= txf_empty ? y_q : txf_dout;"),
+    ("C-pull-empty-keeps-count", "fifo", E, "osr_q     <= txf_empty ? x_q : txf_dout;\n        osr_cnt_q <= 6'd0;",
+     "osr_q     <= txf_empty ? x_q : txf_dout;\n        osr_cnt_q <= txf_empty ? osr_cnt_q : 6'd0;"),
+    ("C-ovf-not-sticky", "fifo", E, "if (ovf_set) ovf_q <= 1'b1;", "ovf_q <= ovf_set;"),
+    ("C-push-into-full-rx", "fifo", E, "(pp_run && !pp_pull && !rxf_full);", "(pp_run && !pp_pull);"),
 ]
 
 def main():

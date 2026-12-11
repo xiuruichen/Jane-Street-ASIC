@@ -382,3 +382,86 @@ class _View:
 
     def __init__(self, rec):
         self.rec = rec
+
+
+class Ps2DeviceModel:
+    """PS/2 device written from the Chapweske spec (self-oracle for host -> device).
+
+    ``step(clk, data)`` takes the resolved bus levels and sets ``pull_clk`` /
+    ``pull_data`` (1 = pulls the line low). A host request is: CLK held low
+    >= 100 us, DATA low, CLK released. The device then generates 11 clocks
+    (80 us period): 8 data bits LSB first, odd parity, stop, and the ACK (DATA low
+    during the 11th clock). Data is sampled at the end of each low phase."""
+
+    HALF = 2400            # 40 us at 60 MHz
+
+    def __init__(self, ack: bool = True, clk_period_scale: float = 1.0):
+        self.pull_clk = self.pull_data = 0
+        self.ack = ack
+        self.half = round(self.HALF * clk_period_scale)
+        self.state, self.cnt, self.k = "idle", 0, 0
+        self.low = 0
+        self.bits: list[int] = []
+        self.frames: list[dict] = []
+        self.prev_clk = 1
+
+    def step(self, clk: int, data: int) -> None:
+        if self.state == "idle":
+            if clk == 0:
+                self.low += 1
+            else:
+                if self.prev_clk == 0 and self.low >= 100 * 60 and data == 0:
+                    self.state, self.cnt, self.k, self.bits = "low", 0, 0, []
+                    self.pull_clk = 1
+                    if self.ack and False:
+                        pass
+                self.low = 0
+            self.prev_clk = clk
+            return
+        self.cnt += 1
+        if self.state == "low":
+            if self.k == 10 and self.ack and self.cnt == 1:
+                self.pull_data = 1                    # ACK during the 11th clock
+            if self.cnt >= self.half:
+                if self.k < 10:
+                    self.bits.append(data)            # sample before the rising edge
+                self.pull_clk = 0
+                self.state, self.cnt = "high", 0
+        else:                                         # high phase
+            if self.cnt == 1 and self.k == 10:
+                self.pull_data = 0
+            if self.cnt >= self.half:
+                self.k += 1
+                if self.k == 11:
+                    b = self.bits
+                    val = sum(x << i for i, x in enumerate(b[:8]))
+                    self.frames.append(dict(byte=val, parity_ok=b[8] == 1 - bin(val).count("1") % 2,
+                                            stop=b[9]))
+                    self.state, self.low = "idle", 0
+                else:
+                    self.pull_clk = 1
+                    self.state, self.cnt = "low", 0
+        self.prev_clk = clk
+
+
+class Ps2Bus:
+    """CLK = P0, DATA = P1, open drain with pull-ups. Resolves the chip and an
+    optional device model (``Ps2DeviceModel``) and drives ``uio_in`` P0/P1."""
+
+    def __init__(self, dev=None):
+        self.dev = dev
+        self.clk = self.data = 1
+        self.errors: list[tuple] = []
+
+    def __call__(self, b, cycle: int) -> None:
+        for p in (0, 1):
+            if b.driven(p) and b.pin(p):
+                self.errors.append((cycle, p))        # push-pull high on the bus
+        low = lambda p: b.driven(p) and not b.pin(p)  # noqa: E731
+        d = self.dev
+        self.clk = 0 if low(0) or (d and d.pull_clk) else 1
+        self.data = 0 if low(1) or (d and d.pull_data) else 1
+        if d:
+            d.step(self.clk, self.data)
+        b.set_in(0, self.clk)
+        b.set_in(1, self.data)

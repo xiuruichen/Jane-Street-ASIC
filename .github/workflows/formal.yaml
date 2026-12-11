@@ -11,7 +11,15 @@ jobs:
         with:
           version: ${{ env.OSS_CAD_DATE }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Proofs (timing contract, reset, engine non-interference) and vacuity covers
-        run: formal/run.sh
+      - name: Timing contract proof (abc pdr, unbounded)
+        timeout-minutes: 10
+        run: cd formal && sby -f -d work/timing timing.sby prove && sby -f -d work/timing_cover timing.sby cover
+      - name: Reset miter (k-induction)
+        timeout-minutes: 15
+        run: cd formal && time sby -f -d work/reset reset.sby prove
+      - name: Engine non-interference miter (k-induction)
+        timeout-minutes: 15
+        run: cd formal && time sby -f -d work/ni ni.sby prove
       - name: Planted-bug kills
+        timeout-minutes: 10
         run: python3 formal/mutate.py

@@ -5,6 +5,9 @@ Budgets (docs/superpowers/plans/2026-12-10-phase2-rtl.md, Global Constraints):
   - module `engine`, hierarchical area per instance: <= 130000 um2 at N=2, <= 90000 um2 at N=3
   - shared logic (spi_target, regmap, dmem_tdm, pinmux, sync2, crossbar), summed: <= 60000 um2
 A module whose hierarchy has no cells (empty shell) is skipped, not failed.
+Measured sub-block areas (yosys abc, typ lib; R3 fix round 1; docs/research/spike-results.md): shifter W=32 8,197 um2,
+rot16 (IN PINS rotator, allowed by the review ruling, instantiated from R4) 1,219 um2: budgeted inside the engine
+limit above, not separately.
 Exit status 1 when a checked budget is exceeded.
 """
 from __future__ import annotations

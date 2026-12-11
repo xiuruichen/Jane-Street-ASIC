@@ -17,6 +17,7 @@ jobs:
       - uses: YosysHQ/setup-oss-cad-suite@v3
         with:
           version: ${{ env.OSS_CAD_DATE }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Verilator version is the pinned one
         run: |
           verilator --version
@@ -28,11 +29,13 @@ jobs:
           cd sw && python -m polyglot.gen_hw && cd ..
           git diff --exit-code -- rtl/isa_pkg.sv docs/isa.md rtl/sim/dbg_ports.svh test/lockstep/dbg_map.h test/lockstep/unimplemented_keys.txt
       - name: Generator and budget-script tests
-        run: cd sw && python -m pytest -q tests/test_gen_hw.py tests/test_area_budget.py
+        run: cd sw && python -m pytest -q tests/test_gen_hw.py tests/test_area_budget.py tests/test_impl_boundary.py
       - name: Verilator lint (-Wall)
         run: |
           verilator --lint-only -Wall --top-module polyglot_top rtl/isa_pkg.sv $(ls rtl/*.sv | grep -v isa_pkg) rtl/stubs/*.sv
           verilator --lint-only -Wall -DPOLYGLOT_SIM --top-module polyglot_dbg -Irtl/sim rtl/isa_pkg.sv $(ls rtl/*.sv | grep -v isa_pkg) rtl/sim/*.sv
+      - name: Unit tests of single modules (shifter modes and widths, rot16)
+        run: test/unit/run.sh
       - name: Fetch IHP sg13cmos5l PDK (pinned like the precheck)
         run: |
           ciel enable --pdk-family ihp-sg13 --pdk-root "$PDK_ROOT" "$PDK_HASH"
@@ -60,6 +63,7 @@ jobs:
       - uses: YosysHQ/setup-oss-cad-suite@v3
         with:
           version: ${{ env.OSS_CAD_DATE }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Verilator version is the pinned one
         run: |
           verilator --version

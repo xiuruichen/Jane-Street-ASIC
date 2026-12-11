@@ -457,3 +457,41 @@ def test_host_div_write_is_compared_with_the_config_not_the_live_period(write, r
     chip.host_reg_write(0x100, write)
     chip.step(0, 0)
     assert chip.snapshot()["engines"][0]["div_int"] == (write if reloaded else 3)
+
+
+# PIN_SIDE writes with side-set active. The model merges the chip outputs before it applies the host ops of the
+# clk, so a mask change reaches the chip outputs one clk after the engine's own pins; the RTL keeps a one-clk
+# shadow of the mask (notebook section 6, mismatch 1). Side register word: base [3:0], count [12:8].
+def _side_word(base, count):
+    return base | count << 8
+
+
+_SIDE_PROG = [[setx(1, side=0b011), sety(2, side=0b101), jmp(Cond.ALWAYS, 0, side=0b110, delay=2)], []]
+
+
+def _side_run(cfg_events, events, clks=70, **cfgkw):
+    stim = Stimulus(run=1, events=events, cfg_events=cfg_events, pins=False, rand_seed=5)
+    run_lockstep([words(p) for p in _SIDE_PROG], [EngineConfig(side_count=3, side_base=4, **cfgkw), EngineConfig()], stim, clks)
+
+
+def test_pin_side_mask_change_while_halted_with_side_on():
+    # halt (side_on is set and stays set), move and widen the mask, run again: the chip outputs lag one clk
+    _side_run(((22, 0, "PIN_SIDE", _side_word(10, 4)),), ((20, 0, 1, 0, 0), (30, 1, 0, 0, 0)))
+
+
+def test_pin_side_mask_shrinks_to_zero_while_halted():
+    _side_run(((22, 0, "PIN_SIDE", _side_word(4, 0)),), ((20, 0, 1, 0, 0), (30, 1, 0, 0, 0)))
+
+
+def test_pin_side_write_is_refused_while_running():
+    # the engine runs: wr_err is set on both sides and the mask does not change
+    _side_run(((25, 0, "PIN_SIDE", _side_word(9, 2)),), ())
+
+
+def test_pin_side_count_above_16_is_refused_while_halted():
+    _side_run(((22, 0, "PIN_SIDE", _side_word(2, 17)),), ((20, 0, 1, 0, 0), (30, 1, 0, 0, 0)))
+
+
+def test_pin_side_back_to_back_writes():
+    _side_run(((22, 0, "PIN_SIDE", _side_word(1, 2)), (23, 0, "PIN_SIDE", _side_word(7, 5))),
+              ((20, 0, 1, 0, 0), (30, 1, 0, 0, 0)))

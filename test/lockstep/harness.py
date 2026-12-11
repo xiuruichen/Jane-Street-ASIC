@@ -268,7 +268,12 @@ def _run(proc: Vproc, programs, configs, stim: Stimulus, cycles: int, n: int, se
 
 
 def _diff(rtl: dict, model: dict, impl: dict, limits: dict) -> list[str]:
-    extra = sorted(set(rtl) - set(impl))
+    simonly = {k for k in rtl if k.rpartition("_")[2] in gen_hw.DBG_SIMONLY}
+    for k in sorted(simonly):
+        if rtl[k]:
+            raise LockstepMismatch(f"{k} is set: a legal but unimplemented op/cond executed in the RTL "
+                                   f"(the fuzz must only generate what the RTL implements)")
+    extra = sorted(set(rtl) - set(impl) - simonly)
     missing = sorted(set(impl) - set(rtl))
     if extra or missing:
         raise RuntimeError(f"vproc dump keys differ from gen_hw.dbg_implemented (regenerate and rebuild): "

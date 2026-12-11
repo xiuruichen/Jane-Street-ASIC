@@ -22,6 +22,10 @@ package isa_pkg;
   localparam int ISA_EDGE_IDX_MAX = 2;
   localparam int DIR_PUSH = 0;
   localparam int DIR_PULL = 1;
+  // implemented so far (bit i = op / cond / wait source i); the engine flags the rest in simulation
+  localparam logic [31:0] ISA_IMPL_OPS = 32'h0001FCA3;
+  localparam logic [31:0] ISA_IMPL_CONDS = 32'h00010CFF;
+  localparam logic [31:0] ISA_IMPL_WAIT_SRCS = 32'd3;
 
   // Op (5 bits)
   localparam logic [4:0] OP_JMP = 5'd0;

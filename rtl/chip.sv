@@ -58,7 +58,8 @@ module chip #(
 
   logic [15:0]    pin_in_raw, pin_in_s, pin_fb;
   logic [7:0]     ui_in_s;
-  logic [N*16-1:0] eng_out, eng_oe;
+  logic [N*16-1:0] eng_out, eng_oe;      // the engines' own pins (debug view)
+  logic [N*16-1:0] eng_cout, eng_coe;    // what the chip merge sees (side-set mask shadowed one clk)
   logic [2:0]     uo_pins;
   logic [7:0]     irq_flags, irq_out_mask;
   logic [N-1:0]   e_running, e_exec_pending, e_cfg_we, e_cfg_err, e_ovf;
@@ -83,13 +84,14 @@ module chip #(
   sync2 #(.W(16)) u_sync_pins (.clk(clk), .clear(clear), .d(pin_in_raw), .q(pin_in_s));
 
   pinmux #(.N(N)) u_pinmux (
-      .eng_out(eng_out), .eng_oe(eng_oe), .ui_in_pins(ui_in[4:0]), .uio_in(uio_in),
+      .eng_out(eng_cout), .eng_oe(eng_coe), .ui_in_pins(ui_in[4:0]), .uio_in(uio_in),
       .pin_in(pin_in_raw), .fb(pin_fb), .uio_out(uio_out), .uio_oe(uio_oe), .uo_pins(uo_pins));
 
   for (genvar e = 0; e < N; e++) begin : g_eng
     engine #(.FIFO_DEPTH(FIFO_DEPTH)) u_engine (
         .clk(clk), .clear(clear), .pins_in(pin_in_s | pin_fb), .pins_out(eng_out[e*16+:16]),
-        .pins_oe(eng_oe[e*16+:16]), .irq_in(irq_flags), .irq_set(e_irq_set[e*8+:8]), .irq_clr(e_irq_clr[e*8+:8]),
+        .pins_oe(eng_oe[e*16+:16]),
+        .chip_out(eng_cout[e*16+:16]), .chip_oe(eng_coe[e*16+:16]), .irq_in(irq_flags), .irq_set(e_irq_set[e*8+:8]), .irq_clr(e_irq_clr[e*8+:8]),
         .imem_addr(imem_addr[e*isa_pkg::ISA_IMEM_AW+:isa_pkg::ISA_IMEM_AW]), .imem_q(imem_q[e*32+:32]),
         .cfg_we(e_cfg_we[e] | (h_cfg_we & (h_cfg_eng == 2'(e)))),
         .cfg_addr(h_cfg_we ? h_cfg_addr : cfg_addr),
@@ -133,7 +135,7 @@ module chip #(
     else if (|e_cfg_err)   wr_err_q <= 1'b1;
   end
   assign uo_out    = {miso, 1'b0, uo_pins, 3'b000};
-  wire unused_ok = &{1'b0, wr_err_q, ui_in_s[4:0], irq_out_mask, e_ovf, op_valid, op_cmd, op_eng, op_addr,
+  wire unused_ok = &{1'b0, eng_out, eng_oe, wr_err_q, ui_in_s[4:0], irq_out_mask, e_ovf, op_valid, op_cmd, op_eng, op_addr,
                      op_wdata, ctrl_we, ctrl_val, irq_flags_clr, rd_req, spi_wr_err, rm_wr_err,
                      e_irq_set, e_irq_clr, e_rx_dout, e_rx_empty, e_tx_full};
 endmodule

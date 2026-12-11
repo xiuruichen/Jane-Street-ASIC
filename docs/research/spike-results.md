@@ -419,7 +419,7 @@ Date 2026-12-10. Branch `fp3-spike` (from `fp2-spike` `07b9940`), flow LibreLane
 | Hold slow / typ / fast | 0.63 / 0.23 / **-0.055** | 0.71 / 0.36 / 0.155 | 0.70 / 0.34 / 0.143 | 0.70 / 0.34 / 0.143 | 0.70 / 0.34 / 0.143 |
 | Power-grid violations | n/a | 318 | 318 | 318 | 318 |
 | Result | fail (DRC, LVS, setup, hold) | fail (LVS, setup) | fail (setup -0.295) | fail at 15.5 (setup); **+0.03 at 16.67 re-timed** | **flow passes** |
-| CI gds / precheck / gl_test | not pushed | not pushed | not pushed | gds failed (setup at 15.5) | running when written (see FP3 follow-up) |
+| CI gds / precheck / gl_test | not pushed | not pushed | not pushed | gds failed (setup at 15.5) | gds job green (flow check passes at 17.2 ns), precheck green; gl_test fails (spike harness has no matching cocotb test, not a flow issue); the test job fails for the same reason |
 
 Runs 1 to 5 took about 5 to 6 h each (DRT dominates, 1 to 2 min per pass after pass 3, about 10 min per pass with Metal1).
 
@@ -441,3 +441,33 @@ Runs 1 to 5 took about 5 to 6 h each (DRT dominates, 1 to 2 min per pass after p
 - **Routable logic headroom (estimate, validated only at 337k um2):** M3 demand is 0.30 tracks per stdcell um2 (102,418 / 337,223) against 274,894 at adjustment 0.15. Closed at 37 % M3 usage. H1 failed DRT at 58 % (adjustment 0.3, M3 capacity 221,611), so a safe ceiling is about 50 % = 137k tracks = about **450k um2 of final stdcell area, i.e. about +110k um2 (+33 %) over the 337k of the lean skeleton** (final stdcell includes 48k of timing-repair buffers; the synthesized netlist was 278k). At 60 % M3 usage the ceiling would be about 550k. The first number is the one to plan with.
 - **N=3 stays out:** at this per-engine area (about 99.9k synthesized) the third engine plus a third IMEM does not fit the budget, as R0 found.
 - **Open:** (1) the 30 ps slow margin at 16.67 ns; (2) Metal1 LVS short is undiagnosed (do not enable `RT_MIN_LAYER` Metal1); (3) DRT takes 5 to 6 h per run locally with most of it in passes 0 to 3, plan CI runs accordingly; (4) the real engine's decode depth after the SRAM; (5) `test` CI job fails on the spike branches (cocotb RTL tests do not match the spike harness), not a flow issue.
+
+## R3 fix round 1 (fetch-path timing, shifter and rotator area)
+
+Measured 2026-12-10 on the R3 engine (`scripts/sta_engine.sh`, re-runnable).
+
+### Fetch loop DOUT to A_ADDR, slow corner
+
+Flow: yosys synth plus abc against `sg13cmos5l_stdcell_slow_1p08V_125C` (abc given a driving cell and load so it buffers and sizes), then OpenSTA (the `sta` of the LibreLane image) with the real slow-corner liberty of `RM_IHPSG13_1P_256x32_c2_bm_bist`, so the macro's clk-to-Q and A_ADDR setup come from its .lib. Ideal clock, no placement or wire parasitics, so this is the logic-only picture; the flow's resizer will change it somewhat.
+
+| Quantity | Value |
+|---|---|
+| Macro clk to A_DOUT (slow, worst of the loop) | 5.02 ns |
+| Logic from A_DOUT to A_ADDR (worst path, to A_ADDR[7]) | 5.27 to 5.35 ns |
+| Arrival at A_ADDR (clk-to-Q plus logic) | 10.29 to 10.36 ns |
+| A_ADDR setup (macro lib, slow) | -0.55 ns (data may arrive 0.55 ns after the clock edge) |
+| Slack at 14 ns / 11 ns / 10 ns | 4.19 / 1.19 / 0.27 ns |
+| Fetch loop minimum period (this netlist) | about 9.7 ns |
+
+Top stages of the worst path: A_DOUT[31] (buf) then nand2b and nor3 (opcode decode: `is_jtab`, `is_jmp`), two a21oi (select of the shifter source and of the pc-load value), a mux2 pair (shifter input select), then the funnel shifter amount stages and the 8-bit `t_base + index` adder carry chain (about 15 gates, xnor/and/or ripple), then the pc-load mux (a221oi, a21o, nor2b) into A_ADDR. The path is JTAB (imem_q to the shifter to the adder to imem_addr), as predicted, now with decode that depends on the bare opcode and the shifter result taken before the reverse mux.
+
+FP3's 30 ps slow-corner margin at 16.67 ns is a placed and routed result and not comparable with this logic-only number; the real flow adds wire delay, clock skew and resizing, so treat the roughly 4 ns slack at 14 ns as the available budget for those, not as a promise. The fetch loop meets 14 ns and 11 ns with a large margin. No 2-tick JTAB is needed at the 16.67 ns target.
+
+### Shifter and IN PINS rotator area (yosys abc, typ lib)
+
+| Module | Cells | Area um2 |
+|---|---|---|
+| `shifter` (W=32, shared right-only funnel, rev_in and rev_out) | 360 | 8,197 |
+| `rot16` (16-bit rotate for IN PINS, separate from the shifter by ruling) | 32 | 1,219 |
+
+The rotator costs 0.9 percent of the 130k engine budget. The engine as a whole is 61,567 um2 after the review fixes (60,377 before: the one-clk side-set mask shadow and the sim-only boundary check cost 16 flops and a few gates).

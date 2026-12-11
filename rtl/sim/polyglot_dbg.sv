@@ -73,6 +73,7 @@ module polyglot_dbg (
   assign e0_side_on      = u_core.u_chip.g_eng[0].u_engine.side_on_q;
   assign e0_side_pins    = u_core.u_chip.g_eng[0].u_engine.side_pins_q;
   assign e0_flags_illegal= u_core.u_chip.g_eng[0].u_engine.illegal_q;
+  assign e0_unimpl     = u_core.u_chip.g_eng[0].u_engine.unimpl_q;
 
   assign e1_pc         = u_core.u_chip.g_eng[1].u_engine.f_pc;
   assign e1_delay_left = u_core.u_chip.g_eng[1].u_engine.delay_left_q;
@@ -98,4 +99,5 @@ module polyglot_dbg (
   assign e1_side_on      = u_core.u_chip.g_eng[1].u_engine.side_on_q;
   assign e1_side_pins    = u_core.u_chip.g_eng[1].u_engine.side_pins_q;
   assign e1_flags_illegal= u_core.u_chip.g_eng[1].u_engine.illegal_q;
+  assign e1_unimpl     = u_core.u_chip.g_eng[1].u_engine.unimpl_q;
 endmodule

@@ -143,6 +143,12 @@ def _illegal(draw) -> int:
     return raw_word(Op.CFG, d, s, sel=draw(st.integers(0, 1)), imm=draw(st.integers(4, 15)))  # coder mode 4-15
 
 
+# ISA ops, JMP conds and WAIT sources the op classes above can generate; a test pins them to what the RTL
+# implements (gen_hw.IMPL_*) and to a baseline that may only grow
+FUZZ_OPS = frozenset({Op.MOV, Op.JMP, Op.SET, Op.SETR, Op.ADD, Op.SUB, Op.AND, Op.OR, Op.XOR, Op.JTAB, Op.WAIT})
+FUZZ_CONDS = frozenset({Cond.ALWAYS, *R3_CONDS})
+FUZZ_WAIT_SRCS = frozenset({WaitSrc.PIN, WaitSrc.GPIO})
+
 _BUILDERS = {"nop": _nop(), "jmp_always": _jmp_always(), "jmp_cond": _jmp_cond(), "set": _set(), "setr": _setr(),
              "mov": _mov(), "alu": _alu(), "jtab": _jtab(), "wait": _wait(), "illegal": _illegal()}
 
@@ -154,9 +160,37 @@ def instrs(ops=ALL_OPS) -> st.SearchStrategy[Instr | int]:
     return st.one_of(*[_BUILDERS[o] for o in ops])
 
 
+@st.composite
+def _seed_prologue(draw) -> list[Instr]:
+    """0-4 instructions that load X, Y, ISR or OSR with an edge value (0xFFFFFFFF, 0x80000000, 0, 1) or a random
+    16-bit one, so ADD/SUB/compare/JTAB/MATCH see more than the small numbers SET alone can build."""
+    out: list[Instr] = []
+    for _ in range(draw(st.integers(0, 4))):
+        dst = draw(st.sampled_from([MovReg.X, MovReg.Y, MovReg.ISR, MovReg.OSR]))
+        kind = draw(st.integers(0, 3))
+        if kind == 0:    # all ones
+            out.append(Instr(Op.MOV, args=dict(dst=dst, op=1, src=MovReg.NULL)))
+        elif kind == 1:  # 0x80000000 = bit-reverse of 1
+            out.append(Instr(Op.SET, args=dict(dst=SetDst.X, imm=1)))
+            out.append(Instr(Op.MOV, args=dict(dst=dst, op=2, src=MovReg.X)))
+        elif kind == 2:  # 0x7FFFFFFF = ~0x80000000
+            out.append(Instr(Op.SET, args=dict(dst=SetDst.X, imm=1)))
+            out.append(Instr(Op.MOV, args=dict(dst=MovReg.X, op=2, src=MovReg.X)))
+            out.append(Instr(Op.MOV, args=dict(dst=dst, op=1, src=MovReg.X)))
+        else:            # a random 16-bit value, copied from X when the destination is not X
+            out.append(Instr(Op.SET, args=dict(dst=SetDst.X, imm=draw(st.integers(0, 0xFFFF)))))
+            out.append(Instr(Op.MOV, args=dict(dst=dst, op=0, src=MovReg.X)))
+    return out
+
+
 def programs(ops=ALL_OPS, max_len: int = 12) -> st.SearchStrategy[list[Instr | int]]:
-    """1..max_len instructions; the rest of IMEM is zero words (``JMP ALWAYS 0``)."""
-    return st.lists(instrs(ops), min_size=1, max_size=max_len)
+    """1..max_len instructions; the rest of IMEM is zero words (``JMP ALWAYS 0``). When the allowlist has both
+    ``set`` and ``mov`` the program starts with a random edge-value prologue (see ``_seed_prologue``); jump
+    targets are absolute, so the prologue shifts the body and most jumps land inside it."""
+    body = st.lists(instrs(ops), min_size=1, max_size=max_len)
+    if "set" in ops and "mov" in ops:
+        return st.builds(lambda pro, b: pro + b, _seed_prologue(), body)
+    return body
 
 
 def words(program: list[Instr | int]) -> list[int]:
@@ -186,10 +220,10 @@ def configs(draw) -> EngineConfig:
 
 # registers the RTL implements (R3 added the pin and shift registers)
 REG_NAMES = ("DIV", "WRAP", "PIN_IN", "PIN_OUT", "PIN_SET", "PIN_SIDE", "SHIFT")
-# Mid-run (non-setup) writes exclude PIN_SIDE: after a host write that changes the side-set mask of an engine whose
-# side-set is active, the model's Chip._merge (run before the host ops of the same clk) shows the old mask on the
-# chip-level outputs for one clk while the engine's own pins_out is live (notebook section 6, mismatch 1).
-MIDRUN_REGS = tuple(n for n in REG_NAMES if n != "PIN_SIDE")
+# Registers written mid-run and in halted episodes. PIN_SIDE is included since fix round 1: the model's
+# Chip._merge runs before the host ops of a clk, so a side-set mask change shows on the chip outputs one clk later
+# than on the engine's own pins; the RTL reproduces that with a one-clk shadow of the mask (notebook section 6).
+MIDRUN_REGS = REG_NAMES
 _RAW = st.one_of(st.integers(0, 0xFFFFFFFF), st.integers(0, 0x1F1F1F1F))
 
 

@@ -21,8 +21,8 @@ No block is named after a protocol. UART, SPI, I2C, 1-Wire, WS2812, low-speed US
 | ISA spec | ✅ | [`docs/isa.md`](docs/isa.md), v1.2, executable and binding; changelog in the file. Operand layouts, engine/chip model and DMEM rules are normative. |
 | Golden model (engine, chip, SPI target, DMEM) | ✅ | `sw/polyglot/`; cycle-accurate, snapshot of every state element per clk. 800+ tests, CI `test` workflow green (`cd sw && python -m pytest -q`). Tagged `model-v1.1`. |
 | Assembler (`pasm`) | ✅ | [`docs/pasm.md`](docs/pasm.md); words come from the same `isa.encode` the model decodes, round-trip tested. Macros, `.wrap`, `.config`, `baud=`. `--timing` analysis planned. |
-| Protocol firmware | 🚧 | Model-tested UART, SPI, I2C, 1-Wire, WS2812, PS/2 receive, low-speed USB endpoint zero, 10BASE-T transmit, Classical CAN transmit, JTAG and SWD. See the [protocol matrix](docs/protocols.md) for roles, limits and host word formats. |
-| RTL (SystemVerilog) | 🚧 | `rtl/`. Done: fetch, 16.8 divider, wrap, all JMP conditions that need no I/O, SET/SETR, MOV (NONE/INV/REV via one shared funnel shifter), ALU, JTAB, timer, side-set, illegal-instruction flag (tasks R2, R3). Next: IN/OUT/FIFOs/WAIT (R4), SPI host + regmap (R5/R6), line coder, CRC, DMEM (R7). Engine area so far 60k µm² of a 130k budget. Plan: [`docs/superpowers/plans/2026-12-10-phase2-rtl.md`](docs/superpowers/plans/2026-12-10-phase2-rtl.md). |
+| Protocol firmware | 🚧 | **44 programs**, model-tested at the real 60 MHz clock with spec timing asserted on the trace: UART, SPI (controller and target), I2C (controller and target), SMBus with PEC, 24xx EEPROM, 1-Wire, WS2812, SK6812, APA102, low-speed USB endpoint zero, 10BASE-T transmit, CAN transmit, JTAG, SWD, PS/2 (device and host), IR NEC and RC-5, DMX512, MIDI, LIN, Modbus RTU, DALI, Wiegand, I2S, PDM, DShot, SENT, HDLC, MDIO, SPI flash, MAX7219, HD44780 LCD, servo, stepper, quadrature and more. Most are checked by sigrok decoders or crcmod; self-checked ones are labelled. Full list: [protocol matrix](docs/protocols.md). 945 tests pass. |
+| RTL (SystemVerilog) | 🚧 | `rtl/`. Done: fetch, 16.8 divider, wrap, all JMP conditions that need no I/O, SET/SETR, MOV (NONE/INV/REV via one shared funnel shifter), ALU, JTAB, timer, side-set, illegal-instruction flag (tasks R2, R3). In progress: IN/OUT/FIFOs/WAIT (R4), SPI host + regmap (R5/R6), line coder, CRC, DMEM (R7). Engine area so far 61.6k µm²; budget 110k µm² keeps 3 engines possible. Mutation suite: 15 of 15 planted RTL bugs killed ([`docs/verification/mutations.md`](docs/verification/mutations.md)). Plan: [`docs/superpowers/plans/2026-12-10-phase2-rtl.md`](docs/superpowers/plans/2026-12-10-phase2-rtl.md). |
 | Lockstep co-sim vs. model | ✅ for implemented ops | `test/lockstep/`: a persistent Verilator process driven by Hypothesis compares every state element to `Chip.snapshot()` every clk. Random programs (500 and 20,000 clk), random power-up state, mid-run host writes. Planted bugs are caught and shrunk to one-instruction programs. A ratchet makes the list of not-yet-compared state keys shrink only; CI fails if a legal but unimplemented op is executed. |
 | Formal (SymbiYosys) | ⏳ | Planned (task F1, Dec 20 - Jan 3): any-program 1 + `delay` timing, non-interference miter, FIFO/ring safety, reset, netlist ≡ RTL. Nothing proven yet. |
 | FPGA bench | ⏳ | Same RTL on a Digilent Cmod A7-35T after `v0-safe`: a real PC enumerating the USB device, 10BASE-T to a real NIC, logic-analyzer captures decoded by sigrok. |
@@ -114,7 +114,7 @@ flowchart LR
 - **Memory.** Each engine owns a 256x32 IMEM macro. One 512x32 DMEM macro is shared by a fixed TDM schedule; the host gets slot N. Per engine and direction, a host-configurable ring gives 20 Mwords/s per engine at N=2, 60 MHz.
 - **Host.** An SPI target (mode 0, SCK at most clk/4) with a register map loads IMEM, configures engines, starts them with a simultaneous mask, single-steps, pushes TX data and pops RX data. Spec: [`docs/host.md`](docs/host.md).
 - **Pins.** Fixed map, no crossbar in v1: P0-P7 bidirectional on `uio`, P8-P12 inputs on `ui_in[0..4]`, P13-P15 outputs on `uo_out[3..5]`. UART RX = P11, TX = P14, matching the TT convention.
-- **Engine count and clock (open decision, due before task R4).** `N_ENGINES` is a parameter. Routing is no longer the limit at this engine size: four 84k µm² engine blocks route clean. Timing is: the slowest paths run from the SRAM read data through instruction decode into engine state. Per-engine synthesis budgets: 110k µm² keeps 3 engines possible, 84k keeps 4. The choice, made from real-RTL timing: 3-4 engines at 60 MHz with one instruction per clock if decode fits; otherwise a registered instruction fetch (minimum divider 2) with the largest engine count that routes. Clocks near 50 MHz are avoided because they give non-integer clocks per bit for 10BASE-T and full-speed USB. All firmware and demos must work on 2 engines.
+- **Engine count and clock.** Decided from real-RTL timing (Dec 11): the fetch stays single-cycle, one instruction per clock per engine, no ISA change. Slow-corner static timing of the real engine logic shows about 3-4 ns of slack at 60 MHz (logic only, before placement); CI fails if a change drops it below 3 ns. The full engine projects to 117-121k µm², so 4 engines are out. 2 engines are the floor and are proven to route; 3 engines are a live stretch, decided by Dec 15 by a test harden of the real engine plus area filler. All firmware and demos must work on 2 engines.
 
 ## Why not just PIO? PIO and PRU comparison
 
@@ -166,7 +166,7 @@ The same AI team wrote the model and will write the RTL, so correctness cannot r
 | Independent oracles: sigrok decoders (uart, spi, rgb_led_ws281x), `crcmod` for CRC, in-repo reference decoders | ✅ | See [Protocols](#protocols) |
 | Assembler round trip: assemble, disassemble, re-assemble to identical words | ✅ | `test_asm_roundtrip.py`, `test_prop_isa_asm.py` |
 | Cycle-by-cycle lockstep RTL vs. model: Verilator process driven by Hypothesis, shrinks to a minimal pasm program plus VCD excerpt on mismatch | ✅ for implemented ops | Derandomized in CI; every RTL/model mismatch found is logged in the notebook (§6) with root cause and which side was wrong |
-| Mutation testing: scripted RTL mutants must each be killed by the lockstep | 🚧 | Scaling to generated mutants; kill table in `docs/verification/` |
+| Mutation testing: scripted RTL mutants must each be killed by the lockstep | 🚧 | 15/15 killed today; scaling to generated mutants and to kills by random tests alone ([table](docs/verification/mutations.md)) |
 | Formal with SymbiYosys: 1+delay retire timing, FIFO/ring count invariants, CS_n abort has no side effect, flops defined after reset, and the non-interference miter (same scope as above; for ring programs, slot-schedule independence instead) | ⏳ planned | Nothing proven yet |
 | Gate-level simulation of every harden; protocols decoded by sigrok on the GL netlist | 🚧 | Stub only so far |
 | Random-init (`--x-initial unique`) runs, Verilator coverage | ⏳ planned | |
@@ -248,8 +248,8 @@ Nothing lower on this list may delay anything higher.
 
 | Axis | Target |
 |---|---|
-| Engines | 4 at 60 MHz if the routing test closes; never fewer than 2 |
-| Protocol programs | 110 or more, every one checked by an independent oracle (sigrok, Scapy, third-party models) |
+| Engines | 3 at 60 MHz with one instruction per clock per engine if the N=3 test harden closes; never fewer than 2 |
+| Protocol programs | 110 or more (44 today), every one checked by an independent oracle (sigrok, Scapy, third-party models) |
 | Formal | 150 or more SymbiYosys tasks, including any-program timing and the non-interference miter |
 | Mutation testing | 1,500 or more generated RTL mutants, 95% or more killed, every survivor explained |
 | Real hardware | USB enumeration and 10BASE-T on the FPGA bench, every program compared against the model |

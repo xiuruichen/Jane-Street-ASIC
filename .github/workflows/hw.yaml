@@ -46,7 +46,7 @@ jobs:
           scripts/rtl_synth.sh "$RUNNER_TEMP/rtl_stat.json"
       - name: Sim back door costs nothing in silicon (cells identical with and without POLYGLOT_SIM)
         run: scripts/check_no_dbg.sh
-      - name: Area budget (engine <=130k at N=2, shared <=60k; empty shells skipped)
+      - name: Area budget (engine <=130k at N=2, shared <=102k ratchet; empty shells skipped)
         run: python3 scripts/area_budget.py "$RUNNER_TEMP/rtl_stat.json" --n 2
       - name: Area with the LibreLane AREA 0 abc script (reported next to the plain abc number; not a gate)
         run: |

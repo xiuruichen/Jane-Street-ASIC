@@ -496,3 +496,22 @@ Worst slow-corner setup paths (all from `core.imem0` to engine state flops, the 
 Findings. Routing at N=4 is not the binding constraint with the scaled skeleton: AREA 0 plus the H3 recipe gives a DRT pass-0 count of 67, against 17-23k in the N=2 runs. Metal3 at 59 % is above the 50 % level that I used as a ceiling, but it still routed cleanly. Timing is the binding constraint: the slow-corner decode path needs about 21.5 ns at N=4, against about 17 ns at N=2 (the die is spread across four macro sites, so the SRAM fan-out wires are longer). H3 to H5 showed that raising the flow period by the deficit closes timing, so N=4 would be expected to pass at about 21.5-22 ns (46 MHz); this was not run. N=3 was not run because the gate (DRT 0 and LVS clean) passed at N=4.
 
 Recommendation update. N=4 is routable only if the engine is near the scaled size (about 84k um2 per engine at R0 accounting) or smaller. 60 MHz at N=4 needs the SRAM-output decode path pipelined first. N=2 stays the baseline, and N=3 or N=4 remain stretches that depend on the real engine area.
+
+### FP3 path anatomy (H4/H5 N=2 vs H6 N=4), census and macro sizes
+
+Date 2026-12-10. OpenSTA on the final netlist + SPEF at the slow corner (N=2 uses the H4 final at its 16.67 ns re-time; H5 has the same netlist; N=4 is the H6 final at 20 ns).
+
+| | N=2 (worst path, slack +0.030 at 16.67) | N=4 (worst path, slack -1.480 at 20) |
+|---|---|---|
+| SRAM clk to Q | 5.625 ns | 5.528 ns |
+| Cell delay after the SRAM | 10.44 ns (33 cells) | 15.25 ns (46 cells) |
+| Net (wire) delay | 0.106 ns | 0.115 ns |
+| Buffers, inverters, delay cells on path | 15 | 10 (one hold delay cell, 0.64 ns) |
+| Max fanout on path | 8 | 8 |
+| Manhattan distance, macro pin to endpoint flop | 456 um | 354 um |
+
+Verdict: the gap is logic structure, not wire and not placement. Wire delay is 0.1 ns on both paths, and N=4 is physically closer. The N=4 path has a 28-stage alternating o21ai/a21oi chain (a ripple-carry structure) that ABC produced under SYNTH_STRATEGY "AREA 0", while the N=2 netlist used the default delay-driven mapping. The chain accounts for about 4.8 ns of extra cell delay, which matches the 4.5 ns gap. A floorplan change would not close it. Expected N=4 slack at 16.67 ns with this netlist is about -4.8 ns (the 20 ns slack minus 3.33 ns, no further repair). The fix to try is the default (DELAY) ABC strategy on the engine logic, at the cost of area (the area saved by AREA 0 is also what let N=4 route).
+
+Divider census (origin/main, `sw/firmware/*.pasm` and tests): programs that need an effective divider of 1 (one instruction per clk) are `spi_target` (div=1; master SCK up to clk/8, 5-instruction bit loop, so div 2 halves the maximum to clk/16), `spi_ctrl` at its default `TICK 1` (SCK = clk/4; used by the concurrency test, and tests also sweep TICK), and `usb_ls_ep0` (`setr div, 1` in `arm_rx` and on EOP/reset detection; the RX loop spends exactly 4 clks per bit and `setr tmr, 600` is calibrated for div=1, so both need re-deriving at div 2; the 40-clk low-speed bit still fits). All others already use div 2 or more: `i2c_target` 2 (exactly at the limit), `ethernet_tx` (10BASE-T) 3, `ws2812_tx` 7.5, `jtag_ctrl` 4, `swd_ctrl` 8, `can_tx` about 6 (BAUD 500000, 20 ticks per bit), and every UART, PS/2, IR, DALI, DMX, MIDI, 1-Wire and servo program 15 or more.
+
+SRAM macros (LEF, um): 256x32 is 416.64 x 118.78 (49.5k um2), 256x48 is 596.48 x 118.78 (70.8k, +43 %), 256x64 is 784.48 x 118.78 (93.2k, +88 %), 512x32 is 416.64 x 191.34 (79.7k), 512x64 is 784.48 x 191.34 (150.1k), 1024x32 is 416.64 x 336.46 (140.2k). Other widths: 256x16 236.8 x 118.78 (28.1k), 512x16 236.8 x 191.34, 1024x16/x8, 2048x32/x64, 4096x16/x8, 8192x32, 64x16, 64x64, 256x8, 512x8. No wider macro is close to 256x32 in area: area scales with width.

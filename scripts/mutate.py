@@ -55,7 +55,7 @@ MUTATIONS = [
       [("(side_count_q != 5'd0) && !stalled_q;", "(side_count_q != 5'd0) && !stall_now;")]),
     M("JTAB width mask", "width 0 (= 8 bits) masks to 7 bits", "rtl/engine.sv",
       [("assign jt_mask = (t_w == 3'd0) ? 8'hFF :", "assign jt_mask = (t_w == 3'd0) ? 8'h7F :")]),
-    M("JTAB base wrap", "base + index becomes base | index (no carry into the wrap)", "rtl/engine.sv",
+    M("JTAB base wrap", "base + index becomes base OR index (no carry into the wrap)", "rtl/engine.sv",
       [("assign jt_addr = t_base + (sh_lo[7:0] & jt_mask);", "assign jt_addr = t_base | (sh_lo[7:0] & jt_mask);")]),
     M("MATCH window", "MATCH looks at the oldest instead of the newest 16 ISR bits", "rtl/engine.sv",
       [("assign m_win = in_shr_q ? isr_q[31:16] : isr_q[15:0];", "assign m_win = in_shr_q ? isr_q[15:0] : isr_q[31:16];")]),
@@ -173,6 +173,14 @@ def write_report(results: list[dict]) -> None:
     for r in results:
         L.append(f"| {r['i']} | {r['name']} | {r['why']} | {'killed' if r['killed'] else '**SURVIVED**'} | "
                  f"{r['by'] or '-'} | {r['program'].replace('|', '/') or '-'} |")
+    only_directed = [r for r in results if r["killed"] and "random" not in r["by"] and "long" not in r["by"]]
+    if only_directed:
+        L += ["", "Killed by a directed test only (the 500-clk random test passed with the mutation in place, a "
+              "sensitivity gap of the random stimulus, tracked): " + ", ".join(f"#{r['i']} {r['name']}" for r in only_directed) + "."]
+    only_random = [r for r in results if r["killed"] and r["by"] == "random 500-clk"]
+    if only_random:
+        L += ["", "Killed by the random test only (no directed test catches it; a directed test should be added): "
+              + ", ".join(f"#{r['i']} {r['name']}" for r in only_random) + "."]
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     REPORT.write_text("\n".join(L) + "\n")
 

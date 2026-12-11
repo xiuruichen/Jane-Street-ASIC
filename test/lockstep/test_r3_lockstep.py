@@ -495,3 +495,10 @@ def test_pin_side_count_above_16_is_refused_while_halted():
 def test_pin_side_back_to_back_writes():
     _side_run(((22, 0, "PIN_SIDE", _side_word(1, 2)), (23, 0, "PIN_SIDE", _side_word(7, 5))),
               ((20, 0, 1, 0, 0), (30, 1, 0, 0, 0)))
+
+
+@pytest.mark.parametrize("src", [WaitSrc.PIN, WaitSrc.GPIO])
+def test_wait_with_timeout_enabled_but_condition_met_falls_through(src):
+    # TMR is 0 (expired) but the level matches: the WAIT completes and the alternate pc must NOT be taken
+    # (found as a harness gap by scripts/mutate.py: the mutation "alt even when met" was caught only by the random test)
+    directed([wait(0, src, 4, timeout_en=1, alt=3), sety(5), setx(1), setx(2)], dict(y=5, stalled=0))

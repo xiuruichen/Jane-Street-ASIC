@@ -38,3 +38,4 @@ test/gate_level_netlist.v
 # lockstep co-sim
 test/lockstep/build/
 .hypothesis/
+formal/work/

@@ -1,0 +1,108 @@
+// F1a (e) reset and (b) non-interference, engine level: two copies of the engine in one design.
+//   F_RESET (reset.sby): every input identical. After the first clear, all flops and all outputs are equal in
+//     both copies although the power-up states were independent and arbitrary: a flop that clear does not
+//     define would differ. The clear may come at any clk and lasts 1 clk (the engine's `clear` is the already
+//     synchronized chip reset; the 2-flop reset sync and the 3-clk budget belong to the chip level).
+//   F_NI (ni.sby): same program, same pins, same host and config traffic, but the shared-resource inputs the
+//     program does not read differ arbitrarily: irq_in and the DMEM TDM port (dm_gnt/rdata/rvalid). The pins,
+//     the PC trace (imem_addr) and every output must stay identical, and so must the state.
+// Chip-level extension (after R5/R6): the same two-copy shape around polyglot_chip with engine k's host/config
+// block differing between the copies for every engine j != k; `F_STATE_EQ` is then applied per engine k.
+`include "f_state_eq.svh"
+module f_pair (
+    input logic                             clk,
+    input logic                             clear,
+    input logic [15:0]                      pins_in,
+    input logic [7:0]                       irq_in_a,
+    input logic [7:0]                       irq_in_b,
+    input logic [31:0]                      imem_q,
+    input logic                             cfg_we,
+    input logic [7:0]                       cfg_addr,
+    input logic [31:0]                      cfg_wdata,
+    input logic                             host_run,
+    input logic                             host_halt,
+    input logic                             host_step,
+    input logic                             host_restart,
+    input logic                             host_exec_valid,
+    input logic [31:0]                      host_exec_word,
+    input logic                             host_tx_push,
+    input logic [31:0]                      host_tx_din,
+    input logic                             host_rx_pop,
+    input logic                             dm_gnt_a,
+    input logic [31:0]                      dm_rdata_a,
+    input logic                             dm_rvalid_a,
+    input logic                             dm_gnt_b,
+    input logic [31:0]                      dm_rdata_b,
+    input logic                             dm_rvalid_b
+);
+`ifdef F_RESET
+  wire [7:0]  irq_a = irq_in_a, irq_b = irq_in_a;
+  wire        gnt_a = dm_gnt_a, gnt_b = dm_gnt_a, rv_a = dm_rvalid_a, rv_b = dm_rvalid_a;
+  wire [31:0] rd_a = dm_rdata_a, rd_b = dm_rdata_a;
+`else
+  wire [7:0]  irq_a = irq_in_a, irq_b = irq_in_b;
+  wire        gnt_a = dm_gnt_a, gnt_b = dm_gnt_b, rv_a = dm_rvalid_a, rv_b = dm_rvalid_b;
+  wire [31:0] rd_a = dm_rdata_a, rd_b = dm_rdata_b;
+`endif
+
+  // the program does not read the shared IRQ flags: no WAIT IRQ, no JMP IRQ_SET, no IRQ op, in IMEM or EXEC
+  function automatic logic reads_irq(input logic [31:0] w);
+    logic [4:0] op;
+    op = w[isa_pkg::ISA_OP_LSB+:isa_pkg::ISA_OP_W];
+    return (op == isa_pkg::OP_IRQ) ||
+           (op == isa_pkg::OP_WAIT && w[isa_pkg::F_WAIT_SRC_LSB+:isa_pkg::F_WAIT_SRC_W] == isa_pkg::WAITSRC_IRQ) ||
+           (op == isa_pkg::OP_JMP && w[isa_pkg::F_JMP_COND_LSB+:isa_pkg::F_JMP_COND_W] == isa_pkg::COND_IRQ_SET);
+  endfunction
+  always_comb begin
+    assume (!reads_irq(imem_q));
+    assume (!reads_irq(host_exec_word));
+  end
+
+  logic seen_clear_q = 1'b0;   // 1 from the clk after the first clear
+  always_ff @(posedge clk) if (clear) seen_clear_q <= 1'b1;
+
+  logic [15:0] po_a, po_b, oe_a, oe_b, co_a, co_b, ce_a, ce_b;
+  logic [7:0]  is_a, is_b, ic_a, ic_b;
+  logic [isa_pkg::ISA_IMEM_AW-1:0] ia_a, ia_b;
+  logic [31:0] cr_a, cr_b, rxd_a, rxd_b, dmw_a, dmw_b;
+  logic        err_a, err_b, rxe_a, rxe_b, txf_a, txf_b, run_a, run_b, ep_a, ep_b, ovf_a, ovf_b;
+  logic        dmr_a, dmr_b, dmwe_a, dmwe_b;
+  logic [8:0]  dma_a, dma_b;
+
+  engine a (.clk(clk), .clear(clear), .pins_in(pins_in), .pins_out(po_a), .pins_oe(oe_a), .chip_out(co_a),
+            .chip_oe(ce_a), .irq_in(irq_a), .irq_set(is_a), .irq_clr(ic_a), .imem_addr(ia_a), .imem_q(imem_q),
+            .cfg_we(cfg_we), .cfg_addr(cfg_addr), .cfg_wdata(cfg_wdata), .cfg_rdata(cr_a), .cfg_err(err_a),
+            .host_run(host_run), .host_halt(host_halt), .host_step(host_step), .host_restart(host_restart),
+            .host_exec_valid(host_exec_valid), .host_exec_word(host_exec_word), .host_tx_push(host_tx_push),
+            .host_tx_din(host_tx_din), .host_rx_pop(host_rx_pop), .host_rx_dout(rxd_a),
+            .host_rx_empty(rxe_a), .host_tx_full(txf_a), .running(run_a), .exec_pending(ep_a),
+            .ovf_flag(ovf_a), .dm_req(dmr_a), .dm_we(dmwe_a), .dm_addr(dma_a), .dm_wdata(dmw_a),
+            .dm_gnt(gnt_a), .dm_rdata(rd_a), .dm_rvalid(rv_a));
+  engine b (.clk(clk), .clear(clear), .pins_in(pins_in), .pins_out(po_b), .pins_oe(oe_b), .chip_out(co_b),
+            .chip_oe(ce_b), .irq_in(irq_b), .irq_set(is_b), .irq_clr(ic_b), .imem_addr(ia_b), .imem_q(imem_q),
+            .cfg_we(cfg_we), .cfg_addr(cfg_addr), .cfg_wdata(cfg_wdata), .cfg_rdata(cr_b), .cfg_err(err_b),
+            .host_run(host_run), .host_halt(host_halt), .host_step(host_step), .host_restart(host_restart),
+            .host_exec_valid(host_exec_valid), .host_exec_word(host_exec_word), .host_tx_push(host_tx_push),
+            .host_tx_din(host_tx_din), .host_rx_pop(host_rx_pop), .host_rx_dout(rxd_b),
+            .host_rx_empty(rxe_b), .host_tx_full(txf_b), .running(run_b), .exec_pending(ep_b),
+            .ovf_flag(ovf_b), .dm_req(dmr_b), .dm_we(dmwe_b), .dm_addr(dma_b), .dm_wdata(dmw_b),
+            .dm_gnt(gnt_b), .dm_rdata(rd_b), .dm_rvalid(rv_b));
+
+  always_comb begin
+    if (seen_clear_q) begin
+      // state: reset defined every flop (F_RESET), and the other engine/IRQ traffic changed none (F_NI)
+      assert (`F_STATE_EQ(a, b));
+      // observable: the pins (engine view and chip view), the PC trace, and every other output
+      assert (po_a == po_b);
+      assert (oe_a == oe_b);
+      assert (co_a == co_b);
+      assert (ce_a == ce_b);
+      assert (ia_a == ia_b);
+      assert (is_a == is_b && ic_a == ic_b);
+      assert (cr_a == cr_b && err_a == err_b && rxd_a == rxd_b && rxe_a == rxe_b && txf_a == txf_b);
+      assert (run_a == run_b && ep_a == ep_b && ovf_a == ovf_b);
+      assert (dmr_a == dmr_b && dmwe_a == dmwe_b && dma_a == dma_b && dmw_a == dmw_b);
+    end
+  end
+  always_comb cover (seen_clear_q && run_a && po_a != '0);
+endmodule

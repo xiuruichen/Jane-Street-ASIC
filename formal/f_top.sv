@@ -1,0 +1,36 @@
+// Formal top: the engine with every input free. The first clk is a clear (reset); after that anything goes.
+module f_top (
+    input logic                             clk,
+    input logic                             clear,
+    input logic [15:0]                      pins_in,
+    input logic [7:0]                       irq_in,
+    input logic [31:0]                      imem_q,
+    input logic                             cfg_we,
+    input logic [7:0]                       cfg_addr,
+    input logic [31:0]                      cfg_wdata,
+    input logic                             host_run,
+    input logic                             host_halt,
+    input logic                             host_step,
+    input logic                             host_restart,
+    input logic                             host_exec_valid,
+    input logic [31:0]                      host_exec_word,
+    input logic                             host_tx_push,
+    input logic [31:0]                      host_tx_din,
+    input logic                             host_rx_pop,
+    input logic                             dm_gnt,
+    input logic [31:0]                      dm_rdata,
+    input logic                             dm_rvalid
+);
+  logic first_q = 1'b1;
+  always_ff @(posedge clk) first_q <= 1'b0;
+  always_comb if (first_q) assume (clear);
+
+  logic [15:0] pins_out, pins_oe, chip_out, chip_oe;
+  logic [7:0]  irq_set, irq_clr;
+  logic [isa_pkg::ISA_IMEM_AW-1:0] imem_addr;
+  logic [31:0] cfg_rdata, host_rx_dout, dm_wdata;
+  logic        cfg_err, host_rx_empty, host_tx_full, running, exec_pending, ovf_flag, dm_req, dm_we;
+  logic [8:0]  dm_addr;
+
+  engine dut (.*);
+endmodule

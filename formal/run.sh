@@ -1,0 +1,8 @@
+#!/bin/bash
+# Runs every formal proof and cover task (needs sby/yosys with the slang plugin: `. scripts/env.sh`).
+set -e
+cd "$(dirname "$0")"
+sby -f -d work/timing timing.sby prove
+sby -f -d work/timing_cover timing.sby cover
+sby -f -d work/reset reset.sby prove
+sby -f -d work/ni ni.sby prove

@@ -2,7 +2,7 @@
   "//": "Only export pin area in LEF (without any connected nets)",
   "PL_TARGET_DENSITY_PCT": 60,
   "CLOCK_PERIOD": 16.67,
-  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
+  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.05,
   "RUN_LINTER": 1,
   "LINTER_INCLUDE_PDK_MODELS": 1,
   "CLOCK_PORT": "clk",
@@ -27,7 +27,7 @@
   "PL_RESIZER_SETUP_SLACK_MARGIN": 0.5,
   "GRT_ADJUSTMENT": 0.15,
   "RUN_POST_GRT_DESIGN_REPAIR": 1,
-  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.15,
+  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
   "MACROS": {
     "RM_IHPSG13_1P_256x32_c2_bm_bist": {
       "instances": {
@@ -138,6 +138,33 @@
   "SYNTH_STRATEGY": "AREA 0",
   "MAX_TRANSITION_CONSTRAINT": 0.75,
   "SYNTH_KEEP_HIERARCHY_MODULES": [
-    "ks_add32"
-  ]
+    "ks_add32",
+    "ks_add8"
+  ],
+  "PNR_CORNERS": [
+    "nom_fast_1p32V_m40C",
+    "nom_slow_1p08V_125C",
+    "nom_typ_1p20V_25C"
+  ],
+  "LAYERS_RC": {
+    "*": {
+      "Metal1": {
+        "res": 0.00084375,
+        "cap": 0.00014205
+      },
+      "Metal2": {
+        "res": 0.000515,
+        "cap": 0.00019
+      },
+      "Metal3": {
+        "res": 0.000515,
+        "cap": 0.00019
+      },
+      "Metal4": {
+        "res": 0.000515,
+        "cap": 0.00019
+      }
+    }
+  },
+  "//rc": "Wire RC measured by the tt-polyglot flow from signoff SPEF (about 0.19 fF/um vs the tech LEF 0.095): the resizer estimates wires closer to signoff."
 }

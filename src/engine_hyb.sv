@@ -352,7 +352,7 @@ module engine #(
 
   // JTAB: pc = (base + ISR[lo+width-1:lo]) mod 256, width 0 means 8
   assign jt_mask = (t_w == 3'd0) ? 8'hFF : ((8'd1 << t_w) - 8'd1);
-  assign jt_addr = t_base + (sh_lo[7:0] & jt_mask);   // the shifter result before the reverse mux
+  ks_add8 u_ks_jt (.a(t_base), .b(sh_lo[7:0] & jt_mask), .cin(1'b0), .sum(jt_addr));   // FP4 H8: prefix adder (was `t_base + ...`)
 
   logic [31:0] alu_a, alu_b, alu_sum, alu_r;
   logic        alu_sub;

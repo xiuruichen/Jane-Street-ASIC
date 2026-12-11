@@ -23,6 +23,8 @@ project:
     - "shifter.sv"
     - "pin_spread.sv"
     - "crc_bank.sv"
+    - "line_tx.sv"
+    - "line_rx.sv"
     - "fifo.sv"
     - "ks_add.sv"
     - "engine_hyb.sv"

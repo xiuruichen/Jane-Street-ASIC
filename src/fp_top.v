@@ -167,50 +167,47 @@ module fp_top (
           .dm_req(dm_req_e), .dm_we(dm_we_e), .dm_addr(dm_addr_e), .dm_wdata(dm_wdata_e),
           .dm_gnt(dm_gnt_e), .dm_rdata(dm_rdata_e), .dm_rvalid(dm_rvalid_e));
 
-      // ---- skeleton filler: the logic R4 / Phase 3 adds (CRC banks, FIFOs, line coders) ----
+      // ---- real R7a blocks off the engine datapath (main 3afb78b): 2 CRC banks, line TX and RX, plus two
+      // skeleton FIFOs (rtl/fifo.sv is still an empty shell). Driven from registered pins, outputs hashed. ----
       wire [31:0] ca, cb, ra, rb, cfa, cfb;
       wire oka, okb;
-      wire [5:0] caw, cbw; wire [31:0] cap, cbp, cai, cbi, cax, cbx, car, cbr; wire [1:0] cfr_a, cfr_b;
-      wire crc_sel = cmd_sel[3];
       wire fcw = cfgw & cmd_sel[3];
-      fill_crc_bank f_ca (.clk(clk), .rst(clear), .cfg_we(fcw & ~cmd_sel[2]), .cfg_sel(cmd_sel[2:0]),
-          .cfg_data(wlatch), .step(pool[2] & running), .bit_in(pool[3]), .load_init(pool[4]),
-          .crc(ca), .ok(oka), .result(ra), .width_o(caw), .poly_o(cap), .init_o(cai),
-          .xorout_o(cax), .residue_o(car), .ref_o(cfr_a));
-      fill_crc_bank f_cb (.clk(clk), .rst(clear), .cfg_we(fcw & cmd_sel[2]), .cfg_sel(cmd_sel[2:0]),
-          .cfg_data(wlatch), .step(pool[5] & running), .bit_in(pool[6]), .load_init(pool[7]),
-          .crc(cb), .ok(okb), .result(rb), .width_o(cbw), .poly_o(cbp), .init_o(cbi),
-          .xorout_o(cbx), .residue_o(cbr), .ref_o(cfr_b));
+      crc_bank f_ca (.clk(clk), .clear(clear), .cfg_we(fcw & ~cmd_sel[2]), .cfg_sel(cmd_sel[2:0]),
+          .cfg_wdata(wlatch), .step(pool[2] & running), .bit_in(pool[3]), .load_init(pool[4]),
+          .crc(ca), .ok(oka), .result(ra), .cfg_rdata(cfa));
+      crc_bank f_cb (.clk(clk), .clear(clear), .cfg_we(fcw & cmd_sel[2]), .cfg_sel(cmd_sel[2:0]),
+          .cfg_wdata(wlatch), .step(pool[5] & running), .bit_in(pool[6]), .load_init(pool[7]),
+          .crc(cb), .ok(okb), .result(rb), .cfg_rdata(cfb));
 
       wire [31:0] tf_d, rf_d; wire tf_e, tf_f, rf_e, rf_f; wire [2:0] tf_c, rf_c;
-      wire [31:0] l_buf_t, l_buf_r, m_buf_t, m_buf_r;
-      wire [5:0] l_cnt_t, l_cnt_r, m_cnt_t, m_cnt_r; wire l_lvl, l_half, l_p, l_n, l_busy, m_lvl, m_half, m_p, m_n, m_busy;
-      wire [3:0] l_st_t, l_st_r, m_st_t, m_st_r; wire l_prev, l_err, l_bl, m_prev, m_err, m_bl;
+      wire        l_p, l_n, l_oer, l_te, l_ten, l_fp, l_fa, l_ts, l_unf, l_stl, l_sts, l_sse, l_ssf;
+      wire [5:0]  l_cnt; wire [31:0] l_buf; wire [10:0] l_imm; wire [3:0] l_fiq; wire [4:0] l_sto;
+      wire        r_dv, r_db, r_en, r_bl, r_fo, r_fse, r_fle, r_sp, r_ss, r_sf, r_sh; wire [5:0] r_cnt;
+      wire [31:0] r_buf; wire [10:0] r_imm; wire [4:0] r_sto;
       fill_fifo32 f_tx (.clk(clk), .rst(clear), .push(pushw), .din(wlatch), .pop(is_run & pool[8]),
           .dout(tf_d), .empty(tf_e), .full(tf_f), .count(tf_c));
-      fill_fifo32 f_rx (.clk(clk), .rst(clear), .push(l_busy & pool[9]), .din(l_buf_r), .pop(hc_q[12 + i]),
+      fill_fifo32 f_rx (.clk(clk), .rst(clear), .push(r_dv), .din(r_buf), .pop(hc_q[12 + i]),
           .dout(rf_d), .empty(rf_e), .full(rf_f), .count(rf_c));
-      fill_line_tx f_lt (.clk(clk), .rst(clear), .tick(pool[10]), .mode(wlatch[3:0]), .inv(wlatch[4]),
-          .idle(wlatch[5]), .stuff_len(wlatch[9:6]), .diff(wlatch[10]), .load(pushw), .load_data(wlatch),
-          .load_cnt(wlatch[21:16]), .force_en(wlatch[11]), .force_p(wlatch[12]), .force_n(wlatch[13]),
-          .buf_o(l_buf_t), .cnt(l_cnt_t), .lvl(l_lvl), .stuff_cnt(l_st_t), .half(l_half), .p(l_p), .n(l_n),
-          .busy(l_busy));
-      fill_line_rx f_lr (.clk(clk), .rst(clear), .tick(pool[11]), .mode(wlatch[3:0]), .inv(wlatch[4]),
-          .idle(wlatch[5]), .stuff_len(wlatch[9:6]), .diff(wlatch[10]), .p_in(pool[12] ^ l_p), .n_in(pool[13] ^ l_n),
-          .buf_o(l_buf_r), .cnt(l_cnt_r), .prev(l_prev), .stuff_cnt(l_st_r), .stuff_err(l_err), .both_low(l_bl));
-      fill_line_tx f_lt2 (.clk(clk), .rst(clear), .tick(pool[14]), .mode(wlatch[19:16]), .inv(wlatch[20]),
-          .idle(wlatch[21]), .stuff_len(wlatch[25:22]), .diff(wlatch[26]), .load(pushw & pool[0]),
-          .load_data(wlatch ^ {16'd0, pool}), .load_cnt(wlatch[5:0]), .force_en(wlatch[27]), .force_p(wlatch[28]),
-          .force_n(wlatch[29]), .buf_o(m_buf_t), .cnt(m_cnt_t), .lvl(m_lvl), .stuff_cnt(m_st_t), .half(m_half),
-          .p(m_p), .n(m_n), .busy(m_busy));
-      fill_line_rx f_lr2 (.clk(clk), .rst(clear), .tick(pool[15]), .mode(wlatch[19:16]), .inv(wlatch[20]),
-          .idle(wlatch[21]), .stuff_len(wlatch[25:22]), .diff(wlatch[26]), .p_in(pool[1] ^ m_p), .n_in(pool[7] ^ m_n),
-          .buf_o(m_buf_r), .cnt(m_cnt_r), .prev(m_prev), .stuff_cnt(m_st_r), .stuff_err(m_err), .both_low(m_bl));
+      line_tx f_lt (.clk(clk), .clear(clear), .tick(pool[10]), .rebuild(pushw & pool[0]),
+          .rebuild_cfg(wlatch[10:0]), .cfg_we(fcw), .cfg_imm(wlatch[11:0]),
+          .force_we(cfgw & ~cmd_sel[3] & cmd_sel[1]), .force_imm(wlatch[15:12]), .push_en(pushw),
+          .push_n(wlatch[21:16]), .push_data(wlatch), .unf_clr(pool[1]), .p(l_p), .n(l_n),
+          .oe_release(l_oer), .ltx_cnt(l_cnt), .ltx_buf(l_buf), .tx_empty(l_te), .tx_en(l_ten),
+          .force_pending(l_fp), .force_active(l_fa), .tx_sent(l_ts), .line_unf(l_unf), .tx_imm(l_imm),
+          .force_imm_q(l_fiq), .st_level(l_stl), .st_ones(l_sto), .st_slot(l_sts), .st_second(l_sse),
+          .st_stuff(l_ssf));
+      line_rx f_lr (.clk(clk), .clear(clear), .tick(pool[11]), .rebuild(pushw & pool[5]),
+          .rebuild_cfg(wlatch[10:0]), .cfg_we(fcw & cmd_sel[0]), .cfg_imm(wlatch[11:0]),
+          .pop_en(pool[9]), .pop_n(wlatch[21:16]), .p_in(pool[12] ^ l_p), .n_in(pool[13] ^ l_n),
+          .flag_clr(pool[2:0]), .dec_valid(r_dv), .dec_bit(r_db), .rx_cnt(r_cnt), .rx_buf(r_buf),
+          .rx_en(r_en), .rx_imm(r_imm), .both_low(r_bl), .flag_line_ovf(r_fo), .flag_stuff_err(r_fse),
+          .flag_line_err(r_fle), .st_prev(r_sp), .st_ones(r_sto), .st_slot(r_ss), .st_first(r_sf),
+          .st_hunting(r_sh));
 
       assign txf_flat[32*i +: 32] = tf_d;
       assign txfe_flat[i] = tf_e;
 
-      // Local observability: a 4-bit hash register of everything the engine and the filler produce
+      // Local observability: a 4-bit hash register of everything the engine and the blocks produce
       // (engine-local XOR trees, no cross-engine nets).
       reg [3:0] hash;
       always @(posedge clk) begin
@@ -219,10 +216,10 @@ module fp_top (
             ^{irq_set, irq_clr, cfg_err, host_rx_empty, host_tx_full, running, exec_pending, ovf_flag,
               chip_out, chip_oe},
             ^{cfg_rdata, host_rx_dout, dm_req_e, dm_we_e, dm_addr_e},
-            ^{dm_wdata_e, ca, cb, ra, rb, oka, okb, caw, cbw, cfr_a, cfr_b},
-            ^{l_buf_t, l_buf_r, m_buf_t, m_buf_r, l_cnt_t, l_cnt_r, m_cnt_t, m_cnt_r, l_lvl, l_half, l_n, m_lvl,
-              m_half, m_n, l_st_t, l_st_r, m_st_t, m_st_r, l_prev, l_err, l_bl, m_prev, m_err, m_bl, m_busy,
-              rf_d, rf_e, rf_f, rf_c, tf_f, tf_c, cap, cbp, cai, cbi, cax, cbx, car, cbr}};
+            ^{dm_wdata_e, ca, cb, ra, rb, cfa, cfb, oka, okb},
+            ^{l_oer, l_te, l_ten, l_fp, l_fa, l_ts, l_unf, l_stl, l_sts, l_sse, l_ssf, l_n, l_cnt, l_buf, l_imm,
+              l_fiq, l_sto, r_db, r_en, r_bl, r_fo, r_fse, r_fle, r_sp, r_ss, r_sf, r_sh, r_cnt, r_imm, r_sto,
+              rf_d, rf_e, rf_f, rf_c, tf_f, tf_c}};
       end
       assign hash_flat[4*i +: 4] = hash;
       assign ia_flat[8*i +: 8] = imem_addr;
@@ -246,12 +243,14 @@ module fp_top (
   end
 
   // ---- outputs ----
+  reg [23:0] ia_q;   // H8: observability reads the next PC from a flop, so the harness mux is off the A_ADDR path
+  always @(posedge clk) ia_q <= ia_flat;
   reg [7:0] pc_sel;
   always @* begin
     case (tsel_q)
-      2'd0: pc_sel = ia_flat[7:0];
-      2'd1: pc_sel = ia_flat[15:8];
-      2'd2: pc_sel = ia_flat[23:16];
+      2'd0: pc_sel = ia_q[7:0];
+      2'd1: pc_sel = ia_q[15:8];
+      2'd2: pc_sel = ia_q[23:16];
       default: pc_sel = dm_dout[7:0];
     endcase
   end

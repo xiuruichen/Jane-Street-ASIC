@@ -1,0 +1,18 @@
+name: m1verify
+on:
+  push:
+    branches: [model-crc-tap, m1-base]
+  workflow_dispatch:
+jobs:
+  sw:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e "sw[dev]" || pip install -e sw
+      - run: pip install pytest hypothesis pytest-xdist scapy || true
+      - name: full sw suite incl slow
+        working-directory: sw
+        run: python -m pytest -q --tb=line -rf -p no:cacheprovider

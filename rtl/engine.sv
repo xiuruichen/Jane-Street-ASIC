@@ -261,11 +261,18 @@ module engine #(
                              (i_op == isa_pkg::OP_JMP && !isa_pkg::ISA_IMPL_CONDS[j_cond]) ||
                              (i_op == isa_pkg::OP_WAIT && !isa_pkg::ISA_IMPL_WAIT_SRCS[5'(w_src)]));
 `ifdef POLYGLOT_SIM
+  // `armed_q` is 0 from time zero (initial) and set by the first clear: the lockstep process re-randomizes every
+  // flop and then resets, so before that first clear the engine state, and with it `execute`, is garbage and
+  // must not count.
   logic unimpl_q;
+  /* verilator lint_off PROCASSINIT */
+  logic armed_q = 1'b0;
+  /* verilator lint_on PROCASSINIT */
   always_ff @(posedge clk) begin
     if (clear) begin
+      armed_q  <= 1'b1;
       unimpl_q <= 1'b0;
-    end else if (execute && unimpl_now) begin
+    end else if (armed_q && execute && unimpl_now) begin
       unimpl_q <= 1'b1;
 `ifndef YOSYS   // yosys cannot elaborate a procedural $error; the sticky bit above is what the harness reads
       $error("engine: legal but unimplemented op/cond executed (op %0d cond %0d wait src %0d)", i_op, j_cond, w_src);

@@ -97,6 +97,8 @@ class Vproc:
         line = self.p.stdout.readline()
         if not line:
             raise RuntimeError(f"vproc (seed {self.seed}) died, rc={self.p.poll()}; stderr: {self.stderr()!r}")
+        if not line.startswith("{"):  # a $error / $display of the RTL (e.g. "unimplemented op executed")
+            raise LockstepMismatch(f"vproc (seed {self.seed}) printed instead of a dump: {line.strip()}")
         return json.loads(line)
 
     def dump(self) -> dict[str, int]:

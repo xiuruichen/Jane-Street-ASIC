@@ -471,3 +471,28 @@ FP3's 30 ps slow-corner margin at 16.67 ns is a placed and routed result and not
 | `rot16` (16-bit rotate for IN PINS, separate from the shifter by ruling) | 32 | 1,219 |
 
 The rotator costs 0.9 percent of the 130k engine budget. The engine as a whole is 61,567 um2 after the review fixes (60,377 before: the one-clk side-set mask shadow and the sim-only boundary check cost 16 flops and a few gates).
+
+### FP3 harden 6: N=4 (4 IMEM + 1 DMEM), scaled skeleton
+
+Date 2026-12-10. This harden tests whether four engines can route, using the H3 recipe plus tt-polyglot's non-conflicting keys (SYNTH_STRATEGY "AREA 0", MAX_TRANSITION_CONSTRAINT 0.75, post-CTS setup margin 1). No Metal1 (the H2 LVS short is still undiagnosed). PL_TARGET_DENSITY_PCT 34 was not used because the estimated utilization is above 35 %, so it stayed at 60. CLOCK_PERIOD was 20 ns, as the coordinator asked.
+
+**The skeleton is scaled.** The lean skeleton at N=4 would be about 674k um2 post-route, far above the roughly 450k ceiling estimate. This run uses lean + FIFO_DEPTH 2 + ONE_BANK (one CRC bank instead of two), about 84k um2 per engine at R0 accounting, which is nearer to the real R3 engine (about 60k partial). So this proves routing of four engine-sized blocks with real SRAM fan-in. It does not prove that four full-featured engines will fit. Floorplan: imem2 (363.04, 3.78), imem0 (812.64, 3.78), imem1 (1262.24, 3.78), imem3 (812.64, 585.9, N), dmem (1262.24, 514.08, N), four placement blockages.
+
+| Item | Result |
+|---|---|
+| Synthesis area | 400,271 um2 (28,544 cells) |
+| Stdcell area post-route | 524,512 um2 (37,717 cells), utilization 56.4 % stdcell, 66.4 % total |
+| Timing-repair buffers | 108,679 um2 |
+| GRT usage (pre-repair) | Metal2 49.3 %, Metal3 59.3 %, Metal4 6.7 % |
+| DRT | 0 (pass 0 only 67 violations, then 19, 17, 0, 2, 0, 0, 0) |
+| LVS | clean (all error counts 0) |
+| Antenna | 0 violating nets |
+| Setup slow / typ / fast at 20 ns | -1.480 / +6.561 / +11.249 |
+| Hold slow / typ / fast | +0.693 / +0.339 / +0.103 |
+| Result | flow stops at the setup checker (slow corner only); routing, LVS and hold pass |
+
+Worst slow-corner setup paths (all from `core.imem0` to engine state flops, the same decode-after-A_DOUT structure as N=2): _49342_ -1.480, _49374_ -1.373, _49373_ -1.281, _49452_ -1.275, _49311_ -1.185, _49278_ -1.181, _49279_ -1.142, _49310_ -1.122. The fetch loop is again not the problem.
+
+Findings. Routing at N=4 is not the binding constraint with the scaled skeleton: AREA 0 plus the H3 recipe gives a DRT pass-0 count of 67, against 17-23k in the N=2 runs. Metal3 at 59 % is above the 50 % level that I used as a ceiling, but it still routed cleanly. Timing is the binding constraint: the slow-corner decode path needs about 21.5 ns at N=4, against about 17 ns at N=2 (the die is spread across four macro sites, so the SRAM fan-out wires are longer). H3 to H5 showed that raising the flow period by the deficit closes timing, so N=4 would be expected to pass at about 21.5-22 ns (46 MHz); this was not run. N=3 was not run because the gate (DRT 0 and LVS clean) passed at N=4.
+
+Recommendation update. N=4 is routable only if the engine is near the scaled size (about 84k um2 per engine at R0 accounting) or smaller. 60 MHz at N=4 needs the SRAM-output decode path pipelined first. N=2 stays the baseline, and N=3 or N=4 remain stretches that depend on the real engine area.

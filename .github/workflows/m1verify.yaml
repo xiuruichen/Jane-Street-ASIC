@@ -1,5 +1,8 @@
 name: m1verify
-on: workflow_dispatch
+on:
+  push:
+    branches: [model-crc-tap, m1-base]
+  workflow_dispatch:
 jobs:
   sw:
     runs-on: ubuntu-24.04

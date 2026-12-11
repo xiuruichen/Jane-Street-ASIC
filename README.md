@@ -119,7 +119,7 @@ flowchart LR
 - **Memory.** Each engine owns a 256x32 IMEM macro. One 512x32 DMEM macro is shared by a fixed TDM schedule; the host gets slot N. Per engine and direction, a host-configurable ring gives 20 Mwords/s per engine at N=2, 60 MHz.
 - **Host.** An SPI target (mode 0, SCK at most clk/4) with a register map loads IMEM, configures engines, starts them with a simultaneous mask, single-steps, pushes TX data and pops RX data. Spec: [`docs/host.md`](docs/host.md).
 - **Pins.** Fixed map, no crossbar in v1: P0-P7 bidirectional on `uio`, P8-P12 inputs on `ui_in[0..4]`, P13-P15 outputs on `uo_out[3..5]`. UART RX = P11, TX = P14, matching the TT convention.
-- **Engine count and clock.** The fetch stays single-cycle (one instruction per clock per engine, no ISA change) unless the slow corner forces the planned fallback. 4 engines are out; 2 are the floor and proven to route. **3 engines route at realistic size** (test harden H7, Dec 11: three copies of the real engine plus area stand-ins, 0 routing errors, LVS clean, 59% utilization), but the slow corner missed by 1.17 ns on the real fetch path (instruction memory read 5.5 ns + decode + jump-table add). Typical and fast corners pass with 5.2 ns and 9.2 ns to spare. Harden H8 uses the real CRC and line-coder modules (the full engine now measures about 135k µm², above the earlier 117-121k projection) plus slow-corner-aware repair and a fast jump-table adder. If it still misses, the fallback is one pipeline register on the instruction fetch with a minimum divider of 2, worth about +3.8 ns. Engine count is decided by Dec 15. All firmware and demos must work on 2 engines.
+- **Engine count: 2 (decided Dec 11 from measured area).** A synthesis census of the real engine stack (engine core, two CRC registers with a shared CRC unit, line coder TX/RX, per-engine register-map share) gives about 149k µm² per engine; 2 engines total about 316k µm² at synthesis, 3 engines about 465k. The largest design that has routed cleanly on this die (test harden H7) was 378k, so 2 engines fit with margin and 3 do not. We did not cut ISA features to fit a third engine: flexibility beats engine count. `N_ENGINES` stays a parameter. **Clock:** the fetch stays single-cycle; the 3-engine test harden missed the slow corner by 1.17 ns on the real fetch path, so the Dec 19 `v0-safe` chip signs off at the clock period that closes with margin (about 50-55 MHz), and 60 MHz stays the target for the final submission (slow-corner-aware repair, a fast jump-table adder; pipelined fetch as the fallback, with all firmware being made divider-2-safe now).
 
 ## Why not just PIO? PIO and PRU comparison
 
@@ -253,8 +253,8 @@ Nothing lower on this list may delay anything higher.
 
 | Axis | Target |
 |---|---|
-| Engines | 3 at 60 MHz with one instruction per clock per engine if the N=3 test harden closes; never fewer than 2 |
-| Protocol programs | 110 or more (44 today), every one checked by an independent oracle (sigrok, Scapy, third-party models) |
+| Engines | 2 engines, one instruction per clock each, at 60 MHz (decided from measured area, Dec 11) |
+| Protocol programs | 110 or more (52 today), every one checked by an independent oracle (sigrok, Scapy, third-party models) |
 | Formal | 150 or more SymbiYosys tasks, including any-program timing and the non-interference miter |
 | Mutation testing | 1,500 or more generated RTL mutants, 95% or more killed, every survivor explained |
 | Real hardware | USB enumeration and 10BASE-T on the FPGA bench, every program compared against the model |

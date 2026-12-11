@@ -98,10 +98,10 @@ def badges(h: str) -> str:
     return h
 
 
-def render(md: str, src_rel: str, toc: bool = False) -> tuple[str, str]:
+def render(md: str, src_rel: str, toc: bool = False, ren: bool = True) -> tuple[str, str]:
     m = markdown.Markdown(extensions=["tables", "fenced_code", "toc", "sane_lists"],
                           extension_configs={"toc": {"toc_depth": "2-3"}})
-    out = m.convert(rename(md))
+    out = m.convert(rename(md) if ren else md)
     out = fix_links(out, src_rel)
     out = re.sub(r"<table>", '<div class="tablewrap"><table>', out)
     out = out.replace("</table>", "</table></div>")
@@ -185,7 +185,7 @@ def build_home(readme: str) -> None:
     arch_h, _ = render(arch_bullets, "README.md")
     status_h = badges(render(status_md, "README.md")[0])
     after_h, _ = render(status_after, "README.md")
-    note_h, _ = render(name_note, "README.md")
+    note_h, _ = render(name_note, "README.md", ren=False)   # the note is about the old name
 
     body = f"""
 <section class="hero">
@@ -309,7 +309,7 @@ state keys shrink only.</p>
 
 <section>
 <h2>Independent oracles</h2>
-<div class="prose"><p>The same AI team wrote the model and the RTL, so firmware is checked against things we did not write:
+<div class="prose"><p>The same AI team wrote the model and is writing the RTL, so firmware is checked against things we did not write:
 sigrok decoders, <code>crcmod</code>, Scapy, and in-repo reference decoders (<code>polyglot.refdec</code>, also used by the playground). See the
 <a href="protocols.html">protocol table</a> for the oracle used per program.</p></div>
 </section>

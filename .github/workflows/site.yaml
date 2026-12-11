@@ -47,8 +47,8 @@ jobs:
       actions: read   # download artifacts of the gds run
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        # no ref override: for workflow_run events github.sha is the latest commit on main,
+        # so a late-finishing gds run cannot roll the site back to an older commit
 
       - uses: actions/setup-python@v7
         with:
@@ -75,21 +75,24 @@ jobs:
 
       - name: Nest the GDS viewer under /gds/
         if: github.event_name != 'pull_request'
+        continue-on-error: true   # the site must deploy even if the viewer cannot be rebuilt
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          run_id=$(gh run list --workflow gds.yaml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId' || true)
+          run_id=$(gh run list --workflow gds.yaml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
           if [ -z "$run_id" ]; then
             echo "::notice::no successful gds run on main yet; /gds/ not published"
             exit 0
           fi
-          mkdir -p _gds site/dist/gds
-          gh run download "$run_id" -n tt_submission -D _gds/tt_submission
-          gh run download "$run_id" -n gds_render -D site/dist/gds
-          cp _gds/tt_submission/*.gds site/dist/gds/tinytapeout.gds
-          cp _gds/tt_submission/*.oas site/dist/gds/tinytapeout.oas
-          PDK=$(jq -r '.PDK' _gds/tt_submission/pdk.json)
-          cat > site/dist/gds/index.html <<EOF
+          rm -rf _gds && mkdir -p _gds/sub _gds/out
+          # tt_submission unpacks with its own tt_submission/ directory inside
+          gh run download "$run_id" -n tt_submission -D _gds/sub
+          gh run download "$run_id" -n gds_render -D _gds/out
+          cp _gds/sub/tt_submission/*.gds _gds/out/tinytapeout.gds
+          cp _gds/sub/tt_submission/*.oas _gds/out/tinytapeout.oas
+          PDK=$(jq -r '.PDK' _gds/sub/tt_submission/pdk.json)
+          cat > _gds/out/index.html <<EOF
           <!DOCTYPE html>
           <html lang="en"><head><meta charset="UTF-8"><title>Redirecting to the 3D GDS viewer...</title></head>
           <body><p>Opening the <a href="https://gds-viewer.tinytapeout.com/">Tiny Tapeout GDS viewer</a>...</p>
@@ -97,6 +100,7 @@ jobs:
             location.href = "https://gds-viewer.tinytapeout.com/?pdk=${PDK}&model=" + encodeURIComponent(new URL("tinytapeout.oas", location.href).href);
           </script></body></html>
           EOF
+          mv _gds/out site/dist/gds     # only now, so a half-built /gds/ never ships
           echo "viewer from gds run $run_id"
 
       - uses: actions/upload-pages-artifact@v5

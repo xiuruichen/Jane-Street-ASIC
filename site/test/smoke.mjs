@@ -1,7 +1,8 @@
 // Smoke test for the built site: node site/test/smoke.mjs <dist-dir> [--no-offline]
 // Serves dist/, opens the playground in headless Chromium, assembles
 // uart_tx_line.pasm, runs it on the model, and asserts the decoded UART text.
-// Then reloads with the network cut to prove the offline path.
+// The first navigation of a fresh browser is straight to the playground (no warm-up
+// page), then it reloads with the network cut to prove the offline path.
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -27,13 +28,6 @@ try {
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
-
-  // 1. static pages render and are generated, not hand-copied
-  await page.goto(`${base}/index.html`);
-  expect((await page.textContent("#status-at-a-glance")).includes("Golden model"), "home status table missing");
-  expect((await page.textContent("h1")).trim() === "Lyrebird", "home h1");
-  await page.goto(`${base}/protocols.html`);
-  expect((await page.locator("#ptable tbody tr").count()) >= 10, "protocol table rows");
 
   // 2. playground: assemble + run + decode
   const runOnce = async (label) => {
@@ -74,6 +68,13 @@ try {
     console.log(`offline load + run: ${((Date.now() - t1) / 1000).toFixed(1)} s`);
     await ctx.setOffline(false);
   }
+  // 6. static pages render and are generated, not hand-copied
+  await page.goto(`${base}/index.html`);
+  expect((await page.textContent("#status-at-a-glance")).includes("Golden model"), "home status table missing");
+  expect((await page.textContent("h1")).trim() === "Lyrebird", "home h1");
+  await page.goto(`${base}/protocols.html`);
+  expect((await page.locator("#ptable tbody tr").count()) >= 10, "protocol table rows");
+
   expect(errors.length === 0, "page errors: " + errors.join(" | "));
   console.log("SMOKE OK");
 } catch (e) {

@@ -161,5 +161,6 @@
       }
     }
   },
-  "//rc": "Wire RC measured by the tt-polyglot flow from signoff SPEF (about 0.19 fF/um vs the tech LEF 0.095): the resizer estimates wires closer to signoff."
+  "//rc": "Wire RC measured by the tt-polyglot flow from signoff SPEF (about 0.19 fF/um vs the tech LEF 0.095): the resizer estimates wires closer to signoff.",
+  "DRT_THREADS": 4
 }

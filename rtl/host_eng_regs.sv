@@ -1,0 +1,203 @@
+// Mirrors: sw/polyglot/regmap.py Regmap._e_read / _e_write / _cfg_write for one engine block (offsets of
+// docs/host.md "Engine block"). The per-engine LOCAL readback mux on addr[7:0] (ruling); `host_regs` does the
+// N:1 select on addr[11:8].
+//
+// Three kinds of offset:
+//   engine-owned  DIV, PIN_IN/OUT/SET/SIDE, SHIFT, WRAP, FLAGS (W1C), and the read-only PC and STATE: the
+//                 engine owns the storage, validity check and `cfg_err`. A write is forwarded (`fwd_we`) on the
+//                 engine's local bus, a read comes from `eng_rdata` (engine.cfg_rdata, a local mux on the same
+//                 `cfg_addr`). FLAGS is forwarded too and must be accepted while the engine runs (W1C).
+//   store-here    FIFO, RESYNC, CODER_TX/RX, CRC_A/B x5, TX/RX_RING_BASE/SIZE, RX_DEST: storage only for now
+//                 (their consumers arrive in R4/Phase 3); validated here, refused while the engine runs.
+//                 The raw CRC parameters are 32 bits (read back as written), CTL keeps {refout, refin, width}.
+//   ring RO       TX/RX_RING_HEAD/TAIL and TX/RX_RING_COUNT: live pointers of the DMEM ring unit, `ring_ro`
+//                 (6 x 16 bit: tx head, tx tail, rx head, rx tail, tx count, rx count).
+// Anything else (reserved offset) is refused: wr_err, no forward. `err` covers a refused store-here write,
+// a write to a read-only or unmapped offset (the engine's own refusals come back through eng_cfg_err).
+module host_eng_regs #(
+    parameter int N = 2,
+    parameter int E = 0
+) (
+    input  logic        clk,
+    input  logic        clear,
+    input  logic        we,          // a write to this engine's block (block decode already done)
+    input  logic [7:0]  off,         // word-aligned offset
+    input  logic [31:0] wdata,
+    input  logic        running,
+    input  logic [31:0] eng_rdata,
+    input  logic [95:0] ring_ro,
+    output logic [31:0] rdata,
+    output logic        fwd_we,
+    output logic        err,
+    // CRC bank and line coder configuration: this block is the single owner, the consumers (crc_bank, line_tx,
+    // line_rx) keep no copy. `*_changed` is a one-clk pulse in the clk of an accepted host write that changes the
+    // effective config (CRC: compared masked to the width, like the model's CrcConfig; line: a change of
+    // CODER_TX, CODER_RX or RESYNC rebuilds the whole LINE port, so both line pulses are the same event).
+    output logic [7:0]  crc_a_ctl,       // {refout, refin, width[5:0]}
+    output logic [31:0] crc_a_poly,      // raw registers: the bank masks them to the width
+    output logic [31:0] crc_a_init,
+    output logic [31:0] crc_a_xorout,
+    output logic [31:0] crc_a_residue,
+    output logic [7:0]  crc_b_ctl,
+    output logic [31:0] crc_b_poly,
+    output logic [31:0] crc_b_init,
+    output logic [31:0] crc_b_xorout,
+    output logic [31:0] crc_b_residue,
+    output logic [10:0] coder_tx_cfg,    // CFG CODER_TX imm
+    output logic [10:0] coder_rx_cfg,
+    output logic [4:0]  resync_cfg,
+    output logic        crc_a_changed,
+    output logic        crc_b_changed,
+    output logic        coder_tx_changed,
+    output logic        coder_rx_changed
+);
+  localparam logic [7:0] O_FIFO = isa_pkg::REG_E_FIFO_OFF, O_RESYNC = isa_pkg::REG_E_RESYNC_OFF,
+                         O_CTX = isa_pkg::REG_E_CODER_TX_OFF, O_CRX = isa_pkg::REG_E_CODER_RX_OFF,
+                         O_TXB = isa_pkg::REG_E_TX_RING_BASE_OFF, O_TXS = isa_pkg::REG_E_TX_RING_SIZE_OFF,
+                         O_RXB = isa_pkg::REG_E_RX_RING_BASE_OFF, O_RXS = isa_pkg::REG_E_RX_RING_SIZE_OFF,
+                         O_DEST = isa_pkg::REG_E_RX_DEST_OFF;
+
+  // storage
+  logic        fifo4_q;
+  logic [4:0]  resync_q;
+  logic [8:0]  coder_tx_q, coder_rx_q;       // CFG imm bits {10:4, 1:0}: bits 3:2 must be 0
+  logic [7:0]  crc_ctl_q [2];                // {refout, refin, 0, 0, width[5:0]} packed as {w[9:8], w[5:0]}
+  logic [31:0] crc_q [2][4];                 // POLY, INIT, XOROUT, RESIDUE (raw)
+  logic [9:0]  tx_base_q, tx_size_q, rx_base_q, rx_size_q;   // <= 512 (base + size <= 512)
+  logic [3:0]  rx_dest_q;
+
+  // ---- classification ---------------------------------------------------------------------------------
+  logic is_owned_w, is_owned_r, is_store, is_ring_ro, is_crc, valid;
+  always_comb begin
+    is_owned_w = off == isa_pkg::REG_E_DIV_OFF || off == isa_pkg::REG_E_PIN_IN_OFF ||
+                 off == isa_pkg::REG_E_PIN_OUT_OFF || off == isa_pkg::REG_E_PIN_SET_OFF ||
+                 off == isa_pkg::REG_E_PIN_SIDE_OFF || off == isa_pkg::REG_E_SHIFT_OFF ||
+                 off == isa_pkg::REG_E_WRAP_OFF || off == isa_pkg::REG_E_FLAGS_OFF;
+    is_owned_r = is_owned_w || off == isa_pkg::REG_E_PC_OFF || off == isa_pkg::REG_E_STATE_OFF;
+    is_crc     = off >= isa_pkg::REG_E_CRC_A_CTL_OFF && off <= isa_pkg::REG_E_CRC_B_RESIDUE_OFF;
+    is_store   = off == O_FIFO || off == O_RESYNC || off == O_CTX || off == O_CRX || is_crc ||
+                 off == O_TXB || off == O_TXS || off == O_RXB || off == O_RXS || off == O_DEST;
+    is_ring_ro = off == isa_pkg::REG_E_TX_RING_HEAD_OFF || off == isa_pkg::REG_E_TX_RING_TAIL_OFF ||
+                 off == isa_pkg::REG_E_RX_RING_HEAD_OFF || off == isa_pkg::REG_E_RX_RING_TAIL_OFF ||
+                 off == isa_pkg::REG_E_TX_RING_COUNT_OFF || off == isa_pkg::REG_E_RX_RING_COUNT_OFF;
+  end
+
+  // CRC register index: 0x28 CTL_A, 0x2C POLY_A, 0x30 INIT_A, 0x34 XOROUT_A, 0x38 RESIDUE_A, 0x3C CTL_B ...
+  logic [3:0] crc_k;       // word index from 0x28 (0..9)
+  logic       crc_bank;
+  logic [2:0] crc_f;       // 0 = CTL, 1..4 = POLY, INIT, XOROUT, RESIDUE
+  always_comb begin
+    crc_k    = 4'((off - isa_pkg::REG_E_CRC_A_CTL_OFF) >> 2);
+    crc_bank = crc_k >= 4'd5;
+    crc_f    = 3'(crc_bank ? crc_k - 4'd5 : crc_k);
+  end
+
+  // ---- validity of a store-here write (regmap._cfg_write / EngineConfig, coder, ring, dest checks) -----------
+  logic [16:0] sum_base, sum_size;
+  logic [5:0]  w6;
+  assign w6 = wdata[5:0];
+  assign sum_base = {1'b0, wdata[15:0]} + {7'd0, off == O_TXB ? tx_size_q : rx_size_q};
+  assign sum_size = {1'b0, wdata[15:0]} + {7'd0, off == O_TXS ? tx_base_q : rx_base_q};
+  always_comb begin
+    valid = 1'b1;
+    if (off == O_FIFO) valid = wdata[2:0] == 3'd2 || wdata[2:0] == 3'd4;
+    else if (off == O_CTX || off == O_CRX) valid = wdata[31:11] == 21'd0 && wdata[3:2] == 2'd0;
+    else if (is_crc && crc_f == 3'd0) valid = w6 >= 6'd1 && w6 <= 6'd32;
+    else if (off == O_TXB || off == O_RXB) valid = sum_base <= 17'd512;
+    else if (off == O_TXS || off == O_RXS) valid = sum_size <= 17'd512;
+    else if (off == O_DEST) valid = wdata[3:0] == 4'd15 || (wdata[3:0] < 4'(N) && wdata[3:0] != 4'(E));
+  end
+
+  logic sw;
+  assign sw     = we & is_store & ~running & valid;
+  assign fwd_we = we & is_owned_w;
+  assign err    = we & ~is_owned_w & (~is_store | running | ~valid);
+
+  always_ff @(posedge clk) begin
+    if (clear) begin
+      fifo4_q <= 1'b0; resync_q <= 5'd0; coder_tx_q <= 9'd0; coder_rx_q <= 9'd0;
+      crc_ctl_q[0] <= 8'h20; crc_ctl_q[1] <= 8'h20;
+      for (int b = 0; b < 2; b++) for (int f = 0; f < 4; f++) crc_q[b][f] <= 32'd0;
+      tx_base_q <= 10'd0; tx_size_q <= 10'd0; rx_base_q <= 10'd0; rx_size_q <= 10'd0; rx_dest_q <= 4'hF;
+    end else if (sw) begin
+      if (off == O_FIFO)   fifo4_q <= wdata[2];
+      if (off == O_RESYNC) resync_q <= wdata[4:0];
+      if (off == O_CTX)    coder_tx_q <= {wdata[10:4], wdata[1:0]};
+      if (off == O_CRX)    coder_rx_q <= {wdata[10:4], wdata[1:0]};
+      if (is_crc) begin
+        if (crc_f == 3'd0) crc_ctl_q[crc_bank] <= {wdata[9:8], wdata[5:0]};
+        else               crc_q[crc_bank][crc_f[1:0] - 2'd1] <= wdata;
+      end
+      if (off == O_TXB) tx_base_q <= wdata[9:0];
+      if (off == O_TXS) tx_size_q <= wdata[9:0];
+      if (off == O_RXB) rx_base_q <= wdata[9:0];
+      if (off == O_RXS) rx_size_q <= wdata[9:0];
+      if (off == O_DEST) rx_dest_q <= wdata[3:0];
+    end
+  end
+
+  // ---- config outputs and change pulses (compared at write time, no shadow flops) ----------------------------
+  assign crc_a_ctl = crc_ctl_q[0];   assign crc_b_ctl = crc_ctl_q[1];
+  assign crc_a_poly = crc_q[0][0];   assign crc_a_init = crc_q[0][1];
+  assign crc_a_xorout = crc_q[0][2]; assign crc_a_residue = crc_q[0][3];
+  assign crc_b_poly = crc_q[1][0];   assign crc_b_init = crc_q[1][1];
+  assign crc_b_xorout = crc_q[1][2]; assign crc_b_residue = crc_q[1][3];
+  assign coder_tx_cfg = {coder_tx_q[8:2], 2'b00, coder_tx_q[1:0]};
+  assign coder_rx_cfg = {coder_rx_q[8:2], 2'b00, coder_rx_q[1:0]};
+  assign resync_cfg = resync_q;
+
+  function automatic logic [31:0] wmask(input logic [5:0] w);   // width 1..32
+    wmask = w[5] ? 32'hFFFFFFFF : (32'd1 << w[4:0]) - 32'd1;
+  endfunction
+
+  logic        wb;                      // bank of the CRC write
+  logic [7:0]  n_ctl;
+  logic [31:0] n_f [4];
+  logic [31:0] m_old, m_new;
+  logic        crc_diff, line_diff;
+  always_comb begin
+    wb    = crc_bank;
+    n_ctl = crc_ctl_q[wb];
+    for (int f = 0; f < 4; f++) n_f[f] = crc_q[wb][f];
+    if (crc_f == 3'd0) n_ctl = {wdata[9:8], wdata[5:0]};
+    else               n_f[crc_f[1:0] - 2'd1] = wdata;
+    m_old = wmask(crc_ctl_q[wb][5:0]);
+    m_new = wmask(n_ctl[5:0]);
+    crc_diff = n_ctl != crc_ctl_q[wb];
+    for (int f = 0; f < 4; f++) if ((n_f[f] & m_new) != (crc_q[wb][f] & m_old)) crc_diff = 1'b1;
+    line_diff = (off == O_CTX && {wdata[10:4], wdata[1:0]} != coder_tx_q) ||
+                (off == O_CRX && {wdata[10:4], wdata[1:0]} != coder_rx_q) ||
+                (off == O_RESYNC && wdata[4:0] != resync_q);
+  end
+  assign crc_a_changed    = sw & is_crc & ~crc_bank & crc_diff;
+  assign crc_b_changed    = sw & is_crc & crc_bank & crc_diff;
+  assign coder_tx_changed = sw & line_diff;
+  assign coder_rx_changed = sw & line_diff;
+
+  // ---- local readback mux on off ---------------------------------------------------------------------------
+  always_comb begin
+    rdata = 32'd0;
+    if (is_owned_r) rdata = eng_rdata;
+    else if (off == O_FIFO) rdata = {29'd0, fifo4_q, ~fifo4_q, 1'b0};
+    else if (off == O_RESYNC) rdata = {27'd0, resync_q};
+    else if (off == O_CTX) rdata = {21'd0, coder_tx_q[8:2], 2'b00, coder_tx_q[1:0]};
+    else if (off == O_CRX) rdata = {21'd0, coder_rx_q[8:2], 2'b00, coder_rx_q[1:0]};
+    else if (is_crc) begin
+      if (crc_f == 3'd0) rdata = {22'd0, crc_ctl_q[crc_bank][7:6], 2'b00, crc_ctl_q[crc_bank][5:0]};
+      else               rdata = crc_q[crc_bank][crc_f[1:0] - 2'd1];
+    end
+    else if (off == O_TXB) rdata = {22'd0, tx_base_q};
+    else if (off == O_TXS) rdata = {22'd0, tx_size_q};
+    else if (off == O_RXB) rdata = {22'd0, rx_base_q};
+    else if (off == O_RXS) rdata = {22'd0, rx_size_q};
+    else if (off == O_DEST) rdata = {28'd0, rx_dest_q};
+    else if (off == isa_pkg::REG_E_TX_RING_HEAD_OFF)  rdata = {16'd0, ring_ro[15:0]};
+    else if (off == isa_pkg::REG_E_TX_RING_TAIL_OFF)  rdata = {16'd0, ring_ro[31:16]};
+    else if (off == isa_pkg::REG_E_RX_RING_HEAD_OFF)  rdata = {16'd0, ring_ro[47:32]};
+    else if (off == isa_pkg::REG_E_RX_RING_TAIL_OFF)  rdata = {16'd0, ring_ro[63:48]};
+    else if (off == isa_pkg::REG_E_TX_RING_COUNT_OFF) rdata = {16'd0, ring_ro[79:64]};
+    else if (off == isa_pkg::REG_E_RX_RING_COUNT_OFF) rdata = {16'd0, ring_ro[95:80]};
+  end
+
+  wire unused_ok = &{1'b0, is_ring_ro};
+endmodule

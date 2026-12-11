@@ -38,6 +38,7 @@ Clause 14 of IEEE 802.3 (10BASE-T twisted-pair MAU) is the reference. Section nu
 |---|---|---|
 | Bit cell | 100 ns (10 Mbit/s) | 6 clks = 100.0 ns; 584 cells took exactly 584 x 6 clks |
 | Half bit (mid-bit transition) | 50 ns | 3 clks = 50.0 ns; every edge sits at clk offset 0 or 3 of a 6-clk cell; pulse widths are only 3 or 6 clks |
+| Data to FCS | no gap inside a frame | 0 clks: the FCS cells follow the last data cell on the same 6-clk grid (the decoder reads all 584 cells in one run and rejects any off-grid edge or missing mid-bit transition). Measured on the pre-M1 model; a bit-serial CRC change that delays `CRC EMIT` would show up here as a failure. |
 | Frame start | preamble then SFD | `55` x7, `d5` |
 | TP_IDL (end-of-frame positive level) | at least 250 ns | positive level for 15 clks = **250.0 ns** after the last bit cell, then 0 V. This meets the limit with no margin; it is exactly the minimum for every frame in the test. |
 | Interframe gap | at least 96 bit times (9.6 us) | 96 bit times or more between end of frame and next frame start, asserted for 6 back-to-back frames |

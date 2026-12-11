@@ -249,11 +249,15 @@ class Engine(EngineOps):
         else:
             self._exec(pins, irq)
         ln = self.line
-        ln.tx_tick()
+        tb = ln.tx_tick()
         b = ln.rx_tick(pins >> self.cfg.in_base & 1,
                        pins >> ((self.cfg.in_base + 1) % NPINS) & 1)
-        if b is not None and self.crc_en:
-            self.crc.feed_bit(b)
+        rb = b if (b is not None and self.crc_en) else None
+        # the CRC bank is bit-serial: one bit per clk, never TX and RX together
+        assert tb is None or rb is None, "CRC: TX and RX data bit in the same clk"
+        for fed in (tb, rb):
+            if fed is not None:
+                self.crc.feed_bit(fed)
         ln.prev_in = pins >> self.cfg.in_base & 1
         if self.tmr and not self._tmr_written:
             self.tmr -= 1

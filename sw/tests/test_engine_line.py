@@ -773,3 +773,30 @@ def test_force_en_clear_while_active_idle_resets_and_queued_data_follows():
     e = eng([cfg_tx(c), cfg_force(1), cfg_force(0)], coder_tx=cfg)
     run(e, 3)
     assert e.pins_out & 3 == 0b01 and not e.snapshot()["tx_sent"]
+
+
+# --- bit-serial CRC tap (ISA v1.3) -------------------------------------------
+def test_crc_tap_serial_drain_and_stall():
+    # tx on: OUT LINE 8 queues 8 tagged bits; EMIT stalls until the coder has consumed all 8
+    e = eng([cfg_tx(NRZ_EN), I(Op.CRC, op=CrcOp.ENABLE), out_line(8, delay=3),
+             I(Op.CRC, op=CrcOp.EMIT)], out_shift_right=True)
+    e.osr, e.osr_cnt = 0xA5, 0
+    from polyglot.crc import Crc
+    ref = Crc(CRC16_USB)
+    ref.feed_bytes(b"\xa5")
+    run(e, 3)
+    assert e.crc.raw != ref.raw  # not instant: bits are absorbed one per slot
+    for _ in range(40):
+        run(e, 1)
+        if e.ltx_cnt > 8:
+            break
+    assert e.crc.raw == ref.raw and e.ltx_cnt > 8  # EMIT ran only after the drain
+
+
+def test_crc_ops_do_not_stall_when_tx_disabled():
+    # tx disabled: tagged bits stay queued, nothing drains, so no CRC op may stall
+    e = eng([I(Op.CRC, op=CrcOp.ENABLE), out_line(8), I(Op.CRC, op=CrcOp.RESET),
+             I(Op.SET, dst=SetDst.X, imm=1)])
+    e.osr, e.osr_cnt = 0xA5, 0
+    run(e, 4)
+    assert e.x == 1 and e.crc.raw == CRC16_USB.init  # reflects only consumed bits (none)

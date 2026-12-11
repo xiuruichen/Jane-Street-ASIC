@@ -25,6 +25,9 @@ class LinePort:
         self.force_p = self.force_n = 0
         self.force_rel = False     # release_oe: force drives Hi-Z
         self.ltx: list[int] = []   # wire order, index 0 goes out first
+        # parallel to ltx: True = this data bit feeds the CRC when the coder consumes it
+        # (OUT LINE with CRC enabled at push time); False for CRC EMIT bits and CRC-off data
+        self.ltx_feed: list[bool] = []
         self.lrx: list[int] = []   # oldest first
         self.flags = dict(line_ovf=False, line_unf=False, stuff_err=False,
                           line_err=False)
@@ -32,6 +35,7 @@ class LinePort:
         self.force_active = False   # the force is being driven
         self.sent = False          # a bit was sent since tx enable / last force
         self.out = (0, 0)
+        self.crc_bit: int | None = None
         self.both_low = False      # RX saw p=0,n=0 in diff mode this slot
         self.prev_in = 0           # tick-sampled in_base, for WAIT EDGE
         self.rs_prev = 0           # clk-sampled in_base, for RESYNC
@@ -123,10 +127,25 @@ class LinePort:
         mid-stuff, no queued force waiting."""
         return not self.ltx and self.tx.need_bit and not self.force_pending
 
+    def push_tx(self, bits: list[int], feed: bool) -> None:
+        """Append ``bits`` to the TX buffer; ``feed`` tags them for the CRC tap."""
+        self.ltx_feed.extend([False] * (len(self.ltx) - len(self.ltx_feed)))  # tolerate raw ltx pokes
+        self.ltx.extend(bits)
+        self.ltx_feed.extend([feed] * len(bits))
+
+    def crc_pending(self) -> bool:
+        """Some queued TX bit is still waiting to be absorbed by the CRC. With the TX
+        coder disabled nothing drains, so nothing stalls (no deadlock)."""
+        return self.tx_en and any(self.ltx_feed[:len(self.ltx)])
+
     # -- per tick ----------------------------------------------------------
-    def tx_tick(self) -> None:
+    def tx_tick(self) -> int | None:
+        """One TX slot. Returns the data bit the CRC must absorb this clk (the
+        bit the coder just consumed from the buffer, pre-stuff and pre-encode),
+        or None."""
+        self.crc_bit = None
         if not self.tx_en:
-            return
+            return None
         if self.force_active:
             self.out = (self.force_p, self.force_n)
         elif self.force_pending and self.tx.need_bit and not self.ltx:
@@ -135,12 +154,17 @@ class LinePort:
             self.out = (self.force_p, self.force_n)
             self.sent = False
         elif self.tx.need_bit and self.ltx:
-            self.out = self.tx.step(self.ltx.pop(0))
+            b = self.ltx.pop(0)
+            if self.ltx_feed:
+                if self.ltx_feed.pop(0):
+                    self.crc_bit = b
+            self.out = self.tx.step(b)
             self.sent = True
         else:
             if self.tx.need_bit and self.sent:
                 self.flags["line_unf"] = True
             self.out = self.tx.step(None)
+        return self.crc_bit
 
     def rx_tick(self, p: int, n: int) -> int | None:
         if not self.rx_en:

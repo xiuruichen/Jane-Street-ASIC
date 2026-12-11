@@ -68,6 +68,8 @@ class EngineOps:
             t = y != 0
             self.y = (y - 1) & M32
         else:
+            if c in (Cond.CRC_OK, Cond.NOT_CRC_OK) and self.line.crc_pending():
+                return None  # stall until queued TX bits are absorbed
             # newest bits: ISR[31:16] when shifting right, ISR[15:0] when left
             win = self.isr >> 16 if self.cfg.in_shift_right else self.isr & MATCH_MASK
             m = (win & self.matchm) == self.matchv
@@ -128,6 +130,8 @@ class EngineOps:
             v = sum(b << (k if self.cfg.in_shift_right else n - 1 - k)
                     for k, b in enumerate(bits))
         else:
+            if src == InSrc.CRC and self.line.crc_pending():
+                return None  # stall until queued TX bits are absorbed
             v = {InSrc.PINS: lambda: self._gather(pins, self.cfg.in_base, 32),
              InSrc.X: lambda: self.x, InSrc.Y: lambda: self.y,
              InSrc.NULL: lambda: 0, InSrc.ISR: lambda: self.isr,
@@ -180,10 +184,7 @@ class EngineOps:
         return npc
 
     def _line_push(self, bits: list[int]) -> None:
-        self.line.ltx.extend(bits)
-        if self.crc_en:
-            for b in bits:
-                self.crc.feed_bit(b)
+        self.line.push_tx(bits, self.crc_en)  # fed to the CRC as the coder consumes each bit
 
     def _op_pushpull(self, i: Instr, pins: int, irq: int):
         a, cfg = i.args, self.cfg
@@ -286,6 +287,8 @@ class EngineOps:
         elif sel == CfgSel.CODER_RX:
             self.line.set_rx(imm)
         elif sel == CfgSel.CRC_CTL:
+            if self.line.crc_pending():
+                return None  # the bank switch waits for queued TX bits
             self.crc_bank = imm & 1  # select only; neither register is touched
         elif sel == CfgSel.RESYNC:
             self.resync_imm = imm
@@ -297,6 +300,8 @@ class EngineOps:
 
     def _op_crc(self, i: Instr, pins: int, irq: int):
         op = i.args["op"]
+        if op in (CrcOp.RESET, CrcOp.EMIT) and self.line.crc_pending():
+            return None  # wait for queued TX bits to be absorbed (no delay while stalled)
         if op == CrcOp.RESET:
             self.crc.reset()
         elif op == CrcOp.ENABLE:
@@ -310,7 +315,7 @@ class EngineOps:
             v = self.crc.value()
             bits = [(v >> (k if self.crc.cfg.refin else w - 1 - k)) & 1
                     for k in range(w)]
-            self.line.ltx.extend(bits)
+            self.line.push_tx(bits, False)  # EMIT bits never feed the CRC
         return self._next
 
     def _op_jtab(self, i: Instr, pins: int, irq: int):

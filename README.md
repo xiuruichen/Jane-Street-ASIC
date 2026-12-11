@@ -30,7 +30,7 @@ No block is named after a protocol. UART, SPI, I2C, 1-Wire, WS2812, low-speed US
 | GDS and precheck | 🚧 | `main`: a 1-macro stub passes the TT flow, precheck and GL in CI ([run 48433606987](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/48433606987)). Floorplan spike FP3 (skeleton logic, not the real engine): two engines with 3 SRAM macros route with 0 DRC errors and clean LVS and pass the official `gds` and precheck CI at 17.2 ns; **four engine-sized blocks (84k µm² each) with 5 macros also route clean** (DRT 0, LVS clean, 56% stdcell utilization) but miss slow-corner setup by 1.48 ns at 20 ns. First real-engine GDS (`v0-safe`) is due Dec 19. |
 | Write-up | 🚧 | Running notebook [`docs/writeup/notebook.md`](docs/writeup/notebook.md); the final write-up is built from it. |
 
-CI on `main` runs the `test`, `docs`, `hw` (RTL lint, yosys, lockstep) and `gds` (harden, precheck, gate-level) workflows on every push ([Actions](https://github.com/xiuruichen/Jane-Street-ASIC/actions)). An FPGA bench (Digilent Cmod A7-35T, logic analyzer, USB plug) is being ordered; it will run the same RTL against real hosts after `v0-safe`.
+CI on `main` runs the `test`, `docs`, `hw` (RTL lint, yosys, lockstep) and `gds` (harden, precheck, gate-level) workflows on every push ([Actions](https://github.com/xiuruichen/Jane-Street-ASIC/actions)). An FPGA bench (Digilent Cmod A7-35T, logic analyzer, USB plug) is planned; it will run the same RTL against real hosts once the parts arrive.
 
 ## Quick start
 

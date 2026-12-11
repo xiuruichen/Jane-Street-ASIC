@@ -408,7 +408,11 @@ module engine #(
   assign osr_s    = pull_now ? txf_dout : osr_q;
   // low n bits set (n = io_cnt, 0 means 32): one compare per bit, not a shifted-one minus one (a 32-stage borrow chain)
   for (genvar k = 0; k < 32; k++) begin : g_therm
-    assign therm[k] = (io_cnt == 5'd0) || (io_cnt > 5'(k));
+    if (k == 31) begin : g_top   // io_cnt (5 bits) is never above 31
+      assign therm[k] = (io_cnt == 5'd0);
+    end else begin : g_low
+      assign therm[k] = (io_cnt == 5'd0) || (io_cnt > 5'(k));
+    end
   end
   assign in_val   = (in_src == isa_pkg::INSRC_PINS) ? {rot_y, rot_y} : mov_raw;
   assign sh_v    = is_jtab ? isr_q : is_in ? isr_q : is_out ? osr_s : mov_raw;

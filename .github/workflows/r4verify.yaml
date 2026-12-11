@@ -1,0 +1,73 @@
+name: r4verify
+# R4 verification on CI (the dev VM is too small for these): the Hypothesis ci profile lockstep (500 examples,
+# 20k-clk long runs) and the two mutation suites (all mutants; random stimulus only). Runs on the r4-verify
+# branch and on demand. The result tables are uploaded as artifacts.
+on:
+  push:
+    branches: [r4-verify]
+  workflow_dispatch:
+jobs:
+  lockstep-ci:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      OSS_CAD_DATE: "2026-12-09"
+      VERILATOR_PIN: "Verilator 5.055 devel rev v5.054-582-g3b026d650"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          version: ${{ env.OSS_CAD_DATE }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: verilator --version | grep -F "$VERILATOR_PIN"
+      - run: pip install -e "sw[dev]"
+      - run: make -C test/lockstep all4
+      - name: Lockstep, ci profile (R4 random 500 examples, long run 20 examples)
+        run: HYPOTHESIS_PROFILE=ci python -m pytest -q test/lockstep --durations=10
+  mutants-all:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    env:
+      OSS_CAD_DATE: "2026-12-09"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          version: ${{ env.OSS_CAD_DATE }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: pip install -e "sw[dev]"
+      - name: All mutants (directed and random tests; every one must be killed)
+        run: python3 scripts/mutate.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutations-all
+          path: docs/verification/mutations.md
+  mutants-random:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    env:
+      OSS_CAD_DATE: "2026-12-09"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          version: ${{ env.OSS_CAD_DATE }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: pip install -e "sw[dev]"
+      - name: Mutants killed by random stimulus alone (directed tests excluded)
+        run: python3 scripts/mutate.py --random-only
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutations-random
+          path: docs/verification/mutations_random.md

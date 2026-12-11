@@ -32,8 +32,17 @@ else
   SYNTH="synth -flatten -top sta_top"
 fi
 printf 'set_driving_cell sg13cmos5l_buf_2\nset_load 0.03\n' > "$OUT/abc.constr"
+ABCCMD="abc -D $ABC_PS -constr $OUT/abc.constr -liberty $STD"
+if [ "${STA_ABC_STRATEGY:-}" = "area0" ]; then   # the LibreLane "AREA 0" abc script, as scripts/rtl_synth.sh builds it
+  D=$ABC_PS; B="balance"; RW="drw -l"; RWZ="drw -l -z"; RF="drf -l"; RFZ="drf -l -z"
+  RESYN2="$B; $RW; $RF; $B; $RW; $RWZ; $B; $RFZ; $RWZ; $B"
+  CH2="fraig_store; $B; fraig_store; $RESYN2; fraig_store; $RESYN2; fraig_store; $RESYN2; fraig_store; fraig_restore"
+  printf '%s\n' "fx" "mfs" "strash" "$RF" "$RESYN2" "retime -D $D -M 5" "scleanup" "$CH2" \
+    "amap -m -Q 0.1 -F 20 -A 20 -C 5000" "buffer -N 10" "upsize -D $D" "dnsize -D $D" > "$OUT/area0.abc"
+  ABCCMD="abc -script $OUT/area0.abc -D $ABC_PS -constr $OUT/abc.constr -liberty $STD"
+fi
 yosys -q -l "$OUT/yosys.log" -p "read_verilog -sv $SRC; hierarchy -check -top sta_top; $SYNTH; \
-  dfflibmap -liberty $STD; abc -D $ABC_PS -constr $OUT/abc.constr -liberty $STD; opt_clean -purge; hilomap -hicell sg13cmos5l_tiehi L_HI -locell sg13cmos5l_tielo L_LO; \
+  dfflibmap -liberty $STD; $ABCCMD; opt_clean -purge; hilomap -hicell sg13cmos5l_tiehi L_HI -locell sg13cmos5l_tielo L_LO; \
   tee -q -o $OUT/area.txt stat -liberty $STD; write_verilog -noattr -noexpr $OUT/net.v"
 grep -i "chip area" "$OUT/area.txt" | head -1 || true
 

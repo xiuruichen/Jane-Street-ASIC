@@ -12,7 +12,10 @@ module ks_adder #(
 );
   localparam int L = $clog2(W);
   logic [W-1:0]       p0, g0;
-  logic [(L+1)*W-1:0] gg, pp;   // level l lives in [l*W +: W]
+  // `keep` on every prefix node (FP4 finding): the area-first ABC strategy ("AREA 0") otherwise restructures a
+  // prefix adder into a long ripple-like chain, so the kept nets make abc map one prefix level per cone.
+  (* keep *) logic [(L+1)*W-1:0] gg;   // level l lives in [l*W +: W]
+  (* keep *) logic [(L+1)*W-1:0] pp;
 
   assign p0 = a ^ b;
   assign g0 = {(a[W-1:1] & b[W-1:1]), (a[0] & b[0]) | (p0[0] & cin)};   // the carry-in folds into bit 0

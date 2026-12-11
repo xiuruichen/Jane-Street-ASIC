@@ -21,8 +21,14 @@ PERIOD_PS=$(python3 -c "print(int($PERIOD*1000))")
 
 # abc gets a driving cell and load so it buffers high-fanout nets and sizes gates (without them the netlist is
 # unbuffered: decode nets of fanout 70+ on an _1 gate, which no real flow would leave)
+# STA_ADDER=ks maps adders as Kogge-Stone (yosys `+/choices/kogge-stone.v`) instead of the default ripple/lookahead
+if [ "${STA_ADDER:-}" = ks ]; then
+  SYNTH="synth -flatten -top sta_top -run :fine; opt -fast -full; memory_map; opt -full; techmap -map +/techmap.v -map +/choices/kogge-stone.v; synth -top sta_top -run check:"
+else
+  SYNTH="synth -flatten -top sta_top"
+fi
 printf 'set_driving_cell sg13cmos5l_buf_2\nset_load 0.03\n' > "$OUT/abc.constr"
-yosys -q -l "$OUT/yosys.log" -p "read_verilog -sv $SRC; hierarchy -check -top sta_top; synth -flatten -top sta_top; \
+yosys -q -l "$OUT/yosys.log" -p "read_verilog -sv $SRC; hierarchy -check -top sta_top; $SYNTH; \
   dfflibmap -liberty $STD; abc -D $PERIOD_PS -constr $OUT/abc.constr -liberty $STD; opt_clean -purge; hilomap -hicell sg13cmos5l_tiehi L_HI -locell sg13cmos5l_tielo L_LO; \
   tee -q -o $OUT/area.txt stat -liberty $STD; write_verilog -noattr -noexpr $OUT/net.v"
 grep -i "chip area" "$OUT/area.txt" | head -1 || true
@@ -44,6 +50,8 @@ puts "==== worst path overall (setup) ===="
 report_checks -path_delay max -group_path_count 1 -format full -digits 3 -fields {fanout}
 puts "==== macro DOUT -> A_ADDR (fetch loop), worst 3 ===="
 report_checks -path_delay max -through [get_pins u_imem/A_DOUT[*]] -to [get_pins u_imem/A_ADDR[*]] -group_path_count 3 -unique_paths_to_endpoint -format full -digits 3 -fields {fanout}
+puts "==== macro DOUT -> any flop D (decode, ALU, state), worst 3 ===="
+report_checks -path_delay max -through [get_pins u_imem/A_DOUT[*]] -to [all_registers -data_pins] -group_path_count 3 -unique_paths_to_endpoint -format full -digits 3 -fields {fanout}
 puts "==== worst slack summary ===="
 report_wns
 report_tns

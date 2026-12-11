@@ -515,3 +515,38 @@ Verdict: the gap is logic structure, not wire and not placement. Wire delay is 0
 Divider census (origin/main, `sw/firmware/*.pasm` and tests): programs that need an effective divider of 1 (one instruction per clk) are `spi_target` (div=1; master SCK up to clk/8, 5-instruction bit loop, so div 2 halves the maximum to clk/16), `spi_ctrl` at its default `TICK 1` (SCK = clk/4; used by the concurrency test, and tests also sweep TICK), and `usb_ls_ep0` (`setr div, 1` in `arm_rx` and on EOP/reset detection; the RX loop spends exactly 4 clks per bit and `setr tmr, 600` is calibrated for div=1, so both need re-deriving at div 2; the 40-clk low-speed bit still fits). All others already use div 2 or more: `i2c_target` 2 (exactly at the limit), `ethernet_tx` (10BASE-T) 3, `ws2812_tx` 7.5, `jtag_ctrl` 4, `swd_ctrl` 8, `can_tx` about 6 (BAUD 500000, 20 ticks per bit), and every UART, PS/2, IR, DALI, DMX, MIDI, 1-Wire and servo program 15 or more.
 
 SRAM macros (LEF, um): 256x32 is 416.64 x 118.78 (49.5k um2), 256x48 is 596.48 x 118.78 (70.8k, +43 %), 256x64 is 784.48 x 118.78 (93.2k, +88 %), 512x32 is 416.64 x 191.34 (79.7k), 512x64 is 784.48 x 191.34 (150.1k), 1024x32 is 416.64 x 336.46 (140.2k). Other widths: 256x16 236.8 x 118.78 (28.1k), 512x16 236.8 x 191.34, 1024x16/x8, 2048x32/x64, 4096x16/x8, 8192x32, 64x16, 64x64, 256x8, 512x8. No wider macro is close to 256x32 in area: area scales with width.
+
+### Worst path from A_DOUT to ANY flop (slow corner, same flow)
+
+The N / clock / pipeline decision depends on this number, not only on A_ADDR. `scripts/sta_engine.sh` now reports both (`STA_ADDER=ks` maps adders as Kogge-Stone instead of the default).
+
+| Netlist | Worst A_DOUT to flop D: arrival (incl. 5.0 ns clk-to-Q) | Logic after A_DOUT | Flop setup | Min period | Slack at 16.67 ns |
+|---|---|---|---|---|---|
+| default yosys adders (ripple-ish carry chain), abc driven at 10 ns | 13.48 ns | 8.46 ns | +0.21 ns | about 13.7 ns | about 3.0 ns |
+| Kogge-Stone adders (`STA_ADDER=ks`), abc driven at 10 ns | 12.26 ns | 7.25 ns | +0.20 ns | about 12.5 ns | about 4.2 ns |
+| for comparison: A_DOUT to A_ADDR (JTAB / pc path) | 10.29 ns | 5.27 ns | -0.55 ns (macro A_ADDR) | about 9.7 ns | about 7.0 ns |
+
+(Min period = arrival + setup; the slack column is `16.67 - min period`. The macro's A_ADDR setup is negative: it accepts data slightly after the edge. Ideal clock, no wires. The abc run is driven at 10 ns, so both netlists are the fast end of what this synthesis gives.)
+
+Stages of the worst path (it is the ADD/SUB data path, not the fetch loop): A_DOUT opcode and operand bits, one buffer, a 3-gate decode (nor2b, and2, and2) that selects the ALU operands and op (about 0.8 ns), a 32-bit carry chain (roughly 35 a21o/a21oi/o21ai/nor3 stages in the default netlist, about 4.2 ns; the Kogge-Stone variant shortens it to about 3.1 ns), then the result mux (mux2, a21o, a22oi, nor2) into the X or Y flop D input (about 0.6 ns). The same decode feeds MOV, SET and JMP X-- into the same flops, so the fix, if one is needed, is a faster adder or an operand register, not the decode.
+
+Reading: at 60 MHz (16.67 ns) the instruction-to-state path has about 3.0 to 4.2 ns before wire delay, skew and the resizer's changes; at 14 ns it still met on the default netlist (abc's own result at that target). Pipelining the A_DOUT register is not needed for 60 MHz on this evidence; it becomes necessary below about 12.5 to 13.7 ns.
+
+### Engine area against the H6 thresholds, and a projection
+
+H6 (four engine-sized blocks routed clean at 524k um2 post-route, synthesis to post-route about 1.31x) gives the synthesis budgets: at most 110k um2 per engine keeps N=3 open, at most 84k keeps N=4 open (`scripts/area_budget.py` now reports both).
+
+R3 engine today: 61,567 um2 (typ, yosys abc; includes fetch, divider, X/Y/ISR/OSR, ALU, shared shifter, side-set and pin writes, config; CRC banks, FIFOs and the line port are still tied off and optimized away, so they are not in it). Against the thresholds: N=3 open with 48k headroom, N=4 open with 22k headroom, today.
+
+Projection of the full engine, from the R0 lean skeleton breakdown (`lean_f2`: engine own 49.9k, 2 CRC banks 31.8k, 2 FIFO depth 2 10.9k, line tx/rx 7.3k = 99.9k) and the real R3 own area:
+
+| Part | um2 | Basis |
+|---|---|---|
+| R3 engine as built | 61.6k | measured |
+| R4 IN/OUT, autopush/pull, thresholds, rot16 | +5k to +9k | rot16 1.2k measured; the rest is the skeleton's unmodeled 10 to 20 percent of its own area |
+| 2 FIFO depth 2 | +10.9k | R0 fifo2 |
+| 2 CRC banks | +31.8k | R0 |
+| line tx + rx (R7 coder) | +7.3k | R0 |
+| **Projected full engine** | **about 117k to 121k** (about 112k to 128k with the R3-versus-skeleton error bars) | |
+
+That is above 110k (N=3 would be closed) and well above 84k (N=4 closed), and within 130k (N=2 fits with about 10k margin). The R3 own logic is already 11.7k larger than the skeleton's engine-own figure, so the lean skeleton alone understates the engine; any N=3 plan needs about 10k saved: the latch CRC/FIFO storage lever (-20.9k, R0) is the only structural candidate. This is a projection, not a measurement; re-run `scripts/area_budget.py` after R4 and R7.

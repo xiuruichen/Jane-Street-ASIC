@@ -2,7 +2,10 @@
 """Area budget check on a yosys hierarchical `stat -json` file (abc -liberty typ).
 
 Budgets (docs/superpowers/plans/2026-12-10-phase2-rtl.md, Global Constraints):
-  - module `engine`, hierarchical area per instance: <= 130000 um2 at N=2, <= 90000 um2 at N=3
+  - module `engine`, hierarchical area per instance: <= 130000 um2 at N=2 (the binding check); the H6 harden
+    (four engine-sized blocks routed clean at 524k um2 post-route, synthesis to post-route about 1.31x) sets the
+    synthesis thresholds that keep more engines open: <= 110000 um2 keeps N=3 open, <= 84000 um2 keeps N=4 open.
+    These two are reported every run; `--n 3` / `--n 4` make them binding.
   - shared logic (spi_target, regmap, dmem_tdm, pinmux, sync2, crossbar), summed: <= 60000 um2
 A module whose hierarchy has no cells (empty shell) is skipped, not failed.
 Measured sub-block areas (yosys abc, typ lib; R3 fix round 1; docs/research/spike-results.md): shifter W=32 8,197 um2,
@@ -17,7 +20,7 @@ import json
 import re
 import sys
 
-ENGINE_LIMIT = {2: 130_000.0, 3: 90_000.0}
+ENGINE_LIMIT = {2: 130_000.0, 3: 110_000.0, 4: 84_000.0}
 SHARED_MODULES = ("spi_target", "regmap", "dmem_tdm", "pinmux", "sync2", "crossbar")
 SHARED_LIMIT = 60_000.0
 
@@ -57,6 +60,9 @@ def check(info: dict[str, dict], n: int) -> int:
         a, lim = info["engine"]["area"], ENGINE_LIMIT[n]
         ok = a <= lim
         print(f"area_budget: engine {a:,.0f} um2 (limit {lim:,.0f} at N={n}) {'ok' if ok else 'OVER BUDGET'}")
+        for k in (3, 4):
+            print(f"area_budget:   keeps N={k} open (<= {ENGINE_LIMIT[k]:,.0f}): "
+                  f"{'yes' if a <= ENGINE_LIMIT[k] else 'no'} ({ENGINE_LIMIT[k] - a:+,.0f} um2 headroom)")
         rc |= not ok
     shared, seen = 0.0, False
     for m in SHARED_MODULES:

@@ -27,8 +27,16 @@ def test_over_budget_fails(tmp_path):
 
 
 def test_n3_limit(tmp_path):
-    assert run(tmp_path, 95_000, n=3).returncode == 1
-    assert run(tmp_path, 89_000, n=3).returncode == 0
+    assert run(tmp_path, 115_000, n=3).returncode == 1
+    assert run(tmp_path, 109_000, n=3).returncode == 0
+
+
+def test_n4_limit_and_open_report(tmp_path):
+    assert run(tmp_path, 90_000, n=4).returncode == 1
+    r = run(tmp_path, 83_000, n=4)
+    assert r.returncode == 0
+    r2 = run(tmp_path, 100_000)  # N=2 run still reports whether N=3 / N=4 stay open
+    assert "keeps N=3 open" in r2.stdout and "N=4 open" in r2.stdout and "no" in r2.stdout
 
 
 def test_empty_shell_skipped(tmp_path):

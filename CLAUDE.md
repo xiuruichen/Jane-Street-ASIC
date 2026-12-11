@@ -20,7 +20,7 @@ Polyglot is our entry to the Jane Street protocol-emulator ASIC competition: IHP
 - **Verification architecture:** Verilator persistent process + Hypothesis lockstep against the Python `Chip` with shrinking; cocotb for gate level and sigrok/scapy oracles; immediate assertions shared by simulation and SymbiYosys; Verilator coverage.
 - **Engines:** N=2 is the baseline. N=3 is a stretch, taken only if a lean engine fits the area budget and an N=3 harden closes detailed routing (DRT 0). N_ENGINES stays a parameter. Demos and firmware must work on 2 engines.
 - **Clock:** signoff target 60 MHz (16.67 ns). Fallback if the slow corner fails: pipeline `A_DOUT` plus minimum divider 2, decided on data.
-- **Simulation-first; no hardware by default.** The PM leans no on buying hardware. Only if it turns out clearly beneficial, and Claude must flag that explicitly. There is no hardware purchase gate and FPGA bring-up is not scheduled.
+- **Hardware (revised Dec 10):** an FPGA bench is approved (Digilent Cmod A7-35T + SparkFun 24 MHz analyzer + USB plug; PM ordering). Bring-up starts after `v0-safe` and is cut first if the chip schedule slips. Pins are not 5 V tolerant: never wire USB VBUS to the board.
 - **Cut order if behind:**
   1. Ethernet RX and dual-edge sampling
   2. (extra engines: already taken, the baseline is N=2)
@@ -36,7 +36,7 @@ Polyglot is our entry to the Jane Street protocol-emulator ASIC competition: IHP
 - Line endings are LF, enforced by `.gitattributes`.
 
 ## Current state
-Updated 2026-12-10. Plan: `docs/superpowers/plans/2026-12-09-polyglot-roadmap.md`; Phase 2 plan is being finalized (SystemVerilog vertical slice).
+Updated 2026-12-11. Plan: `docs/superpowers/plans/2026-12-10-phase2-rtl.md` (Phase 2 RTL, priority list at the end). The README "Roadmap and key dates" section is the public source of truth for direction; keep it in sync.
 - **Done (all pushed unless noted):**
   - **A1-A5 and the Dec 12 gate (A5, be21240):** the TT 8x4 flow with IHP SRAM macros is green in CI. The A5 gate chose Hardcaml on spike evidence; the PM then reopened the HDL on Dec 10 and the project switched to SystemVerilog (see Decisions). Engine skeleton from A4: 121k um2 (7978 cells) per engine at synthesis; macros 256x32 = 49.5k um2, 512x32 = 79.7k um2; at most 3 macro columns.
   - **FP / FP2 (floorplan and routability spikes):** with 3 skeleton engines, post-route stdcell area was 616k um2 (63% of free area), matching the density prediction, but global routing failed: Metal3 at 95-100% of derated capacity (133-144% in FP), detailed routing ended pass 0 at 83k-139k violations, best run stalled near 38k. 4 macros with tiny stub logic close fully (DRT 0, LVS clean, CI precheck and gl_test green at 20 ns). 14 ns failed the slow corner (-1.60 ns on one path; the resizer only sees typical). Extrapolated, not measured: routable logic is roughly 450-510k um2 post-PNR. Floorplan rules are in `docs/research/spike-results.md` "FP2". FP3 (further hardens) was running in a worktree when this was written; its result is not recorded here.
@@ -60,6 +60,9 @@ Updated 2026-12-10. Plan: `docs/superpowers/plans/2026-12-09-polyglot-roadmap.md
   - Running `wsl.exe bash -lc "..."` from Git Bash mangles `$`. Write a script file and run it: `MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-24.04 -- bash -l /mnt/c/.../script.sh`.
   - Parallel agents are allowed when useful, but never two hardens at once.
 - **Next steps:**
-  1. **P7c** (in progress): SPI host command format and regmap, host driver, ISA v1.2 (incl. `.wrap`); owns `docs/host.md` and `docs/isa.md`.
-  2. **P9:** UART and SPI firmware.
-  3. **Phase 2:** SystemVerilog RTL per the Phase 2 plan (vertical slice, lockstep co-sim, `v0-safe` GDS, area budgets in CI), then formal F1 (incl. non-interference miter), `pasm --timing`, and the post-freeze outsider challenge.
+  1. **RTL critical path:** R3 fix round (fetch-path timing, stub boundary, PIN_SIDE shadow, mutation suite), then R4 IN/OUT/FIFOs/WAIT, R5/R6 SPI host and regmap, R7 line coder/CRC/DMEM. `v0-safe` GDS Dec 19.
+  2. **Engine count:** FP3 proved N=2 lean routes (DRT 0, LVS clean, slow +0.03 ns at 16.67 ns, clean at 17.2 ns). Harden 6 tests N=4 then N=3 with an AREA 0, lower-density flow; N frozen at `v0-safe`. Metal1 routing breaks LVS here: do not use.
+  3. **Protocol breadth:** firmware toward 40+ programs, each with an independent oracle. Teammate Max Sun owns part of this lane via PRs.
+  4. **Rename to Lyrebird** (PM-approved): one atomic rename after the R3 fix round (package, top module, docs, CI).
+  5. **FPGA bench:** Digilent Cmod A7-35T plus SparkFun analyzer, PM is ordering; bring-up after `v0-safe`, never on the RTL critical path.
+  6. Formal F1, `pasm --timing`, USB/10BASE-T on the GL netlist, post-freeze outsider challenge (PM recruits outsiders).

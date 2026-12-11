@@ -1,6 +1,6 @@
 ; Sony SIRC-12 infrared transmitter (demodulated level, no 40 kHz carrier).
 ;
-; Instructions : 38 (of 256)
+; Instructions : 43 (of 256)
 ; Engines/pins : 1 engine. Output PIN (default P14) via side-set, active-high "IR on".
 ; Timing       : tick = 600 us; start burst 2400 us + 600 us space; bit 0 = 600 us on + 600 us off, bit 1 = 1200 us on + 600 us off; frame start to start 45 ms.
 ; Oracle       : independent pulse-width decoder written from the SB-Projects SIRC spec (sigrok has no SIRC decoder), test_fw_sirc.py

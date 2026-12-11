@@ -582,3 +582,28 @@ Fix estimates (slack on the real worst path, from -1.17 at 16.67 ns):
 
 ### Proposed H8 (not run)
 Same hybrid N=3, with (a) PNR_CORNERS set to all three corners, (b) `ks_add8` kept as its own module for the JTAB add, and the harness mux removed; everything else as H7. Expected real worst slack about +0.2 to +1.0 ns at 16.67 ns. If the gate (+1.0) is missed, (c) is the fallback.
+## R4 (engine core part 2: IN/OUT, PUSH/PULL, FIFOs, WAIT IRQ, IRQ)
+
+Measured 2026-12-11 (yosys abc, IHP sg13cmos5l typ for area; slow corner 1.08 V 125 C and the real macro .lib for STA).
+
+**Area** (`scripts/rtl_synth.sh` + `scripts/area_budget.py`, hierarchical, FIFO depth 2, FIFOs live):
+engine 86,708 um2 (R3: 61,567; delta +25,141). Parts: 2 FIFOs 5,354 each (10,708), Kogge-Stone ALU adder 1,832, rot16
+1,219, shifter 8,197 (shared by JTAB, MOV, IN, OUT: no second shifter), remaining engine-own logic grew by about 8.6k
+(IN/OUT/PUSH/PULL/IRQ control, thresholds, source and destination muxes). Budget table: N=2 ok (limit 130k), N=3
+threshold 110k still met (+23.3k headroom), N=4 threshold 84k missed (-2.7k). Projection of the full engine
+(R4 + CRC + line coder, 31k to 35k more): about 118k to 122k, so N=2 fits and N=3 would need about 10k less
+(FIFO storage is the obvious lever: 64 flops per FIFO at depth 2). The LibreLane "AREA 0" abc script result is not
+measured here: the first run was stopped by memory pressure (H7 harden running) and the repeat gave the same 86,708,
+which cannot be trusted; `ABC_STRATEGY=area0 scripts/rtl_synth.sh` is in place and the hw job prints both numbers.
+Flat standalone engine with both FIFOs live (sta_top, abc at 14 ns): 92,030 um2.
+
+**Timing** (`STA_GATE=1 scripts/sta_engine.sh`, 16.67 ns, ideal clock, no wires, gate floor 3.0 ns): macro DOUT to any flop
+slack 3.65 ns (arrival 12.81 ns = 5.17 clk-to-Q + 7.6 logic, ends at x_q[31]: the X/Y next-state path through the ALU),
+macro DOUT to A_ADDR slack 5.34 ns (JTAB / OUT PC / MOV PC path; OUT PC did not become critical). Worst path of all
+is flop to flop, slack 3.5 ns. Adder styles on the same RTL: plain `+` 3.02 ns, `+` with the yosys Kogge-Stone techmap
+(STA_ADDER=ks) 4.43 ns but LibreLane has no such option, RTL Kogge-Stone (`rtl/ks_adder.sv`, packed vectors; an
+unpacked-array version mapped worse, 3.31) 3.65 ns. abc restructures, so the slack moves by 0.3 ns with unrelated
+edits: the 3.0 ns floor leaves little margin. Stall terms of IN/OUT/PUSH/PULL/IRQ are built from flop-only values
+(`need_push = push_thr - isr_cnt` and so on) so imem_q feeds a 6-bit compare into `adv` at most.
+
+**Fuzz bias**: see docs/verification/mutations.md and mutations_random.md.

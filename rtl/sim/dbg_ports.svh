@@ -30,6 +30,13 @@
 , output logic e0_side_on
 , output logic [15:0] e0_side_pins
 , output logic e0_flags_illegal
+, output logic [2:0] e0_tx_fifo_n
+, output logic [2:0] e0_rx_fifo_n
+, output logic [31:0] e0_tx_fifo_d0
+, output logic [31:0] e0_tx_fifo_d1
+, output logic [31:0] e0_rx_fifo_d0
+, output logic [31:0] e0_rx_fifo_d1
+, output logic e0_flags_overflow
 , output logic [7:0] e1_pc
 , output logic [4:0] e1_delay_left
 , output logic [23:0] e1_acc
@@ -54,6 +61,13 @@
 , output logic e1_side_on
 , output logic [15:0] e1_side_pins
 , output logic e1_flags_illegal
+, output logic [2:0] e1_tx_fifo_n
+, output logic [2:0] e1_rx_fifo_n
+, output logic [31:0] e1_tx_fifo_d0
+, output logic [31:0] e1_tx_fifo_d1
+, output logic [31:0] e1_rx_fifo_d0
+, output logic [31:0] e1_rx_fifo_d1
+, output logic e1_flags_overflow
 , output logic [7:0] out_uo
 , output logic [7:0] out_uio
 , output logic [7:0] out_uio_oe

@@ -1,17 +1,25 @@
 name: mutation
-# RTL mutation suite (scripts/mutate.py): applies each mutation, rebuilds the Verilator process and requires the
-# lockstep suite to fail. Slow (about an hour), so nightly and on demand, never per push. A survivor is a harness gap.
+# RTL mutation campaign. Nightly and on demand, never per push.
+#  mutate : the 15 scripted mutants (scripts/mutate.py), unchanged.
+#  plan   : generates and lint-validates the mutants once (scripts/mutgen), uploads plan.json.
+#  shard  : 20 matrix shards check their slice (clean-tree baseline first, then each mutant, restored after).
+#  summary: aggregates the kill table (markdown in the job summary and as an artifact).
 on:
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
+    inputs:
+      modules:
+        description: "comma list of modules (default: all enabled in scripts/mutgen/config.py)"
+        required: false
+        default: ""
+env:
+  OSS_CAD_DATE: "2026-12-09"
+  VERILATOR_PIN: "Verilator 5.055 devel rev v5.054-582-g3b026d650"
 jobs:
   mutate:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
-    env:
-      OSS_CAD_DATE: "2026-12-09"
-      VERILATOR_PIN: "Verilator 5.055 devel rev v5.054-582-g3b026d650"
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v5
@@ -33,3 +41,86 @@ jobs:
         with:
           name: mutations
           path: docs/verification/mutations.md
+
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          version: ${{ env.OSS_CAD_DATE }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Generate and lint-validate the mutants
+        env:
+          MODS: ${{ inputs.modules }}
+        run: python3 scripts/mutgen/mutgen.py plan --out plan.json --jobs 4 ${MODS:+--modules "$MODS"} | tee plan.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mutgen-plan
+          path: |
+            plan.json
+            plan.txt
+
+  shard:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          version: ${{ env.OSS_CAD_DATE }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verilator version is the pinned one
+        run: verilator --version | grep -F "$VERILATOR_PIN"
+      - name: Install python deps
+        run: pip install -e "sw[dev]"
+      - uses: actions/download-artifact@v4
+        with:
+          name: mutgen-plan
+      - name: Check this shard
+        run: python3 scripts/mutgen/mutgen.py run --plan plan.json --shard ${{ matrix.shard }} --shards 20 --out res_${{ matrix.shard }}.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutgen-res-${{ matrix.shard }}
+          path: res_${{ matrix.shard }}.jsonl
+
+  summary:
+    needs: shard
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: mutgen-plan
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mutgen-res-*
+          path: results
+          merge-multiple: true
+      - name: Aggregate
+        run: |
+          python3 scripts/mutgen/mutgen.py report --plan plan.json --results results --out-md summary.md || true
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mutgen-summary
+          path: |
+            summary.md
+            summary.json

@@ -1,0 +1,320 @@
+#!/usr/bin/env python3
+"""RTL mutation campaign driver (MC1).
+
+  mutgen.py plan   --out plan.json [--modules a,b] [--seed N] [--jobs N]   generate + lint-validate the mutants
+  mutgen.py run    --plan plan.json --shard I --shards N --out res.jsonl   check one shard (sequential)
+  mutgen.py report --plan plan.json --results DIR --out-md summary.md      aggregate the kill table
+
+Generation is deterministic (seeded). A mutant is a list of text edits of one file of rtl/ with a content based id
+(module:op:hash), so a triage entry in classified.json survives line shifts. Run from the repo root with the oss-cad
+suite on PATH and the venv active. `run` mutates the tree in place and always restores the file.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import random
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import config  # noqa: E402
+from sv_mutate import apply_site, find_sites, site_id  # noqa: E402
+
+ROOT = HERE.parents[1]
+OPS = ["binop", "redswap", "notdrop", "const_inc", "const_dec", "const_flip", "stuck0", "stuck1", "use0", "use1",
+       "cond_neg", "cond_true", "cond_false", "tern_neg", "tern_swap", "drop"]
+
+
+def lint_ok(module: str, mutated: str, tmp: Path) -> bool:
+    cfg = config.MODULES[module]
+    d = Path(tempfile.mkdtemp(prefix="lint_", dir=tmp))
+    files = []
+    for f in cfg["lint"]:
+        if f == cfg["file"]:
+            p = d / Path(f).name
+            p.write_text(mutated)
+            files.append(str(p))
+        else:
+            files.append(str(ROOT / f))
+    r = subprocess.run(["verilator", "--lint-only", "-Wno-fatal", "-Wno-lint", "-Wno-style", "--top-module",
+                        cfg["top"], *files], capture_output=True, text=True, cwd=ROOT)
+    shutil.rmtree(d, ignore_errors=True)
+    return r.returncode == 0
+
+
+def cmd_plan(a) -> int:
+    mods = a.modules.split(",") if a.modules else config.ENABLED
+    tmp = Path(tempfile.mkdtemp(prefix="mutgen_plan_"))
+    plan = {"seed": a.seed, "modules": {}, "mutants": []}
+    for m in mods:
+        cfg = config.MODULES[m]
+        src = (ROOT / cfg["file"]).read_text()
+        sites = find_sites(src)
+        seen, uniq = set(), []
+        for s in sites:
+            text = apply_site(src, s)
+            h = hashlib.sha1(text.encode()).hexdigest()
+            if h in seen or text == src:
+                continue
+            seen.add(h)
+            uniq.append((s, text))
+        raw, n_unique = len(sites), len(uniq)
+        rng = random.Random(f"{a.seed}:{m}")
+        if len(uniq) > cfg["cap"]:
+            uniq = rng.sample(uniq, cfg["cap"])
+        with ThreadPoolExecutor(max_workers=a.jobs) as ex:
+            ok = list(ex.map(lambda st: lint_ok(m, st[1], tmp), uniq))
+        ids, valid = Counter(), 0
+        for (s, _), good in zip(uniq, ok):
+            if not good:
+                continue
+            valid += 1
+            mid = site_id(m, src, s)
+            ids[mid] += 1
+            if ids[mid] > 1:
+                mid += f"-{ids[mid]}"
+            plan["mutants"].append(dict(id=mid, module=m, file=cfg["file"], op=s.op, line=s.line,
+                                        start=s.start, end=s.end, repl=s.repl, orig=s.orig,
+                                        src_sha=hashlib.sha1(src.encode()).hexdigest()))
+        by_op = Counter(x["op"] for x in plan["mutants"] if x["module"] == m)
+        plan["modules"][m] = dict(sites=raw, unique=n_unique, sampled=len(uniq), invalid=len(uniq) - valid,
+                                  valid=valid, by_op=dict(by_op))
+        print(f"{m}: sites={raw} unique={n_unique} sampled={len(uniq)} invalid={len(uniq)-valid} valid={valid}",
+              flush=True)
+    shutil.rmtree(tmp, ignore_errors=True)
+    Path(a.out).write_text(json.dumps(plan, indent=1))
+    print(f"total valid mutants: {len(plan['mutants'])}")
+    return 0
+
+
+# ----------------------------------------------------------------------------------------------- run
+def sh(cmd, timeout, env=None, cwd=None) -> subprocess.CompletedProcess:
+    e = dict(os.environ)
+    e.update(env or {})
+    try:
+        return subprocess.run(cmd, cwd=cwd or ROOT, env=e, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as ex:
+        out = ex.stdout.decode() if isinstance(ex.stdout, bytes) else (ex.stdout or "")
+        return subprocess.CompletedProcess(cmd, 124, out + "\n[timeout]", "")
+
+
+def pytest_failed(r) -> bool:
+    """A test failed or errored (not just a nonzero exit: the lockstep conftest exits 1 on coverage gaps alone)."""
+    return bool(re.search(r"\b\d+ (failed|error)", r.stdout)) or "Interrupted" in r.stdout
+
+
+def run_stage(name: str, tmp: Path) -> tuple[str, str]:
+    """-> (verdict, detail) with verdict in killed | survived | invalid | timeout | inconclusive."""
+    st = config.STAGES[name]
+    k = st["kind"]
+    if k == "pytest":
+        b = sh(st["build"], 1800)
+        if b.returncode:
+            return "invalid", "build failed: " + (b.stdout + b.stderr)[-300:]
+        r = sh([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", *st["tests"]],
+               st["timeout"], {"HYPOTHESIS_PROFILE": "ci"})
+        if r.returncode == 124:
+            return "timeout", "pytest timeout"
+        if pytest_failed(r):
+            m = re.search(r"^FAILED \S+::(\w+)", r.stdout, re.M) or re.search(r"^ERROR \S+::(\w+)", r.stdout, re.M)
+            return "killed", m.group(1) if m else "pytest"
+        if re.search(r"\b\d+ passed", r.stdout):
+            return "survived", ""
+        return "inconclusive", "pytest: " + r.stdout[-200:]
+    if k == "unit":
+        out = tmp / st["tb"]
+        shutil.rmtree(out, ignore_errors=True)
+        b = sh(["verilator", "--binary", "--timing", "-Wno-fatal", "-Wno-lint", "-Wno-style", "--top-module",
+                st["tb"], "--Mdir", str(out), "-j", "2", f"rtl/{st['dut']}.sv", f"test/unit/{st['tb']}.sv"], 600)
+        if b.returncode:
+            return "invalid", "unit build failed: " + (b.stdout + b.stderr)[-300:]
+        r = sh([str(out / f"V{st['tb']}")], st["timeout"])
+        if r.returncode == 124:
+            return "timeout", "unit timeout"
+        if r.returncode != 0 or "PASS" not in r.stdout:
+            return "killed", st["tb"]
+        return "survived", ""
+    if k == "sby":
+        wd = tmp / ("sby_" + name)
+        shutil.rmtree(wd, ignore_errors=True)
+        r = sh(["sby", "-f", "-d", str(wd), st["sby"], st["task"]], st["timeout"], cwd=ROOT / "formal")
+        out = r.stdout + r.stderr
+        if r.returncode == 124:
+            return "inconclusive", f"{name} timeout"
+        if re.search(r"DONE \(FAIL", out):
+            return "killed", name
+        if re.search(r"DONE \(PASS", out):
+            return "survived", ""
+        if re.search(r"ERROR", out):
+            return "invalid", f"{name} tool error: " + out[-200:]
+        return "inconclusive", f"{name} rc={r.returncode}"
+    raise ValueError(k)
+
+
+def run_stages(stages: list[str], tmp: Path) -> tuple[str, str, str]:
+    """-> (verdict, stage, detail). Stops at the first kill/invalid. Inconclusive and timeout-free survivors go on."""
+    note = ""
+    for s in stages:
+        v, d = run_stage(s, tmp)
+        if v in ("killed", "invalid"):
+            return v, s, d
+        if v == "timeout":
+            return "killed", s, "timeout (hang)"
+        if v == "inconclusive":
+            note = (note + "; " if note else "") + d
+    return ("survived" if not note else "survived"), stages[-1], note
+
+
+def cmd_run(a) -> int:
+    plan = json.loads(Path(a.plan).read_text())
+    mut = plan["mutants"]
+    rng = random.Random(f"{plan['seed']}:shuffle")
+    order = sorted(mut, key=lambda m: m["id"])
+    rng.shuffle(order)
+    mine = [m for i, m in enumerate(order) if i % a.shards == a.shard]
+    if a.modules:
+        keep = set(a.modules.split(","))
+        mine = [m for m in mine if m["module"] in keep]
+    if a.limit:
+        mine = mine[:a.limit]
+    tmp = Path(tempfile.mkdtemp(prefix="mutgen_run_"))
+    out = open(a.out, "w")
+    mods = sorted({m["module"] for m in mine})
+    # baseline: the clean tree must pass every stage of every module this shard touches
+    for mod in mods:
+        v, s, d = run_stages(config.MODULES[mod]["stages"], tmp)
+        print(f"baseline {mod}: {v} ({s}) {d}", flush=True)
+        if v != "survived" or d:
+            out.write(json.dumps(dict(id=f"baseline:{mod}", status="baseline_fail", detail=f"{v} {s} {d}")) + "\n")
+            out.close()
+            print("clean tree does not pass its own checks: every kill would be meaningless", file=sys.stderr)
+            return 2
+    for i, m in enumerate(mine):
+        path = ROOT / m["file"]
+        orig = path.read_text()
+        if hashlib.sha1(orig.encode()).hexdigest() != m["src_sha"]:
+            print(f"stale plan for {m['file']}", file=sys.stderr)
+            return 2
+        t0 = time.time()
+        try:
+            path.write_text(orig[:m["start"]] + m["repl"] + orig[m["end"]:])
+            v, s, d = run_stages(config.MODULES[m["module"]]["stages"], tmp)
+        finally:
+            path.write_text(orig)
+        rec = dict(id=m["id"], module=m["module"], op=m["op"], line=m["line"], status=v, stage=s, detail=d,
+                   secs=round(time.time() - t0, 1))
+        out.write(json.dumps(rec) + "\n")
+        out.flush()
+        print(f"[{i+1}/{len(mine)}] {m['id']} {v} {s} {rec['secs']}s {d[:60]}", flush=True)
+    # leave the build dirs consistent with the clean tree
+    out.close()
+    shutil.rmtree(tmp, ignore_errors=True)
+    return 0
+
+
+# --------------------------------------------------------------------------------------------- report
+def cmd_report(a) -> int:
+    plan = json.loads(Path(a.plan).read_text())
+    byid = {m["id"]: m for m in plan["mutants"]}
+    recs = []
+    for f in sorted(Path(a.results).rglob("*.jsonl")):
+        for line in f.read_text().splitlines():
+            if line.strip():
+                recs.append(json.loads(line))
+    base_fail = [r for r in recs if r["status"] == "baseline_fail"]
+    recs = [r for r in recs if r["status"] != "baseline_fail"]
+    cls = {}
+    cp = HERE / "classified.json"
+    if cp.exists():
+        cls = {c["id"]: c for c in json.loads(cp.read_text())}
+    missing = [i for i in byid if i not in {r["id"] for r in recs}]
+    per = defaultdict(Counter)
+    for r in recs:
+        per[r["module"]][r["status"]] += 1
+    L = ["# Mutation campaign results", ""]
+    if base_fail:
+        L += ["**BASELINE FAILED in %d shard(s): results below are not meaningful.**" % len(base_fail), ""]
+    L += ["| module | sites | unique | invalid (lint) | valid | killed | timeout-kill | survived | classified equivalent | "
+          "classified gap | unclassified | kill rate |", "|" + "---|" * 12]
+    tot = Counter()
+    for m, info in plan["modules"].items():
+        c = per[m]
+        surv = [r for r in recs if r["module"] == m and r["status"] == "survived"]
+        eq = sum(1 for r in surv if cls.get(r["id"], {}).get("class") == "equivalent")
+        gap = sum(1 for r in surv if cls.get(r["id"], {}).get("class") == "gap")
+        un = len(surv) - eq - gap
+        tk = sum(1 for r in recs if r["module"] == m and r["status"] == "killed" and "timeout" in r.get("detail", ""))
+        inv = c["invalid"]
+        valid = info["valid"] - inv
+        rate = (c["killed"] / valid * 100) if valid else 0
+        L.append(f"| {m} | {info['sites']} | {info['unique']} | {info['invalid'] + inv} | {valid} | {c['killed']} | "
+                 f"{tk} | {c['survived']} | {eq} | {gap} | {un} | {rate:.1f}% |")
+        for k, v in (("sites", info["sites"]), ("unique", info["unique"]), ("invalid", info["invalid"] + inv),
+                     ("valid", valid), ("killed", c["killed"]), ("tk", tk), ("survived", c["survived"]),
+                     ("eq", eq), ("gap", gap), ("un", un)):
+            tot[k] += v
+    rate = tot["killed"] / tot["valid"] * 100 if tot["valid"] else 0
+    adj = tot["killed"] / (tot["valid"] - tot["eq"]) * 100 if tot["valid"] - tot["eq"] else 0
+    L += [f"| **total** | {tot['sites']} | {tot['unique']} | {tot['invalid']} | {tot['valid']} | {tot['killed']} | "
+          f"{tot['tk']} | {tot['survived']} | {tot['eq']} | {tot['gap']} | {tot['un']} | **{rate:.1f}%** |", ""]
+    L += [f"Raw kill rate {rate:.1f}% ({tot['killed']}/{tot['valid']}); excluding classified equivalents {adj:.1f}%. "
+          f"Mutants not run (shard died or timed out): {len(missing)}.", ""]
+    L += ["## Kill rate by operator", "", "| operator | killed | survived |", "|---|---|---|"]
+    byop = defaultdict(Counter)
+    for r in recs:
+        byop[r["op"]][r["status"]] += 1
+    for op in OPS:
+        if op in byop:
+            L.append(f"| {op} | {byop[op]['killed']} | {byop[op]['survived']} |")
+    L += ["", "## Survivors", "", "| id | line | op | class | note |", "|---|---|---|---|---|"]
+    for r in sorted((r for r in recs if r["status"] == "survived"), key=lambda r: (r["module"], r["line"])):
+        c = cls.get(r["id"], {})
+        L.append(f"| `{r['id']}` | {r['module']}:{r['line']} | {r['op']} | {c.get('class', 'UNCLASSIFIED')} | "
+                 f"{c.get('reason', r.get('detail', ''))[:120]} |")
+    L += ["", "## Survivor detail", ""]
+    for r in sorted((r for r in recs if r["status"] == "survived"), key=lambda r: (r["module"], r["line"])):
+        m = byid[r["id"]]
+        L += [f"- `{r['id']}` {m['file']}:{m['line']} {m['op']}: `{m['orig'].strip()[:100]}` -> `{m['repl'].strip()[:100]}`"]
+    Path(a.out_md).write_text("\n".join(L) + "\n")
+    Path(a.out_md).with_suffix(".json").write_text(json.dumps(dict(total=dict(tot), per_module={k: dict(v) for k, v in per.items()}, missing=len(missing)), indent=1))
+    print("\n".join(L[:30]))
+    unclassified = tot["un"]
+    return 1 if (base_fail or missing) else 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("plan")
+    p.add_argument("--out", default="plan.json")
+    p.add_argument("--modules")
+    p.add_argument("--seed", type=int, default=config.SEED)
+    p.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
+    r = sub.add_parser("run")
+    r.add_argument("--plan", required=True)
+    r.add_argument("--shard", type=int, default=0)
+    r.add_argument("--shards", type=int, default=1)
+    r.add_argument("--out", required=True)
+    r.add_argument("--modules")
+    r.add_argument("--limit", type=int, default=0)
+    q = sub.add_parser("report")
+    q.add_argument("--plan", required=True)
+    q.add_argument("--results", required=True)
+    q.add_argument("--out-md", required=True)
+    a = ap.parse_args()
+    return {"plan": cmd_plan, "run": cmd_run, "report": cmd_report}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

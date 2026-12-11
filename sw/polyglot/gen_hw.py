@@ -256,7 +256,12 @@ def flatten_snapshot(snap: dict) -> dict[str, int | None]:
 
 
 def model_keys(n: int = DBG_N) -> list[str]:
-    return list(flatten_snapshot(Chip(n_engines=n).snapshot()))
+    keys = list(flatten_snapshot(Chip(n_engines=n).snapshot()))
+    # an empty FIFO emits no content keys, so list them explicitly
+    for e in range(n):
+        for f in sorted(FIFO_CONTENT):
+            keys += [f"e{e}_{f}_d0", f"e{e}_{f}_d1"]
+    return keys
 
 
 def dbg_implemented(n: int = DBG_N) -> dict[str, int]:

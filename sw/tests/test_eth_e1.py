@@ -153,6 +153,25 @@ def test_frame_bits_fcs_and_framing(one_frame):
     assert f["nbits"] == (8 + 61 + 4) * 8
 
 
+def sample_decode(trace, start, nbits):
+    """Second, structurally different decoder: no edge search at all. Sample the line
+    at 1/4 and 3/4 of every 100 ns cell on the grid anchored at the frame start; a 1 is
+    -V then +V. (Same author as the edge decoder, so only a cross-check.)"""
+    bits = []
+    for k in range(nbits):
+        a = level(trace, start + k * BIT + 1)       # 1.5 clks = 1/4 cell, rounded down
+        b = level(trace, start + k * BIT + 4)       # 4.5 clks = 3/4 cell, rounded down
+        assert {a, b} == {1, 2}
+        bits.append(1 if (a, b) == (2, 1) else 0)
+    return bytes(sum(bits[8 * i + j] << j for j in range(8)) for i in range(nbits // 8))
+
+
+def test_sampling_decoder_agrees(one_frame):
+    frame, b, trace, frames = one_frame
+    f = frames[0]
+    assert sample_decode(trace, f["start"], f["nbits"]) == f["data"]
+
+
 def test_timing_on_the_trace(one_frame):
     frame, b, trace, frames = one_frame
     f = frames[0]
@@ -167,7 +186,11 @@ def test_timing_on_the_trace(one_frame):
     assert trace[[t for t, _ in trace].index(f["start"])][1] == 2   # starts at -V
     # TP_IDL: positive level held at least 250 ns after the last bit cell, then zero
     assert f["tpidl_level"] == 1
-    assert f["tpidl_clks"] * 1e9 / CLK >= 250.0, f["tpidl_clks"]
+    tp_ns = f["tpidl_clks"] * 1e9 / CLK
+    # nominal 350 ns: >= 100 ns above the 250 ns minimum (clock tolerance is 0.035 ns at
+    # 100 ppm, so the margin is for slew and driver delay), inside the 2.5-4.5 BT range
+    assert 300.0 <= tp_ns <= 450.0, tp_ns
+    assert f["tpidl_clks"] == 21
     # after the end pulse the line stays at zero volts
     assert level([(t, v) for t, v in trace], f["end_zero"] + 1) == 0
 
@@ -181,7 +204,7 @@ def test_back_to_back_frames_gap_and_lengths():
     for f, fr in zip(got, frames):
         padded = fr.ljust(60, b"\0")
         assert f["data"] == b"\x55" * 7 + b"\xd5" + padded + struct.pack("<I", zlib.crc32(padded))
-        assert f["tpidl_level"] == 1 and f["tpidl_clks"] * 1e9 / CLK >= 250
+        assert f["tpidl_level"] == 1 and 300 <= f["tpidl_clks"] * 1e9 / CLK <= 450
         if prev_end is not None:
             assert (f["start"] - prev_end) >= 96 * BIT      # IFG 9.6 us measured from end of frame
         prev_end = f["bit_end"]
@@ -213,14 +236,15 @@ def test_pcap_scapy_and_tshark(one_frame, tmp_path):
     del again[scapy.IP].chksum
     del again[scapy.UDP].chksum
     assert bytes(again) == mac
-    exe = shutil.which("tshark")
+    exe = os.environ.get("TSHARK") or shutil.which("tshark")
     if not exe:
         pytest.skip("tshark not installed (scapy and the hand-written checksums passed)")
-    r = subprocess.run([exe, "-r", str(path), "-T", "fields", "-e", "ip.checksum.status",
+    r = subprocess.run([exe, "-r", str(path), "-o", "ip.check_checksum:TRUE",
+                        "-o", "udp.check_checksum:TRUE", "-T", "fields", "-e", "ip.checksum.status",
                         "-e", "udp.checksum.status", "-e", "data.data"],
                        capture_output=True, text=True, check=True)
     st_ip, st_udp, data = r.stdout.strip().split("\t")
-    assert st_ip == "1" and st_udp == "1"
+    assert st_ip == "1" and st_udp == "1"      # 1 = good (verified, not just present)
     assert bytes.fromhex(data.replace(":", "")) == PAYLOAD
 
 

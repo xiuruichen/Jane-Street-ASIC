@@ -1,6 +1,6 @@
 ; PS/2 host: receives device-to-host frames.
 ;
-; Instructions : 0 (filled in by test_fw_catalog)
+; Instructions : 98 (of 256)
 ; Engines/pins : 1 engine, input only. CLK = P0, DATA = P1 (in_base = 0, jmp_pin = 1).
 ; Protocol     : the device clocks 11 bits per frame (start 0, 8 data LSB first, odd
 ;                parity, stop 1); the host samples DATA on every falling CLK edge.

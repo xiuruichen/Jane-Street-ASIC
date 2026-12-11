@@ -1,6 +1,6 @@
 ; PS/2 host: sends a command byte to the device (request-to-send sequence).
 ;
-; Instructions : 0 (filled in by test_fw_catalog)
+; Instructions : 77 (of 256)
 ; Engines/pins : 1 engine. CLK = P0 (SET group), DATA = P1 (OUT group), both open
 ;                drain (PINDIRS 1 = pull low, 0 = release); both are also read back
 ;                through in_base = 0.

@@ -83,3 +83,8 @@ Time scaling: sim speed is about 60 k clks/s, so long frames (NEC 108 ms, RC-5 2
 | 2 | IR NEC RX (demodulated) | `ir_nec_rx.pasm` | 22 | 1 | sigrok `ir_nec` on the stimulus + word check | normal, repeat codes, +-20 % timing | NEC IR protocol |
 | 3 | IR RC-5 TX (Manchester) | `ir_rc5_tx.pasm` | 4 | 1 | sigrok `ir_rc5` | address/command/toggle, scaled time | Philips RC-5 |
 | 4 | PS/2 device TX | `ps2_device_tx.pasm` | 62 | 1 | sigrok `ps2` + 10-16.7 kHz / 30-50 us timing check | 7 bytes incl. 0x00, 0xFF | PS/2 (Chapweske) |
+| 5 | PS/2 host receive (checks parity/stop, watchdog) | `ps2_host_rx.pasm` | 98 | 1 | sigrok `ps2` on the stimulus (one frame per run, see limits) + word check | 5 bytes, bad parity, bad stop, stuck-clock abort | PS/2 (Chapweske) |
+| 6 | PS/2 host to device (request-to-send, ACK) | `ps2_host_tx.pasm` | 77 | 1 | self-oracle: Python device model (`Ps2DeviceModel`) from the Chapweske spec | clock 16.7 / 12.5 / 10 kHz, no-device timeout | PS/2 (Chapweske) |
+| 7 | DMX512 TX (break, MAB, start code) | `dmx512_tx.pasm` | 20 | 1 | sigrok `dmx512` + break/MAB timing check | 3 packets, 120-slot packet | ANSI E1.11 |
+| 8 | MIDI TX with running status | `midi_tx.pasm` | 32 | 1 | sigrok `uart` (31250) + `midi` decoder, expected wire bytes from the MIDI 1.0 running-status rules | channel, program change, real-time, system common | MIDI 1.0 |
+| 9 | LIN 2.x master (break, sync, PID parity, checksum) | `lin_master.pasm` | 80 | 1 | sigrok `uart` + `lin` (versions 1 and 2) + spec PID table | classic and enhanced checksum, 11 IDs | LIN 2.1 |

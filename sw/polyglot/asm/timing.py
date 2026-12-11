@@ -463,7 +463,9 @@ class Timing:
         if at not in self.prog.labels or self.prog.labels[at] not in self.ins:
             return f"no label {at!r}"
         b = self.prog.labels[at]
-        cyc = self._cycles(b)
+        # the innermost loop containing the label: its cycles, not paths that leave it
+        inner = [lp for lp in self.loops if b in lp["body"]]
+        cyc = self._cycles(b, set(min(inner, key=lambda lp: len(lp["body"]))["body"])) if inner else []
         if cyc:
             return [sum(self.blocks[x].ticks for x in p) for p in cyc]
         return [self.blocks[b].ticks]

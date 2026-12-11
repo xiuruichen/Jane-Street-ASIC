@@ -315,7 +315,7 @@ def test_firmware_directives_hold():
             continue
         assert main([str(p), "--timing"]) == 0, p.name
         n += 1
-    assert n >= 0
+    assert n >= 6
 
 
 GOOD = """.config { div=7.5 }

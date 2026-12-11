@@ -52,3 +52,16 @@ Verdicts from the Opus judge reviews (see judge-review.md), with the actions tak
   - The plan assumed N=3. **Fix:** the plan is fixed to N=2 baseline; N=3 is a stretch gated on a lean engine and a routed harden.
   - Slow-corner timing unproven. **Fix:** the clock fallback is named (pipeline the SRAM data output plus a minimum divider of 2), decided on data.
 - **PM-driven HDL ruling (2026-12-10):** the PM reopened the HDL decision and the RTL moved from Hardcaml to SystemVerilog. The Hardcaml spike passed the flow and stays in history. Reasons: execution reliability on a 5-week schedule with an AI-heavy team, native hierarchy for per-module area and congestion attribution (FP2 showed routing is the binding constraint), and the floorplan work was already Verilog. The Jane Street post states no HDL preference. This replaced the interim ruling that kept Hardcaml as backbone with an SV kill switch at Dec 19.
+
+## Review #4 (Dec 11, 2026)
+
+Scores: flexibility 7, novelty 6, verification 4, write-up 5, protocol breadth 5, area/physical 3. Estimate: mid-field today, top-10 potential; top-4 needs `v0-safe` on time, the line coder, CRC and resync in RTL, and a formal headline by the freeze.
+
+Biggest risk named: the judged chip ends up as two PIO-style engines plus an SPI host, with the line coder, CRC, DMEM rings and formal results still only in the model when the freeze arrives. At review time the RTL had no assertions, and the CRC, FIFO, DMEM and SPI-target modules were port-only shells.
+
+Changes adopted:
+1. `v0-safe` stays a hard Dec 19 gate. It covers R4-R6, an N=2 harden with the FP3 recipe, UART and SPI on the gate-level netlist decoded by sigrok, precheck green, and routed slack published.
+2. The line coder and CRC banks move into RTL by Dec 24. A new firmware-replay lockstep runs every firmware program against the model every clock.
+3. Formal starts now instead of Dec 28: any-program 1 + `delay` timing, reset determinism, and an engine-level non-interference miter, with planted-bug kills, in CI.
+4. FPGA bench bring-up starts on partial RTL as soon as the board arrives.
+5. CI gates on routed timing slack, not only logic-only. A fetch-pipeline fallback is built behind a parameter, with the three firmware programs that need divider 1 re-derived for divider 2.

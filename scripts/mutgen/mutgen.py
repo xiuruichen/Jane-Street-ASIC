@@ -162,6 +162,9 @@ def run_stage(name: str, tmp: Path) -> tuple[str, str]:
     raise ValueError(k)
 
 
+_STAGE_OK: dict[str, bool] = {}
+
+
 def run_stages(stages: list[str], tmp: Path) -> tuple[str, str, str]:
     """-> (verdict, stage, detail). Stops at the first kill/invalid. Inconclusive and timeout-free survivors go on."""
     note = ""
@@ -191,15 +194,24 @@ def cmd_run(a) -> int:
     tmp = Path(tempfile.mkdtemp(prefix="mutgen_run_"))
     out = open(a.out, "w")
     mods = sorted({m["module"] for m in mine})
-    # baseline: the clean tree must pass every stage of every module this shard touches
+    # baseline: each stage must pass on the clean tree. A stage that does not is dropped for this run (and reported):
+    # every kill it made would be meaningless. A module with no working stage gets status no_oracle.
+    stages_ok: dict[str, list[str]] = {}
     for mod in mods:
-        v, s, d = run_stages(config.MODULES[mod]["stages"], tmp)
-        print(f"baseline {mod}: {v} ({s}) {d}", flush=True)
-        if v != "survived" or d:
-            out.write(json.dumps(dict(id=f"baseline:{mod}", status="baseline_fail", detail=f"{v} {s} {d}")) + "\n")
-            out.close()
-            print("clean tree does not pass its own checks: every kill would be meaningless", file=sys.stderr)
-            return 2
+        good = []
+        for st in config.MODULES[mod]["stages"]:
+            if st in _STAGE_OK:
+                ok = _STAGE_OK[st]
+            else:
+                v, _, d = run_stages([st], tmp)
+                ok = v == "survived" and not d
+                _STAGE_OK[st] = ok
+            print(f"baseline {mod} stage {st}: {'ok' if ok else 'FAILED on the clean tree, dropped'}", flush=True)
+            out.write(json.dumps(dict(id=f"baseline:{mod}:{st}", status="baseline_ok" if ok else "baseline_fail",
+                                      module=mod, stage=st)) + "\n")
+            if ok:
+                good.append(st)
+        stages_ok[mod] = good
     for i, m in enumerate(mine):
         path = ROOT / m["file"]
         orig = path.read_text()
@@ -207,9 +219,14 @@ def cmd_run(a) -> int:
             print(f"stale plan for {m['file']}", file=sys.stderr)
             return 2
         t0 = time.time()
+        if not stages_ok[m["module"]]:
+            out.write(json.dumps(dict(id=m["id"], module=m["module"], op=m["op"], line=m["line"],
+                                      status="no_oracle", stage="", detail="no stage passes on the clean tree",
+                                      secs=0)) + "\n")
+            continue
         try:
             path.write_text(orig[:m["start"]] + m["repl"] + orig[m["end"]:])
-            v, s, d = run_stages(config.MODULES[m["module"]]["stages"], tmp)
+            v, s, d = run_stages(stages_ok[m["module"]], tmp)
         finally:
             path.write_text(orig)
         rec = dict(id=m["id"], module=m["module"], op=m["op"], line=m["line"], status=v, stage=s, detail=d,
@@ -232,8 +249,8 @@ def cmd_report(a) -> int:
         for line in f.read_text().splitlines():
             if line.strip():
                 recs.append(json.loads(line))
-    base_fail = [r for r in recs if r["status"] == "baseline_fail"]
-    recs = [r for r in recs if r["status"] != "baseline_fail"]
+    base_fail = sorted({(r["module"], r["stage"]) for r in recs if r["status"] == "baseline_fail"})
+    recs = [r for r in recs if not r["status"].startswith("baseline")]
     cls = {}
     cp = HERE / "classified.json"
     if cp.exists():
@@ -244,8 +261,9 @@ def cmd_report(a) -> int:
         per[r["module"]][r["status"]] += 1
     L = ["# Mutation campaign results", ""]
     if base_fail:
-        L += ["**BASELINE FAILED in %d shard(s): results below are not meaningful.**" % len(base_fail), ""]
-    L += ["| module | sites | unique | invalid (lint) | valid | killed | timeout-kill | survived | classified equivalent | "
+        L += ["Stages dropped because they fail on the clean tree (their kills would be meaningless): " +
+              ", ".join(f"{m}/{s}" for m, s in base_fail), ""]
+    L += ["| module | sites | unique | invalid (lint) | valid (with oracle) | killed | timeout-kill | survived | classified equivalent | "
           "classified gap | unclassified | kill rate |", "|" + "---|" * 12]
     tot = Counter()
     for m, info in plan["modules"].items():
@@ -256,10 +274,11 @@ def cmd_report(a) -> int:
         un = len(surv) - eq - gap
         tk = sum(1 for r in recs if r["module"] == m and r["status"] == "killed" and "timeout" in r.get("detail", ""))
         inv = c["invalid"]
-        valid = info["valid"] - inv
+        noo = c["no_oracle"]
+        valid = info["valid"] - inv - noo
         rate = (c["killed"] / valid * 100) if valid else 0
         L.append(f"| {m} | {info['sites']} | {info['unique']} | {info['invalid'] + inv} | {valid} | {c['killed']} | "
-                 f"{tk} | {c['survived']} | {eq} | {gap} | {un} | {rate:.1f}% |")
+                 f"{tk} | {c['survived']} | {eq} | {gap} | {un} | {rate:.1f}%{' (no oracle: %d)' % noo if noo else ''} |")
         for k, v in (("sites", info["sites"]), ("unique", info["unique"]), ("invalid", info["invalid"] + inv),
                      ("valid", valid), ("killed", c["killed"]), ("tk", tk), ("survived", c["survived"]),
                      ("eq", eq), ("gap", gap), ("un", un)):
@@ -290,7 +309,7 @@ def cmd_report(a) -> int:
     Path(a.out_md).with_suffix(".json").write_text(json.dumps(dict(total=dict(tot), per_module={k: dict(v) for k, v in per.items()}, missing=len(missing)), indent=1))
     print("\n".join(L[:30]))
     unclassified = tot["un"]
-    return 1 if (base_fail or missing) else 0
+    return 1 if missing else 0
 
 
 def main() -> int:

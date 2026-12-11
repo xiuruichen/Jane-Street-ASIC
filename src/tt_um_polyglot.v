@@ -29,7 +29,21 @@ module tt_um_polyglot (
       .uio_oe (uio_oe)
   );
 
+  // v0-safe flow placeholders: the second IMEM and the DMEM so that the 2 IMEM + 1 DMEM floorplan hardens before
+  // the real chip (R5/R6) exists. Inputs come from the pins, outputs are folded into an unused wire. R5 replaces
+  // the whole wrapper and must keep the instance names imem0/imem1/dmem (MACROS in src/config.json).
+  wire [31:0] imem1_dout, dmem_dout;
+  RM_IHPSG13_1P_256x32_c2_bm_bist imem1 (
+      .A_CLK(clk), .A_MEN(rst_n), .A_WEN(1'b0), .A_REN(1'b1), .A_ADDR(ui_in), .A_DIN(32'd0), .A_DLY(1'b1),
+      .A_DOUT(imem1_dout), .A_BM(32'hFFFFFFFF), .A_BIST_CLK(1'b0), .A_BIST_EN(1'b0), .A_BIST_MEN(1'b0),
+      .A_BIST_WEN(1'b0), .A_BIST_REN(1'b0), .A_BIST_ADDR(8'd0), .A_BIST_DIN(32'd0), .A_BIST_BM(32'd0));
+  RM_IHPSG13_1P_512x32_c2_bm_bist dmem (
+      .A_CLK(clk), .A_MEN(rst_n), .A_WEN(1'b0), .A_REN(1'b1), .A_ADDR({1'b0, uio_in}), .A_DIN(32'd0),
+      .A_DLY(1'b1), .A_DOUT(dmem_dout), .A_BM(32'hFFFFFFFF), .A_BIST_CLK(1'b0), .A_BIST_EN(1'b0),
+      .A_BIST_MEN(1'b0), .A_BIST_WEN(1'b0), .A_BIST_REN(1'b0), .A_BIST_ADDR(9'd0), .A_BIST_DIN(32'd0),
+      .A_BIST_BM(32'd0));
+
   // List all unused inputs to prevent warnings
-  wire _unused = &{ena, 1'b0};
+  wire _unused = &{ena, imem1_dout, dmem_dout, 1'b0};
 
 endmodule

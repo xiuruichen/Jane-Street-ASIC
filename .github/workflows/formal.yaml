@@ -26,3 +26,5 @@ jobs:
       - name: Planted-bug kills
         timeout-minutes: 15
         run: python3 formal/mutate.py
+      - name: dmem_rings room1/room2 equivalence (N=2, N=3)
+        run: cd formal && sby -f -d work/dmem_room_n2 dmem_room.sby n2 && sby -f -d work/dmem_room_n3 dmem_room.sby n3

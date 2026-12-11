@@ -1,0 +1,19 @@
+[tasks]
+n2
+n3
+
+[options]
+mode prove
+depth 6
+
+[engines]
+smtbmc yices
+
+[script]
+plugin -i slang
+n2: read_slang --top dmem_rings -G N=2 -DFORMAL dmem_rings.sv
+n3: read_slang --top dmem_rings -G N=3 -DFORMAL dmem_rings.sv
+prep -top dmem_rings
+
+[files]
+../rtl/dmem_rings.sv

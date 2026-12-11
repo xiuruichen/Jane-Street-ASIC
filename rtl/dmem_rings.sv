@@ -159,7 +159,7 @@ module dmem_rings #(
       d = rx_dest[e*4 +: 4];
       size_r = rx_size[e*10 +: 10];
       size_t = tx_size[e*10 +: 10];
-      room_e = tx_room1[e];  // a landing read is never for the slot owner (it lands the clk after its own slot)
+      room_e = (rdp_v_q && rdp_e_q == e) ? tx_room2[e] : tx_room1[e];
       if (rx_ne[e]) begin
         if (d == 4'hF) begin
           rxa_ring = size_r != 0 && rxc_q[e] < size_r;
@@ -262,4 +262,35 @@ module dmem_rings #(
     assign tx_cnt_o[k*10 +: 10] = txc_q[k];
     assign rx_cnt_o[k*10 +: 10] = rxc_q[k];
   end
+
+`ifdef FORMAL
+  // Reachability invariants that make the room2 terms of room_e / room_d redundant (see formal/dmem_room.sby).
+  // Contract assumed of the regmap: tx_size[k] changes only the clk after a set_tx[k] pulse (or clear).
+  logic f_first = 1'b1;
+  logic [N*10-1:0] f_psz;
+  logic [N-1:0]    f_pset;
+  logic            f_pclr;
+  logic [N*10-1:0] f_szq;   // tx_size as seen in the clk the read was issued
+  always_ff @(posedge clk) begin
+    f_first <= 1'b0; f_psz <= tx_size; f_pset <= set_tx; f_pclr <= clear;
+    f_szq <= tx_size;
+  end
+  always @* begin
+    if (f_first) assume (clear);
+    else for (int k = 0; k < N; k++)
+      assume (tx_size[k*10 +: 10] == f_psz[k*10 +: 10] || f_pset[k] || f_pclr);
+    if (!f_first) begin
+      assert (slot_r <= SW'(N));
+      // issued read: slot owner, tx ring configured, not cancelled in the same clk
+      if (rdp_v_a) assert (slot_r == SW'(rdp_e_a) && tx_size[rdp_e_a*10 +: 10] != 0 && !set_tx[rdp_e_a]);
+      // landing read: never the slot owner (room_e), and its engine has a TX ring (room_d needs size 0)
+      if (rdp_v_q) begin
+        assert (!f_pclr && !f_pset[rdp_e_q]);
+        assert (slot_r != SW'(rdp_e_q));
+        assert (f_szq[rdp_e_q*10 +: 10] != 0);
+        assert (tx_size[rdp_e_q*10 +: 10] != 0);
+      end
+    end
+  end
+`endif
 endmodule

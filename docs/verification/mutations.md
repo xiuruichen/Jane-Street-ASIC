@@ -23,3 +23,12 @@ Each mutation is applied to the RTL, the Verilator process is rebuilt, and the l
 | 15 | MOV PINS gather base | MOV src PINS rotates by jmp_pin instead of in_base | killed | directed: test_mov_src_pins_rotates_by_in_base_random_pins; random 500-clk | e0: nop / e1: mov x, pins / first diff at clk 18: e1_x |
 
 Killed by a directed test only (the 500-clk random test passed with the mutation in place, a sensitivity gap of the random stimulus, tracked): #4 JTAB width mask, #6 MATCH window, #14 DIV shadow compare.
+
+## dmem_rings: room1 vs room2 (R7b follow-up)
+
+Two mutants of `rtl/dmem_rings.sv` survived the lockstep suite: replacing the landing-adjusted TX room check (`tx_room2` when a read for that engine lands this clk) by `tx_room1`, in `room_e` (slot owner's own TX read) and in `room_d` (chain-to-FIFO target). Result: equivalence, not a test gap. A directed test for "ram_q landing and chain_w into the same TX FIFO in one clk with 1 slot free" is unreachable, so none exists.
+
+Proof (`formal/dmem_room.sby`, tasks n2 and n3, k-induction, pass; invariants in `dmem_rings.sv` under `ifdef FORMAL`):
+- A read is issued only in the owner's slot, with `tx_size[e] != 0`, and is dropped by set_tx/set_rx/flush_tx of that engine. A landing read therefore has `rdp_e != slot` (it lands the clk after its own slot, N+1 >= 3 slots), so `room_e` never needs room2.
+- A landing read for engine j needs `tx_size[j] != 0` still (size changes only after a set_tx pulse, which cancels the read). Chain-to-FIFO needs `tx_size[dj] == 0`. So the landing and a chain push into one FIFO cannot coincide, so `room_d` never needs room2.
+- Assumed of the regmap: `tx_size[k]` changes only in the clk after a `set_tx[k]` pulse (or clear). Both mutants are equivalent under that contract. The RTL keeps the room2 terms (conservative, no change from the lockstep-verified version).

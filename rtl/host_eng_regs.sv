@@ -152,19 +152,16 @@ module host_eng_regs #(
 
   logic        wb;                      // bank of the CRC write
   logic [7:0]  n_ctl;
-  logic [31:0] n_f [4];
-  logic [31:0] m_old, m_new;
+  logic [31:0] m_old, f_old;
   logic        crc_diff, line_diff;
   always_comb begin
     wb    = crc_bank;
-    n_ctl = crc_ctl_q[wb];
-    for (int f = 0; f < 4; f++) n_f[f] = crc_q[wb][f];
-    if (crc_f == 3'd0) n_ctl = {wdata[9:8], wdata[5:0]};
-    else               n_f[crc_f[1:0] - 2'd1] = wdata;
+    n_ctl = {wdata[9:8], wdata[5:0]};
     m_old = wmask(crc_ctl_q[wb][5:0]);
-    m_new = wmask(n_ctl[5:0]);
-    crc_diff = n_ctl != crc_ctl_q[wb];
-    for (int f = 0; f < 4; f++) if ((n_f[f] & m_new) != (crc_q[wb][f] & m_old)) crc_diff = 1'b1;
+    f_old = crc_q[wb][crc_f[1:0] - 2'd1];
+    // CTL: any change of width/refin/refout is a change. POLY/INIT/XOROUT/RESIDUE: the width does not change, so only
+    // the written field under the current mask can change the masked config (one compare instead of four).
+    crc_diff = (crc_f == 3'd0) ? (n_ctl != crc_ctl_q[wb]) : (((wdata ^ f_old) & m_old) != 32'd0);
     line_diff = (off == O_CTX && {wdata[10:4], wdata[1:0]} != coder_tx_q) ||
                 (off == O_CRX && {wdata[10:4], wdata[1:0]} != coder_rx_q) ||
                 (off == O_RESYNC && wdata[4:0] != resync_q);

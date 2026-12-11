@@ -67,11 +67,5 @@ jobs:
       - name: GL test
         uses: TinyTapeout/tt-gds-action/gl_test@ttihp27a
 
-  viewer:
-    needs: gds
-    runs-on: ubuntu-24.04
-    permissions:
-      pages: write # to deploy to Pages
-      id-token: write # to verify the deployment originates from an appropriate source
-    steps:
-      - uses: TinyTapeout/tt-gds-action/viewer@ttihp27a
+  # The Tiny Tapeout `viewer` job (Pages deploy) was removed: site.yaml is the only Pages
+  # deployer. It rebuilds the 3D GDS viewer under /gds/ after every completed gds run.

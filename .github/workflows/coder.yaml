@@ -25,3 +25,9 @@ jobs:
         run: make -C test/lockstep/coder
       - name: CRC bank and line coder lockstep vs the model (500 examples each)
         run: python -m pytest -q test/lockstep/test_crc_lockstep.py test/lockstep/test_crc_vectors.py test/lockstep/test_coder_lockstep.py test/lockstep/test_coder_vectors.py
+      - name: Lint dmem_rings (N=2, N=3)
+        run: for n in 2 3; do verilator --lint-only -Wall -GN=$n --top-module dmem_rings rtl/dmem_rings.sv; done
+      - name: Build the dmem_rings processes (N=2, N=3)
+        run: make -C test/lockstep/dmem
+      - name: DMEM ring lockstep vs the model (500 examples at N=2 and N=3)
+        run: python -m pytest -q test/lockstep/test_dmem_lockstep.py

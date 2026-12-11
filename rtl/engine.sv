@@ -5,13 +5,17 @@
 // does the N:1 select), `dm_*` the DMEM TDM request port, `host_*` the host control and FIFO ops.
 //
 // R3 scope (lockstep-checked against the model): fetch/delay/stall framework, divider, JMP (ALWAYS, NOT_X, X_DEC,
-// NOT_Y, Y_DEC, X_NE_Y, PIN, NOT_PIN, MATCH, NOT_MATCH, TMR_Z; every other cond is "not taken" until R4 and
-// Phase 3), SET, SETR, MOV (all MovReg, NONE/INV/REV), ADD/SUB/AND/OR/XOR, JTAB, WAIT PIN and WAIT GPIO with the
-// timeout (pulled forward from R4: the one stall source that makes the stall framework testable), TMR, side-set
-// with the pin priority (line > side > OUT/SET; the line lands in Phase 3), the sticky `illegal` flag, host
-// run/halt/step/restart and the config registers DIV, PIN_IN, PIN_OUT, PIN_SET, PIN_SIDE, SHIFT, WRAP (written
-// through cfg_*; a write to a running engine or with an invalid value raises cfg_err and changes nothing).
-// Every other legal op (IN, OUT, PUSHPULL, IRQ, CFG, CRC, WAIT IRQ/EDGE) acts as a NOP until R4/Phase 3.
+// NOT_Y, Y_DEC, X_NE_Y, PIN, NOT_PIN, MATCH, NOT_MATCH, TMR_Z), SET, SETR, MOV (all MovReg, NONE/INV/REV),
+// ADD/SUB/AND/OR/XOR, JTAB, WAIT PIN and WAIT GPIO with the timeout, TMR, side-set with the pin priority (line >
+// side > OUT/SET; the line lands in Phase 3), the sticky `illegal` flag, host run/halt/step/restart and the config
+// registers DIV, PIN_IN, PIN_OUT, PIN_SET, PIN_SIDE, SHIFT, WRAP (written through cfg_*; a write to a running
+// engine or with an invalid value raises cfg_err and changes nothing).
+// R4 scope: IN and OUT (src PINS/X/Y/NULL/ISR/OSR, dst PINS/X/Y/NULL/PINDIRS/PC/ISR; LINE and CRC are Phase 3),
+// PUSH and PULL (blocking, non-blocking, IfFull/IfEmpty), autopush and autopull, the TX and RX FIFOs (depth
+// parameter), the sticky `overflow` flag, WAIT IRQ, IRQ set/clear/wait and the OSRE and ISRF conds. IN, OUT and
+// the ISR/OSR counters use the ONE shared funnel shifter (IN PINS gathers through rot16). Stalling ops decide
+// from flop-only terms (`need_q` etc.) so that imem_q drives only a small compare into `adv` (fetch path).
+// Every other legal op (CFG, CRC, WAIT EDGE, IN LINE/CRC, OUT LINE) acts as a NOP until Phase 3.
 //
 // Tick model (docs/isa.md "Per-clk order"): `go` is the divider tick (or the pending host step while halted);
 // `execute` = go with delay_left == 0 runs the instruction in `f_instr` (= imem[pc], see fetch.sv). A stalling
@@ -130,6 +134,8 @@ module engine #(
   logic [31:0]            crc_a, crc_a_res, crc_a_cfg, crc_b, crc_b_res, crc_b_cfg;
   logic                   crc_a_ok, crc_b_ok;
   logic [31:0]            txf_dout, rxf_dout;
+  logic                   ovf_q, ovf_set, isrf, osre;
+  logic [7:0]             irq_set_q, irq_clr_q;
   logic                   txf_empty, txf_full, rxf_empty, rxf_full;
   logic [$clog2(FIFO_DEPTH+1)-1:0] txf_count, rxf_count;
 
@@ -172,6 +178,11 @@ module engine #(
   logic [AW-1:0]                t_base;
   logic [4:0]                   t_lo;
   logic [2:0]                   t_w;
+  logic [isa_pkg::F_IN_SRC_W-1:0]  in_src;
+  logic [isa_pkg::F_OUT_DST_W-1:0] out_dst;
+  logic [4:0]                   io_cnt;
+  logic                         pp_pull, pp_ife, pp_block;
+  logic [isa_pkg::F_IRQ_IDX_W-1:0] q_idx;
 
   assign i_op     = f_instr[isa_pkg::ISA_OP_LSB+:isa_pkg::ISA_OP_W];
   assign i_delay  = f_instr[isa_pkg::ISA_DELAY_LSB+:DW];
@@ -200,6 +211,13 @@ module engine #(
   assign t_base   = f_instr[isa_pkg::F_JTAB_BASE_LSB+:AW];
   assign t_lo     = f_instr[isa_pkg::F_JTAB_LO_LSB+:5];
   assign t_w      = f_instr[isa_pkg::F_JTAB_WIDTH_LSB+:3];
+  assign in_src   = f_instr[isa_pkg::F_IN_SRC_LSB+:isa_pkg::F_IN_SRC_W];
+  assign out_dst  = f_instr[isa_pkg::F_OUT_DST_LSB+:isa_pkg::F_OUT_DST_W];
+  assign io_cnt   = f_instr[isa_pkg::F_IN_COUNT_LSB+:isa_pkg::F_IN_COUNT_W];   // same field position for OUT
+  assign pp_pull  = f_instr[isa_pkg::F_PUSHPULL_DIR_LSB];   // DIR_PULL = 1
+  assign pp_ife   = f_instr[isa_pkg::F_PUSHPULL_IF_FULLEMPTY_LSB];
+  assign pp_block = f_instr[isa_pkg::F_PUSHPULL_BLOCK_LSB];
+  assign q_idx    = f_instr[isa_pkg::F_IRQ_IDX_LSB+:isa_pkg::F_IRQ_IDX_W];
 
   // reserved encodings (isa.py check_reserved, plus opcodes above SETR): run as MOV Y,Y and set `illegal`
   logic [isa_pkg::F_CFG_IMM_W-1:0] c_mask;
@@ -235,7 +253,7 @@ module engine #(
                    (i_op == isa_pkg::OP_CFG && c_bad);
   assign ok = ~illegal;
 
-  logic is_jmp, is_wait, is_mov, is_set, is_setr, is_jtab, is_alu;
+  logic is_jmp, is_wait, is_mov, is_set, is_setr, is_jtab, is_alu, is_in, is_out, is_pp, is_irq;
   assign is_jmp  = i_op == isa_pkg::OP_JMP && !ill_jmp;
   assign is_wait = i_op == isa_pkg::OP_WAIT && !ill_wait;
   assign is_mov  = i_op == isa_pkg::OP_MOV && !ill_mov;
@@ -243,6 +261,10 @@ module engine #(
   assign is_setr = i_op == isa_pkg::OP_SETR;
   assign is_jtab = i_op == isa_pkg::OP_JTAB;   // no reserved encodings: a bare opcode compare
   assign is_alu  = i_op >= isa_pkg::OP_ADD && i_op <= isa_pkg::OP_XOR;
+  assign is_in   = i_op == isa_pkg::OP_IN;          // no reserved encodings: bare opcode compares
+  assign is_out  = i_op == isa_pkg::OP_OUT;
+  assign is_pp   = i_op == isa_pkg::OP_PUSHPULL;
+  assign is_irq  = i_op == isa_pkg::OP_IRQ && !(q_clr && q_wait);
 
   // ---- tick, stall, side-set ---------------------------------------------------------------------------
   logic go, execute, stall_now, adv, side_apply;
@@ -259,7 +281,9 @@ module engine #(
   logic unimpl_now;
   assign unimpl_now = ok && (!isa_pkg::ISA_IMPL_OPS[i_op] ||
                              (i_op == isa_pkg::OP_JMP && !isa_pkg::ISA_IMPL_CONDS[j_cond]) ||
-                             (i_op == isa_pkg::OP_WAIT && !isa_pkg::ISA_IMPL_WAIT_SRCS[5'(w_src)]));
+                             (i_op == isa_pkg::OP_WAIT && !isa_pkg::ISA_IMPL_WAIT_SRCS[5'(w_src)]) ||
+                             (i_op == isa_pkg::OP_IN && !isa_pkg::ISA_IMPL_IN_SRCS[5'(in_src)]) ||
+                             (i_op == isa_pkg::OP_OUT && !isa_pkg::ISA_IMPL_OUT_DSTS[5'(out_dst)]));
 `ifdef POLYGLOT_SIM
   // `armed_q` is 0 from time zero (initial) and set by the first clear: the lockstep process re-randomizes every
   // flop and then resets, so before that first clear the engine state, and with it `execute`, is garbage and
@@ -301,18 +325,44 @@ module engine #(
       isa_pkg::COND_MATCH:     cond_t = m_hit;
       isa_pkg::COND_NOT_MATCH: cond_t = !m_hit;
       isa_pkg::COND_TMR_Z:     cond_t = tmr_q == '0;
-      default:                 cond_t = 1'b0;   // OSRE, ISRF, CRC_*, RX_BOTH_LOW, STUFF_ERR, IRQ_SET, LTX/LRX: R4/Phase 3
+      isa_pkg::COND_OSRE:      cond_t = osre;
+      isa_pkg::COND_ISRF:      cond_t = isrf;
+      default:                 cond_t = 1'b0;   // CRC_*, RX_BOTH_LOW, STUFF_ERR, IRQ_SET, LTX/LRX: Phase 3
     endcase
   end
   assign jmp_taken = is_jmp && cond_t;
 
-  logic w_impl, w_lvl, w_met, w_to, wait_alt;
-  assign w_impl   = is_wait && (w_src == isa_pkg::WAITSRC_PIN || w_src == isa_pkg::WAITSRC_GPIO);
-  assign w_lvl    = (w_src == isa_pkg::WAITSRC_PIN) ? pins_in[4'(in_base_q + w_idx[3:0])] : pins_in[w_idx[3:0]];
+  logic w_impl, w_lvl, w_met, w_to, wait_alt, w_irq, wait_stall;
+  assign w_irq    = w_src == isa_pkg::WAITSRC_IRQ;
+  assign w_impl   = is_wait && (w_src == isa_pkg::WAITSRC_PIN || w_src == isa_pkg::WAITSRC_GPIO || w_irq);
+  assign w_lvl    = w_irq ? irq_in[w_idx[2:0]] :
+                    (w_src == isa_pkg::WAITSRC_PIN) ? pins_in[4'(in_base_q + w_idx[3:0])] : pins_in[w_idx[3:0]];
   assign w_met    = w_lvl == w_pol;
   assign w_to     = w_to_en && tmr_q == '0;
-  assign stall_now = w_impl && !w_met && !w_to;
-  assign wait_alt  = w_impl && !w_met && w_to;
+  assign wait_stall = w_impl && !w_met && !w_to;
+  assign wait_alt   = w_impl && !w_met && w_to;
+
+  // ---- ISR/OSR/FIFO terms that depend on flops only (they settle while the IMEM macro is still answering) ----
+  // IN autopush fires when isr_cnt + n >= push_thr, i.e. n >= need (need = push_thr - isr_cnt, a flop-only value)
+  logic [6:0] need_push;
+  logic       need_le0, pull_now, ap_fire, pp_skip;
+  logic [5:0] n6;
+  assign need_push = {1'b0, push_thr_q} - {1'b0, isr_cnt_q};
+  assign need_le0  = need_push[6] || need_push[5:0] == 6'd0;
+  assign isrf      = isr_cnt_q >= push_thr_q;
+  assign osre      = osr_cnt_q >= pull_thr_q;
+  assign pull_now  = autopull_q && osre;                    // OUT takes a fresh word from the TX FIFO first
+  assign n6        = {io_cnt == 5'd0, io_cnt};              // IN/OUT count 0 means 32
+  assign ap_fire   = autopush_q && (need_le0 || n6 >= need_push[5:0]);
+  assign pp_skip   = pp_ife && (pp_pull ? !osre : !isrf);   // IfFull / IfEmpty: below the threshold, a no-op
+
+  logic in_stall, out_stall, push_stall, pull_stall, irq_stall;
+  assign in_stall   = is_in && ap_fire && rxf_full;
+  assign out_stall  = is_out && pull_now && txf_empty;
+  assign push_stall = is_pp && !pp_pull && !pp_skip && pp_block && rxf_full;
+  assign pull_stall = is_pp && pp_pull && !pp_skip && pp_block && txf_empty;
+  assign irq_stall  = is_irq && q_wait && (!stalled_q || irq_in[q_idx]);   // first tick sets the flag, then waits
+  assign stall_now  = wait_stall || in_stall || out_stall || push_stall || pull_stall || irq_stall;
 
   // ---- data path: shifter (JTAB, MOV REV, MOV src PINS), MOV, ALU --------------------------------------
   logic [15:0] oe_eff;
@@ -323,10 +373,14 @@ module engine #(
   logic [AW-1:0] jt_addr;
   logic [7:0]  jt_mask;
 
+  // IN source select: the IN src codes 0..5 equal the MovReg codes, so IN shares the MOV source mux
+  logic [2:0] r_sel;
+  assign r_sel = is_in ? in_src : m_src;
+
   // MOV src PINDIRS reads the effective OE: side-set already applied by this very instruction
   assign oe_eff = oe_q | ((side_on_q || side_apply) ? smask : 16'h0000);
   always_comb begin
-    case (m_src)
+    case (r_sel)
       isa_pkg::MOVREG_PINS:    mov_raw = {pins_in, pins_in};   // bit k = pin (in_base + k) mod 16, via the shifter
       isa_pkg::MOVREG_X:       mov_raw = x_q;
       isa_pkg::MOVREG_Y:       mov_raw = y_q;
@@ -338,14 +392,44 @@ module engine #(
     endcase
   end
   assign mov_via_sh = (m_src == isa_pkg::MOVREG_PINS) || (m_op == isa_pkg::MOVOP_REV);
-  // the shifter inputs are selected by the opcode bits alone (JTAB = op 10; every other op shares the MOV view)
-  assign sh_v    = is_jtab ? isr_q : mov_raw;
-  assign sh_fill = is_jtab ? 32'h0 : {pins_in, pins_in};
-  assign sh_amt  = is_jtab ? {1'b0, t_lo} : (m_src == isa_pkg::MOVREG_PINS) ? {2'b00, in_base_q} : 6'd0;
+  // The shared shifter. The shifter inputs are selected by the opcode bits alone (JTAB outermost: it is on the
+  // fetch path). Users: JTAB (v = ISR, amt = lo), MOV (REV, src PINS gather), IN (v = ISR, amt = n; shift right:
+  // fill = source, so ISR' = {src, ISR} >> n; shift left: reversed ISR << n, the source bits are OR'd in below),
+  // OUT (v = OSR as autopull leaves it; shift right: OSR >> n; shift left: fill = OSR as well, which is a rotate
+  // left by n: the top n bits come around to the bottom and the rest is the new OSR).
+  logic        in_left, out_left, rev_io;
+  logic [31:0] osr_s, in_val, therm, isr_new, osr_new, out_val, rot_dbl;
+  logic [15:0] rot_y;
+  logic [6:0]  isr_sum, osr_sum;
+  logic [5:0]  isr_cnt_new, osr_cnt_new;
+  assign in_left  = is_in && !in_shr_q;
+  assign out_left = is_out && !out_shr_q;
+  assign rev_io   = in_left || out_left;
+  assign osr_s    = pull_now ? txf_dout : osr_q;
+  // low n bits set (n = io_cnt, 0 means 32): one compare per bit, not a shifted-one minus one (a 32-stage borrow chain)
+  for (genvar k = 0; k < 32; k++) begin : g_therm
+    assign therm[k] = (io_cnt == 5'd0) || (io_cnt > 5'(k));
+  end
+  assign in_val   = (in_src == isa_pkg::INSRC_PINS) ? {rot_y, rot_y} : mov_raw;
+  assign sh_v    = is_jtab ? isr_q : is_in ? isr_q : is_out ? osr_s : mov_raw;
+  assign sh_fill = is_jtab ? 32'h0 : is_in ? (in_shr_q ? in_val : 32'h0) :
+                   is_out ? (out_shr_q ? 32'h0 : osr_s) : {pins_in, pins_in};
+  assign sh_amt  = is_jtab ? {1'b0, t_lo} : (is_in || is_out) ? n6 :
+                   (m_src == isa_pkg::MOVREG_PINS) ? {2'b00, in_base_q} : 6'd0;
 
+  rot16 u_rot (.pins(pins_in), .base(in_base_q), .y(rot_y));
   shifter #(.W(32)) u_shift (
-      .v(sh_v), .fill(sh_fill), .amt(sh_amt), .rev_in(1'b0),
-      .rev_out(!is_jtab && m_op == isa_pkg::MOVOP_REV), .y(sh_y), .lo(sh_lo));
+      .v(sh_v), .fill(sh_fill), .amt(sh_amt), .rev_in(rev_io),
+      .rev_out(rev_io || (!is_in && !is_out && m_op == isa_pkg::MOVOP_REV)), .y(sh_y), .lo(sh_lo));
+
+  assign isr_new  = in_shr_q ? sh_y : (sh_y | (in_val & therm));
+  assign osr_new  = out_shr_q ? sh_y : (sh_y & ~therm);
+  assign out_val  = (out_shr_q ? osr_s : sh_y) & therm;
+  assign isr_sum  = {1'b0, isr_cnt_q} + {1'b0, n6};
+  assign osr_sum  = {1'b0, pull_now ? 6'd0 : osr_cnt_q} + {1'b0, n6};
+  assign isr_cnt_new = (isr_sum > 7'd32) ? 6'd32 : isr_sum[5:0];
+  assign osr_cnt_new = (osr_sum > 7'd32) ? 6'd32 : osr_sum[5:0];
+  assign rot_dbl = '0;
 
   assign mov_pre = mov_via_sh ? sh_y : mov_raw;
   assign mov_val = (m_op == isa_pkg::MOVOP_INV) ? ~mov_pre : mov_pre;
@@ -359,7 +443,7 @@ module engine #(
   assign alu_sub = i_op == isa_pkg::OP_SUB;
   assign alu_a   = a_dst_y ? y_q : x_q;
   assign alu_b   = a_use_reg ? (a_dst_y ? x_q : y_q) : {16'h0000, a_imm};
-  assign alu_sum = alu_a + (alu_sub ? ~alu_b : alu_b) + {31'd0, alu_sub};
+  ks_adder #(.W(32)) u_alu_add (.a(alu_a), .b(alu_sub ? ~alu_b : alu_b), .cin(alu_sub), .sum(alu_sum));
   always_comb begin
     case (i_op)
       isa_pkg::OP_AND: alu_r = alu_a & alu_b;
@@ -374,9 +458,11 @@ module engine #(
   logic [15:0] wr_val;
   logic [3:0]  wr_base;
   logic [4:0]  wr_n;
-  assign wr_pins = execute && ((is_set && s_dst == isa_pkg::SETDST_PINS) || (is_mov && m_dst == isa_pkg::MOVREG_PINS));
-  assign wr_dirs = execute && ((is_set && s_dst == isa_pkg::SETDST_PINDIRS) || (is_mov && m_dst == isa_pkg::MOVREG_PINDIRS));
-  assign wr_val  = is_set ? s_imm : mov_val[15:0];
+  assign wr_pins = (execute && ((is_set && s_dst == isa_pkg::SETDST_PINS) || (is_mov && m_dst == isa_pkg::MOVREG_PINS))) ||
+                   (adv && is_out && out_dst == isa_pkg::OUTDST_PINS);
+  assign wr_dirs = (execute && ((is_set && s_dst == isa_pkg::SETDST_PINDIRS) || (is_mov && m_dst == isa_pkg::MOVREG_PINDIRS))) ||
+                   (adv && is_out && out_dst == isa_pkg::OUTDST_PINDIRS);
+  assign wr_val  = is_set ? s_imm : is_out ? out_val[15:0] : mov_val[15:0];   // OUT and MOV share out_base/out_count
   assign wr_base = is_set ? set_base_q : out_base_q;
   assign wr_n    = is_set ? set_count_q : out_count_q;
 
@@ -443,10 +529,12 @@ module engine #(
       else if (is_mov && m_dst == isa_pkg::MOVREG_X)               x_n = mov_val;
       else if (is_alu && !a_dst_y)                                 x_n = alu_r;
       else if (is_jmp && j_cond == isa_pkg::COND_X_DEC)            x_n = x_q - 32'd1;
+      else if (adv && is_out && out_dst == isa_pkg::OUTDST_X)      x_n = out_val;
       if (is_set && s_dst == isa_pkg::SETDST_Y)                    y_n = {16'h0000, s_imm};
       else if (is_mov && m_dst == isa_pkg::MOVREG_Y)               y_n = mov_val;
       else if (is_alu && a_dst_y)                                  y_n = alu_r;
       else if (is_jmp && j_cond == isa_pkg::COND_Y_DEC)            y_n = y_q - 32'd1;
+      else if (adv && is_out && out_dst == isa_pkg::OUTDST_Y)      y_n = out_val;
     end
   end
 
@@ -459,6 +547,9 @@ module engine #(
       step_pend_q   <= 1'b0;
       stalled_q     <= 1'b0;
       illegal_q     <= 1'b0;
+      ovf_q         <= 1'b0;
+      irq_set_q     <= '0;
+      irq_clr_q     <= '0;
       delay_left_q  <= '0;
       x_q           <= '0;
       y_q           <= '0;
@@ -514,6 +605,9 @@ module engine #(
       x_q <= x_n;
       y_q <= y_n;
       if (execute && illegal) illegal_q <= 1'b1;
+      irq_set_q <= irq_set;   // sim debug copies of the per-clk pulses (the model keeps this clk's values)
+      irq_clr_q <= irq_clr;
+      if (ovf_set) ovf_q <= 1'b1;
       if (execute && is_mov && m_dst == isa_pkg::MOVREG_ISR) begin
         isr_q     <= mov_val;
         isr_cnt_q <= '0;
@@ -521,6 +615,26 @@ module engine #(
       if (execute && is_mov && m_dst == isa_pkg::MOVREG_OSR) begin
         osr_q     <= mov_val;
         osr_cnt_q <= '0;
+      end
+      if (adv && is_in) begin   // autopush leaves ISR empty, the pushed word went to the RX FIFO
+        isr_q     <= ap_fire ? 32'd0 : isr_new;
+        isr_cnt_q <= ap_fire ? 6'd0 : isr_cnt_new;
+      end
+      if (adv && is_pp && !pp_pull && !pp_skip) begin   // PUSH: pushed, or dropped with `overflow` (non-blocking)
+        isr_q     <= 32'd0;
+        isr_cnt_q <= 6'd0;
+      end
+      if (adv && is_out && out_dst == isa_pkg::OUTDST_ISR) begin
+        isr_q     <= out_val;
+        isr_cnt_q <= n6;
+      end
+      if (adv && is_out) begin
+        osr_q     <= osr_new;
+        osr_cnt_q <= osr_cnt_new;
+      end
+      if (adv && is_pp && pp_pull && !pp_skip) begin   // PULL: the FIFO word, or X when empty and non-blocking
+        osr_q     <= txf_empty ? x_q : txf_dout;
+        osr_cnt_q <= 6'd0;
       end
       if (go) begin  // TMR: every tick, unless SETR TMR ran on this tick (SETR wins)
         if (setr_tmr)           tmr_q <= r_imm;
@@ -584,11 +698,13 @@ module engine #(
 
   logic pc_load;
   logic [AW-1:0] pc_load_val;
-  assign pc_load = jmp_taken || is_jtab || (is_mov && m_dst == isa_pkg::MOVREG_PC) || wait_alt;
+  assign pc_load = jmp_taken || is_jtab || (is_mov && m_dst == isa_pkg::MOVREG_PC) || wait_alt ||
+                   (is_out && out_dst == isa_pkg::OUTDST_PC);
   always_comb begin
     if (is_jtab)                                   pc_load_val = jt_addr;
     else if (is_mov && m_dst == isa_pkg::MOVREG_PC) pc_load_val = mov_val[AW-1:0];
     else if (is_wait)                              pc_load_val = w_alt;
+    else if (is_out)                               pc_load_val = out_val[AW-1:0];
     else                                           pc_load_val = j_target;
   end
 
@@ -611,30 +727,44 @@ module engine #(
       .bit_in(1'b0), .load_init(1'b0), .crc(crc_b), .ok(crc_b_ok), .result(crc_b_res),
       .cfg_rdata(crc_b_cfg));
 
-  fifo #(.WIDTH(32), .DEPTH(FIFO_DEPTH)) u_txf (
-      .clk(clk), .clear(clear), .push(1'b0), .din('0), .pop(1'b0), .dout(txf_dout),
-      .empty(txf_empty), .full(txf_full), .count(txf_count));
-  fifo #(.WIDTH(32), .DEPTH(FIFO_DEPTH)) u_rxf (
-      .clk(clk), .clear(clear), .push(1'b0), .din('0), .pop(1'b0), .dout(rxf_dout),
-      .empty(rxf_empty), .full(rxf_full), .count(rxf_count));
+  // FIFO ops of the instruction (it completes when `adv`; a blocked one stalls instead). RX: IN autopush pushes the
+  // shifted ISR, PUSH the ISR as it is. TX: autopull (OUT) and PULL pop. Host ops (back door in sim) act on the
+  // state after the engine's op of the same clk, see fifo.sv. A restart flushes both FIFOs.
+  logic rx_push, tx_pop, pp_run;
+  assign pp_run  = adv && is_pp && !pp_skip;
+  assign rx_push = (adv && is_in && ap_fire) || (pp_run && !pp_pull && !rxf_full);
+  assign tx_pop  = (adv && is_out && pull_now) || (pp_run && pp_pull && !txf_empty);
+  assign ovf_set = pp_run && !pp_pull && rxf_full;   // blocking PUSH on a full FIFO stalls, so adv implies non-blocking
 
-  assign irq_set       = '0;
-  assign irq_clr       = '0;
+  fifo #(.WIDTH(32), .DEPTH(FIFO_DEPTH)) u_txf (
+      .clk(clk), .clear(clear), .flush(host_restart), .push(host_tx_push), .din(host_tx_din), .pop(tx_pop),
+      .dout(txf_dout), .empty(txf_empty), .full(txf_full), .count(txf_count));
+  fifo #(.WIDTH(32), .DEPTH(FIFO_DEPTH)) u_rxf (
+      .clk(clk), .clear(clear), .flush(host_restart), .push(rx_push), .din(is_in ? isr_new : isr_q),
+      .pop(host_rx_pop), .dout(rxf_dout), .empty(rxf_empty), .full(rxf_full), .count(rxf_count));
+
+  // IRQ: IRQ SET sets on its first tick (WAIT mode then polls the flag), IRQ CLR clears, WAIT IRQ with polarity 1
+  // clears the flag it consumed. One-hot of the flag index; the chip ORs the engines' pulses.
+  logic [2:0] irq_idx;
+  logic [7:0] irq_oh;
+  assign irq_idx = is_irq ? q_idx : w_idx[2:0];
+  assign irq_oh  = 8'd1 << irq_idx;
+  assign irq_set = (execute && is_irq && !q_clr && (!q_wait || !stalled_q)) ? irq_oh : 8'h00;
+  assign irq_clr = (execute && ((is_irq && q_clr) || (is_wait && w_irq && w_pol && w_met))) ? irq_oh : 8'h00;
+
   assign cfg_rdata     = '0;
-  assign host_rx_dout  = '0;
-  assign host_rx_empty = 1'b1;
-  assign host_tx_full  = 1'b0;
+  assign host_rx_dout  = rxf_dout;
+  assign host_rx_empty = rxf_empty;
+  assign host_tx_full  = txf_full;
   assign running       = running_q;
   assign exec_pending  = 1'b0;
-  assign ovf_flag      = 1'b0;
+  assign ovf_flag      = ovf_q;
   assign dm_req        = 1'b0;
   assign dm_we         = 1'b0;
   assign dm_addr       = '0;
   assign dm_wdata      = '0;
-  wire unused_ok = &{1'b0, irq_in, host_exec_valid, host_exec_word, host_tx_push,
-                     host_tx_din, host_rx_pop, dm_gnt, dm_rdata, dm_rvalid, div_acc,
+  wire unused_ok = &{1'b0, host_exec_valid, host_exec_word, dm_gnt, dm_rdata, dm_rvalid, div_acc,
                      crc_a, crc_a_res, crc_a_cfg, crc_b, crc_b_res, crc_b_cfg, crc_a_ok,
-                     crc_b_ok, txf_dout, rxf_dout, txf_empty, txf_full, rxf_empty, rxf_full,
-                     txf_count, rxf_count, out_shr_q, autopush_q, autopull_q, push_thr_q, pull_thr_q,
-                     isr_cnt_q, osr_cnt_q, illegal_q, w_alt, sh_lo[31:8], unimpl_now};
+                     crc_b_ok, txf_count, rxf_count, illegal_q, w_alt, sh_lo[31:8], unimpl_now,
+                     irq_set_q, irq_clr_q, rot_dbl};
 endmodule

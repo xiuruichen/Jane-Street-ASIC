@@ -30,9 +30,20 @@ def stimuli(draw, cycles: int = CYCLES, reg_names=MIDRUN_REGS) -> Stimulus:
         for k, reg in enumerate(draw(st.lists(reg_writes_, min_size=1, max_size=2))):
             cfg_events.append((start + 1 + gap1 + k, eng, *reg))            # writes while halted
         events.append((start + 3 + gap1 + gap2, 1 << eng, 0, 0, 0))         # run again
+    # host FIFO traffic: single events plus short bursts (a burst fills the 2-word TX FIFO / drains the RX FIFO);
+    # words are edge values or random, so autopull/PULL/OUT data paths see sign and byte-lane patterns
+    word = st.one_of(st.integers(0, 0xFFFFFFFF), st.sampled_from([0, 1, 0xFFFFFFFF, 0x80000000, 0x7FFFFFFF, 0xA5A5A5A5]))
+    op = st.sampled_from(["push", "push", "pop"])
+    fifo_events = [(clk, eng, o, w) for clk, eng, o, w in
+                   draw(st.lists(st.tuples(_clk, st.integers(0, 1), op, word), max_size=30))]
+    for _ in range(draw(st.integers(0, 3))):
+        start, eng, o = draw(_clk), draw(st.integers(0, 1)), draw(op)
+        for k in range(draw(st.integers(1, 6))):
+            fifo_events.append((start + k, eng, o, draw(word)))
     return Stimulus(run=draw(st.sampled_from([1, 2, 3, 3, 3])), events=tuple(events),
-                    cfg_events=tuple(cfg_events), pin_seed=draw(st.integers(0, 2**31)),
-                    pins=draw(st.booleans()), rand_seed=draw(st.integers(1, 2**31 - 1)))
+                    cfg_events=tuple(cfg_events), fifo_events=tuple(fifo_events), pin_seed=draw(st.integers(0, 2**31)),
+                    pins=draw(st.booleans()), pin_mode=draw(st.integers(0, 2)),
+                    rand_seed=draw(st.integers(1, 2**31 - 1)))
 
 
 def _explain(e: LockstepMismatch, progs, cfgs, stim) -> AssertionError:

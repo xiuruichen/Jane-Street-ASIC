@@ -17,6 +17,11 @@ Usage (from the repo root, after `source scripts/env.sh` and with the venv activ
   python3 scripts/mutate.py                # all mutations, writes docs/verification/mutations.md
   python3 scripts/mutate.py --only 3,5     # a subset
   python3 scripts/mutate.py --check        # only verify that every patch still applies exactly once
+  python3 scripts/mutate.py --random-only  # skip the directed tests (phase A): which mutations does RANDOM stimulus kill?
+                                           # writes docs/verification/mutations_random.md (R4 fuzz-bias ruling)
+
+The script edits the RTL of the tree it lives in and rebuilds that tree's vproc: run it from a separate worktree/copy
+(never in the tree where lockstep tests run). The depth-4 build is not rebuilt, its tests are deselected.
 Exit status 1 when any mutation survived (or a patch no longer applies).
 """
 from __future__ import annotations
@@ -32,6 +37,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / "docs" / "verification" / "mutations.md"
+REPORT_RANDOM = ROOT / "docs" / "verification" / "mutations_random.md"
+# test selection (pytest -k): the random Hypothesis tests of every R task, the 20k-clk long runs, and the rest
+K_RANDOM = "random_straightline or random_r4_lockstep or jmp_loop_lockstep"
+K_LONG = "long_run"
+K_DIRECTED = "not (random_straightline or random_r4 or jmp_loop_lockstep or long_run or depth4)"
 RANDOM_TIMEOUT = 1500
 DIRECTED_TIMEOUT = 900
 
@@ -63,9 +73,9 @@ MUTATIONS = [
       [("        if (setr_tmr)           tmr_q <= r_imm;\n        else if (tmr_q != '0)   tmr_q <= tmr_q - 16'd1;",
         "        if (tmr_q != '0)        tmr_q <= tmr_q - 16'd1;\n        else if (setr_tmr)      tmr_q <= r_imm;")]),
     M("WAIT alt path", "the alternate pc is taken on a timeout even when the condition is met", "rtl/engine.sv",
-      [("assign wait_alt  = w_impl && !w_met && w_to;", "assign wait_alt  = w_impl && w_to;")]),
+      [("assign wait_alt   = w_impl && !w_met && w_to;", "assign wait_alt   = w_impl && w_to;")]),
     M("ALU SUB carry-in", "SUB without the +1 of the two's complement", "rtl/engine.sv",
-      [("+ {31'd0, alu_sub};", "+ 32'd0;")]),
+      [(".cin(alu_sub), .sum(alu_sum));", ".cin(1'b0), .sum(alu_sum));")]),
     M("illegal MOV op", "the reserved MOV op 3 is not recognised (executes instead of NOP + flag)", "rtl/engine.sv",
       [("assign ill_mov  = m_op == 2'd3;", "assign ill_mov  = 1'b0;")]),
     M("X_DEC not taken", "JMP X-- does not decrement when x is zero (the model wraps to 0xFFFFFFFF)", "rtl/engine.sv",
@@ -86,6 +96,25 @@ MUTATIONS = [
     M("MOV PINS gather base", "MOV src PINS rotates by jmp_pin instead of in_base", "rtl/engine.sv",
       [("(m_src == isa_pkg::MOVREG_PINS) ? {2'b00, in_base_q} : 6'd0;",
         "(m_src == isa_pkg::MOVREG_PINS) ? {2'b00, jmp_pin_q} : 6'd0;")]),
+    # ---- R4
+    M("autopush threshold off-by-one", "IN autopush fires at isr_cnt + n > threshold instead of >=", "rtl/engine.sv",
+      [("assign ap_fire   = autopush_q && (need_le0 || n6 >= need_push[5:0]);",
+        "assign ap_fire   = autopush_q && (need_le0 || n6 > need_push[5:0]);")]),
+    M("PULL-empty copies X", "a non-blocking PULL on an empty FIFO copies Y instead of X into the OSR", "rtl/engine.sv",
+      [("osr_q     <= txf_empty ? x_q : txf_dout;", "osr_q     <= txf_empty ? y_q : txf_dout;")]),
+    M("FIFO full flag", "the FIFO reports full one word early", "rtl/fifo.sv",
+      [("assign full    = count_q == CW'(DEPTH);", "assign full    = count_q == CW'(DEPTH - 1);")]),
+    M("WAIT IRQ timeout alt", "a WAIT IRQ never takes its timeout alternate pc (stalls on instead)", "rtl/engine.sv",
+      [("assign wait_alt   = w_impl && !w_met && w_to;", "assign wait_alt   = w_impl && !w_met && w_to && !w_irq;"),
+       ("assign wait_stall = w_impl && !w_met && !w_to;", "assign wait_stall = w_impl && !w_met && (!w_to || w_irq);")]),
+    M("IRQ clear race", "a set and a clear of the same flag in one clk: the set wins instead of the clear", "rtl/chip.sv",
+      [("else       irq_flags <= (irq_flags | irq_set_all) & ~irq_clr_all;",
+        "else       irq_flags <= (irq_flags & ~irq_clr_all) | irq_set_all;")]),
+    M("OSRE cond", "OSRE is true only above the pull threshold (> instead of >=)", "rtl/engine.sv",
+      [("assign osre      = osr_cnt_q >= pull_thr_q;", "assign osre      = osr_cnt_q > pull_thr_q;")]),
+    M("OUT PC value", "OUT PC jumps to the unshifted, unmasked OSR instead of the value shifted out", "rtl/engine.sv",
+      [("else if (is_out)                               pc_load_val = out_val[AW-1:0];",
+        "else if (is_out)                               pc_load_val = osr_s[AW-1:0];")]),
 ]
 
 
@@ -133,7 +162,7 @@ def programs(out: str) -> str:
     return " | ".join(parts) or "(no program in output)"
 
 
-def run_one(i: int, mut: Mutation) -> dict:
+def run_one(i: int, mut: Mutation, random_only: bool = False) -> dict:
     path = ROOT / mut.file
     original = path.read_text()
     text = original
@@ -145,15 +174,16 @@ def run_one(i: int, mut: Mutation) -> dict:
     try:
         path.write_text(text)
         build()
-        a = pytest(["-k", "not random_straightline and not long_run"], DIRECTED_TIMEOUT)
-        if failed(a):
-            res.update(killed=True, by=f"directed: {failed_test(a.stdout) or 'collection/other'}")
-        b = pytest(["-k", "random_straightline"], RANDOM_TIMEOUT)
+        if not random_only:
+            a = pytest(["-k", K_DIRECTED], DIRECTED_TIMEOUT)
+            if failed(a):
+                res.update(killed=True, by=f"directed: {failed_test(a.stdout) or 'collection/other'}")
+        b = pytest(["-k", K_RANDOM], RANDOM_TIMEOUT)
         if failed(b):
             res.update(killed=True, program=programs(b.stdout))
             res["by"] = (res["by"] + "; " if res["by"] else "") + "random 500-clk"
         elif not res["killed"]:
-            c = pytest(["-k", "long_run"], RANDOM_TIMEOUT)
+            c = pytest(["-k", K_LONG], RANDOM_TIMEOUT)
             if failed(c):
                 res.update(killed=True, by="long 20k-clk", program=programs(c.stdout))
     finally:
@@ -161,7 +191,7 @@ def run_one(i: int, mut: Mutation) -> dict:
     return res
 
 
-def write_report(results: list[dict]) -> None:
+def write_report(results: list[dict], random_only: bool = False) -> None:
     killed = sum(r["killed"] for r in results)
     L = ["# RTL mutation results", "",
          f"Generated by `scripts/mutate.py` on {datetime.date.today().isoformat()}: {killed} of {len(results)} "
@@ -181,14 +211,18 @@ def write_report(results: list[dict]) -> None:
     if only_random:
         L += ["", "Killed by the random test only (no directed test catches it; a directed test should be added): "
               + ", ".join(f"#{r['i']} {r['name']}" for r in only_random) + "."]
-    REPORT.parent.mkdir(parents=True, exist_ok=True)
-    REPORT.write_text("\n".join(L) + "\n")
+    if random_only:
+        L[2] = L[2].replace("by the lockstep suite", "by the RANDOM tests alone (directed tests excluded)")
+    out = REPORT_RANDOM if random_only else REPORT
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(L) + "\n")
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", help="comma-separated 1-based mutation numbers")
     ap.add_argument("--check", action="store_true", help="only verify the patches apply exactly once")
+    ap.add_argument("--random-only", action="store_true", help="skip the directed tests: random stimulus alone must kill")
     args = ap.parse_args()
     chosen = [int(x) for x in args.only.split(",")] if args.only else list(range(1, len(MUTATIONS) + 1))
     bad = 0
@@ -202,20 +236,20 @@ def main() -> int:
         print("all patches apply" if not bad else "patches out of date")
         return bad
     build()
-    base = pytest(["-k", "not random_straightline and not long_run"], DIRECTED_TIMEOUT)
+    base = pytest(["-k", K_DIRECTED], DIRECTED_TIMEOUT)
     if failed(base):
         print("the unmutated directed suite fails; fix that first:\n" + base.stdout[-3000:], file=sys.stderr)
         return 2
     results = []
     try:
         for i in chosen:
-            r = run_one(i, MUTATIONS[i - 1])
+            r = run_one(i, MUTATIONS[i - 1], args.random_only)
             print(f"[{i}/{len(MUTATIONS)}] {r['name']}: {'killed' if r['killed'] else 'SURVIVED'} ({r['by']})", flush=True)
             results.append(r)
     finally:
         build()  # leave a vproc built from the clean tree
     if not args.only:
-        write_report(results)
+        write_report(results, args.random_only)
     survivors = [r for r in results if not r["killed"]]
     for r in survivors:
         print(f"SURVIVOR: {r['name']} -- {r['why']}", file=sys.stderr)

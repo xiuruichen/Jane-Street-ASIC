@@ -21,12 +21,21 @@ module sta_top (
     input  logic        host_halt,
     input  logic        host_step,
     input  logic        host_restart,
+    // host FIFO ports are top ports so both FIFOs stay live (tied off they would constant-fold away and take the
+    // autopull -> shifter path and the push/pull stall terms out of the timing)
+    input  logic        host_tx_push,
+    input  logic [31:0] host_tx_din,
+    input  logic        host_rx_pop,
+    output logic [31:0] host_rx_dout,
+    output logic        host_rx_empty,
+    output logic        host_tx_full,
+    output logic        ovf_flag,
     output logic        running
 );
   logic [7:0]  imem_addr;
   logic [31:0] imem_q;
-  logic        unused_hr, unused_re, unused_tf, unused_ep, unused_ovf, unused_dr, unused_dw;
-  logic [31:0] unused_rxd, unused_dwd;
+  logic        unused_hr, unused_ep, unused_dr, unused_dw;
+  logic [31:0] unused_dwd;
   logic [8:0]  unused_da;
 
   engine #(.FIFO_DEPTH(2)) u_engine (
@@ -35,9 +44,9 @@ module sta_top (
       .imem_addr(imem_addr), .imem_q(imem_q), .cfg_we(cfg_we), .cfg_addr(cfg_addr), .cfg_wdata(cfg_wdata),
       .cfg_rdata(cfg_rdata), .cfg_err(cfg_err), .host_run(host_run), .host_halt(host_halt),
       .host_step(host_step), .host_restart(host_restart), .host_exec_valid(1'b0), .host_exec_word(32'd0),
-      .host_tx_push(1'b0), .host_tx_din(32'd0), .host_rx_pop(1'b0), .host_rx_dout(unused_rxd),
-      .host_rx_empty(unused_re), .host_tx_full(unused_tf), .running(running), .exec_pending(unused_ep),
-      .ovf_flag(unused_ovf), .dm_req(unused_dr), .dm_we(unused_dw), .dm_addr(unused_da),
+      .host_tx_push(host_tx_push), .host_tx_din(host_tx_din), .host_rx_pop(host_rx_pop), .host_rx_dout(host_rx_dout),
+      .host_rx_empty(host_rx_empty), .host_tx_full(host_tx_full), .running(running), .exec_pending(unused_ep),
+      .ovf_flag(ovf_flag), .dm_req(unused_dr), .dm_we(unused_dw), .dm_addr(unused_da),
       .dm_wdata(unused_dwd), .dm_gnt(1'b0), .dm_rdata(32'd0), .dm_rvalid(1'b0));
 
   RM_IHPSG13_1P_256x32_c2_bm_bist u_imem (
@@ -46,5 +55,5 @@ module sta_top (
       .A_BIST_MEN(1'b0), .A_BIST_WEN(1'b0), .A_BIST_REN(1'b0), .A_BIST_ADDR(8'd0), .A_BIST_DIN(32'd0),
       .A_BIST_BM(32'd0));
 
-  wire unused_ok = &{1'b0, unused_hr, unused_rxd, unused_dwd, unused_da};
+  wire unused_ok = &{1'b0, unused_hr, unused_ep, unused_dr, unused_dw, unused_dwd, unused_da};
 endmodule

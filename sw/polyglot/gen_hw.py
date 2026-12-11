@@ -98,7 +98,8 @@ def render_pkg() -> str:
                  ("DIR_PUSH", isa.PUSH), ("DIR_PULL", isa.PULL)):
         o.num(n, v)
     o.comment("implemented so far (bit i = op / cond / wait source i); the engine flags the rest in simulation")
-    for n, members in (("ISA_IMPL_OPS", IMPL_OPS), ("ISA_IMPL_CONDS", IMPL_CONDS), ("ISA_IMPL_WAIT_SRCS", IMPL_WAIT_SRCS)):
+    for n, members in (("ISA_IMPL_OPS", IMPL_OPS), ("ISA_IMPL_CONDS", IMPL_CONDS), ("ISA_IMPL_WAIT_SRCS", IMPL_WAIT_SRCS),
+                       ("ISA_IMPL_IN_SRCS", IMPL_IN_SRCS), ("ISA_IMPL_OUT_DSTS", IMPL_OUT_DSTS)):
         o.logic(n, sum(1 << int(m) for m in members), 32)
     assert 1 << (isa.IMEM_DEPTH.bit_length() - 1) == isa.IMEM_DEPTH
     for prefix, enum, width in ENUMS:
@@ -192,7 +193,12 @@ DBG_ENGINE = {"pc": 8, "delay_left": 5, "acc": 24, "pins_out": 16, "pins_oe": 16
               # R3: registers, timer, match, stall, side-set, illegal flag
               "x": 32, "y": 32, "isr": 32, "osr": 32, "isr_cnt": 6, "osr_cnt": 6, "tmr": 16,
               "stalled": 1, "matchv": 16, "matchm": 16, "side_on": 1, "side_pins": 16,
-              "flags_illegal": 1}
+              "flags_illegal": 1,
+              # R4: FIFO fill counts (3 bits: depth 4 counts to 4) and the two head words of each FIFO (compared
+              # only while that many words are held, see `FIFO_CONTENT`), sticky overflow flag
+              "tx_fifo_n": 3, "rx_fifo_n": 3, "tx_fifo_d0": 32, "tx_fifo_d1": 32, "rx_fifo_d0": 32,
+              "rx_fifo_d1": 32, "flags_overflow": 1}
+FIFO_CONTENT = {"tx_fifo", "rx_fifo"}  # flatten also emits <name>_d0/_d1: the oldest two words
 # chip outputs after each clk (not snapshot keys; the harness takes them from Chip.uo_out etc.)
 DBG_OUT = {"out_uo": 8, "out_uio": 8, "out_uio_oe": 8}
 # sim-only debug bits that are not model keys: the sticky "a legal but unimplemented op/cond executed" flag of
@@ -201,10 +207,17 @@ DBG_SIMONLY = {"unimpl": 1}
 
 # What the RTL implements so far: each RTL task widens these (and the fuzz op classes, pinned by a test).
 IMPL_OPS = (isa.Op.JMP, isa.Op.WAIT, isa.Op.MOV, isa.Op.SET, isa.Op.SETR, isa.Op.JTAB,
-            isa.Op.ADD, isa.Op.SUB, isa.Op.AND, isa.Op.OR, isa.Op.XOR)
+            isa.Op.ADD, isa.Op.SUB, isa.Op.AND, isa.Op.OR, isa.Op.XOR,
+            # R4
+            isa.Op.IN, isa.Op.OUT, isa.Op.PUSHPULL, isa.Op.IRQ)
 IMPL_CONDS = (isa.Cond.ALWAYS, isa.Cond.NOT_X, isa.Cond.X_DEC, isa.Cond.NOT_Y, isa.Cond.Y_DEC, isa.Cond.X_NE_Y,
-              isa.Cond.PIN, isa.Cond.NOT_PIN, isa.Cond.MATCH, isa.Cond.NOT_MATCH, isa.Cond.TMR_Z)
-IMPL_WAIT_SRCS = (isa.WaitSrc.PIN, isa.WaitSrc.GPIO)
+              isa.Cond.PIN, isa.Cond.NOT_PIN, isa.Cond.MATCH, isa.Cond.NOT_MATCH, isa.Cond.TMR_Z,
+              isa.Cond.OSRE, isa.Cond.ISRF)  # R4: OSRE, ISRF
+IMPL_WAIT_SRCS = (isa.WaitSrc.PIN, isa.WaitSrc.GPIO, isa.WaitSrc.IRQ)
+# R4 IN sources / OUT destinations (LINE and CRC arrive with the coder and CRC in Phase 3)
+IMPL_IN_SRCS = (isa.InSrc.PINS, isa.InSrc.X, isa.InSrc.Y, isa.InSrc.NULL, isa.InSrc.ISR, isa.InSrc.OSR)
+IMPL_OUT_DSTS = (isa.OutDst.PINS, isa.OutDst.X, isa.OutDst.Y, isa.OutDst.NULL, isa.OutDst.PINDIRS,
+                 isa.OutDst.PC, isa.OutDst.ISR)
 
 
 def dbg_simonly(n: int = DBG_N) -> dict[str, int]:
@@ -215,6 +228,9 @@ def _flat(prefix: str, key: str, v, out: dict) -> None:
     name = f"{prefix}{key}"
     if key in _VARIABLE:
         out[f"{name}_n"] = len(v)
+        if key in FIFO_CONTENT:
+            for i, w in enumerate(list(v)[:2]):
+                out[f"{name}_d{i}"] = int(w)
     elif isinstance(v, dict):
         for k, x in v.items():
             _flat(f"{name}_", k, x, out)

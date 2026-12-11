@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 OUT=${1:-/tmp/coder_area.json}
 LIB=$PDK_ROOT/ihp-sg13cmos5l/libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib
 python3 gen_wrap.py build/coder_wrap.sv
-yosys -q -p "read_verilog -sv ../../../rtl/crc_bank.sv ../../../rtl/line_tx.sv ../../../rtl/line_rx.sv build/coder_wrap.sv; \
+yosys -q -p "read_verilog -sv ../../../rtl/crc_reg.sv ../../../rtl/crc_core.sv ../../../rtl/crc_actmux.sv ../../../rtl/line_tx.sv ../../../rtl/line_rx.sv cfg_store.sv build/coder_wrap.sv; \
   hierarchy -check -top coder_wrap; synth -top coder_wrap; dfflibmap -liberty $LIB; abc -liberty $LIB; opt_clean; \
   tee -q -o $OUT stat -liberty $LIB -json -top coder_wrap"
 python3 - "$OUT" <<'PY'

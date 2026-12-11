@@ -1,6 +1,7 @@
 ; Instructions : 9 (of 256)
 ; Engines/pins : 1 engine. TX = P14.
 ; Timing       : 1 Mbaud, half-bit ticks.
+; .timing bit = 60 clk
 ; Oracle       : word and wire check in test_spi_e2e.py. Older software UART, superseded by uart_tx_line.pasm.
 ; Spec         : UART 8N1
 ;

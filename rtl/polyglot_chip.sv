@@ -10,7 +10,8 @@
 // the synthesized top is identical either way); the real host path (regmap/SPI) arrives in R6.
 // IMEM is the RM_IHPSG13_1P_256x32_c2_bm_bist macro per engine (read-only here; the write port arrives in R6).
 module polyglot_chip #(
-    parameter int N_ENGINES = 2
+    parameter int N_ENGINES = 2,
+    parameter int FIFO_DEPTH = 2
 ) (
     input  logic       clk,
 `ifdef POLYGLOT_SIM
@@ -18,6 +19,9 @@ module polyglot_chip #(
     input  logic [N_ENGINES-1:0] dbg_halt,
     input  logic [N_ENGINES-1:0] dbg_step,
     input  logic [N_ENGINES-1:0] dbg_restart,
+    input  logic [N_ENGINES-1:0] dbg_tx_push,
+    input  logic [N_ENGINES*32-1:0] dbg_tx_din,
+    input  logic [N_ENGINES-1:0] dbg_rx_pop,
     input  logic                 dbg_cfg_we,
     input  logic [1:0]           dbg_cfg_eng,
     input  logic [7:0]           dbg_cfg_addr,
@@ -52,8 +56,9 @@ module polyglot_chip #(
 
   assign dmem_q = '0;
 
-  chip #(.N_ENGINES(N_ENGINES)) u_chip (
+  chip #(.N_ENGINES(N_ENGINES), .FIFO_DEPTH(FIFO_DEPTH)) u_chip (
 `ifdef POLYGLOT_SIM
+      .dbg_tx_push(dbg_tx_push), .dbg_tx_din(dbg_tx_din), .dbg_rx_pop(dbg_rx_pop),
       .dbg_run(dbg_run), .dbg_halt(dbg_halt), .dbg_step(dbg_step), .dbg_restart(dbg_restart),
       .dbg_cfg_we(dbg_cfg_we), .dbg_cfg_eng(dbg_cfg_eng), .dbg_cfg_addr(dbg_cfg_addr),
       .dbg_cfg_wdata(dbg_cfg_wdata),

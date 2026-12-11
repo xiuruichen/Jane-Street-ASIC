@@ -16,6 +16,7 @@ module polyglot_top #(
 );
   polyglot_chip #(.N_ENGINES(N_ENGINES)) u_core (
 `ifdef POLYGLOT_SIM
+      .dbg_tx_push('0), .dbg_tx_din('0), .dbg_rx_pop('0),
       .dbg_run('0), .dbg_halt('0), .dbg_step('0), .dbg_restart('0), .dbg_cfg_we(1'b0),
       .dbg_cfg_eng('0), .dbg_cfg_addr('0), .dbg_cfg_wdata('0),
 `endif

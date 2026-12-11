@@ -1,0 +1,22 @@
+{
+  "created_utc": "2026-12-11T15:14:53Z",
+  "files": {
+    "gds": {
+      "bytes": 7295528,
+      "name": "tt_um_polyglot.gds",
+      "sha256": "3a075d44a342c2c134cfa5f6db5a97cd7b57b9336b64bf53a6645fe6379485ba"
+    },
+    "info_yaml": {
+      "bytes": 2248,
+      "name": "info.yaml",
+      "sha256": "df3b6577fea9ffcfaccee1e090a0072190a200dd999c95b4a603f2620d4aa16d"
+    }
+  },
+  "git_commit": "dd3f0acf6f7122f5db460f244486f4472b4d7277",
+  "git_tag": "dry-run-freeze",
+  "git_trees": {
+    "rtl": "07be9162faed0e4402dd907676c83d65816593e3",
+    "src": "a709bbd0b0da57d7936109a02ab4063d385b3df1"
+  },
+  "schema": "lyrebird-seal-v1"
+}

@@ -38,6 +38,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--disasm", action="store_true", help="disassemble a JSON image")
     ap.add_argument("-D", dest="defines", action="append", type=_define, default=[],
                     metavar="NAME=INT", help="define a symbol (overrides .define)")
+    ap.add_argument("--timing", action="store_true",
+                    help="print the static cycle-timing analysis; exit 2 on a .timing violation")
+    ap.add_argument("--timing-json", action="store_true", help="timing analysis as JSON")
+    ap.add_argument("--fclk", type=int, default=60_000_000,
+                    help="clock in Hz for ns/us units in .timing (default 60000000)")
     ap.add_argument("--origin", type=int, default=0, help="load address (default 0)")
     ns = ap.parse_args(argv)
     try:
@@ -61,6 +66,12 @@ def main(argv: list[str] | None = None) -> int:
     except AsmError as e:
         _report(ns.input, src, e)
         return 1
+    if ns.timing or ns.timing_json:
+        from .timing import Timing
+        t = Timing(prog, src, dict(ns.defines), fclk=ns.fclk)
+        text = json.dumps(t.to_dict(), indent=2) + "\n" if ns.timing_json else t.report()
+        (ns.output.write_text(text, encoding="utf-8") if ns.output else sys.stdout.write(text))
+        return 0 if all(k["ok"] for k in t.checks) else 2
     img = {"words": [f"0x{w:08x}" for w in prog.words],
            "config": dataclasses.asdict(prog.config),
            "labels": prog.labels, "origin": prog.origin}

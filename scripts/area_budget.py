@@ -9,8 +9,16 @@ Budgets (docs/superpowers/plans/2026-12-10-phase2-rtl.md, Global Constraints):
   - shared logic (spi_target, regmap, dmem_tdm, pinmux, sync2, crossbar), summed: <= 60000 um2
 A module whose hierarchy has no cells (empty shell) is skipped, not failed.
 Measured sub-block areas (yosys abc, typ lib; R3 fix round 1; docs/research/spike-results.md): shifter W=32 8,197 um2,
-rot16 (IN PINS rotator, allowed by the review ruling, instantiated from R4) 1,219 um2: budgeted inside the engine
+rot16 (IN PINS rotator, allowed by the review ruling, instantiated since R4) 1,219 um2: budgeted inside the engine
 limit above, not separately.
+R4 (docs/research/spike-results.md "R4"): engine 86,708 um2 (R3: 61,567; R4 adds 25.1k: two FIFOs of depth 2 at
+5,354 each, Kogge-Stone ALU adder 1,832, rot16 1,219 and about 8.6k of IN/OUT/PUSH/PULL/IRQ control and muxes).
+Projection of the full engine (R4 + CRC + line coder of Phase 3, about 31k to 35k more): about 118k to 122k, so N=2
+fits (130k) and the N=3 threshold (110k) is exceeded unless the FIFOs or the coder shrink.
+Two synthesis recipes exist: the default `scripts/rtl_synth.sh` (yosys `synth` then plain `abc -liberty`) is what
+the budget above is written against; `ABC_STRATEGY=area0 scripts/rtl_synth.sh` maps with the LibreLane default
+strategy ("AREA 0" abc script of librelane/scripts/pyosys/construct_abc_script.py, D = clock period) and the CI
+prints both numbers for the engine; run this script on either JSON.
 Exit status 1 when a checked budget is exceeded.
 """
 from __future__ import annotations

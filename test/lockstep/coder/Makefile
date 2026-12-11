@@ -2,7 +2,7 @@
 # One build at a time, -j2 (the box is shared). Needs verilator >= 5.020.
 ROOT := ../../..
 VERILATOR ?= verilator
-SRC := $(ROOT)/rtl/crc_bank.sv $(ROOT)/rtl/line_tx.sv $(ROOT)/rtl/line_rx.sv
+SRC := $(ROOT)/rtl/crc_reg.sv $(ROOT)/rtl/crc_core.sv $(ROOT)/rtl/crc_actmux.sv $(ROOT)/rtl/line_tx.sv $(ROOT)/rtl/line_rx.sv cfg_store.sv
 
 build/coder_proc: drv.cpp spec.py gen_wrap.py $(SRC)
 	mkdir -p build

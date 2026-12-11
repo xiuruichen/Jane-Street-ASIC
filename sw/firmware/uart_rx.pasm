@@ -1,6 +1,7 @@
 ; Instructions : 6 (of 256)
 ; Engines/pins : 1 engine. RX = P11.
 ; Timing       : 1 Mbaud, 4 ticks per bit, first sample 6 to 7 ticks after the start edge.
+; .timing bit = 60 clk
 ; Oracle       : word check against the transmitted bytes (test_spi_e2e.py). Older software UART, superseded by uart_rx_line.pasm.
 ; Spec         : UART 8N1
 ;

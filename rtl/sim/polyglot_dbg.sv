@@ -4,13 +4,18 @@
 // (dbg_run..dbg_cfg_wdata) and clear_o. Keys the RTL does not implement are absent: they are listed in
 // test/lockstep/unimplemented_keys.txt and skipped, loudly, by the harness. Not part of any synthesis flow.
 // Build with +define+POLYGLOT_SIM (the chip's back-door ports exist only then).
-module polyglot_dbg (
+module polyglot_dbg #(
+    parameter int FIFO_DEPTH = 2   // build-time FIFO depth (2 or 4): the lockstep harness picks the matching build
+) (
     input  logic        clk,
     input  logic        rst_n,
     input  logic [7:0]  ui_in,
     input  logic [7:0]  uio_in,
     input  logic [1:0]  dbg_run,
     input  logic [1:0]  dbg_halt,
+    input  logic [1:0]  dbg_tx_push,
+    input  logic [63:0] dbg_tx_din,
+    input  logic [1:0]  dbg_rx_pop,
     input  logic [1:0]  dbg_step,
     input  logic [1:0]  dbg_restart,
     input  logic        dbg_cfg_we,
@@ -24,9 +29,10 @@ module polyglot_dbg (
   logic       clear;
   logic [31:0] cycle_q;
 
-  polyglot_chip #(.N_ENGINES(2)) u_core (
+  polyglot_chip #(.N_ENGINES(2), .FIFO_DEPTH(FIFO_DEPTH)) u_core (
       .clk(clk), .rst_n(rst_n), .ena(1'b1), .ui_in(ui_in), .uo_out(uo_out), .uio_in(uio_in),
-      .uio_out(uio_out), .uio_oe(uio_oe), .dbg_run(dbg_run), .dbg_halt(dbg_halt),
+      .uio_out(uio_out), .uio_oe(uio_oe), .dbg_tx_push(dbg_tx_push), .dbg_tx_din(dbg_tx_din),
+      .dbg_rx_pop(dbg_rx_pop), .dbg_run(dbg_run), .dbg_halt(dbg_halt),
       .dbg_step(dbg_step), .dbg_restart(dbg_restart), .dbg_cfg_we(dbg_cfg_we),
       .dbg_cfg_eng(dbg_cfg_eng), .dbg_cfg_addr(dbg_cfg_addr), .dbg_cfg_wdata(dbg_cfg_wdata));
 
@@ -54,8 +60,8 @@ module polyglot_dbg (
   assign e0_acc        = u_core.u_chip.g_eng[0].u_engine.div_acc;
   assign e0_pins_out   = u_core.u_chip.eng_out[0*16+:16];
   assign e0_pins_oe    = u_core.u_chip.eng_oe[0*16+:16];
-  assign e0_irq_set    = u_core.u_chip.e_irq_set[0*8+:8];
-  assign e0_irq_clr    = u_core.u_chip.e_irq_clr[0*8+:8];
+  assign e0_irq_set    = u_core.u_chip.g_eng[0].u_engine.irq_set_q;
+  assign e0_irq_clr    = u_core.u_chip.g_eng[0].u_engine.irq_clr_q;
   assign e0_running    = u_core.u_chip.e_running[0];
   assign e0_div_int    = u_core.u_chip.g_eng[0].u_engine.div_int_q;
   assign e0_div_frac   = u_core.u_chip.g_eng[0].u_engine.div_frac_q;
@@ -73,6 +79,13 @@ module polyglot_dbg (
   assign e0_side_on      = u_core.u_chip.g_eng[0].u_engine.side_on_q;
   assign e0_side_pins    = u_core.u_chip.g_eng[0].u_engine.side_pins_q;
   assign e0_flags_illegal= u_core.u_chip.g_eng[0].u_engine.illegal_q;
+  assign e0_tx_fifo_n   = 3'(u_core.u_chip.g_eng[0].u_engine.txf_count);
+  assign e0_rx_fifo_n   = 3'(u_core.u_chip.g_eng[0].u_engine.rxf_count);
+  assign e0_tx_fifo_d0  = u_core.u_chip.g_eng[0].u_engine.u_txf.mem[u_core.u_chip.g_eng[0].u_engine.u_txf.rd_q];
+  assign e0_tx_fifo_d1  = u_core.u_chip.g_eng[0].u_engine.u_txf.mem[u_core.u_chip.g_eng[0].u_engine.u_txf.rd_q + 1'b1];
+  assign e0_rx_fifo_d0  = u_core.u_chip.g_eng[0].u_engine.u_rxf.mem[u_core.u_chip.g_eng[0].u_engine.u_rxf.rd_q];
+  assign e0_rx_fifo_d1  = u_core.u_chip.g_eng[0].u_engine.u_rxf.mem[u_core.u_chip.g_eng[0].u_engine.u_rxf.rd_q + 1'b1];
+  assign e0_flags_overflow = u_core.u_chip.g_eng[0].u_engine.ovf_q;
   assign e0_unimpl     = u_core.u_chip.g_eng[0].u_engine.unimpl_q;
 
   assign e1_pc         = u_core.u_chip.g_eng[1].u_engine.f_pc;
@@ -80,8 +93,8 @@ module polyglot_dbg (
   assign e1_acc        = u_core.u_chip.g_eng[1].u_engine.div_acc;
   assign e1_pins_out   = u_core.u_chip.eng_out[1*16+:16];
   assign e1_pins_oe    = u_core.u_chip.eng_oe[1*16+:16];
-  assign e1_irq_set    = u_core.u_chip.e_irq_set[1*8+:8];
-  assign e1_irq_clr    = u_core.u_chip.e_irq_clr[1*8+:8];
+  assign e1_irq_set    = u_core.u_chip.g_eng[1].u_engine.irq_set_q;
+  assign e1_irq_clr    = u_core.u_chip.g_eng[1].u_engine.irq_clr_q;
   assign e1_running    = u_core.u_chip.e_running[1];
   assign e1_div_int    = u_core.u_chip.g_eng[1].u_engine.div_int_q;
   assign e1_div_frac   = u_core.u_chip.g_eng[1].u_engine.div_frac_q;
@@ -99,5 +112,12 @@ module polyglot_dbg (
   assign e1_side_on      = u_core.u_chip.g_eng[1].u_engine.side_on_q;
   assign e1_side_pins    = u_core.u_chip.g_eng[1].u_engine.side_pins_q;
   assign e1_flags_illegal= u_core.u_chip.g_eng[1].u_engine.illegal_q;
+  assign e1_tx_fifo_n   = 3'(u_core.u_chip.g_eng[1].u_engine.txf_count);
+  assign e1_rx_fifo_n   = 3'(u_core.u_chip.g_eng[1].u_engine.rxf_count);
+  assign e1_tx_fifo_d0  = u_core.u_chip.g_eng[1].u_engine.u_txf.mem[u_core.u_chip.g_eng[1].u_engine.u_txf.rd_q];
+  assign e1_tx_fifo_d1  = u_core.u_chip.g_eng[1].u_engine.u_txf.mem[u_core.u_chip.g_eng[1].u_engine.u_txf.rd_q + 1'b1];
+  assign e1_rx_fifo_d0  = u_core.u_chip.g_eng[1].u_engine.u_rxf.mem[u_core.u_chip.g_eng[1].u_engine.u_rxf.rd_q];
+  assign e1_rx_fifo_d1  = u_core.u_chip.g_eng[1].u_engine.u_rxf.mem[u_core.u_chip.g_eng[1].u_engine.u_rxf.rd_q + 1'b1];
+  assign e1_flags_overflow = u_core.u_chip.g_eng[1].u_engine.ovf_q;
   assign e1_unimpl     = u_core.u_chip.g_eng[1].u_engine.unimpl_q;
 endmodule

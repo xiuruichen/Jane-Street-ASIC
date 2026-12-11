@@ -1,6 +1,7 @@
 ; Instructions : 57 (of 256)
 ; Engines/pins : 1 engine. P13/P14 = differential line driver inputs (10 = +V, 01 = -V, 00 = zero).
 ; Timing       : 10 Mbit/s Manchester at a 60 MHz clock; normal link pulses at the frame gaps (see the test).
+; .timing gap = 87 clk
 ; Oracle       : Manchester waveform decode, binascii.crc32 for the FCS, scapy UDP frame parse (test_fw_ethernet.py).
 ; Spec         : IEEE 802.3 clause 14 (10BASE-T)
 ;
@@ -86,7 +87,7 @@ fcs:
     cfg line_force en p         ; queue the positive transmit end pulse
 drain:
     jmp !ltx_empty drain
-    nop [2]
+    nop [4]                     ; TP_IDL high 21 clks = 350 ns (was 250 ns, no margin)
     cfg line_force en           ; zero between frames, minimum 96-bit gap
     set x, 6
 gap:

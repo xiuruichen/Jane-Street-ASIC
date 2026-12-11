@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Slow-corner static timing of one engine with its IMEM macro: the fetch path DOUT -> decode -> pc/JTAB mux ->
-# A_ADDR (R3 review, fix round 1). Re-runnable:   scripts/sta_engine.sh [period_ns]   (default 14, the A3 clock)
+# A_ADDR (R3 review, fix round 1). Re-runnable:   scripts/sta_engine.sh [period_ns]   (default 16.67, the 60 MHz signoff clock)
 #
 # Flow: yosys synth + abc against the IHP sg13cmos5l SLOW lib (1.08 V, 125 C), then OpenSTA (the `sta` binary of the
 # LibreLane docker image, no install needed) with the real macro liberty (RM_IHPSG13_1P_256x32, slow corner), so
@@ -10,14 +10,18 @@
 # the "slack" of the macro-to-macro path and the DOUT->A_ADDR delay minus the macro's clk-to-Q.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PERIOD=${1:-14}
+PERIOD=${1:-16.67}
 : "${PDK_ROOT:?source scripts/env.sh first}"
 OUT=${STA_OUT:-/tmp/sta_engine}
 mkdir -p "$OUT"
 STD=$PDK_ROOT/ihp-sg13cmos5l/libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_slow_1p08V_125C.lib
 SRAM=$PDK_ROOT/ihp-sg13cmos5l/libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_256x32_c2_bm_bist_slow_1p08V_125C.lib
-SRC="rtl/isa_pkg.sv rtl/engine.sv rtl/fetch.sv rtl/divider.sv rtl/crc_bank.sv rtl/fifo.sv rtl/shifter.sv rtl/pin_spread.sv rtl/stubs/RM_IHPSG13_1P_256x32_c2_bm_bist.sv test/sta/sta_top.sv"
+SRC="rtl/isa_pkg.sv rtl/engine.sv rtl/fetch.sv rtl/divider.sv rtl/crc_bank.sv rtl/fifo.sv rtl/shifter.sv rtl/rot16.sv rtl/ks_adder.sv rtl/pin_spread.sv rtl/stubs/RM_IHPSG13_1P_256x32_c2_bm_bist.sv test/sta/sta_top.sv"
 PERIOD_PS=$(python3 -c "print(int($PERIOD*1000))")
+# abc maps for STA_ABC_PS (default 14000 ps, the A3 clock and the target of the R3 numbers) whatever STA period is
+# checked: it sees the macro output as an ideal input at t = 0, so a looser target (the 16.67 ns clock) lets it recover
+# area with slow structures and the macro-to-flop slack would then depend on abc noise, not on the RTL.
+ABC_PS=${STA_ABC_PS:-14000}
 
 # abc gets a driving cell and load so it buffers high-fanout nets and sizes gates (without them the netlist is
 # unbuffered: decode nets of fanout 70+ on an _1 gate, which no real flow would leave)
@@ -29,14 +33,14 @@ else
 fi
 printf 'set_driving_cell sg13cmos5l_buf_2\nset_load 0.03\n' > "$OUT/abc.constr"
 yosys -q -l "$OUT/yosys.log" -p "read_verilog -sv $SRC; hierarchy -check -top sta_top; $SYNTH; \
-  dfflibmap -liberty $STD; abc -D $PERIOD_PS -constr $OUT/abc.constr -liberty $STD; opt_clean -purge; hilomap -hicell sg13cmos5l_tiehi L_HI -locell sg13cmos5l_tielo L_LO; \
+  dfflibmap -liberty $STD; abc -D $ABC_PS -constr $OUT/abc.constr -liberty $STD; opt_clean -purge; hilomap -hicell sg13cmos5l_tiehi L_HI -locell sg13cmos5l_tielo L_LO; \
   tee -q -o $OUT/area.txt stat -liberty $STD; write_verilog -noattr -noexpr $OUT/net.v"
 grep -i "chip area" "$OUT/area.txt" | head -1 || true
 
 cat > "$OUT/constraints.sdc" <<EOF
 create_clock -name clk -period $PERIOD [get_ports clk]
 # the macro's clk->Q and A_ADDR setup come from its liberty; top-level inputs arrive from synchronizer flops
-set_input_delay 0.8 -clock clk [get_ports {clear pins_in[*] irq_in[*] cfg_we cfg_addr[*] cfg_wdata[*] host_run host_halt host_step host_restart}]
+set_input_delay 0.8 -clock clk [get_ports {clear pins_in[*] irq_in[*] cfg_we cfg_addr[*] cfg_wdata[*] host_run host_halt host_step host_restart host_tx_push host_tx_din[*] host_rx_pop}]
 set_output_delay 0.8 -clock clk [all_outputs]
 set_load 0.02 [all_outputs]
 EOF
@@ -58,3 +62,20 @@ report_tns
 EOF
 docker run --rm -v "$OUT":/work -v "$PDK_ROOT":/pdk ghcr.io/librelane/librelane:3.1.0rc1 sta -no_init -exit /work/sta.tcl > "$OUT/sta.rpt" 2>&1 || { tail -30 "$OUT/sta.rpt"; exit 1; }
 echo "report: $OUT/sta.rpt (period $PERIOD ns)"
+
+# Slack floor (R4 ruling): logic-only slow-corner slack at 16.67 ns from the IMEM macro DOUT to any flop, and to the
+# macro A_ADDR, must stay at or above STA_FLOOR (default 3.0 ns). Ideal clock, no wires: it is a logic budget, the
+# floor keeps room for placement, skew and the wires the real flow adds. Enforced when STA_GATE=1 (CI).
+slack_of() {  # $1 = section header substring
+  awk -v h="$1" 'index($0,h){f=1} f && /slack \(/{print $1; exit}' "$OUT/sta.rpt"
+}
+S_FLOP=$(slack_of "macro DOUT -> any flop")
+S_ADDR=$(slack_of "macro DOUT -> A_ADDR")
+FLOOR=${STA_FLOOR:-3.0}
+echo "sta: slack DOUT->flop ${S_FLOP} ns, DOUT->A_ADDR ${S_ADDR} ns at ${PERIOD} ns (floor ${FLOOR} ns)"
+if [ "${STA_GATE:-0}" = 1 ]; then
+  for s in "$S_FLOP" "$S_ADDR"; do
+    [ -n "$s" ] || { echo "sta: could not parse a slack from the report" >&2; exit 1; }
+    python3 -c "import sys; sys.exit(0 if float('$s') >= float('$FLOOR') else 1)" || { echo "sta: slack $s ns is below the floor $FLOOR ns" >&2; exit 1; }
+  done
+fi

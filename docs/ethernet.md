@@ -28,18 +28,20 @@ Ethernet II, dst `02:00:00:00:00:02`, src `02:00:00:00:00:01`, IPv4 `192.0.2.1` 
 | Padding and tail lengths | frames with payloads of 0, 1, 2, 3, 4 and 19 bytes back to back (padding to 60 bytes, all last-word lengths) decode and verify | pass |
 | IPv4 header checksum, UDP checksum | recomputed by hand in the test (one's-complement sum, UDP pseudo header) and by scapy re-dissection | pass |
 | pcap | the recovered MAC frame is written with `scapy.wrpcap` (DLT_EN10MB, no preamble or FCS) and parsed back with `scapy.rdpcap`: addresses, ports and payload `Hello from Lyrebird` | pass |
-| tshark | the same pcap through `tshark -T fields -e ip.checksum.status -e udp.checksum.status -e data.data` | **skipped: tshark is not installed on the build machine.** The test runs it when present. |
+| tshark 4.2.2 | the same pcap through `tshark -o ip.check_checksum:TRUE -o udp.check_checksum:TRUE -T fields -e ip.checksum.status -e udp.checksum.status -e data.data`: both checksum statuses are 1 (verified good) and the data bytes are the payload | pass (tshark is not on the CI image; the test skips there. Run locally with `TSHARK=/path/to/tshark`) |
+| Second line decoder | A sampling decoder with no edge search (levels at 1/4 and 3/4 of each cell). sigrok has no Manchester or Ethernet decoder (`sigrok-cli -L` lists only mdio), so this is the second method; it has the same author as the first, so it is a cross-check, not an independent oracle. | pass |
 
 ## Timing measured on the trace
 
-Clause 14 of IEEE 802.3 (10BASE-T twisted-pair MAU) is the reference. Section numbers below are from memory and should be checked against the standard before they are cited in a write-up; the numeric limits are the ones the test asserts.
+Clause 14 of IEEE 802.3 (10BASE-T twisted-pair MAU) is the reference. Citations come from the UNH-IOL 10BASE-T MAU test suite (v5.2), which quotes IEEE 802.3-2008 clause 14, not from the standard itself (not freely available), so treat them as secondary: TP_IDL start waveform and link test pulse waveform are voltage-time templates in 14.3.1.2.1 (Figures 14-10 and 14-12); link silence 16 ms +-8 ms is 14.2.1.1; output timing jitter is 14.3.1.2.3 (zero crossings at 8.0 and 8.5 BT within +-11 ns with the twisted-pair model, +-20 ns without). The standard does not give TP_IDL as a single duration; the 250 ns minimum and 2.5-4.5 BT range used here come from a patent description and are unverified against the standard text.
 
 | Item | Limit | Measured |
 |---|---|---|
 | Bit cell | 100 ns (10 Mbit/s) | 6 clks = 100.0 ns; 584 cells took exactly 584 x 6 clks |
 | Half bit (mid-bit transition) | 50 ns | 3 clks = 50.0 ns; every edge sits at clk offset 0 or 3 of a 6-clk cell; pulse widths are only 3 or 6 clks |
+| Data to FCS | no gap inside a frame | 0 clks: the FCS cells follow the last data cell on the same 6-clk grid (the decoder reads all 584 cells in one run and rejects any off-grid edge or missing mid-bit transition). Measured on the pre-M1 model; a bit-serial CRC change that delays `CRC EMIT` would show up here as a failure. |
 | Frame start | preamble then SFD | `55` x7, `d5` |
-| TP_IDL (end-of-frame positive level) | at least 250 ns | positive level for 15 clks = **250.0 ns** after the last bit cell, then 0 V. This meets the limit with no margin; it is exactly the minimum for every frame in the test. |
+| TP_IDL (end-of-frame positive level) | at least 250 ns (unverified, see above); the test asserts 300-450 ns | positive level for 21 clks = **350.0 ns** after the last bit cell, then 0 V. This is 100 ns above the 250 ns minimum. It was 250.0 ns (no margin) until the fix round, which changed `nop [2]` to `nop [4]` in the firmware body. Clock tolerance (100 ppm) is 0.035 ns at this length, so the margin covers slew and driver delay. |
 | Interframe gap | at least 96 bit times (9.6 us) | 96 bit times or more between end of frame and next frame start, asserted for 6 back-to-back frames |
 | Normal link pulse period | 16 ms +-8 ms | 16.001 ms (3.2 ms x 5, the loop runs 5 intervals of 64,000 ticks) |
 | Normal link pulse width | 100 ns | 6 clks = 100.0 ns, positive polarity only |
@@ -51,7 +53,7 @@ Clause 14 of IEEE 802.3 (10BASE-T twisted-pair MAU) is the reference. Section nu
 ## Limits, stated plainly
 
 - The model drives digital +/-/0 logic levels. Clause 14 also specifies analog levels, templates, return loss and pre-emphasis; those need a line driver and a transformer and are not modelled.
-- The TP_IDL margin is zero (see above). If a later RTL change shortened the drain, the test would fail rather than drift.
+- TP_IDL is checked against a duration, not the Clause 14 voltage-time template, which needs analog levels.
 - The 16 ms link pulse period is accurate to the clock; the standard's tolerance is much wider.
 - No receive path. 10BASE-T receive is planned and not done.
 - Not tested against a real NIC. The FPGA bench in the plan would do that.

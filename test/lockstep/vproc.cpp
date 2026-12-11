@@ -8,6 +8,7 @@
 //   P <ui> <uio>    set the input pins (held until changed)
 //   X <run> <halt> <step> <restart>   host ctrl masks, one-shot: applied on the next clk only
 //   C <eng> <addr> <word>             engine config register write, one-shot: next clk only
+//   T <eng> <word>  host TX FIFO push, one-shot (one per engine per clk);  U <eng>  host RX FIFO pop, one-shot
 //   S <n>           step n clks (one-shots apply to the first); with M 1 a dump line follows every clk
 //   M <0|1>         dump after every clk of S
 //   D               dump the debug bundle as one JSON line
@@ -42,6 +43,8 @@ static void rebuild(unsigned seed) {
   top->ui_in = top->uio_in = 0;
   top->dbg_run = top->dbg_halt = top->dbg_step = top->dbg_restart = 0;
   top->dbg_cfg_we = 0;
+  top->dbg_tx_push = top->dbg_rx_pop = 0;
+  top->dbg_tx_din = 0;
   top->clk = 0;
   top->eval();
 }
@@ -58,6 +61,8 @@ static void clk_once() {
 static void clear_oneshots() {
   top->dbg_run = top->dbg_halt = top->dbg_step = top->dbg_restart = 0;
   top->dbg_cfg_we = 0;
+  top->dbg_tx_push = top->dbg_rx_pop = 0;
+  top->dbg_tx_din = 0;
 }
 
 static void dump() {
@@ -123,6 +128,13 @@ int main(int argc, char** argv) {
       sscanf(line + 1, "%llu %llu %llu", &a, &b, &c);
       top->dbg_cfg_we = 1, top->dbg_cfg_eng = a & 3, top->dbg_cfg_addr = b & 255;
       top->dbg_cfg_wdata = (uint32_t)c;
+    } else if (cmd == 'T') {
+      sscanf(line + 1, "%llu %llu", &a, &b);
+      top->dbg_tx_push |= 1u << (a & 1);
+      top->dbg_tx_din = (top->dbg_tx_din & ~(0xFFFFFFFFull << (32 * (a & 1)))) | ((b & 0xFFFFFFFFull) << (32 * (a & 1)));
+    } else if (cmd == 'U') {
+      sscanf(line + 1, "%llu", &a);
+      top->dbg_rx_pop |= 1u << (a & 1);
     } else if (cmd == 'S') {
       sscanf(line + 1, "%llu", &a);
       for (unsigned long long i = 0; i < a; i++) {

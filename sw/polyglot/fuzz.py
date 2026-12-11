@@ -17,16 +17,23 @@ from hypothesis import strategies as st
 
 from . import regmap
 from .engine import EngineConfig
-from .isa import (CFG_IMM_MASK, FIELDS, IMEM_DEPTH, Cond, Instr, MovReg, Op, SetDst, SetrDst, WaitSrc, encode)
+from .isa import (CFG_IMM_MASK, FIELDS, IMEM_DEPTH, Cond, InSrc, Instr, MovReg, Op, OutDst, SetDst, SetrDst, WaitSrc,
+                  encode)
 
 # op classes implemented in RTL, in the order the RTL tasks added them
 R2_OPS = ("nop", "jmp_always")
 R3_OPS = ("jmp_cond", "set", "setr", "mov", "alu", "jtab", "wait", "illegal")
-ALL_OPS = R2_OPS + R3_OPS
+R4_OPS = ("in", "out", "pushpull", "irq")
+ALL_OPS = R2_OPS + R3_OPS + R4_OPS
 
 # JMP conds that need no I/O beyond pins, TMR and ISR (R3)
 R3_CONDS = (Cond.NOT_X, Cond.X_DEC, Cond.NOT_Y, Cond.Y_DEC, Cond.X_NE_Y, Cond.PIN, Cond.NOT_PIN,
             Cond.MATCH, Cond.NOT_MATCH, Cond.TMR_Z)
+
+# R4 conds (shift counters) and the IN sources / OUT destinations the RTL implements (LINE and CRC are Phase 3)
+R4_CONDS = (Cond.OSRE, Cond.ISRF)
+IN_SRCS = (InSrc.PINS, InSrc.X, InSrc.Y, InSrc.NULL, InSrc.ISR, InSrc.OSR)
+OUT_DSTS = (OutDst.PINS, OutDst.X, OutDst.Y, OutDst.NULL, OutDst.PINDIRS, OutDst.PC, OutDst.ISR)
 
 _delay = st.one_of(st.just(0), st.integers(0, 3), st.integers(0, 31))
 _side = st.integers(0, 15)  # ignored while side_count == 0, so any value is legal and must not matter
@@ -51,7 +58,7 @@ def _jmp_always(draw) -> Instr:
 
 @st.composite
 def _jmp_cond(draw) -> Instr:
-    return _i(Op.JMP, draw, cond=draw(st.sampled_from(R3_CONDS)), target=draw(_target))
+    return _i(Op.JMP, draw, cond=draw(st.sampled_from(R3_CONDS + R4_CONDS)), target=draw(_target))
 
 
 @st.composite
@@ -68,8 +75,8 @@ def _setr(draw) -> Instr:
         imm = draw(st.one_of(_small, _small, st.integers(0, 40), st.integers(0, 0xFFFF)))
     elif dst is SetrDst.DIV:  # mostly small periods: a huge one freezes the engine for the rest of the run
         imm = draw(st.one_of(st.integers(0, 4), st.integers(0, 4), st.integers(0, 12), st.integers(0, 0xFFFF)))
-    else:
-        imm = draw(st.one_of(st.integers(0, 0xFFFF), st.sampled_from([0, 0xFFFF, 0xFF00, 0x00FF])))
+    else:  # MATCHV / MATCHM: masks that split the two ISR halves and the byte lanes (MATCH looks at one 16-bit half)
+        imm = draw(st.one_of(st.integers(0, 0xFFFF), st.sampled_from([0, 0xFFFF, 0xFF00, 0x00FF, 0xAAAA, 0x5555, 1, 0x8000])))
     return _i(Op.SETR, draw, dst=dst, imm=imm)
 
 
@@ -90,15 +97,44 @@ def _alu(draw) -> Instr:
 
 @st.composite
 def _jtab(draw) -> Instr:
-    return _i(Op.JTAB, draw, base=draw(_target), lo=draw(st.one_of(st.integers(0, 31), st.integers(0, 3))),
-              width=draw(st.integers(0, 7)))
+    # width 0 means 8 bits: weighted up, since it is the case a width-mask slip hides in
+    return _i(Op.JTAB, draw, base=draw(_target), lo=draw(st.one_of(st.integers(0, 31), st.integers(0, 3), st.just(0))),
+              width=draw(st.one_of(st.just(0), st.just(0), st.integers(0, 7), st.integers(7, 7))))
 
 
 @st.composite
 def _wait(draw) -> Instr:
-    return _i(Op.WAIT, draw, pol=draw(st.integers(0, 1)), src=draw(st.sampled_from([WaitSrc.PIN, WaitSrc.GPIO])),
-              idx=draw(st.one_of(st.integers(0, 15), st.integers(0, 31))), timeout_en=draw(st.integers(0, 1)),
+    src = draw(st.sampled_from([WaitSrc.PIN, WaitSrc.GPIO, WaitSrc.IRQ]))
+    idx = st.integers(0, 3) if src is WaitSrc.IRQ else st.one_of(st.integers(0, 15), st.integers(0, 31))
+    return _i(Op.WAIT, draw, pol=draw(st.integers(0, 1)), src=src, idx=draw(idx), timeout_en=draw(st.integers(0, 1)),
               alt=draw(_target))
+
+
+_cnt = st.one_of(st.integers(0, 31), st.sampled_from([0, 1, 2, 8, 16, 31]))   # count 0 means 32
+
+
+@st.composite
+def _in(draw) -> Instr:
+    return _i(Op.IN, draw, src=draw(st.sampled_from(IN_SRCS)), count=draw(_cnt))
+
+
+@st.composite
+def _out(draw) -> Instr:
+    # PC destinations are common enough to land in the program, but not so common that every OUT is a jump
+    dst = draw(st.one_of(st.sampled_from(OUT_DSTS), st.sampled_from([OutDst.PINS, OutDst.X, OutDst.ISR, OutDst.PC])))
+    return _i(Op.OUT, draw, dst=dst, count=draw(_cnt))
+
+
+@st.composite
+def _pushpull(draw) -> Instr:
+    return _i(Op.PUSHPULL, draw, dir=draw(st.integers(0, 1)), if_fullempty=draw(st.integers(0, 1)),
+              block=draw(st.integers(0, 1)))
+
+
+@st.composite
+def _irq(draw) -> Instr:
+    mode = draw(st.integers(0, 2))   # 0 set, 1 clear, 2 set and wait (clear + wait is reserved: the illegal class)
+    return _i(Op.IRQ, draw, clr=int(mode == 1), wait=int(mode == 2), idx=draw(st.one_of(st.integers(0, 3), st.integers(0, 7))))
 
 
 def raw_word(opc: int, delay: int = 0, side: int = 0, /, **fields: int) -> int:
@@ -145,12 +181,16 @@ def _illegal(draw) -> int:
 
 # ISA ops, JMP conds and WAIT sources the op classes above can generate; a test pins them to what the RTL
 # implements (gen_hw.IMPL_*) and to a baseline that may only grow
-FUZZ_OPS = frozenset({Op.MOV, Op.JMP, Op.SET, Op.SETR, Op.ADD, Op.SUB, Op.AND, Op.OR, Op.XOR, Op.JTAB, Op.WAIT})
-FUZZ_CONDS = frozenset({Cond.ALWAYS, *R3_CONDS})
-FUZZ_WAIT_SRCS = frozenset({WaitSrc.PIN, WaitSrc.GPIO})
+FUZZ_OPS = frozenset({Op.MOV, Op.JMP, Op.SET, Op.SETR, Op.ADD, Op.SUB, Op.AND, Op.OR, Op.XOR, Op.JTAB, Op.WAIT,
+                      Op.IN, Op.OUT, Op.PUSHPULL, Op.IRQ})
+FUZZ_CONDS = frozenset({Cond.ALWAYS, *R3_CONDS, *R4_CONDS})
+FUZZ_WAIT_SRCS = frozenset({WaitSrc.PIN, WaitSrc.GPIO, WaitSrc.IRQ})
+FUZZ_IN_SRCS = frozenset(IN_SRCS)
+FUZZ_OUT_DSTS = frozenset(OUT_DSTS)
 
 _BUILDERS = {"nop": _nop(), "jmp_always": _jmp_always(), "jmp_cond": _jmp_cond(), "set": _set(), "setr": _setr(),
-             "mov": _mov(), "alu": _alu(), "jtab": _jtab(), "wait": _wait(), "illegal": _illegal()}
+             "mov": _mov(), "alu": _alu(), "jtab": _jtab(), "wait": _wait(), "illegal": _illegal(),
+             "in": _in(), "out": _out(), "pushpull": _pushpull(), "irq": _irq()}
 
 
 def instrs(ops=ALL_OPS) -> st.SearchStrategy[Instr | int]:
@@ -167,7 +207,7 @@ def _seed_prologue(draw) -> list[Instr]:
     out: list[Instr] = []
     for _ in range(draw(st.integers(0, 4))):
         dst = draw(st.sampled_from([MovReg.X, MovReg.Y, MovReg.ISR, MovReg.OSR]))
-        kind = draw(st.integers(0, 3))
+        kind = draw(st.integers(0, 5))
         if kind == 0:    # all ones
             out.append(Instr(Op.MOV, args=dict(dst=dst, op=1, src=MovReg.NULL)))
         elif kind == 1:  # 0x80000000 = bit-reverse of 1
@@ -177,6 +217,12 @@ def _seed_prologue(draw) -> list[Instr]:
             out.append(Instr(Op.SET, args=dict(dst=SetDst.X, imm=1)))
             out.append(Instr(Op.MOV, args=dict(dst=MovReg.X, op=2, src=MovReg.X)))
             out.append(Instr(Op.MOV, args=dict(dst=dst, op=1, src=MovReg.X)))
+        elif kind == 4:  # 0x0000FFFF: the two ISR halves differ, so a MATCH window slip is visible
+            out.append(Instr(Op.SET, args=dict(dst=SetDst.X, imm=0xFFFF)))
+            out.append(Instr(Op.MOV, args=dict(dst=dst, op=0, src=MovReg.X)))
+        elif kind == 5:  # 0xFFFF0000
+            out.append(Instr(Op.SET, args=dict(dst=SetDst.X, imm=0xFFFF)))
+            out.append(Instr(Op.MOV, args=dict(dst=dst, op=2, src=MovReg.X)))
         else:            # a random 16-bit value, copied from X when the destination is not X
             out.append(Instr(Op.SET, args=dict(dst=SetDst.X, imm=draw(st.integers(0, 0xFFFF)))))
             out.append(Instr(Op.MOV, args=dict(dst=dst, op=0, src=MovReg.X)))
@@ -198,6 +244,7 @@ def words(program: list[Instr | int]) -> list[int]:
 
 
 _count = st.one_of(st.integers(0, 16), st.integers(0, 4), st.just(16))
+_thresh = st.one_of(st.integers(1, 32), st.sampled_from([1, 2, 8, 16, 31, 32]), st.just(32))
 
 
 @st.composite
@@ -215,7 +262,9 @@ def configs(draw) -> EngineConfig:
                         wrap_top=draw(st.one_of(small, st.integers(0, 255), st.just(255))),
                         in_base=draw(base), jmp_pin=draw(base), out_base=draw(base), out_count=draw(_count),
                         set_base=draw(base), set_count=draw(_count), side_base=draw(base),
-                        side_count=draw(st.one_of(st.just(0), _count)), in_shift_right=draw(st.booleans()))
+                        side_count=draw(st.one_of(st.just(0), _count)), in_shift_right=draw(st.booleans()),
+                        out_shift_right=draw(st.booleans()), autopush=draw(st.booleans()), autopull=draw(st.booleans()),
+                        push_thresh=draw(_thresh), pull_thresh=draw(_thresh))
 
 
 # registers the RTL implements (R3 added the pin and shift registers)
@@ -235,5 +284,8 @@ def reg_writes(draw, names=REG_NAMES) -> tuple[str, int]:
     reg = draw(st.sampled_from(list(names)))
     if draw(st.integers(0, 3)) == 0:
         return reg, draw(_RAW)
+    if reg == "DIV" and draw(st.booleans()):  # small periods, so a host write can equal what SETR DIV left live
+        cfg = EngineConfig(div_int=draw(st.integers(0, 4)), div_frac=0)
+        return reg, regmap.pack(cfg, regmap.SIMPLE[regmap.E_REGS[reg]])
     cfg = draw(configs())
     return reg, regmap.pack(cfg, regmap.SIMPLE[regmap.E_REGS[reg]])

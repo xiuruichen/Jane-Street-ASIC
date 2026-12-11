@@ -13,13 +13,15 @@ mkdir -p "$OUT"
 STD=$PDK_ROOT/ihp-sg13cmos5l/libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_slow_1p08V_125C.lib
 PERIOD_PS=$(python3 -c "print(int($PERIOD*1000))")
 printf 'set_driving_cell sg13cmos5l_buf_2\nset_load 0.03\n' > "$OUT/abc.constr"
-for M in crc_bank line_tx line_rx; do
+for M in crc_reg crc_core line_tx line_rx; do
   yosys -q -l "$OUT/$M.ylog" -p "read_verilog -sv ../../../rtl/$M.sv; hierarchy -check -top $M; synth -flatten -top $M; \
     dfflibmap -liberty $STD; abc -D $PERIOD_PS -constr $OUT/abc.constr -liberty $STD; opt_clean -purge; \
     hilomap -hicell sg13cmos5l_tiehi L_HI -locell sg13cmos5l_tielo L_LO; write_verilog -noattr -noexpr $OUT/$M.v"
   cat > "$OUT/$M.sdc" <<EOT
-create_clock -name clk -period $PERIOD [get_ports clk]
-set_input_delay 0.8 -clock clk [lsearch -inline -all -not -exact [all_inputs] [get_ports clk]]
+if {[llength [get_ports -quiet clk]]} { create_clock -name clk -period $PERIOD [get_ports clk] } else { create_clock -name clk -period $PERIOD }
+set ins [all_inputs]
+if {[llength [get_ports -quiet clk]]} { set ins [lsearch -inline -all -not -exact \$ins [get_ports clk]] }
+set_input_delay 0.8 -clock clk \$ins
 set_output_delay 0.8 -clock clk [all_outputs]
 set_load 0.02 [all_outputs]
 EOT
@@ -29,13 +31,13 @@ read_verilog /work/$M.v
 link_design $M
 read_sdc /work/$M.sdc
 puts "==== $M worst reg-to-reg ===="
-report_checks -path_delay max -from [all_registers -clock_pins] -to [all_registers -data_pins] -group_path_count 1 -format full -digits 3 -fields {fanout}
+catch {report_checks -path_delay max -from [all_registers -clock_pins] -to [all_registers -data_pins] -group_path_count 1 -format full -digits 3 -fields {fanout}}
 puts "==== $M worst input-to-reg ===="
-report_checks -path_delay max -from [all_inputs] -to [all_registers -data_pins] -group_path_count 1 -format full -digits 3 -fields {fanout}
+catch {report_checks -path_delay max -from [all_inputs] -to [all_registers -data_pins] -group_path_count 1 -format full -digits 3 -fields {fanout}}
 puts "==== $M worst reg-to-output ===="
-report_checks -path_delay max -from [all_registers -clock_pins] -to [all_outputs] -group_path_count 1 -format full -digits 3
+catch {report_checks -path_delay max -from [all_registers -clock_pins] -to [all_outputs] -group_path_count 1 -format full -digits 3}
 puts "==== $M worst input-to-output ===="
-report_checks -path_delay max -from [all_inputs] -to [all_outputs] -group_path_count 1 -format full -digits 3
+catch {report_checks -path_delay max -from [all_inputs] -to [all_outputs] -group_path_count 1 -format full -digits 3}
 report_wns
 EOT
   docker run --rm -v "$OUT":/work -v "$PDK_ROOT":/pdk ghcr.io/librelane/librelane:3.1.0rc1 sta -no_init -exit /work/$M.tcl > "$OUT/$M.rpt" 2>&1 || { tail -30 "$OUT/$M.rpt"; exit 1; }

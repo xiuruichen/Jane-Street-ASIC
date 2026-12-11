@@ -48,6 +48,12 @@ jobs:
         run: scripts/check_no_dbg.sh
       - name: Area budget (engine <=130k at N=2, shared <=60k; empty shells skipped)
         run: python3 scripts/area_budget.py "$RUNNER_TEMP/rtl_stat.json" --n 2
+      - name: Area with the LibreLane AREA 0 abc script (reported next to the plain abc number; not a gate)
+        run: |
+          ABC_STRATEGY=area0 scripts/rtl_synth.sh "$RUNNER_TEMP/rtl_stat_area0.json"
+          python3 scripts/area_budget.py "$RUNNER_TEMP/rtl_stat_area0.json" --n 2
+      - name: STA slack floor (slow corner, 16.67 ns; macro DOUT to any flop and to A_ADDR must keep >= 3.0 ns)
+        run: STA_GATE=1 STA_FLOOR=3.0 scripts/sta_engine.sh 16.67
 
   lockstep:
     runs-on: ubuntu-24.04
@@ -72,7 +78,7 @@ jobs:
         run: pip install -e "sw[dev]"
       - name: Generated files are fresh (gen_hw --check)
         run: cd sw && python -m polyglot.gen_hw --check
-      - name: Build the Verilator process (make -j2)
-        run: make -C test/lockstep
+      - name: Build the Verilator processes (FIFO depth 2 and depth 4; make -j2)
+        run: make -C test/lockstep all4
       - name: Lockstep co-sim vs the golden model (Hypothesis ci profile, derandomized)
         run: HYPOTHESIS_PROFILE=ci python -m pytest -q test/lockstep

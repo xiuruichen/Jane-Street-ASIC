@@ -1,7 +1,10 @@
 // Line coder RX: slot decoder (NRZ/NRZI/Manchester, +inv, diff pair, bit-stuff removal, idle hunt) and the 32-bit
 // RX line buffer. Mirrors sw/polyglot/coder.py RxCoder and the RX half of sw/polyglot/engine_line.py LinePort.
 //
-// One clk, in model order: host `rebuild` (wins) | engine instruction effects (`cfg_we` CFG CODER_RX, `pop_en`
+// Configuration is owned by the regmap: `cfg`/`en` are the EFFECTIVE values of this clk (post-write); `ev_we` (any
+// CFG CODER_RX write) and `ev_rst` (mode change or en 0->1) are one-clk pulses computed at write time. `rebuild`
+// resets all state (flags kept); the regmap supplies the rebuilt config as the effective `cfg`.
+// One clk, in model order: host `rebuild` (wins) | engine instruction effects (`ev_we`, `pop_en`
 // IN LINE n) -> then, if `tick` and line_rx_en, one RX slot on (p_in, n_in) that sees the post-instruction
 // config and buffer. `dec_valid`/`dec_bit` report the bit decoded in this clk's slot (for the CRC tap); they are
 // combinational on the inputs and are not registered. Outputs other than those are the registered pre-slot state.
@@ -17,9 +20,10 @@ module line_rx (
     input  logic        clear,
     input  logic        tick,
     input  logic        rebuild,
-    input  logic [10:0] rebuild_cfg,
-    input  logic        cfg_we,        // CFG CODER_RX
-    input  logic [11:0] cfg_imm,       // [3:0] mode [4] inv [5] idle [9:6] stuff_len [10] diff [11] line_rx_en
+    input  logic [10:0] cfg,           // effective CODER_RX [3:0] mode [4] inv [5] idle [9:6] stuff_len [10] diff
+    input  logic        en,            // effective line_rx_en
+    input  logic        ev_we,
+    input  logic        ev_rst,
     input  logic        pop_en,
     input  logic [5:0]  pop_n,
     input  logic        p_in,          // pins_in[in_base]
@@ -29,8 +33,6 @@ module line_rx (
     output logic        dec_bit,
     output logic [5:0]  rx_cnt,
     output logic [31:0] rx_buf,
-    output logic        rx_en,
-    output logic [10:0] rx_imm,
     output logic        both_low,
     output logic        flag_line_ovf,
     output logic        flag_stuff_err,
@@ -41,23 +43,22 @@ module line_rx (
     output logic        st_first,
     output logic        st_hunting
 );
-  logic [10:0] cfg_q;
-  logic        en_q, prev_q, slot_q, first_q, hunt_q, bl_q, cse_q, cle_q;
+  logic        prev_q, slot_q, first_q, hunt_q, bl_q, cse_q, cle_q;
   logic [4:0]  ones_q;
   logic [31:0] buf_q;
   logic [5:0]  cnt_q;
   logic        f_ovf_q, f_se_q, f_le_q;
 
-  logic [10:0] cfg_a;
+  logic [10:0] cfg_a;  // [3:2] unused here (mode bits 3:2 are reserved)
   logic        en_a, prev_a, slot_a, first_a, hunt_a, bl_a, cse_a, cle_a, f_se_a, f_ovf_a, f_le_a;
   logic [4:0]  ones_a, ones_inc;
   logic [31:0] buf_a;
   logic [5:0]  cnt_a;
-  logic        rst_coder, lg, bit_v, bit_x, skip_bit;
+  logic        lg, bit_v, bit_x, skip_bit;
 
   always_comb begin
-    cfg_a   = cfg_q;
-    en_a    = en_q;
+    cfg_a   = cfg;
+    en_a    = en;
     prev_a  = prev_q;
     slot_a  = slot_q;
     first_a = first_q;
@@ -70,12 +71,9 @@ module line_rx (
     f_ovf_a = f_ovf_q & ~flag_clr[0];
     f_le_a  = f_le_q & ~flag_clr[2];
     // ---- instruction effects ----
-    if (cfg_we) begin
-      cfg_a = cfg_imm[10:0];
-      en_a  = cfg_imm[11];
-      rst_coder = (cfg_imm[3:0] != cfg_q[3:0]) || (cfg_imm[11] && !en_q);
-      if (rst_coder) begin  // _build_rx: fresh RxCoder, hunting
-        prev_a  = cfg_imm[5];
+    if (ev_we) begin
+      if (ev_rst) begin  // _build_rx: fresh RxCoder, hunting
+        prev_a  = cfg_a[5];
         ones_a  = '0;
         slot_a  = 1'b0;
         first_a = 1'b0;
@@ -87,8 +85,6 @@ module line_rx (
         cse_a = 1'b0;
       end
       f_se_a = 1'b0;  // every CFG CODER_RX write clears STUFF_ERR
-    end else begin
-      rst_coder = 1'b0;
     end
     cnt_a = cnt_q;
     buf_a = buf_q;
@@ -169,9 +165,7 @@ module line_rx (
 
   always_ff @(posedge clk) begin
     if (clear || rebuild) begin
-      cfg_q   <= clear ? 11'd0 : rebuild_cfg;
-      en_q    <= 1'b0;
-      prev_q  <= clear ? 1'b0 : rebuild_cfg[5];
+      prev_q  <= clear ? 1'b0 : cfg[5];
       slot_q  <= 1'b0;
       first_q <= 1'b0;
       hunt_q  <= 1'b1;
@@ -185,8 +179,6 @@ module line_rx (
       f_se_q  <= clear ? 1'b0 : f_se_q & ~flag_clr[1];
       f_le_q  <= clear ? 1'b0 : f_le_q & ~flag_clr[2];
     end else begin
-      cfg_q   <= cfg_a;
-      en_q    <= en_a;
       prev_q  <= prev_a;
       slot_q  <= slot_a;
       first_q <= first_a;
@@ -205,8 +197,6 @@ module line_rx (
 
   assign rx_cnt         = cnt_q;
   assign rx_buf         = buf_q;
-  assign rx_en          = en_q;
-  assign rx_imm         = cfg_q;
   assign both_low       = bl_q;
   assign flag_line_ovf  = f_ovf_q;
   assign flag_stuff_err = f_se_q;
@@ -216,4 +206,5 @@ module line_rx (
   assign st_slot        = slot_q;
   assign st_first       = first_q;
   assign st_hunting     = hunt_q;
+  wire unused_ok = &{1'b0, cfg_a[3:2]};  // mode bits 3:2 are reserved
 endmodule

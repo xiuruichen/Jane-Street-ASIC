@@ -465,3 +465,63 @@ class Ps2Bus:
             d.step(self.clk, self.data)
         b.set_in(0, self.clk)
         b.set_in(1, self.data)
+
+
+class SpiMode0Device:
+    """Bit-level SPI mode-0 target on the ``spi_ctrl``-style pins (SCK P0, MOSI P1, CS P2 are
+    chip outputs, MISO = P8 input). MISO is launched after each falling SCK edge (and at CS
+    fall for the first bit). ``out_bit(p, mosi_bits)`` returns the bit launched for position
+    ``p`` (0-based) given the MOSI bits received so far in this CS frame; ``frames`` collects
+    the MOSI bit lists per CS frame, ``hi_clocks`` counts rising SCK edges while CS is high."""
+
+    def __init__(self, out_bit, miso=8):
+        self.out_bit, self.miso = out_bit, miso
+        self.prev = (0, 1)
+        self.armed = False
+        self.mosi_bits: list[int] = []
+        self.frames: list[list[int]] = []
+        self.hi_clocks = 0
+        self.hi_clocks_at_cs_fall: list[int] = []
+        self.launched = 0
+
+    def __call__(self, b, cycle):
+        sck, mosi, cs = b.pin(0), b.pin(1), b.pin(2)
+        if not self.armed:
+            self.armed = cs == 1
+            self.prev = (sck, cs)
+            return
+        psck, pcs = self.prev
+        if cs != pcs:
+            if cs == 0:
+                self.hi_clocks_at_cs_fall.append(self.hi_clocks)
+                self.hi_clocks = 0
+                self.mosi_bits, self.launched = [], 1
+                b.set_in(self.miso, self.out_bit(0, self.mosi_bits))
+            else:
+                self.frames.append(self.mosi_bits)
+                b.set_in(self.miso, 0)
+        elif sck != psck:
+            if cs == 1:
+                self.hi_clocks += sck == 1 and psck == 0
+            elif sck == 1:
+                self.mosi_bits.append(mosi)
+            else:
+                b.set_in(self.miso, self.out_bit(self.launched, self.mosi_bits))
+                self.launched += 1
+        self.prev = (sck, cs)
+
+
+def bits_to_bytes(bits):
+    return [int("".join(map(str, bits[i:i + 8])), 2) for i in range(0, len(bits) - len(bits) % 8, 8)]
+
+
+def crc7_sd(data: bytes) -> int:
+    """SD CRC7 (x^7 + x^3 + 1, init 0, MSB first), written from the SD Physical Layer spec."""
+    crc = 0
+    for byte in data:
+        for i in range(7, -1, -1):
+            fb = ((crc >> 6) & 1) ^ ((byte >> i) & 1)
+            crc = (crc << 1) & 0x7F
+            if fb:
+                crc ^= 0x09
+    return crc

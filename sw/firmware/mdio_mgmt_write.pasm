@@ -8,7 +8,7 @@
 ;                sampled on the rising edge.
 ; Host         : one TX word per frame = the 32 bits after the preamble
 ;                (0x5 << 28 | phy << 23 | reg << 18 | 2 << 16 | data).
-; Timing       : MDC = 2.5 MHz (tick = 100 ns, two ticks per bit); idle gap of 8 MDC
+; Timing       : MDC = 2.5 MHz (tick = 200 ns = 12 clks, two ticks per bit); idle gap of 8 MDC
 ;                clocks between frames.
 ; Oracle       : sigrok-cli mdio decoder (PHY, register, data). Spec: IEEE 802.3 cl. 22.
 .side_set 1
@@ -16,7 +16,7 @@
     side_base=0
     out_base=1 out_count=1
     out_shift_right=0
-    div=6
+    div=12
 }
 .macro bits n
     set x, \n - 1 side 0

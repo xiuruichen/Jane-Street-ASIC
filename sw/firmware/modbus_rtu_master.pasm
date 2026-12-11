@@ -5,7 +5,7 @@
 ;                RS-485 driver enable is not generated here.
 ; Protocol     : 9600 baud 8N1 (the sigrok decoder default). Frame = address, function,
 ;                data, CRC low byte, CRC high byte; >= 3.5 character times of silence
-;                between frames (4 ms here, one frame gap after every request).
+;                between frames (about 6 ms here, after every request).
 ; CRC          : bank A must be loaded by the host as CRC-16/MODBUS (width 16, poly
 ;                0x8005, init 0xFFFF, reflected in and out, xorout 0); no preset exists.
 ;                CRC is enabled only around the 8 data bits of each OUT LINE, so framing
@@ -60,7 +60,7 @@ nb:
     out line, 8
     mov osr, ~null
     out line, 1                     ; final stop bit
-    nop [31]                        ; >= 3.5 character times of silence (38 ticks)
-    nop [11]
+    nop [31]                        ; silence between frames: 32 + 32 ticks (the test
+    nop [31]                        ; measures >= 3.5 character times = 38.5 bits)
     set y, 0x7F
 .wrap

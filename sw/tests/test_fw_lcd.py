@@ -17,7 +17,7 @@ def run_lcd(chars):
     b.load(0, prog, tx_ring=(0, 64))
     b.host.tx_push(0, [rs << 31 | v << 23 for rs, v in chars])
     b.host.start(1)
-    b.run((128 + 13 + 4 + 2 + 2 + (5 + len(chars)) * 34 + 2) * 33 * 2 + 4000)
+    b.run((128 + 13 + 4 + 2 + 2 + (5 + len(chars)) * 6 + 2) * 33 * 2 + 4000)
     return b, prog
 
 

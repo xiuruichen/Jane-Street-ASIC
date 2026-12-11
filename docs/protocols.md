@@ -93,9 +93,9 @@ Time scaling: sim speed is about 60 k clks/s, so long frames (NEC 108 ms, RC-5 2
 | 12 | Servo / PWM (50 Hz, width from host) | `pwm_servo.pasm` | 12 | 1 | sigrok `pwm` (duty, period) + period check | 1000/2000/1500 us, width held | RC servo PWM |
 | 13 | Stepper STEP/DIR with acceleration ramp | `stepper_stepdir.pasm` | 34 | 1 | sigrok `stepper_motor` (position) + step/ramp reference | 30 fwd, 20 rev, 1 step, ramp 2000 to 400 us | STEP/DIR drivers |
 | 14 | Quadrature encoder generator | `quadrature_gen.pasm` | 18 | 1 | sigrok `graycode` (counts) + Gray-code reference | forward and reverse cycles | A/B quadrature |
-| 15 | I2S transmitter, 16-bit stereo | `i2s_tx.pasm` | 12 | 1 | sigrok `i2s` (left/right samples) | 4 stereo samples, about 46.5 kHz | Philips I2S bus spec |
+| 15 | I2S transmitter, 16-bit stereo | `i2s_tx.pasm` | 12 | 1 | sigrok `i2s` (left/right samples) | 4 stereo samples, 45.8 kHz sample rate | Philips I2S bus spec |
 | 16 | APA102 / SK9822 LED strip | `apa102_tx.pasm` | 34 | 1 | sigrok `spi` byte stream + bit-level frame reference (`rgb_led_spi` is WS2801 only) | 3 LEDs, 5 MHz | APA102 datasheet |
-| 17 | MAX7219 display driver | `max7219_display.pasm` | 50 | 1 | sigrok `spi` + `max7219` | init plus 3 digit writes, 2.5 MHz | MAX7219 datasheet |
+| 17 | MAX7219 display driver | `max7219_display.pasm` | 50 | 1 | sigrok `spi` + `max7219` | init plus 3 digit writes, 5 MHz | MAX7219 datasheet |
 | 18 | Modbus RTU master (CRC-16/MODBUS on CRC unit) | `modbus_rtu_master.pasm` | 34 | 1 | crcmod + UART reference; sigrok `uart` + `modbus` (first frame, CRC correct) | 3 frames, 9600 baud | Modbus over serial line V1.02 |
 | 19 | SK6812 RGBW LED strip | `sk6812_rgbw_tx.pasm` | 4 | 1 | self-oracle: pulse-width decoder (sigrok `rgb_led_ws281x` has no RGBW mode) | 6 LEDs, 800 kHz, +-150 ns | SK6812 RGBW datasheet |
 | 20 | MDIO clause 22 management write | `mdio_mgmt_write.pasm` | 16 | 1 | sigrok `mdio` (PHY, register, data) | 3 writes, 2.5 MHz | IEEE 802.3 cl. 22 |

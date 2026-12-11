@@ -166,7 +166,7 @@ MDIO_WRITES = [(1, 0, 0x1140), (31, 17, 0xBEEF), (5, 31, 0x0000)]
 
 
 def run_mdio(writes):
-    return run_prog("mdio_mgmt_write.pasm", [mdio_word(*w) for w in writes], (len(writes) * 80 + 40) * 12 + 3000,
+    return run_prog("mdio_mgmt_write.pasm", [mdio_word(*w) for w in writes], (len(writes) * 80 + 40) * 24 + 3000,
                     {"mdc": lambda b: b.pin(0), "mdio": lambda b: b.pin(1)})
 
 

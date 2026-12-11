@@ -10,7 +10,7 @@
 ;                high nibble then low nibble, each latched by an E pulse.
 ; Host         : one TX word per byte = RS << 31 | byte << 23 (RS 1 = character data).
 ; Timing       : tick = TICK clks (default 600 = 10 us at 60 MHz). E high 2 ticks (min
-;                230 ns); after every byte a fixed wait of 34 x 33 ticks = 1.8 ms, which is
+;                230 ns); after every byte a fixed wait of 6 x 33 ticks = 1.98 ms, which is
 ;                longer than the slowest instruction (clear, 1.64 ms), so any byte is safe.
 ;                Power-on pause 42 ms, then 4.2 ms and 110 us between the three 0x3 writes.
 ; Oracle       : sigrok-cli parallel decoder (E as clock, data bits D4..D7 and RS) plus a
@@ -39,7 +39,7 @@
 .macro ebyte v                      ; constant command byte, RS low
     enib (\v >> 4)
     enib (\v & 15)
-    pause 34
+    pause 6
 .endm
     set pindirs, 1 side 0
     mov pindirs, ~null side 0
@@ -73,5 +73,5 @@ go:
     out pins, 4 side 0
     nop side 1 [1]
     nop side 0 [1]
-    pause 34
+    pause 6
 .wrap

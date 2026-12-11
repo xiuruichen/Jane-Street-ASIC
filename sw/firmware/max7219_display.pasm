@@ -7,7 +7,7 @@
 ;                mode none (0x0900), scan limit 8 digits (0x0B07), intensity 8
 ;                (0x0A08), display test off (0x0F00). Then one frame per host word.
 ; Host         : TX word = register << 8 | data (digit registers 1-8, or any register).
-; Timing       : CLK = 2.5 MHz (tick = 100 ns = 6 clks, two ticks per bit, max 10 MHz in
+; Timing       : CLK = 5 MHz (tick = 100 ns = 6 clks, two ticks per bit, max 10 MHz in
 ;                the datasheet); LOAD low 0.6 us before the first clock and high 0.6 us.
 ; Oracle       : sigrok-cli spi + max7219 decoder (register and digit annotations).
 .side_set 1

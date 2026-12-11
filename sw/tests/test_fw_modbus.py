@@ -25,7 +25,7 @@ def run_modbus(frames):
     b.load(0, prog, tx_ring=(0, 64))
     b.host.tx_push(0, words)
     b.host.start(1)
-    b.run(int(sum(len(fr) + 4 for fr in frames) * 14 * 6250 + 600_000))
+    b.run(int(sum(len(fr) + 4 for fr in frames) * 14 * 6250 + 900_000))
     return b, prog
 
 
@@ -47,11 +47,21 @@ def test_modbus_frames_match_crcmod():
 
 @needs_sigrok
 def test_modbus_sigrok(tmp_path):
-    b, prog = run_modbus(FRAMES[:1])
+    b, prog = run_modbus(FRAMES[:2])
     start = max(first_change(b.rec, "tx", 1) - 1, 0)
     out = sigrok_run(tmp_path, b, ["tx"],
                      f"uart:tx=tx:baudrate={scaled_rate(9600):.0f}:data_bits=8:parity=none:stop_bits=1.0,modbus:cschannel=TX:scchannel=RX",
                      "modbus", start=start)
     txt = [t for d, t in out]
-    assert txt == ["Slave ID: 1", "Function 3: Read Holding Registers", "Start at address 0x0 / 30001",
-                   "Read 10 units of data", "CRC correct"], txt
+    assert txt[:5] == ["Slave ID: 1", "Function 3: Read Holding Registers", "Start at address 0x0 / 30001",
+                       "Read 10 units of data", "CRC correct"], txt
+    assert "Slave ID: 17" in txt and txt.count("CRC correct") == 2, txt
+    assert not [t for t in txt if "Unknown" in t or "rror" in t], txt
+
+
+def test_modbus_inter_frame_silence_is_3_5_chars():
+    b, prog = run_modbus(FRAMES[:2])
+    bt = F / 9600
+    ch = [(c, v) for c, v in b.rec.changes["tx"] if c > 3000]
+    gaps = [c1 - c0 for (c0, v0), (c1, v1) in zip(ch, ch[1:]) if v0 == 1 and c1 - c0 > 20 * bt]
+    assert gaps and all(g >= 3.5 * 11 * bt for g in gaps), [g / (11 * bt) for g in gaps]

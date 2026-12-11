@@ -9,7 +9,7 @@
 ;                adds the start bit and the stop time and waits the inter-frame gap.
 ; Host         : one TX word per frame = address << 8 | data.
 ; Timing       : two coder slots per bit, tick = 416.7 us (div = fclk / 2400); stop 4
-;                ticks idle, gap before the next frame 24 ticks (10 ms >= 9.17 ms
+;                ticks idle, gap before the next frame 32 ticks (13.3 ms >= 9.17 ms
 ;                min between frames, 22 Te per IEC 62386).
 ; Oracle       : sigrok-cli dali (active-low polarity). Spec: IEC 62386-101.
 .define PIN 14

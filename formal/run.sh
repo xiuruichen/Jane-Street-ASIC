@@ -2,6 +2,7 @@
 # Runs every formal proof and cover task (needs sby/yosys with the slang plugin: `. scripts/env.sh`).
 set -e
 cd "$(dirname "$0")"
+./check_leaves.sh
 sby -f -d work/timing timing.sby prove
 sby -f -d work/timing_cover timing.sby cover
 sby -f -d work/fifo fifo.sby prove

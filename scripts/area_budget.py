@@ -32,7 +32,7 @@ ENGINE_LIMIT = {2: 130_000.0, 3: 110_000.0, 4: 84_000.0}
 SHARED_MODULES = ("host_if", "spi_target", "regmap", "dmem_tdm", "pinmux", "sync2", "crossbar")
 # Rebaselined 2026-12-11 to the measured 101,746 um2 (SPI/regmap grew after R6a), rounded up: this is now a ratchet so
 # shared area cannot grow silently. Engine count decision pending synth-only census (Dec 11); lower it when that lands.
-SHARED_LIMIT = 103_000.0
+SHARED_LIMIT = 86_900.0
 
 
 def base_name(raw: str) -> str:

@@ -14,7 +14,8 @@ class Recorder(Chip):
         return super().step(ui, uio)
 
 
-for div in (4, 8):
+gates = sys.argv[1] == '--vectors'
+for div in ((4,) if gates else (4, 8)):
     stimulus = bytearray()
     h = SpiHost(Recorder(), sck_div=div, record=True)
     h.idle(10)
@@ -64,7 +65,7 @@ for div in (4, 8):
     assert h.rx_pop(1) == [0]
     assert h.status() & (1 << 9)
     # Continuous 8N1, with the host draining each byte during the next one.
-    payload = [(n * 157 + 31) & 255 for n in range(256)]
+    payload = [(n * 157 + 31) & 255 for n in range(4 if gates else 256)]
     stream = [bit for byte in payload for bit in [0, *[(byte >> k) & 1 for k in range(8)], 1]]
     origin = h.cycle
 
@@ -77,6 +78,13 @@ for div in (4, 8):
         h.idle(origin + (n + 1) * 600 - h.cycle)
         word = h.rx_pop(1)[0]
         assert word == expected_byte, (n, word, expected_byte)
+    if gates:
+        with Path(sys.argv[2]).open('w') as f:
+            print(len(stimulus), file=f)
+            for ui, (uo, bus, oe) in zip(stimulus, h.trace, strict=True):
+                print(f'{ui:02x}{uo:02x}{bus:02x}{oe:02x}', file=f)
+        print(f'Generated {len(stimulus)} gate vectors')
+        continue
     data = subprocess.check_output([sys.argv[1]], input=stimulus)
     assert len(data) == 3 * len(stimulus)
     for i, expected in enumerate(h.trace):

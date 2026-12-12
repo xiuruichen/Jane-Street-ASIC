@@ -28,8 +28,16 @@ proof passed, and the lockstep build plus directed test passed.
 | Model tests | Assembler round trip, CRC, coder, divider and engine tests | pytest summary |
 | Formal (quick) | `check_leaves.sh` plus the unbounded any-program timing proof on the real engine RTL | sby PASS |
 | Formal (full) | Every proof and cover task: timing, FIFO, reset, non-interference | six sby PASS lines |
-| Lockstep (quick) | Builds both Verilator processes (FIFO depth 2 and 4) and runs one directed engine test | pytest PASS |
+| Pin boot (quick and full) | SPI loads two engines, changes UART into WS2812, receives UART and runs the autonomous bridge below | cycle counts and decoded frames |
+| Mapped replay (full) | Yosys/ABC, IHP standard cells, vendor SRAM and four-state Icarus simulation; requires the IHP PDK | pre-layout cycle count and hashes |
+| Lockstep (quick) | Builds depth 2 and runs one directed engine test | pytest PASS |
 | Lockstep (full) | `HYPOTHESIS_PROFILE=ci` over `test/lockstep` (random, long-run, host, coder, CRC, DMEM) | pytest summary and the lockstep coverage line |
+
+### From a serial input to SPI without a host loop
+
+`make -f test/pin_boot/Makefile check` runs `uart_rx.pasm` on engine 1 and `spi_sink.pasm` on engine 0. The only connection is the programmable RX destination. With host CS high, feed all 256 byte values as gapless 1 Mbaud 8N1 on P11. Each byte must appear once, in order, in an eight-clock mode-0 frame on P0–P2. The test samples MOSI on rising edges, checks four core clocks per bit, and compares external pins to the model on every cycle. Rates assume 60 MHz. `make -f test/pin_boot/Makefile mapped` replays a shorter four-byte bridge sequence plus boot, reload and RX tests. Neither replay establishes routed timing.
+
+Use exclusive ownership of chained FIFO endpoints: concurrent host writes to the destination or reads from the source can defer the RTL transfer, whereas the model schedules the chain first. DMEM rings are outside this demonstration.
 
 ## What it does not prove
 

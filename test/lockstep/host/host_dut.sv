@@ -124,7 +124,9 @@ module host_dut #(
   logic [N*(4+1)-1:0] x_resync_cfg;
   logic [N-1:0] x_ca, x_cb, x_tx, x_rx;
 
+  logic [N*4-1:0] unused_rx_dest;
   host_if #(.N(N)) u_if (
+      .rx_dest(unused_rx_dest),
       .clk(clk), .clear(clear), .sck(ui_s[7]), .cs_n(ui_s[6]), .mosi(ui_s[5]), .miso(miso),
       .eng_cfg_we(e_we), .eng_cfg_addr(e_addr), .eng_cfg_wdata(e_wdata), .eng_cfg_rdata(e_rdata),
       .eng_cfg_err(e_err), .eng_running(e_run), .eng_exec_pending('0), .eng_ovf(e_ovf), .ring_ro('0),

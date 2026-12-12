@@ -3,8 +3,7 @@
 // merge (pinmux), the shared IRQ flags and IRQ_OUT, the SPI host (spi_target + regmap), and DMEM TDM. The
 // SRAM macros (per-engine IMEM, shared DMEM) are not instantiated here: their ports (`imem_*`, `dmem_*`)
 // are exposed so the top level can place the macros. `clear` is the synchronous reset from the top.
-// Shell: ports final for the vertical slice, logic arrives in R5/R6 (R3 added the pin merge and the engines'
-// pin input path: raw pins -> sync2 -> engines, P13-P15 fed back from the merged outputs).
+// host_if drives control, register access, IMEM writes, EXEC and direct FIFOs. DMEM queues are pending.
 module chip #(
     parameter int N_ENGINES = 2,
     parameter int FIFO_DEPTH = 2
@@ -35,7 +34,10 @@ module chip #(
     input  logic [7:0]                 uio_in,
     output logic [7:0]                 uio_out,
     output logic [7:0]                 uio_oe,
-    // per-engine IMEM macro read port (write port added with the macro in R5)
+    // per-engine IMEM read addresses, shared host write bus
+    output logic [N_ENGINES-1:0]       imem_we,
+    output logic [7:0]                 imem_waddr,
+    output logic [31:0]                imem_wdata,
     output logic [N_ENGINES*isa_pkg::ISA_IMEM_AW-1:0] imem_addr,
     input  logic [N_ENGINES*32-1:0]    imem_q,
     // shared DMEM macro
@@ -82,17 +84,33 @@ module chip #(
   logic [N-1:0]   e_running, e_exec_pending, e_cfg_we, e_cfg_err, e_ovf;
   logic [N*32-1:0] e_cfg_rdata;
   logic [7:0]     cfg_addr;
-  logic [31:0]    cfg_wdata, reg_rdata;
-  logic           miso, op_valid, rd_req, spi_wr_err, rm_wr_err, ctrl_we;
-  logic [7:0]     op_cmd, irq_flags_clr;
-  logic [1:0]     op_eng;
-  logic [15:0]    op_addr;
-  logic [31:0]    op_wdata, ctrl_val;
+  logic [31:0]    cfg_wdata, exec_word, hq_wdata;
+  logic           miso, irq_out, hq_valid;
+  logic [7:0]     irq_flags_clr;
+  logic [1:0]     hq_eng, hq_kind;
+  logic [N-1:0]   host_run, host_halt, host_step, host_restart, exec_valid, spi_push;
   logic [N*9-1:0] dm_addr_e;
   logic [N-1:0]   dm_req_e, dm_we_e, dm_gnt_e, dm_rvalid_e;
   logic [N*32-1:0] dm_wdata_e, dm_rdata_e;
   logic [N*8-1:0] e_irq_set, e_irq_clr;
   logic [N*32-1:0] e_rx_dout;
+  logic [N*32-1:0] e_rx_second;
+  logic [N-1:0] e_rx_two;
+  logic [N*4-1:0] rx_dest;
+  logic [N-1:0] chain_valid, chain_pop, chain_push, spi_pop;
+  logic [N*32-1:0] chain_head;
+  logic [31:0] chain_data;
+  localparam int SW = $clog2(N+1);
+  logic [SW-1:0] slot_q;
+  always_ff @(posedge clk) begin
+    if (clear || slot_q == SW'(N)) slot_q <= '0;
+    else slot_q <= slot_q + SW'(1);
+  end
+  logic [15:0] hq_addr;
+  logic [1:0] commit_eng;
+  logic commit_valid, rd_req, peek_q, offset_q, result_valid, result_ok;
+  logic [N-1:0] select_q;
+  logic [31:0] result_data;
   logic [N-1:0]   e_rx_empty, e_tx_full, e_tx_room, host_ovf_q;
   logic [31:0]    host_rdata;
   logic           host_rvalid;
@@ -113,30 +131,89 @@ module chip #(
         .cfg_we(e_cfg_we[e] | (h_cfg_we & (h_cfg_eng == 2'(e)))),
         .cfg_addr(h_cfg_we ? h_cfg_addr : h_rd[8] ? h_rd[7:0] : cfg_addr),
         .cfg_wdata(h_cfg_we ? h_cfg_wdata : cfg_wdata),
-        .cfg_rdata(e_cfg_rdata[e*32+:32]), .cfg_err(e_cfg_err[e]), .host_run(h_run[e]),
-        .host_halt(h_halt[e]), .host_step(h_step[e]), .host_restart(h_restart[e]),
-        .host_exec_valid(h_exec_valid[e]),
-        .host_exec_word(h_exec_word[e*32+:32]), .host_tx_push(h_tx_push[e]), .host_tx_din(h_tx_din[e*32+:32]),
-        .host_rx_pop(h_rx_pop[e]),
+        .cfg_rdata(e_cfg_rdata[e*32+:32]), .cfg_err(e_cfg_err[e]), .host_run(h_run[e] | host_run[e]),
+        .host_halt(h_halt[e] | host_halt[e]), .host_step(h_step[e] | host_step[e]), .host_restart(h_restart[e] | host_restart[e]),
+        .host_exec_valid(h_exec_valid[e] | exec_valid[e]),
+        .host_exec_word(exec_valid[e] ? exec_word : h_exec_word[e*32+:32]),
+        .host_tx_push(h_tx_push[e] | spi_push[e] | chain_push[e]),
+        .host_tx_din(chain_push[e] ? chain_data : spi_push[e] ? hq_wdata : h_tx_din[e*32+:32]),
+        .host_rx_pop(h_rx_pop[e] | spi_pop[e] | chain_pop[e]),
+        .chain_valid(chain_valid[e]), .chain_head(chain_head[e*32+:32]),
+        .host_rx_second(e_rx_second[e*32+:32]), .host_rx_two(e_rx_two[e]),
         .host_rx_dout(e_rx_dout[e*32+:32]), .host_rx_empty(e_rx_empty[e]), .host_tx_full(e_tx_full[e]), .host_tx_room(e_tx_room[e]), .running(e_running[e]),
         .exec_pending(e_exec_pending[e]), .ovf_flag(e_ovf[e]), .dm_req(dm_req_e[e]),
         .dm_we(dm_we_e[e]), .dm_addr(dm_addr_e[e*9+:9]), .dm_wdata(dm_wdata_e[e*32+:32]),
         .dm_gnt(dm_gnt_e[e]), .dm_rdata(dm_rdata_e[e*32+:32]), .dm_rvalid(dm_rvalid_e[e]));
   end
 
-  spi_target u_spi (
+  // Direct FIFO path until DMEM queues are integrated. Report unsupported requests.
+  for (genvar k = 0; k < N; k++) begin : g_push
+    assign spi_push[k] = hq_valid && hq_kind == 2'd3 && hq_eng == 2'(k);
+    assign spi_pop[k] = commit_valid && commit_eng == 2'(k);
+  end
+  // One source owns a slot. A blocked transfer retains its head. Serialize
+  // competing direct host operations on the single-port FIFO endpoints.
+  always_comb begin
+    chain_pop = '0;
+    chain_push = '0;
+    chain_data = '0;
+    for (int s = 0; s < N; s++) begin
+      if (slot_q == SW'(s) && chain_valid[s] && !spi_pop[s] && !h_rx_pop[s]) begin
+        for (int d = 0; d < N; d++) begin
+          if (s != d && rx_dest[s*4+:4] == 4'(d) && e_tx_room[d] && !spi_push[d] && !h_tx_push[d]) begin
+            chain_pop[s] = 1'b1;
+            chain_push[d] = 1'b1;
+            chain_data = chain_head[s*32+:32];
+          end
+        end
+      end
+    end
+  end
+  // Sample the FIFO after the request edge: includes a concurrent engine push
+  // and the preceding word's commit. Snapshot before any later push. SPI
+  // issues the next lookahead only when consuming this one (or after discard).
+  always_ff @(posedge clk) begin
+    if (clear) begin
+      peek_q <= 1'b0;
+      result_valid <= 1'b0;
+    end else begin
+      // Complete unsupported DMEM reads with an empty result so their
+      // discard count cannot poison a subsequent RX transaction.
+      peek_q <= hq_valid && !hq_kind[0];
+      offset_q <= hq_addr[0];
+      for (int k = 0; k < N; k++) select_q[k] <= hq_kind[1] && hq_eng == 2'(k);
+      if (rd_req) result_valid <= 1'b0;
+      if (peek_q) begin
+        result_valid <= 1'b1;
+        result_ok <= 1'b0;
+        result_data <= '0;
+        for (int k = 0; k < N; k++) begin
+          if (select_q[k] && (offset_q ? e_rx_two[k] : !e_rx_empty[k])) begin
+            result_ok <= 1'b1;
+            result_data <= offset_q ? e_rx_second[k*32+:32] : e_rx_dout[k*32+:32];
+          end
+        end
+      end
+    end
+  end
+  // Unused coder outputs belong to the next integration slice.
+  /* verilator lint_off PINCONNECTEMPTY */
+  host_if #(.N(N)) u_host (
       .clk(clk), .clear(clear), .sck(ui_in_s[7]), .cs_n(ui_in_s[6]), .mosi(ui_in_s[5]),
-      .miso(miso), .op_valid(op_valid), .op_cmd(op_cmd), .op_eng(op_eng), .op_addr(op_addr),
-      .op_wdata(op_wdata), .reg_rdata(reg_rdata), .status('0), .rd_data(host_rdata),
-      .rd_valid(host_rvalid), .rd_ok(1'b0), .rd_req(rd_req), .wr_err_set(spi_wr_err));
-
-  regmap #(.N(N)) u_regmap (
-      .clk(clk), .clear(clear), .reg_we(1'b0), .reg_addr('0), .reg_wdata('0),
-      .reg_rdata(reg_rdata), .eng_cfg_we(e_cfg_we), .eng_cfg_addr(cfg_addr),
+      .miso(miso), .host_run, .host_halt, .host_step, .host_restart,
+      .imem_we, .imem_waddr, .imem_wdata, .exec_valid, .exec_word,
+      .hq_valid, .hq_kind, .hq_eng, .hq_addr, .hq_wdata, .commit_valid, .commit_eng, .rx_dest,
+      .rd_data(result_data), .rd_valid(result_valid), .rd_ok(result_ok), .rd_req, .ring_ro('0),
+      .host_ovf_set(spi_push & ~e_tx_room), .hostq_ovf_set(hq_valid && !hq_kind[1]),
+      .crc_a_ctl(), .crc_a_poly(), .crc_a_init(), .crc_a_xorout(), .crc_a_residue(),
+      .crc_b_ctl(), .crc_b_poly(), .crc_b_init(), .crc_b_xorout(), .crc_b_residue(),
+      .coder_tx_cfg(), .coder_rx_cfg(), .resync_cfg(), .crc_a_changed(), .crc_b_changed(),
+      .coder_tx_changed(), .coder_rx_changed(), .eng_ovf(e_ovf),
+      .eng_cfg_we(e_cfg_we), .eng_cfg_addr(cfg_addr),
       .eng_cfg_wdata(cfg_wdata), .eng_cfg_rdata(e_cfg_rdata), .eng_cfg_err(e_cfg_err),
       .eng_running(e_running), .eng_exec_pending(e_exec_pending), .irq_flags(irq_flags),
-      .irq_flags_clr(irq_flags_clr), .irq_out_mask(irq_out_mask), .status('0),
-      .ctrl_we(ctrl_we), .ctrl_val(ctrl_val), .wr_err_set(rm_wr_err));
+      .irq_flags_clr(irq_flags_clr), .irq_out_mask(irq_out_mask), .irq_out, .status());
+  /* verilator lint_on PINCONNECTEMPTY */
 
   dmem_tdm #(.N(N)) u_dmem (
       .clk(clk), .clear(clear), .eng_req(dm_req_e), .eng_we(dm_we_e), .eng_addr(dm_addr_e),
@@ -157,7 +234,7 @@ module chip #(
   end
   always_ff @(posedge clk) begin
     if (clear) irq_flags <= '0;
-    else       irq_flags <= (irq_flags | irq_set_all) & ~irq_clr_all;
+    else       irq_flags <= (irq_flags | irq_set_all) & ~(irq_clr_all | irq_flags_clr);
   end
   // sticky host TX overflow (model Chip.host_ovf): a host push with no room after this clk's engine pop is dropped.
   // Cleared by reset only until the ERR_FLAGS W1C register arrives (R5 host_if owns it).
@@ -171,8 +248,7 @@ module chip #(
     if (clear)             wr_err_q <= 1'b0;
     else if (|e_cfg_err || |(h_exec_valid & e_exec_pending)) wr_err_q <= 1'b1;
   end
-  assign uo_out    = {miso, 1'b0, uo_pins, 3'b000};
-  wire unused_ok = &{1'b0, eng_out, eng_oe, wr_err_q, ui_in_s[4:0], irq_out_mask, e_ovf, op_valid, op_cmd, op_eng, op_addr,
-                     op_wdata, ctrl_we, ctrl_val, irq_flags_clr, rd_req, spi_wr_err, rm_wr_err,
-                     e_rx_dout, e_rx_empty, e_tx_full, host_ovf_q};
+  assign uo_out    = {miso, irq_out, uo_pins, 3'b000};
+  wire unused_ok = &{1'b0, eng_out, eng_oe, wr_err_q, ui_in_s[4:0], irq_out_mask, host_rdata, host_rvalid,
+                     hq_addr[15:1], e_tx_full, host_ovf_q};
 endmodule

@@ -32,6 +32,10 @@ module f_top (
   logic        cfg_err, host_rx_empty, host_tx_full, running, exec_pending, ovf_flag, dm_req, dm_we;
   logic [8:0]  dm_addr;
   logic        host_tx_room;
+  logic [31:0] host_rx_second;
+  logic        host_rx_two;
+  logic        chain_valid;
+  logic [31:0] chain_head;
 
   engine dut (.*);
 endmodule

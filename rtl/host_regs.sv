@@ -48,6 +48,7 @@ module host_regs #(
     output logic [N*(10+1)-1:0] coder_tx_cfg,
     output logic [N*(10+1)-1:0] coder_rx_cfg,
     output logic [N*(4+1)-1:0] resync_cfg,
+    output logic [N*4-1:0] rx_dest,
     output logic [N-1:0]    crc_a_changed,
     output logic [N-1:0]    crc_b_changed,
     output logic [N-1:0]    coder_tx_changed,
@@ -90,6 +91,7 @@ module host_regs #(
         .crc_b_poly(crc_b_poly[e*32+:32]), .crc_b_init(crc_b_init[e*32+:32]), .crc_b_xorout(crc_b_xorout[e*32+:32]),
         .crc_b_residue(crc_b_residue[e*32+:32]), .coder_tx_cfg(coder_tx_cfg[e*11+:11]), .coder_rx_cfg(coder_rx_cfg[e*11+:11]),
         .resync_cfg(resync_cfg[e*5+:5]), .crc_a_changed(crc_a_changed[e]), .crc_b_changed(crc_b_changed[e]),
+        .rx_dest(rx_dest[e*4+:4]),
         .coder_tx_changed(coder_tx_changed[e]), .coder_rx_changed(coder_rx_changed[e]));
   end
 

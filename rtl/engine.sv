@@ -62,6 +62,10 @@ module engine #(
     input  logic                    host_rx_pop,
     output logic [31:0]             host_rx_dout,
     output logic                    host_rx_empty,
+    output logic [31:0]             host_rx_second,
+    output logic                    host_rx_two,
+    output logic                    chain_valid,
+    output logic [31:0]             chain_head,
     output logic                    host_tx_full,
     output logic                    host_tx_room,   // a host TX push this clk is accepted (not full, or full and the engine pops now)
     output logic                    running,
@@ -775,12 +779,17 @@ module engine #(
   assign tx_pop  = (adv && is_out && pull_now) || (pp_run && pp_pull && !txf_empty);
   assign ovf_set = pp_run && !pp_pull && rxf_full;   // blocking PUSH on a full FIFO stalls, so adv implies non-blocking
 
+  logic [31:0] unused_tx_second;
+  assign host_rx_two = rxf_count >= 2;
+  // Slot service sees the post-instruction head, including an empty-to-push bypass.
+  assign chain_valid = !rxf_empty || rx_push;
+  assign chain_head = rxf_empty ? (is_in ? isr_new : isr_q) : rxf_dout;
   fifo #(.WIDTH(32), .DEPTH(FIFO_DEPTH)) u_txf (
       .clk(clk), .clear(clear), .flush(host_restart), .push(host_tx_push), .din(host_tx_din), .pop(tx_pop),
-      .dout(txf_dout), .empty(txf_empty), .full(txf_full), .count(txf_count));
+      .dout(txf_dout), .second(unused_tx_second), .empty(txf_empty), .full(txf_full), .count(txf_count));
   fifo #(.WIDTH(32), .DEPTH(FIFO_DEPTH)) u_rxf (
       .clk(clk), .clear(clear), .flush(host_restart), .push(rx_push), .din(is_in ? isr_new : isr_q),
-      .pop(host_rx_pop), .dout(rxf_dout), .empty(rxf_empty), .full(rxf_full), .count(rxf_count));
+      .pop(host_rx_pop), .dout(rxf_dout), .second(host_rx_second), .empty(rxf_empty), .full(rxf_full), .count(rxf_count));
 
   // IRQ: IRQ SET sets on its first tick (WAIT mode then polls the flag), IRQ CLR clears, WAIT IRQ with polarity 1
   // clears the flag it consumed. One-hot of the flag index; the chip ORs the engines' pulses.

@@ -74,6 +74,7 @@ module host_if #(
     output logic [N*(10+1)-1:0] coder_tx_cfg,
     output logic [N*(10+1)-1:0] coder_rx_cfg,
     output logic [N*(4+1)-1:0] resync_cfg,
+    output logic [N*4-1:0] rx_dest,
     output logic [N-1:0]    crc_a_changed,
     output logic [N-1:0]    crc_b_changed,
     output logic [N-1:0]    coder_tx_changed,
@@ -113,6 +114,7 @@ module host_if #(
       .crc_a_residue(crc_a_residue), .crc_b_ctl(crc_b_ctl), .crc_b_poly(crc_b_poly), .crc_b_init(crc_b_init),
       .crc_b_xorout(crc_b_xorout), .crc_b_residue(crc_b_residue), .coder_tx_cfg(coder_tx_cfg),
       .coder_rx_cfg(coder_rx_cfg), .resync_cfg(resync_cfg), .crc_a_changed(crc_a_changed),
+      .rx_dest(rx_dest),
       .crc_b_changed(crc_b_changed), .coder_tx_changed(coder_tx_changed), .coder_rx_changed(coder_rx_changed));
 
   assign commit_eng = op_eng;

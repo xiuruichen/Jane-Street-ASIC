@@ -100,7 +100,8 @@ Submission must contain: RTL, tests, passing GDS and precheck, architecture and 
 
 - "53 programs" (there are 55 `.pasm` files; the protocol matrix has 18 rows, and the count is stale in both directions).
 - Test-count claims in `README.md` are inconsistent: **800+**, **945**, and **623** appear in different sections.
-- `pasm --timing` is called "planned" in the Status table and "implemented and checked" two rows later.
+- `pasm --timing` was called "planned" in the Status table and "implemented and checked" two rows later (fixed 2026-12-12).
+- README "What is different" implies the line coder, CRC and clock recovery are unique; the field has equivalent hardware (wirelingo Line Unit + CRC tap, Nuntius encoding table + bit timer, nathan clock recovery + symbol generator). The formal contract is the defensible differentiator.
 
 ### D-grade (plan or model only)
 
@@ -110,42 +111,48 @@ Submission must contain: RTL, tests, passing GDS and precheck, architecture and 
 
 ---
 
-## 4. Competitor field (read 2026-12-11, GitHub API + raw READMEs)
+## 4. Competitor field (verified 2026-12-11, GitHub API + raw READMEs)
 
-Stars are not judging, but they correlate with external scrutiny and post-freeze testing. Sizes are repository size, a rough proxy for docs and assets.
+Stars are not judging, but they correlate with external scrutiny and post-freeze testing. Sizes are repository size, a rough proxy for docs and assets. Every row below was read from the repository, not from memory.
 
-| Repo | Stars | Size | Claimed engine | Clock | Tapeout / GDS | Verification | Post-freeze proof | Board / demo |
-|---|---|---|---|---|---|---|---|---|
-| `josusanmartin/wirelingo` | 43 | 13.5 MB | 3 cores | 50 MHz all corners | 10/10 precheck, GL/SDF | Lean 4 (152 theorems), formal, lockstep, mutation | **7 post-freeze experiments** | FPGA Linux USB enumeration; Studio, 3D GDS viewer, PDF manual |
-| `AKLN0401/Nuntius` | 8 | 3.5 MB | 2 engines | 60 MHz, +1.096 ns slow | DRC/LVS clean | Encoding-table proofs, mutation 741/776, GL | **Public random draw (Qi, HDMI-CEC, SD) all pass** | Linux USB + OpenOCD JTAG |
-| `mrnathanhumphrey-droid/protocol-emulator-asic` | 2 | 9.1 MB | 1 shared engine, EDF | v1 50 MHz closed; v2 60 MHz open | v1 closed | Lean scheduler proofs, pyRTA worst-case timing, 184 mutants | — | FPGA bench |
-| `thomasgilbert481/tt_um_loom` | 0 | 4.2 MB | 4 barrel threads | 50 MHz | **Complete hardened 8x4**, 31,268 cells | GL 109/109, formal, timing checked before load | — | — |
-| `smprather/janestreet-blog-serial-protocol-emulator` | — | — | 1 CPU + SERDES | — | — | 48 firmware tests, mutation | — | 10BASE-T RX/TX design |
-| `pivotvlsi/jane_street_asic_protocol_emulator` | — | — | 10 cores (README) | 50 MHz | — | Broad protocol claims | — | debug controller |
+| Repo | Last push | Claimed design | Physical status | Verification | Post-freeze proof | Judge-facing |
+|---|---|---|---|---|---|---|
+| `josusanmartin/wirelingo` | 2026-12-06 | 3 cores, 3×256×32 SRAM, 32-bit ISA | **Full 8x4 harden, 50 MHz all corners, 10/10 precheck, hosted CI reproduces the netlist bit for bit** | Lean 4 152 theorems, SymbiYosys, routed-netlist equivalence 10,754 pts, 419 mutants, GL/SDF | **7 experiments on frozen RTL/netlist (slow-corner SDF), incl. a fresh-context AI agent protocol (BMC-8)** | 3D GDS viewer, browser Studio with 1 ps VCD, PDF manual, one-command judge replay |
+| `AKLN0401/Nuntius` | 2026-12-01 | 2 engines, per-lane encoding table + CRC + bit timer | 60 MHz, +1.096 ns slow, DRC/LVS clean; **official CI run still pending** | 586 model + 291 RTL tests, 741/776 mutants, netlist equivalence 551/552, 96.1% line coverage, GL/SDF | **Public drand draw (Qi, HDMI-CEC, SD) 3/3 on RTL + GL, sigrok-decoded** | `make demo` (9 protocols), 3D layout site, power table |
+| `mrnathanhumphrey-droid/protocol-emulator-asic` | 2026-12-11 (branch `work/v2-final`) | 1 engine, non-preemptive EDF over 5 lanes, 19 opcodes, PIT inference tile | v1 6x4 50 MHz **closed**; v2 8x4 60 MHz harden in progress, last signoff −1.882 ns | 146 CI gates, 184 planted defects (178 named killers), pyRTA bound, Lean model + RTL replay, dual-simulator trace corpus | v1 FPGA bench witnesses (UART, I2C FRAM, DS18B20 1-Wire) re-checked in CI | One-command `ci/run_gates.sh`, full docs index |
+| `thomasgilbert481/tt_um_loom` | 2026-12-08 | 4 barrel threads, deadline timebase | **Complete 8x4 harden, 50 MHz, 31,268 cells** | GL 109/109, formal, timing check before load | — | Frozen 2026-11-08 |
+| `smprather/janestreet-blog-serial-protocol-emulator` | 2026-11-16 | 1 CPU + SERDES, 10BASE-T RX/TX | — | 48 firmware tests, mutation | — | — |
+| `pivotvlsi/jane_street_asic_protocol_emulator` | — | 10 cores (README), 256×16 SRAM each | — | Broad protocol claims | — | Debug controller |
 
 Watchlist (lower activity or less complete, still worth a periodic look): `kdp1965/ihp-um-janestreet-prism` (TinyQV RISC-V + PRISM), `sjrai007/gp_pae` (Hardcaml lanes), `WilliamZhang20/protocol-emulator`, `shadow30812/tt-pex-jsc`, `toshalkumbhar8979-design/Proteus`, `OliverKlug/sophos-protocol-emulator`, `satyaammu93/jane-street-asic-2026` (Tempo), `pragyaangaur/Linecraft`, `LOVE4KIMCHAEWON/pinscript-asic`, `ColonelToad/janus`.
 
 ### The four that set the bar
 
-1. **wirelingo** — the completeness benchmark. 3 cores at 50 MHz on all corners, 10/10 precheck, gate-level with SDF, Lean proofs of the instruction semantics, and seven protocols added after its own freeze, each with a written experiment. It also has the best judge-facing packaging: browser studio, 3D GDS viewer, PDF manual. This is what "top 4" looks like as a finished artefact.
-2. **Nuntius** — the closest to the primary criterion. It **published a random post-freeze protocol draw and passed it on the frozen design** (Qi, HDMI-CEC, SD). Two engines, 60 MHz with positive slow-corner slack, 741/776 mutants, Linux USB and JTAG on a board. It proves flexibility by execution, not by argument.
-3. **nathanhumphrey** — the most differentiated architecture: one engine under non-preemptive EDF with an independent worst-case timing analysis (pyRTA) and Lean proofs of the scheduler. Judges reward a design they can describe in one sentence.
+1. **wirelingo** — the completeness benchmark, and the one to copy operationally. Three cores at 50 MHz on all corners with a full 8x4 harden; hosted CI reproduces the netlist and GDS hashes; 10/10 precheck; routed-netlist equivalence; Lean proofs of a manual ISA specification; seven post-freeze experiments on the frozen RTL **and** slow-corner SDF, including a protocol written by a fresh-context AI agent. Its judge-facing packaging (browser Studio, 3D viewer, manual, one-command replay) is a full tier above ours. Caveat for honesty: it is not fabricated either; its FPGA evidence is the earlier 2-core version.
+2. **Nuntius** — the closest to the primary criterion. It **published a public random draw and passed it on the frozen design and gate-level netlist** (Qi, HDMI-CEC, SD), with sigrok decoding. Two engines, a loadable encoding table proved for seven codes, a hardware bit timer that tracks a sender's clock, 741/776 mutants, 60 MHz with positive slow-corner slack. Caveat: the 60 MHz/DRC numbers come from a local run of the TT flow; the official CI run is still pending.
+3. **nathanhumphrey** — the most differentiated architecture and the best verification *method*: non-preemptive EDF over five lanes with a published pyRTA bound and Lean proofs of the scheduler, 146 gates, 184 planted defects with named killers, dual-simulator trace corpus, and bench witnesses against real parts re-checked by CI. v1 is closed at 50 MHz on 6x4; v2 (8x4, 60 MHz, PIT protocol inference) is mid-harden, so its top-4 case rests on finishing v2.
 4. **loom** — the execution benchmark: RTL frozen 2026-11-08, complete 8x4 harden at 50 MHz, 31,268 cells, 109/109 gate-level tests, and a timing check that rejects a program before it is loaded.
 
-### Where Lyrebird is already ahead or unique
+### Where Lyrebird actually leads, and where it does not
 
-| Capability | Lyrebird | Nearest competitor |
-|---|---|---|
-| Line coding in hardware, per engine, bidirectional, including differential NRZI and Manchester | Golden model + RTL planned by Dec 24 | wirelingo: line coding in firmware |
-| Any-polynomial CRC, two host-loaded banks, switchable mid-packet | Model; RTL planned | Nuntius: fixed encoders; loom: firmware |
-| Edge-resync fractional divider (clock recovery as a peripheral) | Model; RTL planned | Not claimed by any surveyed entry |
-| Formal timing for **any program** (IMEM fully free) | **Proven, in CI** | loom: timing checked by tool; wirelingo: Lean on semantics |
-| Formal engine-level non-interference | **Proven, in CI** | Not found in the field |
-| Lockstep with Hypothesis shrinking, persistent Verilator | **In CI** | wirelingo: lockstep without shrinker |
-| Executable Python spec as the normative ISA text | **Yes** | None found |
-| Negative-results notebook | **Yes** | Rare |
+The honest version matters more than the flattering one: several "unique" claims in our README are not unique in this field.
 
-The differentiators are real, but today four of the eight are model-only. That is the central risk in this document.
+| Capability | Lyrebird today | Field comparison | Verdict |
+|---|---|---|---|
+| Per-engine line coding, bidirectional, differential, stuffing orthogonal | Model + RTL blocks | wirelingo: Line Unit on Core 0 with a fixed selectable menu; Nuntius: **loadable encoding table, 7 codes proved**; nathan: per-lane clock recovery + symbol generator | **Behind** in proof and integration; our mode set is broader but unproven |
+| Any-polynomial CRC, two banks, mid-packet switch | Model + RTL block | wirelingo: 1..32-bit hardware CRC tap; Nuntius: CRC unit; nathan: CRC16 on USB lane + on-chip CRC polynomial solver | **Not unique**; our two-bank switch is a small edge |
+| Edge-resync fractional divider | Model + RTL block | wirelingo: CDR in the Line Unit; Nuntius: bit timer that follows a sender; nathan: clock recovery on lanes 1-4 at ±5% | **Not unique** |
+| Formal timing for **any program** on the RTL, and engine non-interference | **Proven unbounded, in CI** | wirelingo: Lean on a manual ISA spec, not RTL; nathan: Lean model replayed against RTL; Nuntius: formal on host/FIFO/lane blocks | **Leads**: RTL-level any-program contract + miter is distinctive |
+| Lockstep with Hypothesis shrinking | **In CI** | wirelingo: lockstep + 419 mutants; Nuntius: lockstep; nathan: two simulators + 184 defects | **Comparable**, not unique |
+| Executable Python spec as the normative ISA text | **Yes** | none found with a normative executable spec | **Leads** (small) |
+| DMEM TDM rings, chaining, hardware wrap | Model + RTL blocks | wirelingo: joinable FIFOs + virtual pins + flags; nathan: lane flags + slot buffers | **Different, unproven** |
+| Post-freeze challenge executed | **No** | wirelingo: 7; Nuntius: 3/3 public draw; nathan: fresh-context agent + PIT; | **Behind** |
+| One-command judge replay | **No** | wirelingo: `docs/judge/replay.py`; nathan: `ci/run_gates.sh`; Nuntius: `make demo` | **Behind** |
+| UX: browser IDE, 3D GDS, manual | Playground only | wirelingo: full Studio + 3D + PDF; Nuntius: 3D layout + demo | **Behind** |
+
+The realistic conclusion: **our ideas are competitive; our evidence is not yet.** The chip is not differentiated by having a coder, a CRC or clock recovery — the field has those. It is differentiated by the formal contract on the real RTL and by the specific way those blocks are exposed as orthogonal, per-engine configuration. Both must be visible in RTL, in numbers, and in the write-up, or the novelty score stays at 6.
+
+The central risk in this document is not that a competitor is smarter. It is that the submission arrives with the architecture in the model and the physical evidence behind schedule. Every top-4 competitor has a complete harden; we do not.
 
 ---
 
@@ -156,14 +163,14 @@ Baseline: judge review #4 (2026-12-11): flexibility 7, novelty 6, verification 4
 | Criterion | Today | Evidence behind the score | Projected at freeze if plan lands | What moves it |
 |---|---|---|---|---|
 | Flexibility | 7 | ISA + assembler + 55 programs; post-freeze kit designed, never executed | 9 | **Execute the draw** on the frozen GDS; publish protocol, hash, transcript |
-| Novelty | 6 | Coder/CRC/resync/wrap architecture, formal any-program timing | 8 | Coder + CRC + resync in RTL and in the write-up with measured numbers |
+| Novelty | 6 | RTL-level any-program timing + non-interference proofs; orthogonal per-engine coder/CRC config; wrap/JTAB; DMEM rings | 8 | Put coder + CRC + resync in RTL, measure them, and lead the write-up with the formal contract (not with the blocks, which the field also has) |
 | Verification | 5 | 6 unbounded proofs, 29 planted bugs, lockstep + shrinking, 88% mutation | 8 | GL firmware decode, 98% mutation, chip-level miter, coverage |
 | Write-up | 5 | Full draft `docs/writeup/lyrebird.md` (22 open number tags) | 8 | Freeze numbers, 8-12 pages, architecture figure, honest-misses section |
 | Protocol breadth | 5 | 55 programs, an 18-row protocol matrix, strong oracles, **model only** | 7 | Run the headline set on the GL netlist of the submitted GDS |
 | Area / physical | 3 | Stub GDS; floorplan spikes only; v0-safe not yet | 7 | Real N=2 GDS, precheck, DRT 0, slack published, area table |
 | Demo / video | 2 | Playground only; no board, no video | 6 | Playground + GL waveform replay + optional board |
 
-Estimated rank today: **mid-field**, consistent with judge review #4. Top-10 is plausible on current artefacts; top-4 requires the Dec 19 gate and the Dec 24 RTL scope; first place requires the post-freeze execution and the write-up.
+Estimated rank today: **mid-field**, consistent with judge review #4 and with the field read in section 4. Top-10 is plausible on current artefacts. **Top-4 requires the Dec 19 gate, the Dec 24 RTL scope, a completed harden and an executed post-freeze draw** — the same bar wirelingo, Nuntius and loom already meet. First place additionally requires the formal headline and the write-up to land.
 
 ---
 
@@ -177,7 +184,7 @@ Every item names the artefact a judge can click. Dates are the plan of record; s
 - [ ] **G4 — Dec 20: hardware decision.** If no board: publish a simulation-only demo plan and do not claim hardware. If yes: one Cmod A7-35T, USB enumeration and 10BASE-T capture as the demo.
 - [ ] **G5 — Dec 24: line coder, CRC banks, edge resync in RTL.** Lockstep on every firmware program; the feature table in the README flips from "model" to "RTL".
 - [ ] **G6 — Dec 31: post-freeze rehearsal.** Draw a protocol from the same distribution, record commit-then-reveal, implement on a branch from the freeze tag, measure time-to-first-frame. Publish the rehearsal as evidence the kit works.
-- [ ] **G7 — Jan 5: claim hygiene clean.** One test count, one protocol count, one clock number. `README.md` matches CI and tags. Regenerate `docs/isa.md` tables.
+- [ ] **G7 — Jan 5: one-command judge replay and claim hygiene.** A single script runs the model suite, a lockstep sample, the formal core and a GL waveform. One test count, one protocol count, one clock number. `README.md` matches CI and tags. Regenerate `docs/isa.md` tables.
 - [ ] **G8 — Jan 8: write-up v1.** 8-12 pages, architecture figure, all `TODO-N` tags resolved, honest-misses section intact, AI-tools disclosure section added.
 - [ ] **G9 — Jan 10: demo video.** Three minutes: playground, a waveform, the GL replay, the post-freeze result.
 - [ ] **G10 — Jan 12: RTL freeze tag.** Sealed GDS hash; outsider challenge opens with a public timestamp.
@@ -192,20 +199,26 @@ Every item names the artefact a judge can click. Dates are the plan of record; s
 
 First place is not "more protocols". It is a story a judge can retell:
 
-> **Lyrebird puts the protocol machinery in the engine, not the program.** The line coder, the any-polynomial CRC and the clock-recovery divider are configurable peripherals, so a new protocol is mostly a configuration change. We proved the timing contract for every possible program, proved engines cannot disturb each other, and then let an outsider pick a protocol after the design was frozen.
+> **Lyrebird makes the protocol machinery a configuration, and proves the timing before silicon.** The line coder, CRC banks and clock-recovery divider are orthogonal, per-engine configuration, so a new protocol is mostly a config change. We proved the retire contract for every possible program and proved engines cannot disturb each other. Then an outsider picked a protocol after the design was frozen, and it ran on the submitted netlist.
 
-To make that story win, four proofs must be visible:
+The field already has coders, CRCs and clock recovery (section 4). What the field does **not** have is an RTL-level any-program timing contract plus an engine non-interference proof, presented as the reason the architecture is safe to reprogram. That is the headline to build the write-up around. Everything else is table stakes.
 
-1. **Flexibility, executed.** The post-freeze draw must be run and published with the sealed hash before the deadline. Nuntius already did this; matching it is necessary, beating it means a harder draw (a protocol with a non-trivial line code, not just a frame format) and a shorter time-to-first-frame.
-2. **Machinery, measured.** Publish per-feature numbers: coder modes, CRC polynomials, divider jitter and resync latency, area per block, cycles per bit. The write-up's new-technique section must lead with the edge-resync divider and the orthogonal stuffing/coder configuration.
-3. **Verification, unbounded.** Any-program timing and non-interference are rarer than mutation scores. State the exact contract, the assumptions, the counterexamples that forced each assumption, and the mutant that would have slipped through without it.
-4. **Honesty, structured.** The notebook's negative results (routing failure, IR-drop flow bug, timing misses) are a credibility asset. Keep them, date them, and say what changed because of them.
+To make that story win, five proofs must be visible:
+
+1. **Flexibility, executed.** The post-freeze draw must be run and published with the sealed hash before the deadline. Nuntius and wirelingo already did this; matching them is necessary, beating them means a harder draw (a protocol with a non-trivial line code, not just a frame format) and a short, published time-to-first-frame.
+2. **Machinery, measured.** Publish per-feature numbers: coder modes, CRC polynomials, divider jitter and resync latency, area per block, cycles per bit. Lead with the orthogonal stuffing/coder configuration and the two-bank CRC switch, not with the mere existence of the blocks.
+3. **Verification, unbounded.** State the exact contract, the assumptions, the counterexamples that forced each assumption, and the mutant that would have slipped through without it. This is where we can beat wirelingo's Lean-on-a-manual-spec: ours is on the RTL.
+4. **Reproducible in one command.** A judge must be able to run a short replay without reading a plan: a script that runs the model suite, a lockstep sample, the formal core and a GL waveform against the submitted GDS. wirelingo and nathan both have this; we do not.
+5. **Honesty, structured.** The notebook's negative results (routing failure, IR-drop flow bug, timing misses) are a credibility asset. Keep them, date them, and say what changed because of them.
+
+**What first place also needs, and we do not control:** wirelingo not fabricating, Nuntius' official CI staying green or failing, nathan's v2 not closing, loom staying small. We cannot plan on those. The controllable path is to be the only entry with a *formal, RTL-level reprogrammability argument* backed by a *completed* chip and an *executed* outsider draw.
 
 **Narrative risks to kill now:**
 
 - Claiming gate-level results before the engine GL suite exists. One inflated claim costs more than ten missing features.
 - Three different test counts and a "planned" feature that is implemented. A judge who spots one inconsistency discounts the rest.
 - Presenting model-level protocol results as chip results. Label them "model" everywhere until G2.
+- Claiming "unique" hardware that wirelingo, Nuntius and nathan also have. The write-up must claim only the formal contract and the orthogonal configuration, with numbers.
 
 ---
 
@@ -253,4 +266,4 @@ Open intelligence questions:
 
 ## 10. Changelog
 
-- **2026-12-12** — First snapshot at `48494bf`. Fixed the formal port, the formal non-interference holes and the stale mutation anchor (`a60315d`, `48494bf`); formal suite 6/6 and 29/29 planted bugs verified locally. Corrected the README test counts, protocol count, risk count, `pasm --timing` status and the stale Dec 11-18 schedule row. Recorded the CI state, the 1275/1303 test evidence, the competitor matrix, the scorecard, the top-4 checklist and the claim-hygiene log.
+- **2026-12-12** — First snapshot at `48494bf`. Fixed the formal port, the formal non-interference holes and the stale mutation anchor (`a60315d`, `48494bf`); formal suite 6/6 and 29/29 planted bugs verified locally. Corrected the README test counts, protocol count, risk count, `pasm --timing` status and the stale Dec 11-18 schedule row. Re-read wirelingo (2026-12-06), Nuntius (2026-12-01) and nathanhumphrey (2026-12-11) at source level: corrected the competitor matrix, withdrew three "unique" claims that the field also has, and reframed the first-place case around the RTL-level formal contract plus one-command replay.

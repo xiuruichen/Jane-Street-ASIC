@@ -57,6 +57,7 @@ Updated 2026-12-11. Plan: `docs/superpowers/plans/2026-12-10-phase2-rtl.md` (Pha
   - Non-interference claim: engine k's timing and pins are independent of other engines and the host, except via declared shared resources (pins it reads including output-pin loopback P13-15, IRQ flags, DMEM rings/chaining).
   - Regmap readback: per-engine local mux, then N:1 at the top.
 - **Tooling:**
+  - Hot reload: after UART, restart preserves OSR state. Queue the first WS2812 pixel and inject `pull block` while halted before starting. The pin test checks 24 pulses, spacing, widths and latch across two host speeds (105,012 clocks total).
   - `pin-boot` owns `rtl/chip.sv` and `rtl/polyglot_chip.sv` host integration until merged. `make -f test/pin_boot/Makefile check` boots UART and SPI from pins on the SystemVerilog top. Direct TX only; RX/DMEM queues and coder datapaths still need wiring. The TT submission wrapper still targets the spike. Shared module budget 102,868/103,000 um2 with host_if counted.
   - WSL (`~/polyglot`) is the primary clone. `gh` is at `"/c/Program Files/GitHub CLI/gh.exe"` on the Windows side.
   - Running `wsl.exe bash -lc "..."` from Git Bash mangles `$`. Write a script file and run it: `MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-24.04 -- bash -l /mnt/c/.../script.sh`.

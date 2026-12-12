@@ -30,6 +30,19 @@ for div in (4, 8):
     assert h.status() == (1 << 24) | 3
     h.halt(3)
     assert h.status() == 1 << 24
+    # Repurpose the UART pin in the same simulation without resetting the chip.
+    led = assemble(Path('sw/firmware/ws2812_tx.pasm').read_text())
+    h.restart(1)
+    h.load_program(0, led.words)
+    h.configure(0, led.config)
+    pixel = 0x96c35a
+    h.tx_push(0, pixel << 8)
+    # Restart preserves the shift registers. Replace the partially shifted
+    # UART byte before enabling the new program's automatic pulls.
+    h.exec(0, assemble('pull block\n').words[0])
+    h.start(1)
+    begin = h.cycle
+    h.idle(19000)
     data = subprocess.check_output([sys.argv[1]], input=stimulus)
     assert len(data) == 3 * len(stimulus)
     for i, expected in enumerate(h.trace):
@@ -37,4 +50,12 @@ for div in (4, 8):
         assert got == expected, (i, got, expected)
     assert sum(bool(v & 16) for v in data[::3]) > 250
     assert sum(bool(v & 1) for v in data[1::3]) == 16
-    print(f'SCK div={div}: {len(stimulus)} clocks match, UART + SPI, write rejection, halt PASS')
+    line = [bool(v & 16) for v in data[3*begin::3]]
+    rises = [i for i in range(1, len(line)) if line[i] and not line[i-1]]
+    assert len(rises) == 24, rises
+    assert all(b-a == 75 for a, b in zip(rises, rises[1:]))
+    for n, i in enumerate(rises):
+        high = line.index(False, i) - i
+        assert high in ((45,) if pixel & (1 << (23-n)) else (22, 23))
+    assert not any(line[-16800:])  # 280 us latch at 60 MHz
+    print(f'SCK div={div}: {len(stimulus)} clocks match, UART + SPI, write rejection, halt, WS2812 reload PASS')

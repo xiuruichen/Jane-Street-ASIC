@@ -229,11 +229,52 @@ def _seed_prologue(draw) -> list[Instr]:
     return out
 
 
+_SMALL_X = st.integers(0, 3)
+
+
+@st.composite
+def _probe(draw) -> list[Instr]:
+    """A short setup + test sequence for the corners a random mix reaches too rarely (R4 mutation table: JTAB width
+    mask, MATCH window, SETR TMR priority, X-- at zero). Every sequence is legal on its own; they only raise the
+    odds that the setup (a value, a mask, a live timer) and the consuming instruction meet."""
+    def setx_(imm): return Instr(Op.SET, args=dict(dst=SetDst.X, imm=imm))
+    def movto(dst, op=0): return Instr(Op.MOV, args=dict(dst=dst, op=op, src=MovReg.X))
+    kind = draw(st.integers(0, 3))
+    if kind == 0:    # MATCH: ISR holds a 16-bit pattern in the low half (op 0) or the high half (REV); masks select it
+        imm = draw(st.integers(0, 0xFFFF))
+        m = draw(st.sampled_from([0xFFFF, 0xFFFF, 0xFF00, 0x00FF, draw(st.integers(1, 0xFFFF))]))
+        v = (imm ^ draw(st.sampled_from([0, 0, 1, 0x100]))) & m
+        return [setx_(imm), movto(MovReg.ISR, draw(st.sampled_from([0, 2]))),
+                Instr(Op.SETR, args=dict(dst=SetrDst.MATCHM, imm=m)), Instr(Op.SETR, args=dict(dst=SetrDst.MATCHV, imm=v)),
+                Instr(Op.JMP, args=dict(cond=draw(st.sampled_from([Cond.MATCH, Cond.NOT_MATCH])), target=draw(_target)))]
+    if kind == 1:    # JTAB with the 8-bit index (width 0) or a wide one over an ISR byte that has its top bit set
+        imm = draw(st.integers(0x80, 0xFF)) | draw(st.sampled_from([0, 0, 0x100, 0x8000, 0xFF00]))
+        return [setx_(imm), movto(MovReg.ISR, draw(st.sampled_from([0, 0, 2]))),
+                Instr(Op.JTAB, args=dict(base=draw(_target), lo=draw(st.sampled_from([0, 0, 1, 7, 8, 24])),
+                                         width=draw(st.sampled_from([0, 0, 7, 6, 3]))))]
+    if kind == 2:    # two SETR TMR back to back while the first is still counting down
+        return [Instr(Op.SETR, args=dict(dst=SetrDst.TMR, imm=draw(st.integers(3, 12)))),
+                Instr(Op.SETR, args=dict(dst=SetrDst.TMR, imm=draw(st.integers(0, 12))))]
+    reg = draw(st.sampled_from([SetDst.X, SetDst.Y]))   # JMP X--/Y-- from 0, 1 or 2: the not-taken decrement wraps
+    cond = Cond.X_DEC if reg is SetDst.X else Cond.Y_DEC
+    return [Instr(Op.SET, args=dict(dst=reg, imm=draw(_SMALL_X)))] + \
+           [Instr(Op.JMP, args=dict(cond=cond, target=draw(_target))) for _ in range(draw(st.integers(1, 3)))]
+
+
+_PROBE_CLASSES = {"set", "mov", "setr", "jmp_cond", "jtab"}
+
+
 def programs(ops=ALL_OPS, max_len: int = 12) -> st.SearchStrategy[list[Instr | int]]:
     """1..max_len instructions; the rest of IMEM is zero words (``JMP ALWAYS 0``). When the allowlist has both
     ``set`` and ``mov`` the program starts with a random edge-value prologue (see ``_seed_prologue``); jump
-    targets are absolute, so the prologue shifts the body and most jumps land inside it."""
-    body = st.lists(instrs(ops), min_size=1, max_size=max_len)
+    targets are absolute, so the prologue shifts the body and most jumps land inside it. When the allowlist has the
+    classes they need, one slot in five is a short ``_probe`` sequence (so a program can run past ``max_len``)."""
+    plain = st.lists(instrs(ops), min_size=1, max_size=max_len)
+    if _PROBE_CLASSES <= set(ops):
+        slots = st.one_of(*[instrs(ops).map(lambda i: [i])] * 4, _probe())
+        body = st.lists(slots, min_size=1, max_size=max_len).map(lambda ss: [i for s in ss for i in s])
+    else:
+        body = plain
     if "set" in ops and "mov" in ops:
         return st.builds(lambda pro, b: pro + b, _seed_prologue(), body)
     return body

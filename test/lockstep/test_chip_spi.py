@@ -208,8 +208,6 @@ def test_chip_spi_irq_w1c_race():
     assert replay(tap, 7) > 1000
 
 
-@pytest.mark.xfail(strict=True, reason="PR 5 chip.sv defers a chain move when the host pushes the target FIFO in the same clk; "
-                   "the model (docs/isa.md per-clk service order) does both, chain word first: word order differs")
 def test_chip_spi_chain_host_push_collision():
     """Engine 0 chains its RX words to engine 1's TX FIFO (rx_dest = 1) in its TDM slot while the host pushes TX words
     to engine 1 at varying phases: some host pushes land in the clk of the chain move. The model moves the word in

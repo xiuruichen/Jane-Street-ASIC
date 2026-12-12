@@ -1,5 +1,5 @@
 // F1a/F1 (c): FIFO invariants and the engine's FIFO-facing rules. Attached with `bind` (rtl/ untouched).
-// `f_fifo_chk` binds into every `fifo` (u_txf and u_rxf) and holds an independent shift-queue model of the port rules
+// `f_fifo_chk` binds into every `fifo` (u_rxf; the TX FIFO is fifo_tx2, see f_fifo_tx2_chk below) and holds an independent shift-queue model of the port rules
 // in rtl/fifo.sv's header: pop is accepted when not empty (or empty with a same-clk push, the word goes straight
 // out), push is accepted when not full (or full with an accepted same-clk pop); a refused op changes nothing here
 // (the engine/chip layers raise the sticky flags); flush and clear empty the FIFO.
@@ -81,6 +81,93 @@ endmodule
 
 bind fifo f_fifo_chk #(.WIDTH(WIDTH), .DEPTH(DEPTH)) u_f_fifo (.*, .rd_q(rd_q), .wr_q(wr_q));
 
+// The TX FIFO (fifo_tx2) has two writers: port A (a chain move or ring landing) and port B (the host push), served in
+// that order after the engine's pop (docs/isa.md "Per-clk service order"). Independent shift-queue model: pop first
+// (only from a non-empty FIFO), then A if there is room, then B if there is still room; a refused push is dropped.
+// Both words of one clk must land, A first. `room_*` are checked against the model's room at each step.
+module f_fifo_tx2_chk #(
+    parameter int WIDTH = 32,
+    parameter int DEPTH = 2
+) (
+    input logic                              clk,
+    input logic                              clear,
+    input logic                              flush,
+    input logic                              push_a,
+    input logic [WIDTH-1:0]                  din_a,
+    input logic                              push_b,
+    input logic [WIDTH-1:0]                  din_b,
+    input logic                              pop,
+    input logic [WIDTH-1:0]                  dout,
+    input logic                              empty,
+    input logic                              full,
+    input logic                              room_a,
+    input logic                              room_a2,
+    input logic                              room_b,
+    input logic [$clog2(DEPTH+1)-1:0]        count,
+    input logic [$clog2(DEPTH)-1:0]          rd_q,
+    input logic [$clog2(DEPTH)-1:0]          wr_q
+);
+  localparam int CW = $clog2(DEPTH + 1);
+  localparam int PW = $clog2(DEPTH);
+  logic             valid_q = 1'b0;
+  logic [WIDTH-1:0] q [DEPTH];
+  logic [CW-1:0]    n_q = '0;
+  logic [CW-1:0]    n_p, n_a, n_b;
+  logic [WIDTH-1:0] q_nxt [DEPTH];
+  logic             m_a, m_b;
+  always_comb begin
+    for (int i = 0; i < DEPTH; i++) q_nxt[i] = q[i];
+    n_p = n_q;
+    if (pop && n_q != '0) begin
+      for (int i = 0; i < DEPTH - 1; i++) q_nxt[i] = q[i + 1];
+      n_p = n_q - CW'(1);
+    end
+    m_a = push_a && n_p != CW'(DEPTH);
+    n_a = n_p;
+    if (m_a) begin
+      q_nxt[n_p[PW-1:0]] = din_a;
+      n_a = n_p + CW'(1);
+    end
+    m_b = push_b && n_a != CW'(DEPTH);
+    n_b = n_a;
+    if (m_b) begin
+      q_nxt[n_a[PW-1:0]] = din_b;
+      n_b = n_a + CW'(1);
+    end
+  end
+  always_ff @(posedge clk) begin
+    if (clear || flush) begin
+      n_q <= '0;
+      if (clear) valid_q <= 1'b1;
+    end else begin
+      n_q <= n_b;
+      for (int i = 0; i < DEPTH; i++) q[i] <= q_nxt[i];
+    end
+  end
+  always_comb begin
+    if (valid_q) begin
+      assert (count <= CW'(DEPTH));
+      assert (count == n_q);
+      assert (empty == (count == '0));
+      assert (full == (count == CW'(DEPTH)));
+      assert (PW'(wr_q - rd_q) == PW'(count));
+      if (!empty) assert (dout == q[0]);
+      // room: port A needs a free slot after the pop; port B needs one after the pop and an accepted port A
+      assert (room_a == (n_p != CW'(DEPTH)));
+      assert (room_a2 == (n_p + CW'(1) < CW'(DEPTH)));
+      assert (room_b == (n_a != CW'(DEPTH)));
+    end
+  end
+  always_comb begin
+    cover (valid_q && push_a && push_b && m_a && m_b);          // both writers land in one clk
+    cover (valid_q && push_a && push_b && m_a && !m_b);         // A lands, B refused (full after A)
+    cover (valid_q && push_a && push_b && pop && n_q == CW'(DEPTH) && m_a && !m_b);
+    cover (valid_q && full && !room_a);
+  end
+endmodule
+
+bind fifo_tx2 f_fifo_tx2_chk #(.WIDTH(WIDTH), .DEPTH(DEPTH)) u_f_fifo_tx2 (.*, .rd_q(rd_q), .wr_q(wr_q));
+
 // Engine-facing rules: the engine never pushes a FIFO that is full (nor pops one that is empty) unless the host's
 // same-clk op frees it; a non-blocking PUSH on a full RX FIFO only raises the sticky `overflow` flag, which never
 // drops back before the next clear; a non-blocking PULL on an empty TX FIFO copies X into the OSR and takes no word.
@@ -129,7 +216,7 @@ module f_eng_fifo_chk (
     if (valid_q && !clear) begin
       // C4 the engine pushes RX only when it has room (or the host pops the same clk); pops TX only when it has a word
       if (rx_push && rxf_full) assert (host_rx_pop);
-      if (tx_pop && txf_empty) assert (host_tx_push);
+      if (tx_pop) assert (!txf_empty);   // the TX FIFO has no empty-pop bypass: a stalled PULL never pops
       // C5 `overflow` is set by a non-blocking PUSH on a full RX FIFO (the word is dropped: no engine push) and is sticky
       if (ovf_set) assert (!rx_push);
       // Host W1C follows the engine tick, including simultaneous overflow.

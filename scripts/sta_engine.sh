@@ -16,7 +16,7 @@ OUT=${STA_OUT:-/tmp/sta_engine}
 mkdir -p "$OUT"
 STD=$PDK_ROOT/ihp-sg13cmos5l/libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_slow_1p08V_125C.lib
 SRAM=$PDK_ROOT/ihp-sg13cmos5l/libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_256x32_c2_bm_bist_slow_1p08V_125C.lib
-SRC="rtl/isa_pkg.sv rtl/engine.sv rtl/fetch.sv rtl/divider.sv rtl/crc_bank.sv rtl/fifo.sv rtl/shifter.sv rtl/rot16.sv rtl/ks_adder.sv rtl/pin_spread.sv rtl/stubs/RM_IHPSG13_1P_256x32_c2_bm_bist.sv test/sta/sta_top.sv"
+SRC="rtl/isa_pkg.sv rtl/engine.sv rtl/fetch.sv rtl/divider.sv rtl/crc_bank.sv rtl/fifo.sv rtl/fifo_tx2.sv rtl/shifter.sv rtl/rot16.sv rtl/ks_adder.sv rtl/pin_spread.sv rtl/stubs/RM_IHPSG13_1P_256x32_c2_bm_bist.sv test/sta/sta_top.sv"
 PERIOD_PS=$(python3 -c "print(int($PERIOD*1000))")
 # abc maps for STA_ABC_PS (default 14000 ps, the A3 clock and the target of the R3 numbers) whatever STA period is
 # checked: it sees the macro output as an ideal input at t = 0, so a looser target (the 16.67 ns clock) lets it recover

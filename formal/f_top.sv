@@ -16,6 +16,8 @@ module f_top (
     input logic [31:0]                      host_exec_word,
     input logic                             host_tx_push,
     input logic [31:0]                      host_tx_din,
+    input logic                             chain_tx_push,
+    input logic [31:0]                      chain_tx_din,
     input logic                             host_rx_pop,
     input logic                             dm_gnt,
     input logic [31:0]                      dm_rdata,
@@ -31,7 +33,7 @@ module f_top (
   logic [31:0] cfg_rdata, host_rx_dout, dm_wdata;
   logic        cfg_err, host_rx_empty, host_tx_full, running, exec_pending, ovf_flag, dm_req, dm_we;
   logic [8:0]  dm_addr;
-  logic        host_tx_room;
+  logic        host_tx_room, tx_room1, tx_room2;
   logic [31:0] host_rx_second;
   logic        host_rx_two;
   logic        chain_valid;

@@ -111,7 +111,7 @@ module chip #(
   logic commit_valid, rd_req, peek_q, offset_q, result_valid, result_ok;
   logic [N-1:0] select_q;
   logic [31:0] result_data;
-  logic [N-1:0]   e_rx_empty, e_tx_full, e_tx_room, host_ovf_q;
+  logic [N-1:0]   e_rx_empty, e_tx_full, e_tx_room, e_tx_room2, e_host_room, host_ovf_q;
   logic [31:0]    host_rdata;
   logic           host_rvalid;
 
@@ -135,12 +135,12 @@ module chip #(
         .host_halt(h_halt[e] | host_halt[e]), .host_step(h_step[e] | host_step[e]), .host_restart(h_restart[e] | host_restart[e]),
         .host_exec_valid(h_exec_valid[e] | exec_valid[e]),
         .host_exec_word(exec_valid[e] ? exec_word : h_exec_word[e*32+:32]),
-        .host_tx_push(h_tx_push[e] | spi_push[e] | chain_push[e]),
-        .host_tx_din(chain_push[e] ? chain_data : spi_push[e] ? hq_wdata : h_tx_din[e*32+:32]),
+        .host_tx_push(h_tx_push[e] | spi_push[e]), .chain_tx_push(chain_push[e]), .chain_tx_din(chain_data),
+        .host_tx_din(spi_push[e] ? hq_wdata : h_tx_din[e*32+:32]),
         .host_rx_pop(h_rx_pop[e] | spi_pop[e] | chain_pop[e]),
         .chain_valid(chain_valid[e]), .chain_head(chain_head[e*32+:32]),
         .host_rx_second(e_rx_second[e*32+:32]), .host_rx_two(e_rx_two[e]),
-        .host_rx_dout(e_rx_dout[e*32+:32]), .host_rx_empty(e_rx_empty[e]), .host_tx_full(e_tx_full[e]), .host_tx_room(e_tx_room[e]), .running(e_running[e]),
+        .host_rx_dout(e_rx_dout[e*32+:32]), .host_rx_empty(e_rx_empty[e]), .host_tx_full(e_tx_full[e]), .host_tx_room(e_host_room[e]), .tx_room1(e_tx_room[e]), .tx_room2(e_tx_room2[e]), .running(e_running[e]),
         .exec_pending(e_exec_pending[e]), .ovf_flag(e_ovf[e]), .dm_req(dm_req_e[e]),
         .dm_we(dm_we_e[e]), .dm_addr(dm_addr_e[e*9+:9]), .dm_wdata(dm_wdata_e[e*32+:32]),
         .dm_gnt(dm_gnt_e[e]), .dm_rdata(dm_rdata_e[e*32+:32]), .dm_rvalid(dm_rvalid_e[e]));
@@ -160,7 +160,7 @@ module chip #(
     for (int s = 0; s < N; s++) begin
       if (slot_q == SW'(s) && chain_valid[s] && !spi_pop[s] && !h_rx_pop[s]) begin
         for (int d = 0; d < N; d++) begin
-          if (s != d && rx_dest[s*4+:4] == 4'(d) && e_tx_room[d] && !spi_push[d] && !h_tx_push[d]) begin
+          if (s != d && rx_dest[s*4+:4] == 4'(d) && e_tx_room[d]) begin
             chain_pop[s] = 1'b1;
             chain_push[d] = 1'b1;
             chain_data = chain_head[s*32+:32];
@@ -204,7 +204,7 @@ module chip #(
       .imem_we, .imem_waddr, .imem_wdata, .exec_valid, .exec_word,
       .hq_valid, .hq_kind, .hq_eng, .hq_addr, .hq_wdata, .commit_valid, .commit_eng, .rx_dest,
       .rd_data(result_data), .rd_valid(result_valid), .rd_ok(result_ok), .rd_req, .ring_ro('0),
-      .host_ovf_set((spi_push | h_tx_push) & ~e_tx_room), .hostq_ovf_set(hq_valid && !hq_kind[1]),
+      .host_ovf_set((spi_push | h_tx_push) & ~e_host_room), .hostq_ovf_set(hq_valid && !hq_kind[1]),
       .crc_a_ctl(), .crc_a_poly(), .crc_a_init(), .crc_a_xorout(), .crc_a_residue(),
       .crc_b_ctl(), .crc_b_poly(), .crc_b_init(), .crc_b_xorout(), .crc_b_residue(),
       .coder_tx_cfg(), .coder_rx_cfg(), .resync_cfg(), .crc_a_changed(), .crc_b_changed(),

@@ -25,6 +25,8 @@ module sta_top (
     // autopull -> shifter path and the push/pull stall terms out of the timing)
     input  logic        host_tx_push,
     input  logic [31:0] host_tx_din,
+    input  logic        chain_tx_push,
+    input  logic [31:0] chain_tx_din,
     input  logic        host_rx_pop,
     output logic [31:0] host_rx_dout,
     output logic        host_rx_empty,
@@ -44,7 +46,7 @@ module sta_top (
       .imem_addr(imem_addr), .imem_q(imem_q), .cfg_we(cfg_we), .cfg_addr(cfg_addr), .cfg_wdata(cfg_wdata),
       .cfg_rdata(cfg_rdata), .cfg_err(cfg_err), .host_run(host_run), .host_halt(host_halt),
       .host_step(host_step), .host_restart(host_restart), .host_exec_valid(1'b0), .host_exec_word(32'd0),
-      .host_tx_push(host_tx_push), .host_tx_din(host_tx_din), .host_rx_pop(host_rx_pop), .host_rx_dout(host_rx_dout),
+      .host_tx_push(host_tx_push), .host_tx_din(host_tx_din), .chain_tx_push(chain_tx_push), .chain_tx_din(chain_tx_din), .host_rx_pop(host_rx_pop), .host_rx_dout(host_rx_dout),
       .host_rx_empty(host_rx_empty), .host_tx_full(host_tx_full), .running(running), .exec_pending(unused_ep),
       .ovf_flag(ovf_flag), .dm_req(unused_dr), .dm_we(unused_dw), .dm_addr(unused_da),
       .dm_wdata(unused_dwd), .dm_gnt(1'b0), .dm_rdata(32'd0), .dm_rvalid(1'b0));

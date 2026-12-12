@@ -6,7 +6,7 @@ import re, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-E, F, FI = "rtl/engine.sv", "rtl/fetch.sv", "rtl/fifo.sv"
+E, F, FI, FT = "rtl/engine.sv", "rtl/fetch.sv", "rtl/fifo.sv", "rtl/fifo_tx2.sv"
 MUTANTS = [
     # name, sby file, file, old, new
     ("T-stall-consumes-delay", "timing", E, "else if (!stall_now)     delay_left_q <=",
@@ -34,6 +34,11 @@ MUTANTS = [
     ("C-fifo-wrong-head", "fifo", FI, "assign dout    = mem[rd_q];", "assign dout    = mem[wr_q];"),
     ("C-fifo-count-no-decrement", "fifo", FI, "else if (pop_ok && !push_ok) count_q <= count_q - CW'(1);",
      "else if (pop_ok && !push_ok) count_q <= count_q;"),
+    # two-writer TX FIFO (docs/isa.md "Per-clk service order": chain/ring landing first, then the host push, both land)
+    ("C-tx2-b-ignores-a", "fifo", FT, "assign room_b  = a_ok ? room_a2 : room_a;", "assign room_b  = room_a;"),
+    ("C-tx2-b-overwrites-a", "fifo", FT, "mem[a_ok ? wr_q + PW'(1) : wr_q] <= din_b;", "mem[wr_q] <= din_b;"),
+    ("C-tx2-one-wr-step", "fifo", FT, "wr_q    <= wr_q + PW'(a_ok) + PW'(b_ok);", "wr_q    <= wr_q + PW'(a_ok | b_ok);"),
+    ("C-tx2-a-drops-when-b", "fifo", FT, "assign a_ok    = push_a && room_a;", "assign a_ok    = push_a && room_a && !push_b;"),
     ("C-pull-empty-copies-y", "fifo", E, "osr_q     <= txf_empty ? x_q : txf_dout;", "osr_q     <= txf_empty ? y_q : txf_dout;"),
     ("C-pull-empty-keeps-count", "fifo", E, "osr_q     <= txf_empty ? x_q : txf_dout;\n        osr_cnt_q <= 6'd0;",
      "osr_q     <= txf_empty ? x_q : txf_dout;\n        osr_cnt_q <= txf_empty ? osr_cnt_q : 6'd0;"),

@@ -57,8 +57,10 @@ module engine #(
     input  logic                    host_restart,
     input  logic                    host_exec_valid,
     input  logic [31:0]             host_exec_word,
-    input  logic                    host_tx_push,
+    input  logic                    host_tx_push,     // TX FIFO port B: the host push (served second)
     input  logic [31:0]             host_tx_din,
+    input  logic                    chain_tx_push,    // TX FIFO port A: a chain move or ring landing (served first)
+    input  logic [31:0]             chain_tx_din,
     input  logic                    host_rx_pop,
     output logic [31:0]             host_rx_dout,
     output logic                    host_rx_empty,
@@ -67,7 +69,9 @@ module engine #(
     output logic                    chain_valid,
     output logic [31:0]             chain_head,
     output logic                    host_tx_full,
-    output logic                    host_tx_room,   // a host TX push this clk is accepted (not full, or full and the engine pops now)
+    output logic                    host_tx_room,   // a host TX push this clk is accepted (room after the engine pop and a port-A word)
+    output logic                    tx_room1,       // port A accepted: len after the engine's pop < depth (dmem_rings tx_room1)
+    output logic                    tx_room2,       // len after the pop + 1 < depth (dmem_rings tx_room2)
     output logic                    running,
     output logic                    exec_pending,
     output logic                    ovf_flag,
@@ -779,14 +783,14 @@ module engine #(
   assign tx_pop  = (adv && is_out && pull_now) || (pp_run && pp_pull && !txf_empty);
   assign ovf_set = pp_run && !pp_pull && rxf_full;   // blocking PUSH on a full FIFO stalls, so adv implies non-blocking
 
-  logic [31:0] unused_tx_second;
   assign host_rx_two = rxf_count >= 2;
   // Slot service sees the post-instruction head, including an empty-to-push bypass.
   assign chain_valid = !rxf_empty || rx_push;
   assign chain_head = rxf_empty ? (is_in ? isr_new : isr_q) : rxf_dout;
-  fifo #(.WIDTH(32), .DEPTH(FIFO_DEPTH)) u_txf (
-      .clk(clk), .clear(clear), .flush(host_restart), .push(host_tx_push), .din(host_tx_din), .pop(tx_pop),
-      .dout(txf_dout), .second(unused_tx_second), .empty(txf_empty), .full(txf_full), .count(txf_count));
+  fifo_tx2 #(.WIDTH(32), .DEPTH(FIFO_DEPTH)) u_txf (
+      .clk(clk), .clear(clear), .flush(host_restart), .push_a(chain_tx_push), .din_a(chain_tx_din),
+      .push_b(host_tx_push), .din_b(host_tx_din), .pop(tx_pop), .dout(txf_dout), .empty(txf_empty),
+      .full(txf_full), .room_a(tx_room1), .room_a2(tx_room2), .room_b(host_tx_room), .count(txf_count));
   fifo #(.WIDTH(32), .DEPTH(FIFO_DEPTH)) u_rxf (
       .clk(clk), .clear(clear), .flush(host_restart), .push(rx_push), .din(is_in ? isr_new : isr_q),
       .pop(host_rx_pop), .dout(rxf_dout), .second(host_rx_second), .empty(rxf_empty), .full(rxf_full), .count(rxf_count));
@@ -850,7 +854,6 @@ module engine #(
   assign host_rx_dout  = rxf_dout;
   assign host_rx_empty = rxf_empty;
   assign host_tx_full  = txf_full;
-  assign host_tx_room  = !txf_full || tx_pop;   // fifo.sv accepts a push on full + pop
   assign running       = running_q;
   assign ovf_flag      = ovf_q;
   assign dm_req        = 1'b0;

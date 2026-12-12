@@ -33,22 +33,23 @@ def wire_bits(frame_with_fcs):
     return out
 
 
-def waveform(bits, start, ppm=0, idle_after=40, clk_per_bit=CLK_PER_BIT):
+def waveform(bits, start, ppm=0, idle_after=40, clk_per_bit=CLK_PER_BIT, slot_clks=None):
     """Per-pin events (clk, level): bit 1 = (n high, then p high), bit 0 = (p high, then n high), idle (0, 0)."""
     half = clk_per_bit / 2 * (1 + ppm * 1e-6)
-    p, n, t = [(0, 0)], [(0, 0)], float(start)
+    p, n, t, k = [(0, 0)], [(0, 0)], float(start), 0
     for bit in bits:
         first, second = ((0, 1), (1, 0)) if bit else ((1, 0), (0, 1))
         for (pv, nv) in (first, second):
             p.append((round(t), pv))
             n.append((round(t), nv))
-            t += half
+            t += (slot_clks or {}).get(k, half)
+            k += 1
     p.append((round(t), 0))
     n.append((round(t), 0))
     return p, n, round(t) + idle_after
 
 
-def run(frames, ppm=0, source=None, gap=300, div=None):
+def run(frames, ppm=0, source=None, gap=300, div=None, slot_clks=None):
     b = Bench()
     prog = build("ethernet_rx.pasm", **({"DIV": div} if div else {})) if source is None else assemble(source, defines={"DIV": div} if div else None)
     b.load(0, prog, rx_ring=(0, 448))              # DMEM has 512 words: room for a 1518-byte frame (383 words)
@@ -56,7 +57,7 @@ def run(frames, ppm=0, source=None, gap=300, div=None):
     t = b.host.cycle + 400
     allp, alln = [], []
     for f in frames:
-        p, n, end = waveform(wire_bits(f), t, ppm, clk_per_bit=2 * (div or 3))
+        p, n, end = waveform(wire_bits(f), t, ppm, clk_per_bit=2 * (div or 3), slot_clks=slot_clks)
         allp += p
         alln += n
         t = end + gap
@@ -109,14 +110,56 @@ def test_back_to_back_frames_and_a_corrupted_fcs_is_reported():
 
 
 @pytest.mark.parametrize("ppm", [-5000, -1000, -100, 100, 1000, 5000])
-def test_receiver_follows_a_transmitter_off_frequency(ppm):
-    """Hardware resync on every edge. The clock model has 1 clk resolution, so a slot of 3 clks would round to 2 or 4
-    clks (a 33 % jitter that no real line has): the test runs at half the rate (div 6, 6 clks per slot). 10BASE-T allows +-100 ppm."""
+def test_receiver_follows_a_transmitter_off_frequency_at_half_rate(ppm):
+    """Scaled rate (div 6, 6 clks per slot): the same edge resync tolerates +-0.5 % in both directions, because a
+    slot that rounds to 5 clks is still sampled inside itself. At the real rate this is not so, see the finding test below."""
     frame = scapy_frame(bytes(range(200)))
     full = frame + fcs(frame)
     b, words = run([full], ppm=ppm, div=6)
     data, ok = parse(words, len(full))
     assert data == full and ok == 1
+
+
+def clean(words, full):
+    try:
+        data, ok = parse(words, len(full))
+    except (AssertionError, IndexError):
+        return False
+    return data == full and ok == 1
+
+
+@pytest.mark.parametrize("ppm", [100, 1000])
+def test_real_rate_follows_a_slow_transmitter(ppm):
+    """At the real rate (3 clks per slot) a transmitter that is slow only lengthens some slots to 4 clks, which the
+    receiver samples correctly."""
+    frame = scapy_frame(bytes(range(200)))
+    full = frame + fcs(frame)
+    b, words = run([full], ppm=ppm)
+    assert clean(words, full)
+
+
+def test_real_rate_four_clk_slots_anywhere_are_tolerated():
+    frame = scapy_frame(bytes(range(200)))
+    full = frame + fcs(frame)
+    for k in (5, 50, 200, 800, 1500):
+        b, words = run([full], slot_clks={k: 4})
+        assert clean(words, full), k
+
+
+def test_finding_real_rate_two_clk_slot_loses_the_frame():
+    """ARCHITECTURE FINDING (pinned, not a pass for the feature): a transmitter that is FAST by even -100 ppm is
+    sampled at 60 MHz into slots of 3 clks with an occasional slot of 2 clks. The divider resync sets acc = period // 2,
+    which ticks 2 clks after the edge, and the next edge (at 2 clks) is a resync clk that never ticks: the slot is lost
+    and the Manchester pairing slips. One 2-clk slot anywhere in the frame loses it. Moving the tick to 1 clk after the
+    edge (acc = 2/3 period for period 3) would fix it. This test asserts the current behaviour and must be flipped when
+    the divider changes."""
+    frame = scapy_frame(bytes(range(200)))
+    full = frame + fcs(frame)
+    for k in (50, 800):
+        b, words = run([full], slot_clks={k: 2})
+        assert not clean(words, full), k
+    b, words = run([full], ppm=-100)
+    assert not clean(words, full)
 
 
 def test_receives_the_waveform_of_the_transmit_firmware():

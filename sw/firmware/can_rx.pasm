@@ -14,8 +14,9 @@
 ; Timing       : 500 kbit/s, tick = 6 clks (100 ns), 20 ticks per bit. The resync is done in firmware: after a
 ;                recessive sample, WAIT 0 PIN with a TMR timeout looks for the falling edge; if it comes, the
 ;                next sample is taken a fixed delay after it, otherwise the bit clock free-runs for one bit.
-;                (The hardware CFG RESYNC only re-aligns the divider phase, not the instruction stream, so
-;                it cannot move a program's sample point; see docs/protocols.md.) Measured on worst-case
+;                (Hardware CFG RESYNC was tried first: it gives +-8 % with a one-instruction raw sampler, but at one
+;                tick per bit there is no instruction left to find the end of the frame, so it cannot gate frames;
+;                see docs/protocols.md and test_fw_can_rx.py.) Measured on worst-case
 ;                stuffed frames: passes at -4 % to +2.5 % bit-clock error (+3 % fails on one frame);
 ;                the test asserts +-2.5 %, against the +-1.58 % of the CAN 2.0 oscillator budget.
 ; Oracle       : sigrok-cli can on the bus trace (identifier, DLC, data, CRC sequence) plus an

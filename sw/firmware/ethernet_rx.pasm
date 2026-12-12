@@ -8,16 +8,16 @@
 ;                (LSB first) precede the frame; the frame is destination, source, type, payload, FCS. The line goes
 ;                back to idle (both inputs low) after the last bit.
 ;                The divider runs at 3 clks per tick (2 slots per 100 ns bit) and resynchronises on every line
-;                edge (CFG RESYNC), so the sampling follows a transmitter that is off by the 10BASE-T +-100 ppm
-;                or by much more (tested to +-0.5 % in the scaled-rate run). The SFD is found by MATCH on the newest
+;                edge (CFG RESYNC); the tick then lands 2 clks after the edge, so slots of 3 or 4 clks are sampled
+;                correctly (a slow transmitter: tested at +100 and +1000 ppm, and in both directions at half rate)
+;                but a slot of 2 clks (what a transmitter that is fast by even -100 ppm looks like at 60 MHz)
+;                loses the frame: an architecture finding, see docs/protocols.md. The SFD is found by MATCH on the newest
 ;                16 bits (0xD5 after 0x55), two decoded bits per pass of a 4-tick loop. The CRC unit taps the decoded
 ;                bits at DECODE time, not when IN LINE reads them, so it is enabled during the preamble and reset
 ;                by the pass that completes the SFD: that reset lands in the same tick as the first frame bit is
 ;                decoded and just before it takes effect (a reset after the SFD match, one instruction later, loses
 ;                that first bit and CRC_OK never comes true). CRC_OK at the end of the frame proves the FCS.
-;                Limits: the SFD must end on an even decoded-bit position (a standard 56-bit preamble does);
-;                the divider samples 2 clks after each edge, so a slot shorter than 3 clks is mis-sampled (this is
-;                why the clock model's 1-clk rounding makes the off-frequency test run at half rate).
+;                Limit: the SFD must end on an even decoded-bit position (a standard 56-bit preamble does).
 ; Host         : RX words per frame: the frame bytes (including the FCS), 32 bits per word, first byte in the low
 ;                byte (little-endian); then the last partial word, its valid bytes at the TOP (shifted in from
 ;                the right), or 0 if the length is a multiple of 4; then the byte count; then 1 if the FCS

@@ -193,7 +193,7 @@ WORST_FRAMES = [
 
 @pytest.mark.parametrize("pct", [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5])
 def test_can_rx_bit_clock_tolerance_sweep(pct):
-    """Resync on every recessive-to-dominant edge: +-2.5 % bit-clock error over worst-case stuffed frames
+    """Firmware resync on every recessive-to-dominant edge: +-2.5 % bit-clock error over worst-case stuffed frames
     (the CAN 2.0 oscillator budget is +-1.58 %; the old SOF-only sync tolerated about +-0.3 %)."""
     wires = [frame_bits(i, d)[1] for i, d in WORST_FRAMES]
     b = run_rx(wires, ppm=int(pct * 10000))
@@ -251,3 +251,42 @@ def test_can_rx_agrees_with_sigrok_can_decoder(tmp_path, ident, data):
     for byte in data:
         assert any(f"{byte:02x}" in t.lower() for t in txt)
     assert any(f"{mine['crc']:x}" in t.lower() or str(mine["crc"]) in t for t in txt), (mine["crc"], txt)
+
+
+# ---- reference: what the hardware RESYNC path gives (inline program, not a counted firmware) ---------------
+HW_RESYNC_SRC = """
+.config {
+    in_base=8
+    in_shift_right=0
+    autopush=1 push_thresh=32
+    baud=500000 ticks_per_bit=1 fclk=60000000
+    resync=1
+}
+    cfg coder_rx mode=nrz idle en
+.wrap_target
+    in pins, 1
+.wrap
+"""
+
+
+@pytest.mark.parametrize("pct", [-8.0, -5.0, 5.0, 8.0])
+def test_reference_hardware_resync_raw_sampler_tolerates_8_percent(pct):
+    """CFG RESYNC (re-aligns the divider on every edge) with one tick per bit and a one-instruction sampling loop:
+    the raw stuffed stream of a frame survives +-8 % bit-clock error (measured). It cannot find the end of a frame or
+    skip idle: the tick budget is one instruction per bit, so every idle bit also becomes a pushed bit (the reason
+    can_rx.pasm does the resync in firmware instead)."""
+    from polyglot.asm import assemble
+    prog = assemble(HW_RESYNC_SRC)
+    for ident, data in WORST_FRAMES[:2]:
+        wire = frame_bits(ident, data)[1]
+        b = Bench()
+        b.ext_ui = 1
+        b.load(0, prog, rx_ring=(0, 64))
+        b.host.start(1)
+        ev, end = bus_events([wire], b.host.cycle + 2000, int(pct * 10000))
+        b.devices.append(stim_device(ev, 8))
+        b.run(end - b.host.cycle + 2000)
+        words = b.drain_rx(0, 40, limit=3000)
+        stream = "".join(format(w, "032b") for w in words)
+        want = "".join(map(str, wire[:wire_capture_len(wire)]))
+        assert want in stream, (pct, ident)

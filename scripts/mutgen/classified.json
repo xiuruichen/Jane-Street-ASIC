@@ -296,5 +296,15 @@
   "id": "shifter:stuck1:2460ade400",
   "class": "equivalent",
   "reason": "yosys equiv_make + equiv_simple + equiv_induct: flop-matched equivalence with the original, outputs identical for every input and state (assertion-checked by equiv_status -assert)."
+ },
+ {
+  "id": "fetch:stuck0:337fd7a900",
+  "class": "equivalent",
+  "reason": "rtl/fetch.sv:49 `&{1'b0, run}` -> `'0`: the elaborated, flattened and cleaned netlists (yosys-slang `prep; flatten; opt_clean -purge`, `write_verilog -noattr`) are byte identical to the original's (scripts/mutgen/prove.py, defaults: netlist md5 gold=1119d729f3c2247d68045d6505cb3b64 mutant=1119d729f3c2247d68045d6505cb3b64)."
+ },
+ {
+  "id": "fetch:stuck1:c10b2ec31f",
+  "class": "equivalent",
+  "reason": "rtl/fetch.sv:49 `&{1'b0, run}` -> `'1`: the elaborated, flattened and cleaned netlists (yosys-slang `prep; flatten; opt_clean -purge`, `write_verilog -noattr`) are byte identical to the original's (scripts/mutgen/prove.py, defaults: netlist md5 gold=1119d729f3c2247d68045d6505cb3b64 mutant=1119d729f3c2247d68045d6505cb3b64)."
  }
 ]

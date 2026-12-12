@@ -71,8 +71,9 @@ def cmd_plan(a) -> int:
             uniq.append((s, text))
         raw, n_unique = len(sites), len(uniq)
         rng = random.Random(f"{a.seed}:{m}")
-        if len(uniq) > cfg["cap"]:
-            uniq = rng.sample(uniq, cfg["cap"])
+        cap = cfg.get("cap")   # None = exhaustive (no sampling); a set cap is reported as "sampled" in the table
+        if cap and len(uniq) > cap:
+            uniq = rng.sample(uniq, cap)
         with ThreadPoolExecutor(max_workers=a.jobs) as ex:
             ok = list(ex.map(lambda st: lint_ok(m, st[1], tmp), uniq))
         ids, valid = Counter(), 0
@@ -122,8 +123,12 @@ def run_stage(name: str, tmp: Path) -> tuple[str, str]:
         b = sh(st["build"], 1800)
         if b.returncode:
             return "invalid", "build failed: " + (b.stdout + b.stderr)[-300:]
-        r = sh([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", *st["tests"]],
+        r = sh([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", *st.get("args", []), *st["tests"]],
                st["timeout"], {"HYPOTHESIS_PROFILE": "ci"})
+        # guard: a stage that deliberately lacks a build (the depth-2-only chip stage has no build4) must never count
+        # a missing-build failure as a kill; such a run is inconclusive and the mutant goes on to the full stage
+        if st.get("guard") and st["guard"] in r.stdout + r.stderr:
+            return "inconclusive", f"guard '{st['guard']}' hit"
         if r.returncode == 124:
             return "timeout", "pytest timeout"
         if pytest_failed(r):
@@ -148,7 +153,7 @@ def run_stage(name: str, tmp: Path) -> tuple[str, str]:
     if k == "sby":
         wd = tmp / ("sby_" + name)
         shutil.rmtree(wd, ignore_errors=True)
-        r = sh(["sby", "-f", "-d", str(wd), st["sby"], st["task"]], st["timeout"], cwd=ROOT / "formal")
+        r = sh(["sby", "-f", "-d", str(wd), st["sby"], *([st["task"]] if st["task"] else [])], st["timeout"], cwd=ROOT / "formal")
         out = r.stdout + r.stderr
         if r.returncode == 124:
             return "inconclusive", f"{name} timeout"
@@ -263,8 +268,8 @@ def cmd_report(a) -> int:
     if base_fail:
         L += ["Stages dropped because they fail on the clean tree (their kills would be meaningless): " +
               ", ".join(f"{m}/{s}" for m, s in base_fail), ""]
-    L += ["| module | sites | unique | invalid (lint) | valid (with oracle) | killed | timeout-kill | survived | equivalent (unconditional) | "
-          "equivalent (enforced contract) | equivalent (contract pending) | classified gap | unclassified | raw kill rate | adjusted kill rate |", "|" + "---|" * 15]
+    L += ["| module | sites | unique | coverage | invalid (lint) | valid (with oracle) | killed | timeout-kill | survived | equivalent (unconditional) | "
+          "equivalent (enforced contract) | equivalent (contract pending) | classified gap | unclassified | raw kill rate | adjusted kill rate |", "|" + "---|" * 16]
     tot = Counter()
     un_by_mod: dict[str, int] = {}
     for m, info in plan["modules"].items():
@@ -283,7 +288,8 @@ def cmd_report(a) -> int:
         valid = info["valid"] - inv - noo
         rate = (c["killed"] / valid * 100) if valid else 0
         adj_m = (c["killed"] / (valid - eq) * 100) if valid - eq else 0
-        L.append(f"| {m} | {info['sites']} | {info['unique']} | {info['invalid'] + inv} | {valid} | {c['killed']} | "
+        cov = "exhaustive" if info["sampled"] >= info["unique"] else f"SAMPLED {info['sampled']}/{info['unique']}"
+        L.append(f"| {m} | {info['sites']} | {info['unique']} | {cov} | {info['invalid'] + inv} | {valid} | {c['killed']} | "
                  f"{tk} | {c['survived']} | {eq_u} | {eq_c} | {eq_p} | {gap} | {un} | {rate:.1f}%{' (no oracle: %d)' % noo if noo else ''} | {adj_m:.1f}% |")
         for k, v in (("sites", info["sites"]), ("unique", info["unique"]), ("invalid", info["invalid"] + inv),
                      ("valid", valid), ("killed", c["killed"]), ("tk", tk), ("survived", c["survived"]),
@@ -291,7 +297,7 @@ def cmd_report(a) -> int:
             tot[k] += v
     rate = tot["killed"] / tot["valid"] * 100 if tot["valid"] else 0
     adj = tot["killed"] / (tot["valid"] - tot["eq"]) * 100 if tot["valid"] - tot["eq"] else 0
-    L += [f"| **total** | {tot['sites']} | {tot['unique']} | {tot['invalid']} | {tot['valid']} | {tot['killed']} | "
+    L += [f"| **total** | {tot['sites']} | {tot['unique']} | | {tot['invalid']} | {tot['valid']} | {tot['killed']} | "
           f"{tot['tk']} | {tot['survived']} | {tot['eq_u']} | {tot['eq_c']} | {tot['eq_p']} | {tot['gap']} | {tot['un']} | **{rate:.1f}%** | **{adj:.1f}%** |", ""]
     L += [f"Raw kill rate {rate:.1f}% ({tot['killed']}/{tot['valid']}); excluding all classified equivalents {adj:.1f}% (equivalents stay in the raw denominator). Contract-pending equivalents: {tot['eq_p']}. "
           f"Mutants not run (shard died or timed out): {len(missing)}.", ""]

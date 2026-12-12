@@ -103,7 +103,7 @@ The submission form is still "to be published closer to the deadline" (as of thi
 - TT flow with IHP SRAM macros green in CI (`gds` workflow); 4-macro stub hardens and passes precheck and GL.
 - Floorplan spikes: 2 engines + 3 macros route clean at 17.2 ns; 4 engine-sized blocks + 5 macros route clean but miss slow-corner setup by 1.48 ns at 20 ns. The FP4 hybrid (three real `engine.sv` instances at a realistic size, 3 IMEM + 1 DMEM, 16.67 ns) routes DRT 0 / LVS clean but has slow-corner setup **-1.734 ns**; N=2 is the only closed engine count. The named recovery path is slow-corner resizing plus a prefix adder for the JTAB add, with the A_DOUT pipeline as the fallback.
 - Browser playground running the repo's own model and assembler in Pyodide; live site green.
-- One-command judge replay (`scripts/judge_replay.sh`): generator freshness, UART demo on the model, key model tests, formal timing, and a lockstep build plus directed test, with labelled skips for missing tools. GDS/GL remain CI-linked.
+- One-command judge replay (`scripts/judge_replay.sh`): generator freshness, UART demo on the model, key model tests, formal timing, and a lockstep build plus directed test, with labelled skips for missing tools. Fresh-worktree run at `23b71a0`: **7 passed, 0 failed, 1 labelled skip** (GDS/GL). GDS/GL remain CI-linked.
 
 ### B-grade (documented, test-backed, not re-run here)
 

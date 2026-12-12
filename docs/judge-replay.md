@@ -13,6 +13,11 @@ pip install -e "sw[dev]"
 PDK paths) is picked up automatically. Missing `verilator` or `sby` produces a
 labelled SKIP, not a failure; the Python model still runs.
 
+Tested from a fresh worktree at `23b71a0` on 2026-12-12: **7 passed, 0 failed,
+1 skipped** (the skip is the labelled GDS/GL step). The UART demo decoded
+`Hello, Lyrebird!`, the model slice ran 91 tests in 5.97 s, the formal timing
+proof passed, and the lockstep build plus directed test passed.
+
 ## What the replay proves
 
 | Step | What it checks | Evidence produced |

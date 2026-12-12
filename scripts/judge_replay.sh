@@ -146,7 +146,7 @@ else
 fi
 
 step "GDS, precheck and gate-level evidence (CI, not rebuilt here)"
-if [ -f src/project.v ] || [ -f src/project.sv ]; then
+if [ -d src ]; then
   printf '    committed src/: Tiny Tapeout spike stub (not the engine)\n'
 fi
 printf '    gds + precheck + gl_test: see the Actions runs linked in docs/judge-replay.md\n'

@@ -202,7 +202,7 @@ DBG_ENGINE = {"pc": 8, "delay_left": 5, "acc": 24, "pins_out": 16, "pins_oe": 16
               "rx_fifo_d1": 32, "flags_overflow": 1}
 FIFO_CONTENT = {"tx_fifo", "rx_fifo"}  # flatten also emits <name>_d0/_d1: the oldest two words
 # chip outputs after each clk (not snapshot keys; the harness takes them from Chip.uo_out etc.)
-DBG_OUT = {"out_uo": 8, "out_uio": 8, "out_uio_oe": 8}
+DBG_OUT = {"out_uo": 8, "out_uio": 8, "out_uio_oe": 8, "out_rd0": 32, "out_rd1": 32}   # rd: engine cfg_rdata readback (R4 hook b)
 # sim-only debug bits that are not model keys: the sticky "a legal but unimplemented op/cond executed" flag of
 # each engine (the lockstep harness fails when it is set)
 DBG_SIMONLY = {"unimpl": 1}

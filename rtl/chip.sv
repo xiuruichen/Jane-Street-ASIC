@@ -22,6 +22,7 @@ module chip #(
     input  logic [N_ENGINES*32-1:0]    dbg_tx_din,
     input  logic [N_ENGINES-1:0]       dbg_exec_valid, // host EXEC injection (one word per engine per clk)
     input  logic [N_ENGINES*32-1:0]    dbg_exec_word,
+    input  logic [8:0]                 dbg_rd,         // {enable, offset}: engine cfg_rdata readback at that offset
     input  logic [N_ENGINES-1:0]       dbg_rx_pop,     // host RX FIFO pop
     input  logic                       dbg_cfg_we,
     input  logic [1:0]                 dbg_cfg_eng,
@@ -53,6 +54,7 @@ module chip #(
   logic [N*32-1:0] h_tx_din;
   logic [N-1:0]   h_exec_valid;
   logic [N*32-1:0] h_exec_word;
+  logic [8:0]     h_rd;
   logic [1:0]   h_cfg_eng;
   logic [7:0]   h_cfg_addr;
   logic [31:0]  h_cfg_wdata;
@@ -61,11 +63,13 @@ module chip #(
   assign {h_run, h_halt, h_step, h_restart} = {dbg_run, dbg_halt, dbg_step, dbg_restart};
   assign {h_tx_push, h_tx_din, h_rx_pop} = {dbg_tx_push, dbg_tx_din, dbg_rx_pop};
   assign {h_exec_valid, h_exec_word} = {dbg_exec_valid, dbg_exec_word};
+  assign h_rd = dbg_rd;
   assign {h_cfg_we, h_cfg_eng, h_cfg_addr, h_cfg_wdata} = {dbg_cfg_we, dbg_cfg_eng, dbg_cfg_addr, dbg_cfg_wdata};
 `else
   assign {h_run, h_halt, h_step, h_restart} = '0;
   assign {h_tx_push, h_tx_din, h_rx_pop} = '0;
   assign {h_exec_valid, h_exec_word} = '0;
+  assign h_rd = '0;
   assign {h_cfg_we, h_cfg_eng, h_cfg_addr, h_cfg_wdata} = '0;
 `endif
 
@@ -107,7 +111,7 @@ module chip #(
         .chip_out(eng_cout[e*16+:16]), .chip_oe(eng_coe[e*16+:16]), .irq_in(irq_flags), .irq_set(e_irq_set[e*8+:8]), .irq_clr(e_irq_clr[e*8+:8]),
         .imem_addr(imem_addr[e*isa_pkg::ISA_IMEM_AW+:isa_pkg::ISA_IMEM_AW]), .imem_q(imem_q[e*32+:32]),
         .cfg_we(e_cfg_we[e] | (h_cfg_we & (h_cfg_eng == 2'(e)))),
-        .cfg_addr(h_cfg_we ? h_cfg_addr : cfg_addr),
+        .cfg_addr(h_cfg_we ? h_cfg_addr : h_rd[8] ? h_rd[7:0] : cfg_addr),
         .cfg_wdata(h_cfg_we ? h_cfg_wdata : cfg_wdata),
         .cfg_rdata(e_cfg_rdata[e*32+:32]), .cfg_err(e_cfg_err[e]), .host_run(h_run[e]),
         .host_halt(h_halt[e]), .host_step(h_step[e]), .host_restart(h_restart[e]),

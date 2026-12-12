@@ -10,6 +10,7 @@
 //   C <eng> <addr> <word>             engine config register write, one-shot: next clk only
 //   T <eng> <word>  host TX FIFO push, one-shot (one per engine per clk);  U <eng>  host RX FIFO pop, one-shot
 //   E <eng> <word>  host EXEC injection, one-shot (one per engine per clk)
+//   G <off>         engine cfg_rdata readback offset (held until changed; 0xFFFF = off)
 //   S <n>           step n clks (one-shots apply to the first); with M 1 a dump line follows every clk
 //   M <0|1>         dump after every clk of S
 //   D               dump the debug bundle as one JSON line
@@ -47,6 +48,7 @@ static void rebuild(unsigned seed) {
   top->dbg_tx_push = top->dbg_rx_pop = 0;
   top->dbg_exec_valid = 0;
   top->dbg_exec_word = 0;
+  top->dbg_rd = 0;
   top->dbg_tx_din = 0;
   top->clk = 0;
   top->eval();
@@ -144,11 +146,15 @@ int main(int argc, char** argv) {
       sscanf(line + 1, "%llu %llu", &a, &b);
       top->dbg_exec_valid |= 1u << (a & 1);
       top->dbg_exec_word = (top->dbg_exec_word & ~(0xFFFFFFFFull << (32 * (a & 1)))) | ((b & 0xFFFFFFFFull) << (32 * (a & 1)));
+    } else if (cmd == 'G') {
+      sscanf(line + 1, "%llu", &a);
+      top->dbg_rd = a > 255 ? 0 : (0x100 | (a & 255));
     } else if (cmd == 'S') {
       sscanf(line + 1, "%llu", &a);
       for (unsigned long long i = 0; i < a; i++) {
         clk_once();
         clear_oneshots();
+        top->eval();  // comb outputs (cfg_rdata) must see the cleared one-shots, not the clk that just ended
         if (dump_each) dump();
       }
     } else if (cmd == 'M') {

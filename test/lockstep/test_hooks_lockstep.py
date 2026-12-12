@@ -118,3 +118,32 @@ def test_restart_in_the_clk_of_an_exec_discards_it():
 def test_exec_illegal_word_sets_the_flag_and_is_a_nop():
     f = final([setx(1)], Stimulus(run=0, pins=False, exec_events=((4, 0, 0xFFFFFFFF),)), 30)
     assert f["flags_illegal"] == 1 and f["pc"] == 0 and f["exec_valid"] == 0
+
+
+# ---- (b) cfg_rdata readback of the engine-owned registers ------------------------------------------------------
+# The harness reads one engine-owned register per clk (rotation over RD_OFFS, both engines) and compares the RTL
+# cfg_rdata with the model's regmap read as the keys out_rd0/out_rd1, so every lockstep run exercises this hook;
+# these tests pin the interesting cases.
+def test_readback_of_every_config_register_with_non_default_values():
+    cfg = EngineConfig(div_int=7, div_frac=33, in_base=5, jmp_pin=9, out_base=3, out_count=6, set_base=11,
+                       set_count=4, side_base=2, side_count=3, in_shift_right=False, out_shift_right=False,
+                       autopush=True, autopull=True, push_thresh=17, pull_thresh=9, wrap_en=True, wrap_bottom=2,
+                       wrap_top=5)
+    f = final([setx(1), sety(2), setx(3), sety(4), setx(5), sety(6)], Stimulus(run=0, pins=False), 40, cfg)
+    assert f["div_int"] == 7
+
+
+def test_readback_of_div_is_the_config_not_the_live_period():
+    prog = [I(Op.SETR, dst=SetrDst.DIV, imm=5), setx(1)]
+    final(prog, Stimulus(run=1, pins=False), 60, EngineConfig(div_int=2, div_frac=9))
+    chip = Chip([EngineConfig(div_int=2, div_frac=9), EngineConfig()], [words(prog), []], n_engines=2)
+    chip.ctrl(run=1)
+    for _ in range(30):
+        chip.step(0, 0)
+    assert chip.regmap.read(0x100) & 0xFFFF == 2 and chip.engines[0].divider.int_part == 5
+
+
+def test_readback_of_state_pc_and_illegal_flag():
+    prog = [setx(1), 0xFFFFFFFF, wait(1, WaitSrc.GPIO, 2)]
+    f = final(prog, Stimulus(run=1, pins=False, exec_events=((20, 0, X(setx(3))),)), 60)
+    assert f["flags_illegal"] == 1 and f["stalled"] == 1

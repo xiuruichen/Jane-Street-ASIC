@@ -784,7 +784,53 @@ module engine #(
   assign irq_set = (execute && is_irq && !q_clr && (!q_wait || !stalled_e)) ? irq_oh : 8'h00;
   assign irq_clr = (execute && ((is_irq && q_clr) || (is_wait && w_irq && w_pol && w_met))) ? irq_oh : 8'h00;
 
-  assign cfg_rdata     = '0;
+  // Local readback mux on cfg_addr (regmap._e_read: the CONFIG as the host wrote it, not live state: DIV reads the
+  // shadow `div_cfg_*`); PC, FLAGS and STATE are live. Offsets the engine does not own read 0 (host_eng_regs
+  // answers those itself).
+  logic [31:0] rd_div, rd_pin_in, rd_pin_out, rd_pin_set, rd_pin_side, rd_shift, rd_wrap, rd_flags, rd_state;
+  always_comb begin
+    rd_div      = '0;
+    rd_div[isa_pkg::REG_E_DIV_DIV_INT_LSB+:16]   = div_cfg_int_q;
+    rd_div[isa_pkg::REG_E_DIV_DIV_FRAC_LSB+:8]   = div_cfg_frac_q;
+    rd_pin_in   = '0;
+    rd_pin_in[isa_pkg::REG_E_PIN_IN_IN_BASE_LSB+:4]   = in_base_q;
+    rd_pin_in[isa_pkg::REG_E_PIN_IN_JMP_PIN_LSB+:4]   = jmp_pin_q;
+    rd_pin_out  = '0;
+    rd_pin_out[isa_pkg::REG_E_PIN_OUT_OUT_BASE_LSB+:4]  = out_base_q;
+    rd_pin_out[isa_pkg::REG_E_PIN_OUT_OUT_COUNT_LSB+:5] = out_count_q;
+    rd_pin_set  = '0;
+    rd_pin_set[isa_pkg::REG_E_PIN_SET_SET_BASE_LSB+:4]  = set_base_q;
+    rd_pin_set[isa_pkg::REG_E_PIN_SET_SET_COUNT_LSB+:5] = set_count_q;
+    rd_pin_side = '0;
+    rd_pin_side[isa_pkg::REG_E_PIN_SIDE_SIDE_BASE_LSB+:4]  = side_base_q;
+    rd_pin_side[isa_pkg::REG_E_PIN_SIDE_SIDE_COUNT_LSB+:5] = side_count_q;
+    rd_shift    = '0;
+    rd_shift[isa_pkg::REG_E_SHIFT_IN_SHIFT_RIGHT_LSB]  = in_shr_q;
+    rd_shift[isa_pkg::REG_E_SHIFT_OUT_SHIFT_RIGHT_LSB] = out_shr_q;
+    rd_shift[isa_pkg::REG_E_SHIFT_AUTOPUSH_LSB]        = autopush_q;
+    rd_shift[isa_pkg::REG_E_SHIFT_AUTOPULL_LSB]        = autopull_q;
+    rd_shift[isa_pkg::REG_E_SHIFT_PUSH_THRESH_LSB+:6]  = push_thr_q;
+    rd_shift[isa_pkg::REG_E_SHIFT_PULL_THRESH_LSB+:6]  = pull_thr_q;
+    rd_wrap     = '0;
+    rd_wrap[isa_pkg::REG_E_WRAP_WRAP_BOTTOM_LSB+:AW] = wrap_bottom_q;
+    rd_wrap[isa_pkg::REG_E_WRAP_WRAP_TOP_LSB+:AW]    = wrap_top_q;
+    rd_wrap[isa_pkg::REG_E_WRAP_WRAP_EN_LSB]         = wrap_en_q;
+    rd_flags    = {26'd0, illegal_q, ovf_q, 4'd0};   // FLAG_BITS: line_ovf, line_unf, stuff_err, line_err (Phase 3), overflow, illegal
+    rd_state    = {29'd0, exec_q, stalled_q, running_q};
+    case (cfg_addr)
+      isa_pkg::REG_E_DIV_OFF:      cfg_rdata = rd_div;
+      isa_pkg::REG_E_PIN_IN_OFF:   cfg_rdata = rd_pin_in;
+      isa_pkg::REG_E_PIN_OUT_OFF:  cfg_rdata = rd_pin_out;
+      isa_pkg::REG_E_PIN_SET_OFF:  cfg_rdata = rd_pin_set;
+      isa_pkg::REG_E_PIN_SIDE_OFF: cfg_rdata = rd_pin_side;
+      isa_pkg::REG_E_SHIFT_OFF:    cfg_rdata = rd_shift;
+      isa_pkg::REG_E_WRAP_OFF:     cfg_rdata = rd_wrap;
+      isa_pkg::REG_E_PC_OFF:       cfg_rdata = {{(32-AW){1'b0}}, f_pc};
+      isa_pkg::REG_E_FLAGS_OFF:    cfg_rdata = rd_flags;
+      isa_pkg::REG_E_STATE_OFF:    cfg_rdata = rd_state;
+      default:                     cfg_rdata = '0;
+    endcase
+  end
   assign host_rx_dout  = rxf_dout;
   assign host_rx_empty = rxf_empty;
   assign host_tx_full  = txf_full;

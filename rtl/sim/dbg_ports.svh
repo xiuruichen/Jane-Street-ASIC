@@ -77,5 +77,7 @@
 , output logic [7:0] out_uo
 , output logic [7:0] out_uio
 , output logic [7:0] out_uio_oe
+, output logic [31:0] out_rd0
+, output logic [31:0] out_rd1
 , output logic e0_unimpl
 , output logic e1_unimpl

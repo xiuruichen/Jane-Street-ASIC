@@ -54,6 +54,8 @@ CHUNK = 64  # clks per pipe round trip (keeps both pipe directions far below the
 # engine registers (offset) that exist in RTL so far; each RTL task adds its own
 RTL_REGS = {regmap.E_REGS[n] for n in ("DIV", "WRAP", "PIN_IN", "PIN_OUT", "PIN_SET", "PIN_SIDE", "SHIFT")}
 IDLE_UI = 0b010_00000  # SCK=0, CS_n=1, MOSI=0: the SPI target stays idle (no SPI RTL yet)
+# engine-owned registers read back through cfg_rdata (R4 hook b), one per clk in rotation
+RD_OFFS = [regmap.E_REGS[n] for n in ("DIV", "PIN_IN", "PIN_OUT", "PIN_SET", "PIN_SIDE", "SHIFT", "WRAP", "PC", "FLAGS", "STATE")]
 
 SEEN: dict[str, set] = defaultdict(set)  # key -> distinct RTL values seen (capped)
 RUNS = 0
@@ -155,6 +157,7 @@ class _Clk:
     cfg: tuple | None = None            # (engine, offset, value)
     fifo: tuple = ()                    # (op, engine, word) host FIFO ops
     exec_: tuple = ()                   # (engine, word) host EXEC injections
+    rd: int = 0                         # engine register offset read back through cfg_rdata this clk
     phase: str = "run"
 
 
@@ -285,7 +288,8 @@ def _run(proc: Vproc, programs, configs, stim: Stimulus, cycles: int, n: int, se
         bits = _pin_bits(rng, stim, k, bits)
         ui = IDLE_UI | (bits & 31) if stim.pins else IDLE_UI
         sched.append(_Clk(ui=ui, uio=(bits >> 5) & 255 if stim.pins else 0, ctrl=ev.get(k, (0, 0, 0, 0)),
-                          cfg=cev.get(k), fifo=tuple(fev.get(k, ())), exec_=tuple(xev.get(k, ()))))
+                          cfg=cev.get(k), fifo=tuple(fev.get(k, ())), exec_=tuple(xev.get(k, ())),
+                          rd=RD_OFFS[k % len(RD_OFFS)]))
 
     hist: deque = deque(maxlen=8)
     RUNS += 1
@@ -294,6 +298,7 @@ def _run(proc: Vproc, programs, configs, stim: Stimulus, cycles: int, n: int, se
         cmds = []
         for c in part:
             cmds.append(f"P {c.ui} {c.uio}\n")
+            cmds.append(f"G {c.rd}\n")
             if any(c.ctrl):
                 cmds.append("X %d %d %d %d\n" % c.ctrl)
             if c.cfg:
@@ -319,6 +324,7 @@ def _run(proc: Vproc, programs, configs, stim: Stimulus, cycles: int, n: int, se
                 pass
             flat = gen_hw.flatten_snapshot(model.snapshot())
             flat.update(out_uo=uo, out_uio=uio, out_uio_oe=oe)
+            flat.update(out_rd0=model.regmap.read(0x100 | c.rd), out_rd1=model.regmap.read(0x200 | c.rd))
             diffs = _diff(rtl, flat, impl, limits)
             for k, v in rtl.items():
                 if len(SEEN[k]) < 3:

@@ -64,6 +64,8 @@ module engine #(
     output logic                    host_rx_empty,
     output logic [31:0]             host_rx_second,
     output logic                    host_rx_two,
+    output logic                    chain_valid,
+    output logic [31:0]             chain_head,
     output logic                    host_tx_full,
     output logic                    host_tx_room,   // a host TX push this clk is accepted (not full, or full and the engine pops now)
     output logic                    running,
@@ -779,6 +781,9 @@ module engine #(
 
   logic [31:0] unused_tx_second;
   assign host_rx_two = rxf_count >= 2;
+  // Slot service sees the post-instruction head, including an empty-to-push bypass.
+  assign chain_valid = !rxf_empty || rx_push;
+  assign chain_head = rxf_empty ? (is_in ? isr_new : isr_q) : rxf_dout;
   fifo #(.WIDTH(32), .DEPTH(FIFO_DEPTH)) u_txf (
       .clk(clk), .clear(clear), .flush(host_restart), .push(host_tx_push), .din(host_tx_din), .pop(tx_pop),
       .dout(txf_dout), .second(unused_tx_second), .empty(txf_empty), .full(txf_full), .count(txf_count));

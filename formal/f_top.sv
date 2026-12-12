@@ -34,6 +34,8 @@ module f_top (
   logic        host_tx_room;
   logic [31:0] host_rx_second;
   logic        host_rx_two;
+  logic        chain_valid;
+  logic [31:0] chain_head;
 
   engine dut (.*);
 endmodule

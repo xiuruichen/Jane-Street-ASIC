@@ -46,6 +46,7 @@ module host_eng_regs #(
     output logic [10:0] coder_tx_cfg,    // CFG CODER_TX imm
     output logic [10:0] coder_rx_cfg,
     output logic [4:0]  resync_cfg,
+    output logic [3:0]  rx_dest,
     output logic        crc_a_changed,
     output logic        crc_b_changed,
     output logic        coder_tx_changed,
@@ -145,6 +146,7 @@ module host_eng_regs #(
   assign coder_tx_cfg = {coder_tx_q[8:2], 2'b00, coder_tx_q[1:0]};
   assign coder_rx_cfg = {coder_rx_q[8:2], 2'b00, coder_rx_q[1:0]};
   assign resync_cfg = resync_q;
+  assign rx_dest = rx_dest_q;
 
   function automatic logic [31:0] wmask(input logic [5:0] w);   // width 1..32
     wmask = w[5] ? 32'hFFFFFFFF : (32'd1 << w[4:0]) - 32'd1;

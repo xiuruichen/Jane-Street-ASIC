@@ -78,6 +78,38 @@ for div in ((4,) if gates else (4, 8)):
         h.idle(origin + (n + 1) * 600 - h.cycle)
         word = h.rx_pop(1)[0]
         assert word == expected_byte, (n, word, expected_byte)
+    # Change only the consumer. The already loaded UART source feeds SPI
+    # directly and the host stays deselected throughout the entire transfer.
+    h.halt(3)
+    h.restart(3)
+    sink = assemble(Path('sw/firmware/spi_sink.pasm').read_text())
+    h.load_program(0, sink.words)
+    h.configure(0, sink.config)
+    h.set_rx_dest(1, 0)
+    h.start(3)
+    h.idle(120)
+    origin = h.cycle
+    h.idle(len(payload) * 600 + 150)
+    assert all(ui & 0xe0 == 0x40 for ui in stimulus[origin:])
+    # Independent wire oracle: require complete, correctly timed SPI frames.
+    # Apply to the model before exporting vectors, then to the live RTL pins.
+    def decode_bridge(outputs):
+        frames, edges = [], []
+        prev = 4
+        for i, (_, bus, oe) in enumerate(outputs):
+            assert oe & 7 == 7
+            if not bus & 4 and not prev & 1 and bus & 1:
+                assert not (bus ^ prev) & 2
+                edges.append((i, (bus >> 1) & 1))
+            if not prev & 4 and bus & 4:
+                assert len(edges) == 8, edges
+                assert all(b[0]-a[0] == 4 for a, b in zip(edges, edges[1:]))
+                frames.append(sum(bit << (7-j) for j, (_, bit) in enumerate(edges)))
+                edges = []
+            prev = bus
+        assert not edges and frames == payload, (len(frames), frames[:8])
+
+    decode_bridge(h.trace[origin:])
     if gates:
         with Path(sys.argv[2]).open('w') as f:
             print(len(stimulus), file=f)
@@ -91,7 +123,9 @@ for div in ((4,) if gates else (4, 8)):
         got = tuple(data[3*i:3*i+3])
         assert got == expected, (i, got, expected)
     assert sum(bool(v & 16) for v in data[::3]) > 250
-    assert sum(bool(v & 1) for v in data[1::3]) == 16
+    assert sum(bool(v & 1) for v in data[1:3*begin:3]) == 16
+    decode_bridge(zip(data[3*origin::3], data[3*origin+1::3], data[3*origin+2::3]))
+    print(f'Host idle: {len(payload)} UART bytes -> {len(payload)} SPI frames PASS')
     line = [bool(v & 16) for v in data[3*begin:3*end:3]]
     rises = [i for i in range(1, len(line)) if line[i] and not line[i-1]]
     assert len(rises) == 24, rises

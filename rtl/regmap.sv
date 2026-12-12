@@ -39,7 +39,9 @@ module regmap #(
   logic [N*11-1:0] c11t, c11r;
   logic [N*5-1:0] c5;
   logic [N-1:0] chg [4];
+  logic [N*4-1:0] unused_rx_dest;
   host_regs #(.N(N)) u_core (
+      .rx_dest(unused_rx_dest),
       .clk(clk), .clear(clear), .reg_we(reg_we), .reg_addr(reg_addr), .reg_wdata(reg_wdata),
       .reg_rdata(reg_rdata), .eng_cfg_we(eng_cfg_we), .eng_cfg_addr(eng_cfg_addr),
       .eng_cfg_wdata(eng_cfg_wdata), .eng_cfg_rdata(eng_cfg_rdata), .eng_cfg_err(eng_cfg_err),

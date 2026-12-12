@@ -14,7 +14,8 @@ Stage kinds:
 from __future__ import annotations
 
 CODER_TESTS = ["test/lockstep/test_crc_lockstep.py", "test/lockstep/test_crc_vectors.py",
-               "test/lockstep/test_coder_lockstep.py", "test/lockstep/test_coder_vectors.py"]
+               "test/lockstep/test_coder_lockstep.py", "test/lockstep/test_coder_vectors.py",
+               "test/lockstep/test_coder_gaps.py"]
 CHIP_TESTS = ["test/lockstep/test_jmp_lockstep.py", "test/lockstep/test_r3_lockstep.py",
               "test/lockstep/test_keys.py"]
 

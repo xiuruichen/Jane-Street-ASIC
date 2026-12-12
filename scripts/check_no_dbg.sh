@@ -18,9 +18,21 @@ run sim "-DPOLYGLOT_SIM"
 # constant input changes how it walks the graph, so compare the per-type cell counts (same logic, same count)
 # instead of the text; any surviving debug logic changes a count. The dbg-name scan below still runs.
 if ! diff "$TMP/plain.stat" "$TMP/sim.stat" >"$TMP/netlist.diff"; then
-  echo "FAIL: the debug back door changes the synthesized cell counts:" >&2
-  head -20 "$TMP/netlist.diff" >&2
-  exit 1
+  # abc is not deterministic across unrelated constant inputs (one gate more or less for the same function): before
+  # failing, prove the two designs equivalent before abc (sequential induction over the shared flops)
+  echo "cell counts differ ($(grep -c . "$TMP/netlist.diff") diff lines); proving equivalence before abc"
+  P="proc; flatten; memory; memory_map; opt_clean"
+  if ! yosys -q -p "read_verilog -sv $SRC; hierarchy -check -top polyglot_top; $P; rename polyglot_top gold; design -stash g; \
+      design -reset; read_verilog -sv -DPOLYGLOT_SIM $SRC; hierarchy -check -top polyglot_top; $P; rename polyglot_top gate; \
+      design -stash s; design -reset; design -copy-from g -as gold gold; design -copy-from s -as gate gate; \
+      equiv_make gold gate eq; hierarchy -top eq; opt_clean; equiv_simple -seq 3; equiv_induct; equiv_status -assert" \
+      >"$TMP/equiv.log" 2>&1; then
+    echo "FAIL: the debug back door changes the synthesized design:" >&2
+    head -20 "$TMP/netlist.diff" >&2
+    tail -5 "$TMP/equiv.log" >&2
+    exit 1
+  fi
+  echo "equivalent (abc structuring noise only)"
 fi
 echo "cell counts identical with and without POLYGLOT_SIM ($(wc -l < "$TMP/plain.v") lines)"
 if [ "$(grep -c "endmodule" "$TMP/plain.v")" = 1 ] && ! grep -qE '^\s+(\\\$|[A-Za-z_]+ )[^ ]+ *\(' "$TMP/plain.v"; then

@@ -399,3 +399,46 @@ def test_host_rx_pop_in_the_clk_of_an_engine_push_takes_that_word():
     # the engine PUSHes on one clk and the host pops on the same clk: model order is engine first, then host
     for clk in range(8, 20):
         directed(isr_x(9) + [PUSH(0)], dict(rx_fifo=lambda f: len(f) <= 1), fifo=[(clk, 0, "pop", 0)], clks=30)
+
+
+# ---- random stimulus aimed at two corners a free random mix reaches too rarely (mutants 14 and 20) --------------------
+# Both are still plain random lockstep tests (the mutation script's random-only phase runs them: the names contain
+# `random_r4_lockstep`), just with a structure that makes the coincidence certain instead of rare.
+@settings(max_examples=max(20, EXAMPLES // 5))
+@given(body=st.lists(programs(ALL_OPS), min_size=2, max_size=2), cfg=configs(), cfg_b=configs(),
+       n=st.sampled_from([2, 3, 6, 12]), flag=st.integers(0, 7), setter=st.integers(0, 1), mode=st.integers(0, 2),
+       stim=stimuli(cycles=400, reg_names=MIDRUN_REGS))
+def test_random_r4_lockstep_irq_set_clear_race(body, cfg, cfg_b, n, flag, setter, mode, stim):
+    """Both engines run the same divider and start together; one loops `IRQ set f`, the other `IRQ clr f` (mode 0),
+    or `WAIT 1 IRQ f` which consumes the flag (mode 1), or an `IRQ set` against the other's `IRQ set+wait` (2: no race,
+    control), so a set and a clear of one flag meet in the same clk on every loop pass (clear must win), followed by
+    the random body."""
+    from dataclasses import replace
+    cfgs = [cfg, replace(cfg_b, div_int=cfg.div_int, div_frac=cfg.div_frac)]
+    hot = I(Op.IRQ, clr=0, wait=0, idx=flag)
+    cold = [I(Op.IRQ, clr=1, wait=0, idx=flag), wait(1, WaitSrc.IRQ, flag)][min(mode, 1)]
+    loops = []
+    for k, instr in enumerate((hot, cold) if setter == 0 else (cold, hot)):
+        loops.append([setx(n), instr, jmp(Cond.X_DEC, 1)])
+    progs = [lp + b for lp, b in zip(loops, body)]
+    stim = replace(stim, run=3, events=(), cfg_events=())
+    _random(progs, cfgs, stim, 400)
+
+
+@settings(max_examples=max(20, EXAMPLES // 5))
+@given(body=programs(ALL_OPS), cfg=configs(), live=st.integers(2, 5), same=st.booleans(), t0=st.integers(40, 200),
+       eng=st.integers(0, 1), stim=stimuli(cycles=400, reg_names=MIDRUN_REGS))
+def test_random_r4_lockstep_div_shadow(body, cfg, live, same, t0, eng, stim):
+    """SETR DIV changes the live period but not the config shadow; then a halted-episode host DIV write that equals
+    the shadow (same=True: nothing is reloaded, the live period stays) or equals the live period (same=False: it is
+    a change against the shadow, so the divider is re-created and its accumulator cleared)."""
+    from dataclasses import replace
+    from polyglot import regmap
+    cfg = replace(cfg, div_int=3, div_frac=0)
+    prog = [I(Op.SETR, dst=SetrDst.DIV, imm=live)] + body
+    val = regmap.pack(cfg, regmap.SIMPLE[regmap.E_REGS["DIV"]]) if same else live
+    progs = [prog, []] if eng == 0 else [[], prog]
+    cfgs = [cfg, EngineConfig(div_int=3, div_frac=0)] if eng == 0 else [EngineConfig(div_int=3), cfg]
+    stim = replace(stim, run=3, events=((t0, 0, 1 << eng, 0, 0), (t0 + 8, 1 << eng, 0, 0, 0)),
+                   cfg_events=((t0 + 2, eng, "DIV", val),))
+    _random(progs, cfgs, stim, 400)

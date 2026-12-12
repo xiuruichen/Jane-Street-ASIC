@@ -63,6 +63,7 @@ module engine #(
     output logic [31:0]             host_rx_dout,
     output logic                    host_rx_empty,
     output logic                    host_tx_full,
+    output logic                    host_tx_room,   // a host TX push this clk is accepted (not full, or full and the engine pops now)
     output logic                    running,
     output logic                    exec_pending,
     output logic                    ovf_flag,
@@ -141,6 +142,10 @@ module engine #(
 
   // ---- state ----------------------------------------------------------------------------------------
   logic          running_q, step_pend_q, stalled_q, illegal_q;
+  // host EXEC injection (model Engine.inject): the word waits in exec_word_q until a tick that executes an
+  // instruction; `inj_started_q` marks that it has already run once (a stalling word is retried)
+  logic          exec_q, inj_started_q, exec_done, exec_acc, stalled_e;
+  logic [31:0]   exec_word_q;
   logic [DW-1:0] delay_left_q;
   logic [31:0]   x_q, y_q, isr_q, osr_q, x_n, y_n;
   logic [5:0]    isr_cnt_q, osr_cnt_q;
@@ -268,10 +273,13 @@ module engine #(
 
   // ---- tick, stall, side-set ---------------------------------------------------------------------------
   logic go, execute, stall_now, adv, side_apply;
-  assign go      = running_q ? tick : step_pend_q;
+  assign go      = running_q ? tick : (step_pend_q || exec_q);   // a halted engine ticks every clk for a pending EXEC
   assign execute = go && (delay_left_q == '0);
   assign adv     = execute && !stall_now;
-  assign side_apply = execute && (side_count_q != 5'd0) && !stalled_q;
+  // the first execution of an injected word starts with `stalled` cleared (the interrupted instruction restarts later)
+  assign stalled_e  = stalled_q && !(exec_q && !inj_started_q);
+  assign side_apply = execute && (side_count_q != 5'd0) && !stalled_e;
+  assign exec_done  = adv && exec_q;
 
   // ---- implemented-ops boundary (fix round 1) ----------------------------------------------------------
   // A legal op, JMP condition or WAIT source that this RTL does not implement yet acts as a NOP. In simulation
@@ -361,7 +369,7 @@ module engine #(
   assign out_stall  = is_out && pull_now && txf_empty;
   assign push_stall = is_pp && !pp_pull && !pp_skip && pp_block && rxf_full;
   assign pull_stall = is_pp && pp_pull && !pp_skip && pp_block && txf_empty;
-  assign irq_stall  = is_irq && q_wait && (!stalled_q || irq_in[q_idx]);   // first tick sets the flag, then waits
+  assign irq_stall  = is_irq && q_wait && (!stalled_e || irq_in[q_idx]);   // first tick sets the flag, then waits
   assign stall_now  = wait_stall || in_stall || out_stall || push_stall || pull_stall || irq_stall;
 
   // ---- data path: shifter (JTAB, MOV REV, MOV src PINS), MOV, ALU --------------------------------------
@@ -491,7 +499,7 @@ module engine #(
   assign chip_oe  = oe_q | (side_on_q ? smask_sh_q : 16'h0000);
 
   // ---- host config writes (accepted only while halted and valid, like regmap._e_write) --------------------
-  logic running_n, cfg_ok, cfg_valid, div_wr_chg;
+  logic running_n, cfg_ok, cfg_valid, div_wr_chg, flags_w1c;
   logic [15:0] cw_div_int;
   logic [7:0]  cw_div_frac;
   assign cw_div_int  = cfg_wdata[isa_pkg::REG_E_DIV_DIV_INT_LSB+:16];
@@ -517,7 +525,9 @@ module engine #(
   // halted after that). A refused write (running engine or invalid value) raises cfg_err, which the chip
   // latches into the sticky wr_err.
   assign cfg_ok     = cfg_we && !running_q && cfg_valid;
-  assign cfg_err    = cfg_we && (running_q || !cfg_valid);
+  // FLAGS (write-1-to-clear, bits FLAG_BITS) is accepted while the engine runs and never refused
+  assign flags_w1c  = cfg_we && cfg_addr == isa_pkg::REG_E_FLAGS_OFF;
+  assign cfg_err    = cfg_we && !flags_w1c && (running_q || !cfg_valid);
   assign running_n  = host_halt ? 1'b0 : host_run ? 1'b1 : running_q;
   // a DIV write that differs from the shadow (the model's EngineConfig) re-creates the divider: live period
   // from the write, acc back to 0
@@ -598,7 +608,7 @@ module engine #(
       end else begin
         if (go) begin
           if (delay_left_q != '0)  delay_left_q <= delay_left_q - DW'(1);
-          else if (!stall_now)     delay_left_q <= i_delay;
+          else if (!stall_now)     delay_left_q <= exec_q ? '0 : i_delay;   // an injected word's delay is ignored
         end
         if (execute) stalled_q <= stall_now;
         if (!running_q) step_pend_q <= 1'b0;   // a pending step is consumed only while halted
@@ -697,7 +707,31 @@ module engine #(
           default: ;
         endcase
       end
+      // FLAGS write-1-to-clear (regmap._e_write): the host op lands after the tick, so a clear wins over a set of
+      // the same clk. Bit order = regmap.FLAG_BITS (4 overflow, 5 illegal; 0-3 are the Phase 3 line flags).
+      if (flags_w1c && cfg_wdata[4]) ovf_q     <= 1'b0;
+      if (flags_w1c && cfg_wdata[5]) illegal_q <= 1'b0;
     end
+  end
+
+  // EXEC pending state. A second EXEC is refused only if the first is still pending after this clk's tick
+  // (`exec_pending`, what the host sees); the host op lands after the tick, a restart in the same clk clears it
+  // (Chip._apply_host: EXEC queue first, then ctrl). The word storage has no reset: `exec_q` gates it.
+  assign exec_pending = exec_q && !exec_done;
+  assign exec_acc     = host_exec_valid && !exec_pending;
+  always_ff @(posedge clk) begin
+    if (clear || host_restart) begin
+      exec_q         <= 1'b0;
+      inj_started_q  <= 1'b0;
+    end else begin
+      if (execute && exec_q) inj_started_q <= 1'b1;
+      if (exec_done) begin
+        exec_q        <= 1'b0;
+        inj_started_q <= 1'b0;
+      end
+      if (exec_acc) exec_q <= 1'b1;
+    end
+    if (exec_acc) exec_word_q <= host_exec_word;
   end
 
   logic pc_load;
@@ -713,9 +747,10 @@ module engine #(
   end
 
   fetch u_fetch (
-      .clk(clk), .clear(clear), .run(running_q), .restart(host_restart), .advance(adv),
+      .clk(clk), .clear(clear), .run(running_q), .restart(host_restart),
+      .advance(adv && (!exec_q || pc_load)),   // an injected word moves pc only when it jumps (no wrap, no +1)
       .pc_load(pc_load), .pc_load_val(pc_load_val), .wrap_en(wrap_en_q), .wrap_bottom(wrap_bottom_q),
-      .wrap_top(wrap_top_q), .exec_valid(1'b0), .exec_word('0), .imem_q(imem_q),
+      .wrap_top(wrap_top_q), .exec_valid(exec_q), .exec_word(exec_word_q), .imem_q(imem_q),
       .imem_addr(imem_addr), .pc(f_pc), .instr(f_instr));
 
   divider u_div (
@@ -753,21 +788,67 @@ module engine #(
   logic [7:0] irq_oh;
   assign irq_idx = is_irq ? q_idx : w_idx[2:0];
   assign irq_oh  = 8'd1 << irq_idx;
-  assign irq_set = (execute && is_irq && !q_clr && (!q_wait || !stalled_q)) ? irq_oh : 8'h00;
+  assign irq_set = (execute && is_irq && !q_clr && (!q_wait || !stalled_e)) ? irq_oh : 8'h00;
   assign irq_clr = (execute && ((is_irq && q_clr) || (is_wait && w_irq && w_pol && w_met))) ? irq_oh : 8'h00;
 
-  assign cfg_rdata     = '0;
+  // Local readback mux on cfg_addr (regmap._e_read: the CONFIG as the host wrote it, not live state: DIV reads the
+  // shadow `div_cfg_*`); PC, FLAGS and STATE are live. Offsets the engine does not own read 0 (host_eng_regs
+  // answers those itself).
+  logic [31:0] rd_div, rd_pin_in, rd_pin_out, rd_pin_set, rd_pin_side, rd_shift, rd_wrap, rd_flags, rd_state;
+  always_comb begin
+    rd_div      = '0;
+    rd_div[isa_pkg::REG_E_DIV_DIV_INT_LSB+:16]   = div_cfg_int_q;
+    rd_div[isa_pkg::REG_E_DIV_DIV_FRAC_LSB+:8]   = div_cfg_frac_q;
+    rd_pin_in   = '0;
+    rd_pin_in[isa_pkg::REG_E_PIN_IN_IN_BASE_LSB+:4]   = in_base_q;
+    rd_pin_in[isa_pkg::REG_E_PIN_IN_JMP_PIN_LSB+:4]   = jmp_pin_q;
+    rd_pin_out  = '0;
+    rd_pin_out[isa_pkg::REG_E_PIN_OUT_OUT_BASE_LSB+:4]  = out_base_q;
+    rd_pin_out[isa_pkg::REG_E_PIN_OUT_OUT_COUNT_LSB+:5] = out_count_q;
+    rd_pin_set  = '0;
+    rd_pin_set[isa_pkg::REG_E_PIN_SET_SET_BASE_LSB+:4]  = set_base_q;
+    rd_pin_set[isa_pkg::REG_E_PIN_SET_SET_COUNT_LSB+:5] = set_count_q;
+    rd_pin_side = '0;
+    rd_pin_side[isa_pkg::REG_E_PIN_SIDE_SIDE_BASE_LSB+:4]  = side_base_q;
+    rd_pin_side[isa_pkg::REG_E_PIN_SIDE_SIDE_COUNT_LSB+:5] = side_count_q;
+    rd_shift    = '0;
+    rd_shift[isa_pkg::REG_E_SHIFT_IN_SHIFT_RIGHT_LSB]  = in_shr_q;
+    rd_shift[isa_pkg::REG_E_SHIFT_OUT_SHIFT_RIGHT_LSB] = out_shr_q;
+    rd_shift[isa_pkg::REG_E_SHIFT_AUTOPUSH_LSB]        = autopush_q;
+    rd_shift[isa_pkg::REG_E_SHIFT_AUTOPULL_LSB]        = autopull_q;
+    rd_shift[isa_pkg::REG_E_SHIFT_PUSH_THRESH_LSB+:6]  = push_thr_q;
+    rd_shift[isa_pkg::REG_E_SHIFT_PULL_THRESH_LSB+:6]  = pull_thr_q;
+    rd_wrap     = '0;
+    rd_wrap[isa_pkg::REG_E_WRAP_WRAP_BOTTOM_LSB+:AW] = wrap_bottom_q;
+    rd_wrap[isa_pkg::REG_E_WRAP_WRAP_TOP_LSB+:AW]    = wrap_top_q;
+    rd_wrap[isa_pkg::REG_E_WRAP_WRAP_EN_LSB]         = wrap_en_q;
+    rd_flags    = {26'd0, illegal_q, ovf_q, 4'd0};   // FLAG_BITS: line_ovf, line_unf, stuff_err, line_err (Phase 3), overflow, illegal
+    rd_state    = {29'd0, exec_q, stalled_q, running_q};
+    case (cfg_addr)
+      isa_pkg::REG_E_DIV_OFF:      cfg_rdata = rd_div;
+      isa_pkg::REG_E_PIN_IN_OFF:   cfg_rdata = rd_pin_in;
+      isa_pkg::REG_E_PIN_OUT_OFF:  cfg_rdata = rd_pin_out;
+      isa_pkg::REG_E_PIN_SET_OFF:  cfg_rdata = rd_pin_set;
+      isa_pkg::REG_E_PIN_SIDE_OFF: cfg_rdata = rd_pin_side;
+      isa_pkg::REG_E_SHIFT_OFF:    cfg_rdata = rd_shift;
+      isa_pkg::REG_E_WRAP_OFF:     cfg_rdata = rd_wrap;
+      isa_pkg::REG_E_PC_OFF:       cfg_rdata = {{(32-AW){1'b0}}, f_pc};
+      isa_pkg::REG_E_FLAGS_OFF:    cfg_rdata = rd_flags;
+      isa_pkg::REG_E_STATE_OFF:    cfg_rdata = rd_state;
+      default:                     cfg_rdata = '0;
+    endcase
+  end
   assign host_rx_dout  = rxf_dout;
   assign host_rx_empty = rxf_empty;
   assign host_tx_full  = txf_full;
+  assign host_tx_room  = !txf_full || tx_pop;   // fifo.sv accepts a push on full + pop
   assign running       = running_q;
-  assign exec_pending  = 1'b0;
   assign ovf_flag      = ovf_q;
   assign dm_req        = 1'b0;
   assign dm_we         = 1'b0;
   assign dm_addr       = '0;
   assign dm_wdata      = '0;
-  wire unused_ok = &{1'b0, host_exec_valid, host_exec_word, dm_gnt, dm_rdata, dm_rvalid, div_acc,
+  wire unused_ok = &{1'b0, dm_gnt, dm_rdata, dm_rvalid, div_acc,
                      crc_a, crc_a_res, crc_a_cfg, crc_b, crc_b_res, crc_b_cfg, crc_a_ok,
                      crc_b_ok, txf_count, rxf_count, illegal_q, w_alt, sh_lo[31:8], unimpl_now,
                      irq_set_q, irq_clr_q, rot_dbl};

@@ -16,6 +16,9 @@ module polyglot_dbg #(
     input  logic [1:0]  dbg_tx_push,
     input  logic [63:0] dbg_tx_din,
     input  logic [1:0]  dbg_rx_pop,
+    input  logic [1:0]  dbg_exec_valid,
+    input  logic [63:0] dbg_exec_word,
+    input  logic [8:0]  dbg_rd,
     input  logic [1:0]  dbg_step,
     input  logic [1:0]  dbg_restart,
     input  logic        dbg_cfg_we,
@@ -32,7 +35,8 @@ module polyglot_dbg #(
   polyglot_chip #(.N_ENGINES(2), .FIFO_DEPTH(FIFO_DEPTH)) u_core (
       .clk(clk), .rst_n(rst_n), .ena(1'b1), .ui_in(ui_in), .uo_out(uo_out), .uio_in(uio_in),
       .uio_out(uio_out), .uio_oe(uio_oe), .dbg_tx_push(dbg_tx_push), .dbg_tx_din(dbg_tx_din),
-      .dbg_rx_pop(dbg_rx_pop), .dbg_run(dbg_run), .dbg_halt(dbg_halt),
+      .dbg_rx_pop(dbg_rx_pop), .dbg_exec_valid(dbg_exec_valid), .dbg_exec_word(dbg_exec_word), .dbg_rd(dbg_rd),
+      .dbg_run(dbg_run), .dbg_halt(dbg_halt),
       .dbg_step(dbg_step), .dbg_restart(dbg_restart), .dbg_cfg_we(dbg_cfg_we),
       .dbg_cfg_eng(dbg_cfg_eng), .dbg_cfg_addr(dbg_cfg_addr), .dbg_cfg_wdata(dbg_cfg_wdata));
 
@@ -47,6 +51,8 @@ module polyglot_dbg #(
 
   assign cycle      = cycle_q;
   assign wr_err     = u_core.u_chip.wr_err_q;
+  assign host_ovf_0 = u_core.u_chip.host_ovf_q[0];
+  assign host_ovf_1 = u_core.u_chip.host_ovf_q[1];
   assign flags      = u_core.u_chip.irq_flags;
   assign running    = u_core.u_chip.e_running;
   assign sync_ui_0  = u_core.u_chip.u_sync_ui.s1;
@@ -54,6 +60,8 @@ module polyglot_dbg #(
   assign out_uo     = uo_out;
   assign out_uio    = uio_out;
   assign out_uio_oe = uio_oe;
+  assign out_rd0    = u_core.u_chip.e_cfg_rdata[0*32+:32];
+  assign out_rd1    = u_core.u_chip.e_cfg_rdata[1*32+:32];
 
   assign e0_pc         = u_core.u_chip.g_eng[0].u_engine.f_pc;
   assign e0_delay_left = u_core.u_chip.g_eng[0].u_engine.delay_left_q;
@@ -87,6 +95,9 @@ module polyglot_dbg #(
   assign e0_rx_fifo_d1  = u_core.u_chip.g_eng[0].u_engine.u_rxf.mem[u_core.u_chip.g_eng[0].u_engine.u_rxf.rd_q + 1'b1];
   assign e0_flags_overflow = u_core.u_chip.g_eng[0].u_engine.ovf_q;
   assign e0_unimpl     = u_core.u_chip.g_eng[0].u_engine.unimpl_q;
+  assign e0_exec_valid  = u_core.u_chip.g_eng[0].u_engine.exec_q;
+  assign e0_exec_word   = u_core.u_chip.g_eng[0].u_engine.exec_q ? u_core.u_chip.g_eng[0].u_engine.exec_word_q : 32'd0;
+  assign e0_inj_started = u_core.u_chip.g_eng[0].u_engine.inj_started_q;
 
   assign e1_pc         = u_core.u_chip.g_eng[1].u_engine.f_pc;
   assign e1_delay_left = u_core.u_chip.g_eng[1].u_engine.delay_left_q;
@@ -120,4 +131,7 @@ module polyglot_dbg #(
   assign e1_rx_fifo_d1  = u_core.u_chip.g_eng[1].u_engine.u_rxf.mem[u_core.u_chip.g_eng[1].u_engine.u_rxf.rd_q + 1'b1];
   assign e1_flags_overflow = u_core.u_chip.g_eng[1].u_engine.ovf_q;
   assign e1_unimpl     = u_core.u_chip.g_eng[1].u_engine.unimpl_q;
+  assign e1_exec_valid  = u_core.u_chip.g_eng[1].u_engine.exec_q;
+  assign e1_exec_word   = u_core.u_chip.g_eng[1].u_engine.exec_q ? u_core.u_chip.g_eng[1].u_engine.exec_word_q : 32'd0;
+  assign e1_inj_started = u_core.u_chip.g_eng[1].u_engine.inj_started_q;
 endmodule

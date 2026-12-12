@@ -17,7 +17,7 @@ Pin map used by the original firmware (logical pins): UART TX P14, UART RX P11, 
 | 1-Wire controller | `onewire_ctrl.pasm` | 1 | 89 | standard speed: reset/presence, write/read byte and bit, READ ROM with the on-chip CRC unit (bank A = CRC8_MAXIM, CRC_STATUS via CRC_OK; good and corrupted ROMs), slot timing from the trace | Python slave + sigrok `onewire_link` | pass |
 | WS2812 TX | `ws2812_tx.pasm` | 1 | 4 | 800 kHz, GRB 24 bit; T0H/T0L/T1H/T1L within datasheet +-150 ns; latch gap >= 280 us (WS2812B) | sigrok `rgb_led_ws281x` + timing check | pass |
 | PS/2 receive | `ps2_rx.pasm` | 1 | 25 | 10–16.7 kHz keyboard-to-host framing, odd parity, bad stop bit and incomplete clock recovery | PS/2 pin stimulus | pass |
-| USB low-speed EP0 | `usb_ls_ep0.pasm` | 1 | 242 | SETUP ACK, DATA0/DATA1 IN, NAK and STALL, status OUT, address filtering, bus reset and rejection of bad CRCs and short SETUP packets; full enumeration plus HID interrupt IN on a second instance (EP1, defines `USB_ADDR`, `ACK_IRQ`, `RESET_IRQ`, `SENT_IRQ`; `FAST_DIV` 2 for the minimum-divider fallback), see `docs/usb.md` | independent host `usb_host.py` (crccheck, usb_protocol), exact waveform/response interval, sigrok `usb_signalling`, `usb_packet` and `usb_request` | pass |
+| USB low-speed EP0 | `usb_ls_ep0.pasm` | 1 | 251 | SETUP ACK, DATA0/DATA1 IN, NAK and STALL, status OUT, address filtering, bus reset and rejection of bad CRCs and short SETUP packets; full enumeration plus HID interrupt IN on a second instance (EP1, defines `USB_ADDR`, `ACK_IRQ`, `RESET_IRQ`, `SENT_IRQ`; `FAST_DIV` 2 for the minimum-divider fallback), see `docs/usb.md` | independent host `usb_host.py` (crccheck, usb_protocol), exact waveform/response interval, sigrok `usb_signalling`, `usb_packet` and `usb_request` | pass |
 | 10BASE-T TX | `ethernet_tx.pasm` | 1 | 57 | 10 Mbit/s, minimum frame padding, all tail lengths, 1500-byte MTU, FCS and normal link pulses | Manchester waveform, `binascii.crc32`, Scapy UDP pcap | pass |
 | Classical CAN TX | `can_tx.pasm` | 1 | 46 | 500 kbit/s, 11-bit identifier, zero to eight data bytes, arbitration loss and missing ACK | Transceiver peer, destuff and polynomial division | pass |
 | JTAG controller | `jtag_ctrl.pasm` | 1 | 18 | 1–16 clocks per command, reset, 32-bit IDCODE scan and TDI at 3.75 MHz in the scan loop | TAP model | pass |
@@ -109,6 +109,20 @@ Time scaling: sim speed is about 60 k clks/s, so long frames (NEC 108 ms, RC-5 2
 | 28 | 24Cxx EEPROM page write and random/sequential read (chained to `i2c_ctrl`) | `eeprom24_rw.pasm` | 76 | 2 | I2C target model + sigrok `i2c` | write 3 bytes, read 4 bytes, 16-bit address | Microchip 24LC32A |
 | 29 | PDM transmitter (first-order sigma-delta) | `pdm_tx.pasm` | 27 | 1 | self-oracle: independent windowed-average decimator (sigrok has no PDM decoder) | 2.4 MHz clock exact, 48 kHz sample rate, 5 densities, ramp | MEMS microphone PDM format |
 
+## Divider-2 fallback (FB1)
+
+If the chip needs a pipelined instruction fetch, the minimum engine divider becomes 2 clks. Normal builds are unchanged (default dividers, speeds and tests). Programs with a default divider below 2 take a build knob; every other program already runs at a divider of 2 or more. `pytest --div-min=2` clamps every model divider to 2 clks (chips at the real 60 MHz clock only) and `fw_helpers.build` raises the knobs below to 2; `test_fw_div2.py` checks statically that every program meets divider 2 with the knobs raised and that default builds keep divider 1. The sensor servo and stepper tests run on a scaled 1 MHz chip clock (FCLK 1 MHz, tick 1 clk), which the fallback does not touch.
+
+| Program | Build at divider 2 | Limit at divider 2 (divider 1 in brackets) |
+|---|---|---|
+| `spi_ctrl.pasm` | `TICK=2` | SCK max 10 MHz (clk/6, `HALF=1`, duty 2:1) or 7.5 MHz (clk/8, `HALF=2`); rates from clk/16 down unchanged. 15 MHz (clk/4) cannot run at divider 2: the bit loop is 3 instructions (IN, OUT, JMP), so one bit takes at least 3 ticks = 6 clks |
+| `spi_target.pasm` | `DIV=2` | master SCK up to 5 MHz (clk/12, half period >= 6 clks; clk/8 at divider 1); next CS fall >= 12 clks after the last rising SCK (mode 0) or 10 (mode 3) (4 at divider 1); CS low to first SCK edge >= 8 clks in mode 0 (5 at divider 1). Pinned by boundary tests (the 5-instruction loop at 2 clks is 10 clks per bit, the half-period 6 limit comes from the 6-clk path from SCK edge to MISO) |
+| `pdm_tx.pasm` | `DIV=2` | PDM clock 1.2 MHz (2.4 MHz) and 24 kHz sample rate (48 kHz); the bit loop is 14 instructions, 28 clks at divider 2, so the 25-clk bit of 2.4 MHz cannot run at divider 2 (cycle count); the fastest PDM clock is 2.14 MHz, and the exact 2.4 MHz source needs divider 1 |
+| `eeprom24_rw.pasm`, `smbus_pec_tx.pasm` | `DIV=2` | no timing of their own (they feed `i2c_ctrl`); no change |
+| `usb_ls_ep0.pasm` | `FAST_DIV=2` | host gap between a token and its DATA packet >= 58 clks after the token's EOP for SETUP and >= 64 clks for OUT (1.45 and 1.6 bit times; <= 24 clks at divider 1), against the 80-clk (2 bit time) host minimum of USB 2.0 7.1.18.1: 16 to 22 clks of margin at divider 2. The token-tail check reads 4 bits per pass (3 instructions per bit instead of 5), which also speeds up normal mode. The reset threshold stays 10 us (`RESET_TICKS = 600 / FAST_DIV`); the closing J of a reply is held for 2 clks instead of 1. Pinned by `test_usb_ls_min_host_gap_margin` |
+
+All other firmware runs unchanged at divider 2 (the whole firmware suite passes under `--div-min=2`).
+
 ## P10 limits and findings
 
 - **Software-path protocols run at about one instruction per bit time.** Pin-banged formats (PS/2 host, LIN checksum, MIDI running status, SENT setup) are limited by that; the line coder gives one bit per tick with no per-bit instructions.
@@ -121,7 +135,7 @@ Time scaling: sim speed is about 60 k clks/s, so long frames (NEC 108 ms, RC-5 2
 
 # Protocol breadth (P11)
 
-**Total: 52 programs** (44 after P10 + the 8 rows below; this line is updated with every P11 batch). Same counting rule and oracle classes as P10. Every program below has a test at the real 60 MHz clock that asserts the timing numbers stated in its header on the pin trace. Spec numbers are quoted only where the document states them; other numbers are the measured values of the firmware (the header says which).
+**Total: 53 programs** (44 after P10 + the 9 rows below, 45 to 53; row 53, `ir_sirc_tx.pasm`, was added after the batch; this line is updated with every P11 batch). Of the 55 `.pasm` files in `sw/firmware`, 53 are counted. The two excluded files are the older software-UART pair `uart_tx.pasm` and `uart_rx.pasm`: they exist for the assembler and SPI end-to-end tests and are covered, as UART, by `uart_tx_line.pasm` and `uart_rx_line.pasm`, which are counted. There are no other variants: every counted file has its own test file entry and an independent oracle. Same counting rule and oracle classes as P10. Every program below has a test at the real 60 MHz clock that asserts the timing numbers stated in its header on the pin trace. Spec numbers are quoted only where the document states them; other numbers are the measured values of the firmware (the header says which).
 
 | # | Protocol | Firmware | Instr. | Engines | Oracle | Rates / modes tested | Spec |
 |---|---|---|---|---|---|---|---|
@@ -133,6 +147,7 @@ Time scaling: sim speed is about 60 k clks/s, so long frames (NEC 108 ms, RC-5 2
 | 50 | TLC5620 quad DAC | `tlc5620_dac.pasm` | 17 | 1 | sigrok `tlc5620` (DAC select, gain, value, LDAC) | 4 frames, 500 kHz CLK, data setup 1 us, LOAD/LDAC pulses 2 us asserted | TI TLC5620 (SLAS195) |
 | 51 | nRF24L01(+) register and payload transactions | `nrf24l01_xfer.pasm` | 29 | 1 | sigrok `spi` + `nrf24l01` + register-file model (self-model) | R_REGISTER, W_REGISTER (1 and 5 bytes), NOP; 5 MHz; CSN setup and hold >= 2 us asserted | nRF24L01+ product specification v1.0 |
 | 52 | SD card SPI-mode init (CMD0/8/55/ACMD41/58) | `sd_spi_init.pasm` | 67 | 1 | sigrok `spi` + `sdcard_spi` + published CRC7 constants (0x95, 0x87) + card model (self-model) | 80 init clocks at 400 kHz, fast switch to 2 MHz, R1 polling with NCR 1 and 7, no-card timeout | SD Physical Layer Simplified Spec v9.00 |
+| 53 | Sony SIRC-12 IR TX (demodulated level, no carrier) | `ir_sirc_tx.pasm` | 43 | 1 | independent pulse-width decoder written from the SB-Projects spec (sigrok has no SIRC decoder) | 12-bit frames (7 command + 5 address bits), 45 ms repeat, idle low without data, scaled time and the real 60 MHz clock | Sony SIRC 12-bit (SB-Projects) |
 
 ## P11 limits and findings
 

@@ -16,7 +16,9 @@
 ; Oracle       : sigrok-cli i2c (address, direction and data bytes; the eeprom24xx decoder
 ;                only knows 1-byte word addresses, so it is not used) plus the I2C target
 ;                model. Spec: Microchip 24LC32A datasheet, NXP UM10204.
+.define DIV 1
 .config {
+    div=DIV                         ; no timing of its own; build with DIV=2 for divider minimum 2
     out_shift_right=0 in_shift_right=0
 }
 .macro wr                           ; push the i2c_ctrl WRITE word for the byte in x

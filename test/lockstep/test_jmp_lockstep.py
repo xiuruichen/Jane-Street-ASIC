@@ -6,7 +6,7 @@ from hypothesis import given, strategies as st
 from harness import LockstepMismatch, Stimulus, Vproc, run_lockstep
 from polyglot.asm import disassemble
 from polyglot.engine import EngineConfig
-from polyglot.fuzz import MIDRUN_REGS, R2_OPS, configs, programs, reg_writes, words
+from polyglot.fuzz import ALL_OPS, MIDRUN_REGS, R2_OPS, configs, instrs, programs, reg_writes, words
 from polyglot.isa import Cond, Instr, MovReg, Op, encode
 
 CYCLES = 2000
@@ -40,7 +40,11 @@ def stimuli(draw, cycles: int = CYCLES, reg_names=MIDRUN_REGS) -> Stimulus:
         start, eng, o = draw(_clk), draw(st.integers(0, 1)), draw(op)
         for k in range(draw(st.integers(1, 6))):
             fifo_events.append((start + k, eng, o, draw(word)))
+    # host EXEC injections (R4 hook): any implemented instruction word, a few per run, on either engine
+    exec_word = instrs(ALL_OPS).map(lambda i: i if isinstance(i, int) else encode(i))
+    exec_events = draw(st.lists(st.tuples(_clk, st.integers(0, 1), exec_word), max_size=3))
     return Stimulus(run=draw(st.sampled_from([1, 2, 3, 3, 3])), events=tuple(events),
+                    exec_events=tuple(exec_events),
                     cfg_events=tuple(cfg_events), fifo_events=tuple(fifo_events), pin_seed=draw(st.integers(0, 2**31)),
                     pins=draw(st.booleans()), pin_mode=draw(st.integers(0, 2)),
                     rand_seed=draw(st.integers(1, 2**31 - 1)))

@@ -1,6 +1,6 @@
 ; Instructions : 13 (of 256)
 ; Engines/pins : 1 engine. MOSI = P8, SCK = P9, CS = P10, MISO = P13.
-; Timing       : master SCK up to clk/8 (the bit loop is 5 instructions).
+; Timing       : master SCK up to clk/8 (the bit loop is 5 instructions); clk/12 if built with DIV=2.
 ; Oracle       : Python SPI master model plus sigrok-cli spi (test_fw_spi_target.py).
 ; Spec         : Motorola SPI (modes 0 and 3)
 ;
@@ -16,7 +16,9 @@
 ;            mode 3 waits for the first falling edge).
 ; Pins     : MOSI = P8 (in_base, ui_in[0], "pin 0"), SCK = P9 ("pin 1"),
 ;            CS = P10 ("pin 2", ui_in[2]), MISO = P13 (uo_out[3], OUT PINS).
-; Config   : .define FRAME (1-32) and LSB. div = 1: one instruction per clk.
+; Config   : .define FRAME (1-32), LSB and DIV (clks per instruction, default 1). If the
+;            pipelined-fetch clock fallback is taken (ISA divider minimum 2) build
+;            with DIV=2; the same source works and only the speed limits below change.
 ; Host alignment (no alignment code on the engine): the shifts are fixed by
 ;            the config, so the host adjusts the words.
 ;              MSB first (shift left): TX word = reply << (32 - FRAME)
@@ -26,7 +28,14 @@
 ;                                      arrives in the top FRAME bits, host
 ;                                      does rx >> (32 - FRAME).
 ;            For FRAME = 32 both are the identity.
-; Speed    : master SCK up to clk/8. A falling edge reaches the engine 2 clks
+; Speed    : master SCK up to clk/12 (half period >= 6 clks) at DIV 2, clk/8 (half
+;            period >= 4) at DIV 1; the figures below are for DIV 1. At DIV 2 the
+;            same path takes one tick (2 clks) per instruction: WAIT completes
+;            within 2 + 2 clks of the edge and the OUT one tick later, so MISO
+;            reaches the pin 6 clks after the edge, the setup the master needs
+;            before its next rising edge (half period >= 6). The spacing limits
+;            below grow by the same tick (measured at DIV 2: CS spacing 12 clks in
+;            mode 0, 10 in mode 3; CS low to first edge 8 clks in mode 0). A falling edge reaches the engine 2 clks
 ;            after the master drives it (2 sync flops), WAIT completes on that
 ;            clk and the OUT one clk later, so MISO is on the pin 3 clks after
 ;            the edge (output register included): a master that samples at its
@@ -48,11 +57,13 @@
 ; Cost     : 13 instructions. The bit loop is wait / out / wait / in / jmp.
 .define FRAME 8
 .define LSB 0
+.define DIV 1
 
 .config {
     in_base=8
     out_base=13 out_count=1
     set_base=13 set_count=1
+    div=DIV
     in_shift_right=LSB out_shift_right=LSB
 }
     set pins, 0

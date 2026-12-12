@@ -1,5 +1,9 @@
 name: coder
 on: [push, workflow_dispatch]
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: false
+
 jobs:
   coder:
     runs-on: ubuntu-24.04

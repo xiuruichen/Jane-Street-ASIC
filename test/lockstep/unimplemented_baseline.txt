@@ -1,7 +1,5 @@
 # Ratchet: the unimplemented-key list may only shrink. Each RTL task that implements keys removes them
 # here in the same commit (test_unimplemented_ratchet fails on a new key AND on a stale entry).
-host_ovf_0
-host_ovf_1
 host_unf_0
 host_unf_1
 hostq_ovf
@@ -23,9 +21,6 @@ e0_resync_imm
 e0_line_tx_en
 e0_force_imm
 e0_line_rx_en
-e0_exec_valid
-e0_exec_word
-e0_inj_started
 e0_ltx_buf_n
 e0_lrx_buf_n
 e0_tx_sent
@@ -62,9 +57,6 @@ e1_resync_imm
 e1_line_tx_en
 e1_force_imm
 e1_line_rx_en
-e1_exec_valid
-e1_exec_word
-e1_inj_started
 e1_ltx_buf_n
 e1_lrx_buf_n
 e1_tx_sent

@@ -22,6 +22,9 @@ module polyglot_chip #(
     input  logic [N_ENGINES-1:0] dbg_tx_push,
     input  logic [N_ENGINES*32-1:0] dbg_tx_din,
     input  logic [N_ENGINES-1:0] dbg_rx_pop,
+    input  logic [N_ENGINES-1:0] dbg_exec_valid,
+    input  logic [N_ENGINES*32-1:0] dbg_exec_word,
+    input  logic [8:0]           dbg_rd,
     input  logic                 dbg_cfg_we,
     input  logic [1:0]           dbg_cfg_eng,
     input  logic [7:0]           dbg_cfg_addr,
@@ -59,6 +62,7 @@ module polyglot_chip #(
   chip #(.N_ENGINES(N_ENGINES), .FIFO_DEPTH(FIFO_DEPTH)) u_chip (
 `ifdef POLYGLOT_SIM
       .dbg_tx_push(dbg_tx_push), .dbg_tx_din(dbg_tx_din), .dbg_rx_pop(dbg_rx_pop),
+      .dbg_exec_valid(dbg_exec_valid), .dbg_exec_word(dbg_exec_word), .dbg_rd(dbg_rd),
       .dbg_run(dbg_run), .dbg_halt(dbg_halt), .dbg_step(dbg_step), .dbg_restart(dbg_restart),
       .dbg_cfg_we(dbg_cfg_we), .dbg_cfg_eng(dbg_cfg_eng), .dbg_cfg_addr(dbg_cfg_addr),
       .dbg_cfg_wdata(dbg_cfg_wdata),

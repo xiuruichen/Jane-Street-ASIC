@@ -20,6 +20,9 @@ module chip #(
     input  logic [N_ENGINES-1:0]       dbg_restart,
     input  logic [N_ENGINES-1:0]       dbg_tx_push,    // host TX FIFO push (one word per engine per clk)
     input  logic [N_ENGINES*32-1:0]    dbg_tx_din,
+    input  logic [N_ENGINES-1:0]       dbg_exec_valid, // host EXEC injection (one word per engine per clk)
+    input  logic [N_ENGINES*32-1:0]    dbg_exec_word,
+    input  logic [8:0]                 dbg_rd,         // {enable, offset}: engine cfg_rdata readback at that offset
     input  logic [N_ENGINES-1:0]       dbg_rx_pop,     // host RX FIFO pop
     input  logic                       dbg_cfg_we,
     input  logic [1:0]                 dbg_cfg_eng,
@@ -49,6 +52,9 @@ module chip #(
   logic         h_cfg_we;
   logic [N-1:0] h_tx_push, h_rx_pop;
   logic [N*32-1:0] h_tx_din;
+  logic [N-1:0]   h_exec_valid;
+  logic [N*32-1:0] h_exec_word;
+  logic [8:0]     h_rd;
   logic [1:0]   h_cfg_eng;
   logic [7:0]   h_cfg_addr;
   logic [31:0]  h_cfg_wdata;
@@ -56,10 +62,14 @@ module chip #(
 `ifdef POLYGLOT_SIM
   assign {h_run, h_halt, h_step, h_restart} = {dbg_run, dbg_halt, dbg_step, dbg_restart};
   assign {h_tx_push, h_tx_din, h_rx_pop} = {dbg_tx_push, dbg_tx_din, dbg_rx_pop};
+  assign {h_exec_valid, h_exec_word} = {dbg_exec_valid, dbg_exec_word};
+  assign h_rd = dbg_rd;
   assign {h_cfg_we, h_cfg_eng, h_cfg_addr, h_cfg_wdata} = {dbg_cfg_we, dbg_cfg_eng, dbg_cfg_addr, dbg_cfg_wdata};
 `else
   assign {h_run, h_halt, h_step, h_restart} = '0;
   assign {h_tx_push, h_tx_din, h_rx_pop} = '0;
+  assign {h_exec_valid, h_exec_word} = '0;
+  assign h_rd = '0;
   assign {h_cfg_we, h_cfg_eng, h_cfg_addr, h_cfg_wdata} = '0;
 `endif
 
@@ -83,7 +93,7 @@ module chip #(
   logic [N*32-1:0] dm_wdata_e, dm_rdata_e;
   logic [N*8-1:0] e_irq_set, e_irq_clr;
   logic [N*32-1:0] e_rx_dout;
-  logic [N-1:0]   e_rx_empty, e_tx_full;
+  logic [N-1:0]   e_rx_empty, e_tx_full, e_tx_room, host_ovf_q;
   logic [31:0]    host_rdata;
   logic           host_rvalid;
 
@@ -101,14 +111,14 @@ module chip #(
         .chip_out(eng_cout[e*16+:16]), .chip_oe(eng_coe[e*16+:16]), .irq_in(irq_flags), .irq_set(e_irq_set[e*8+:8]), .irq_clr(e_irq_clr[e*8+:8]),
         .imem_addr(imem_addr[e*isa_pkg::ISA_IMEM_AW+:isa_pkg::ISA_IMEM_AW]), .imem_q(imem_q[e*32+:32]),
         .cfg_we(e_cfg_we[e] | (h_cfg_we & (h_cfg_eng == 2'(e)))),
-        .cfg_addr(h_cfg_we ? h_cfg_addr : cfg_addr),
+        .cfg_addr(h_cfg_we ? h_cfg_addr : h_rd[8] ? h_rd[7:0] : cfg_addr),
         .cfg_wdata(h_cfg_we ? h_cfg_wdata : cfg_wdata),
         .cfg_rdata(e_cfg_rdata[e*32+:32]), .cfg_err(e_cfg_err[e]), .host_run(h_run[e]),
         .host_halt(h_halt[e]), .host_step(h_step[e]), .host_restart(h_restart[e]),
-        .host_exec_valid(1'b0),
-        .host_exec_word('0), .host_tx_push(h_tx_push[e]), .host_tx_din(h_tx_din[e*32+:32]),
+        .host_exec_valid(h_exec_valid[e]),
+        .host_exec_word(h_exec_word[e*32+:32]), .host_tx_push(h_tx_push[e]), .host_tx_din(h_tx_din[e*32+:32]),
         .host_rx_pop(h_rx_pop[e]),
-        .host_rx_dout(e_rx_dout[e*32+:32]), .host_rx_empty(e_rx_empty[e]), .host_tx_full(e_tx_full[e]), .running(e_running[e]),
+        .host_rx_dout(e_rx_dout[e*32+:32]), .host_rx_empty(e_rx_empty[e]), .host_tx_full(e_tx_full[e]), .host_tx_room(e_tx_room[e]), .running(e_running[e]),
         .exec_pending(e_exec_pending[e]), .ovf_flag(e_ovf[e]), .dm_req(dm_req_e[e]),
         .dm_we(dm_we_e[e]), .dm_addr(dm_addr_e[e*9+:9]), .dm_wdata(dm_wdata_e[e*32+:32]),
         .dm_gnt(dm_gnt_e[e]), .dm_rdata(dm_rdata_e[e*32+:32]), .dm_rvalid(dm_rvalid_e[e]));
@@ -149,14 +159,20 @@ module chip #(
     if (clear) irq_flags <= '0;
     else       irq_flags <= (irq_flags | irq_set_all) & ~irq_clr_all;
   end
+  // sticky host TX overflow (model Chip.host_ovf): a host push with no room after this clk's engine pop is dropped.
+  // Cleared by reset only until the ERR_FLAGS W1C register arrives (R5 host_if owns it).
+  always_ff @(posedge clk) begin
+    if (clear) host_ovf_q <= '0;
+    else       host_ovf_q <= host_ovf_q | (h_tx_push & ~e_tx_room);
+  end
   // sticky write-error flag (model Chip.wr_err): a config write refused by a running engine. Cleared by reset
   // only until the ERR_FLAGS W1C register arrives (R6).
   always_ff @(posedge clk) begin
     if (clear)             wr_err_q <= 1'b0;
-    else if (|e_cfg_err)   wr_err_q <= 1'b1;
+    else if (|e_cfg_err || |(h_exec_valid & e_exec_pending)) wr_err_q <= 1'b1;
   end
   assign uo_out    = {miso, 1'b0, uo_pins, 3'b000};
   wire unused_ok = &{1'b0, eng_out, eng_oe, wr_err_q, ui_in_s[4:0], irq_out_mask, e_ovf, op_valid, op_cmd, op_eng, op_addr,
                      op_wdata, ctrl_we, ctrl_val, irq_flags_clr, rd_req, spi_wr_err, rm_wr_err,
-                     e_rx_dout, e_rx_empty, e_tx_full};
+                     e_rx_dout, e_rx_empty, e_tx_full, host_ovf_q};
 endmodule

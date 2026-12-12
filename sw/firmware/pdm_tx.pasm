@@ -4,20 +4,24 @@
 ; Instructions : 27 (of 256)
 ; Engines/pins : 1 engine. PDM clock = P13, PDM data = P14 (SET group P13..P14, clock is
 ;                SET bit 0, data SET bit 1). The receiver samples data on the rising edge.
-; Protocol     : PDM clock 2.4 MHz (25 clks), one data bit per clock. acc += sample; if
+; Protocol     : PDM clock 2.4 MHz (25 ticks of DIV = 1 clk; 1.2 MHz at DIV 2), one data bit per clock. acc += sample; if
 ;                acc >= 32768 the bit is 1 and acc -= 32768, else 0. So the density of ones
 ;                is sample / 32768. A new sample is taken every 50 clocks (48 kHz sample
-;                rate); with none queued the previous sample is repeated (PULL NOBLOCK).
+;                rate at DIV 1, 24 kHz at DIV 2); with none queued the previous sample is repeated (PULL NOBLOCK).
 ; Host         : one TX word per sample, 15-bit offset binary (0x4000 = mid scale).
-; Timing       : tick = 1 clk (div = 1). One bit = 25 ticks: clock high 11, low 14. The
+; Timing       : tick = DIV clks (.define DIV, default 1; build with DIV=2 if the pipelined-fetch
+;                clock fallback is taken (divider minimum 2); the source is exact at
+;                DIV 1 and 2, the bit loop is 14 ticks of work so no faster PDM clock
+;                fits at DIV 2). One bit = 25 ticks: clock high 11, low 14. The
 ;                timer TMR counts the 1250 ticks of a sample period, and the sample refresh
 ;                path takes the same 5 ticks as the normal path, so the clock never jitters.
 ; Oracle       : self-oracle in the test: an independent windowed-average decimator
 ;                (the filter a PDM microphone interface uses) rebuilds the samples from the
 ;                recorded stream; sigrok has no PDM decoder.
+.define DIV 1
 .config {
     set_base=13 set_count=2
-    div=1
+    div=DIV
 }
     set pindirs, 3
     set pins, 0

@@ -1,5 +1,9 @@
 name: formal
 on: [push, workflow_dispatch]
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: false
+
 jobs:
   formal:
     runs-on: ubuntu-24.04
@@ -17,14 +21,16 @@ jobs:
       - name: FIFO invariants and engine FIFO rules (abc pdr, unbounded) and covers
         timeout-minutes: 10
         run: cd formal && sby -f -d work/fifo fifo.sby prove && sby -f -d work/fifo_cover fifo.sby cover
-      - name: Reset miter (k-induction)
-        timeout-minutes: 15
-        run: cd formal && time sby -f -d work/reset reset.sby prove
-      - name: Engine non-interference miter (k-induction)
-        timeout-minutes: 15
-        run: cd formal && time sby -f -d work/ni ni.sby prove
+      - name: Leaf modules are combinational (soundness of the congruence lemmas)
+        run: formal/check_leaves.sh
+      - name: Reset miter (1-induction, unbounded) and cover
+        timeout-minutes: 5
+        run: cd formal && time sby -f -d work/reset reset.sby prove && sby -f -d work/reset_cover reset.sby cover
+      - name: Engine non-interference miter (1-induction, unbounded) and cover
+        timeout-minutes: 8
+        run: cd formal && time sby -f -d work/ni ni.sby prove && sby -f -d work/ni_cover ni.sby cover
       - name: Planted-bug kills
-        timeout-minutes: 15
+        timeout-minutes: 12
         run: python3 formal/mutate.py
       - name: dmem_rings room1/room2 equivalence (N=2, N=3)
         run: cd formal && sby -f -d work/dmem_room_n2 dmem_room.sby n2 && sby -f -d work/dmem_room_n3 dmem_room.sby n3

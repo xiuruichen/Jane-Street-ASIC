@@ -187,9 +187,12 @@ DBG_UNIMPL_PATH = ROOT / "test" / "lockstep" / "unimplemented_keys.txt"
 # variable-length containers: flattened to one `<key>_n` count (content check arrives with the RTL)
 _VARIABLE = {"tx_fifo", "rx_fifo", "ltx_buf", "lrx_buf", "hostq", "host_rq", "host_rq_ok", "hdr"}
 # implemented debug signals: flattened key -> width in bits (engine keys are prefixed e<k>_)
-DBG_GLOBAL = {"cycle": 32, "wr_err": 1, "flags": 8, "running": DBG_N, "sync_ui_0": 8, "sync_ui_1": 8}
+DBG_GLOBAL = {"cycle": 32, "wr_err": 1, "flags": 8, "running": DBG_N, "sync_ui_0": 8, "sync_ui_1": 8,
+              "host_ovf_0": 1, "host_ovf_1": 1}   # R4 hook d: sticky host TX overflow (no room after the engine pop)
 DBG_ENGINE = {"pc": 8, "delay_left": 5, "acc": 24, "pins_out": 16, "pins_oe": 16, "irq_set": 8,
               "irq_clr": 8, "running": 1, "div_int": 16, "div_frac": 8, "step_pend": 1,
+              # R4 hook (a): host EXEC injection
+              "exec_valid": 1, "exec_word": 32, "inj_started": 1,
               # R3: registers, timer, match, stall, side-set, illegal flag
               "x": 32, "y": 32, "isr": 32, "osr": 32, "isr_cnt": 6, "osr_cnt": 6, "tmr": 16,
               "stalled": 1, "matchv": 16, "matchm": 16, "side_on": 1, "side_pins": 16,
@@ -200,7 +203,7 @@ DBG_ENGINE = {"pc": 8, "delay_left": 5, "acc": 24, "pins_out": 16, "pins_oe": 16
               "rx_fifo_d1": 32, "flags_overflow": 1}
 FIFO_CONTENT = {"tx_fifo", "rx_fifo"}  # flatten also emits <name>_d0/_d1: the oldest two words
 # chip outputs after each clk (not snapshot keys; the harness takes them from Chip.uo_out etc.)
-DBG_OUT = {"out_uo": 8, "out_uio": 8, "out_uio_oe": 8}
+DBG_OUT = {"out_uo": 8, "out_uio": 8, "out_uio_oe": 8, "out_rd0": 32, "out_rd1": 32}   # rd: engine cfg_rdata readback (R4 hook b)
 # sim-only debug bits that are not model keys: the sticky "a legal but unimplemented op/cond executed" flag of
 # each engine (the lockstep harness fails when it is set)
 DBG_SIMONLY = {"unimpl": 1}

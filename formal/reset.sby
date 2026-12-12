@@ -5,7 +5,7 @@ cover
 [options]
 prove: mode prove
 cover: mode cover
-prove: depth 3
+prove: depth 1
 cover: depth 20
 
 [engines]

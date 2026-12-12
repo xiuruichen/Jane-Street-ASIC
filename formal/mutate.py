@@ -22,8 +22,8 @@ MUTANTS = [
     ("R-pc-not-reset", "reset", F, "if (clear) pc_q <= '0;", "if (1'b0) pc_q <= '0;"),
     ("N-irq-leaks-into-jmp", "ni", E, "isa_pkg::COND_NOT_X:     cond_t = x_q == '0;",
      "isa_pkg::COND_NOT_X:     cond_t = (x_q == '0) ^ irq_in[0];"),
-    ("N-dmem-data-leaks-into-pins", "ni", E, "assign wr_val  = is_set ? s_imm : mov_val[15:0];",
-     "assign wr_val  = (is_set ? s_imm : mov_val[15:0]) ^ dm_rdata[15:0];"),
+    ("N-dmem-data-leaks-into-pins", "ni", E, "assign wr_val  = is_set ? s_imm : is_out ? out_val[15:0] : mov_val[15:0];",
+     "assign wr_val  = (is_set ? s_imm : is_out ? out_val[15:0] : mov_val[15:0]) ^ dm_rdata[15:0];"),
     ("N-irq-leaks-into-delay", "ni", E, "else if (!stall_now)     delay_left_q <= i_delay;",
      "else if (!stall_now)     delay_left_q <= irq_in[0] ? DW'(0) : i_delay;"),
     # F1 (c) FIFO invariants and the engine's FIFO rules
@@ -37,6 +37,19 @@ MUTANTS = [
      "osr_q     <= txf_empty ? x_q : txf_dout;\n        osr_cnt_q <= txf_empty ? osr_cnt_q : 6'd0;"),
     ("C-ovf-not-sticky", "fifo", E, "if (ovf_set) ovf_q <= 1'b1;", "ovf_q <= ovf_set;"),
     ("C-push-into-full-rx", "fifo", E, "(pp_run && !pp_pull && !rxf_full);", "(pp_run && !pp_pull);"),
+    # R4 state groups: FIFO (count/ptr), IN/OUT (counters, OSR/RX data), WAIT (stalled), IRQ (flag pulses, irq_in leaks)
+    ("R-fifo-count-not-reset", "reset", FI, "      wr_q    <= '0;\n      count_q <= '0;\n", "      wr_q    <= '0;\n"),
+    ("R-osr-cnt-not-reset", "reset", E, "      osr_cnt_q     <= OSR_EMPTY_CNT[5:0];\n", ""),
+    ("R-ovf-not-reset", "reset", E, "      ovf_q         <= 1'b0;\n      irq_set_q", "      irq_set_q"),
+    ("R-stalled-not-reset", "reset", E, "      stalled_q     <= 1'b0;\n      illegal_q     <= 1'b0;\n      ovf_q",
+     "      illegal_q     <= 1'b0;\n      ovf_q"),
+    ("R-irq-set-not-reset", "reset", E, "      irq_set_q     <= '0;\n      irq_clr_q", "      irq_clr_q"),
+    ("N-irq-leaks-into-wait-pin", "ni", E, "(w_src == isa_pkg::WAITSRC_PIN) ? pins_in[4'(in_base_q + w_idx[3:0])] :",
+     "(w_src == isa_pkg::WAITSRC_PIN) ? (pins_in[4'(in_base_q + w_idx[3:0])] ^ irq_in[0]) :"),
+    ("N-irq-leaks-into-rx-fifo", "ni", E, ".din(is_in ? isr_new : isr_q)", ".din(is_in ? isr_new : (isr_q ^ {24'h0, irq_in}))"),
+    ("N-irq-leaks-into-osr", "ni", E, "assign osr_new  = out_shr_q ? sh_y : (sh_y & ~therm);",
+     "assign osr_new  = (out_shr_q ? sh_y : (sh_y & ~therm)) ^ {24'h0, irq_in};"),
+    ("N-dmem-leaks-into-tx-pull", "ni", E, "osr_q     <= txf_empty ? x_q : txf_dout;", "osr_q     <= txf_empty ? x_q : (txf_dout ^ dm_rdata);"),
 ]
 
 def main():

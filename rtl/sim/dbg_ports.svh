@@ -6,6 +6,8 @@
 , output logic [1:0] running
 , output logic [7:0] sync_ui_0
 , output logic [7:0] sync_ui_1
+, output logic host_ovf_0
+, output logic host_ovf_1
 , output logic [7:0] e0_pc
 , output logic [4:0] e0_delay_left
 , output logic [23:0] e0_acc
@@ -17,6 +19,9 @@
 , output logic [15:0] e0_div_int
 , output logic [7:0] e0_div_frac
 , output logic e0_step_pend
+, output logic e0_exec_valid
+, output logic [31:0] e0_exec_word
+, output logic e0_inj_started
 , output logic [31:0] e0_x
 , output logic [31:0] e0_y
 , output logic [31:0] e0_isr
@@ -48,6 +53,9 @@
 , output logic [15:0] e1_div_int
 , output logic [7:0] e1_div_frac
 , output logic e1_step_pend
+, output logic e1_exec_valid
+, output logic [31:0] e1_exec_word
+, output logic e1_inj_started
 , output logic [31:0] e1_x
 , output logic [31:0] e1_y
 , output logic [31:0] e1_isr
@@ -71,5 +79,7 @@
 , output logic [7:0] out_uo
 , output logic [7:0] out_uio
 , output logic [7:0] out_uio_oe
+, output logic [31:0] out_rd0
+, output logic [31:0] out_rd1
 , output logic e0_unimpl
 , output logic e1_unimpl

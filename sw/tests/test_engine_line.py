@@ -383,19 +383,24 @@ def test_resync_conditions_and_effect():
 
 
 def test_crc_tap_tx_rx_and_emit_not_fed():
-    # TX: bits enter the CRC at OUT LINE time, wire order
-    e = eng([I(Op.CRC, op=CrcOp.ENABLE), out_line(8), I(Op.CRC, op=CrcOp.EMIT)],
-            out_shift_right=True)
+    # TX (ISA v1.3): bits enter the CRC one per slot as the coder consumes them,
+    # wire order; EMIT stalls until all 8 are absorbed, then the CRC is final
+    e = eng([cfg_tx(NRZ_EN), I(Op.CRC, op=CrcOp.ENABLE), out_line(8),
+             I(Op.CRC, op=CrcOp.EMIT)], out_shift_right=True)
     e.osr, e.osr_cnt = 0x31, 0
-    run(e, 2)
     from polyglot.crc import Crc
     ref = Crc(CRC16_USB)
     ref.feed_bytes(b"\x31")
-    assert e.crc.raw == ref.raw and e.ltx_cnt == 8
-    run(e, 1)  # EMIT: 16 bits, crc register unchanged
-    assert e.ltx_cnt == 24 and e.crc.raw == ref.raw
+    run(e, 3)
+    assert e.crc.raw != CRC16_USB.init and e.pc == 3  # mid-drain: EMIT is stalled
+    for _ in range(20):
+        run(e, 1)
+        if e.pc == 4:
+            break
+    assert e.pc == 4 and e.crc.raw == ref.raw  # EMIT done, register unchanged by it
     v = ref.value()
-    assert e.line.ltx[8:] == [(v >> k) & 1 for k in range(16)]  # refin: bit0 first
+    emitted = [(v >> k) & 1 for k in range(16)]  # refin: bit0 first
+    assert e.line.ltx == emitted[16 - e.ltx_cnt:]  # tail of the 16 emitted bits
     # disabled: no feed
     e = eng([out_line(8)])
     e.osr, e.osr_cnt = 0x31, 0
@@ -435,9 +440,10 @@ def test_rx_crc_tap_uses_decoded_bits():
 
 # --- (a) data then CRC EMIT back to back ------------------------------------
 def test_out_line_then_crc_emit_back_to_back():
+    # TX must be on before OUT LINE: with TX off nothing drains, so EMIT would see a stale CRC
     prog = [I(Op.CRC, op=CrcOp.RESET), I(Op.CRC, op=CrcOp.ENABLE),
-            I(Op.PUSHPULL, dir=1, block=1), out_line(8),
-            I(Op.CRC, op=CrcOp.EMIT), cfg_tx(NRZ_EN)]
+            I(Op.PUSHPULL, dir=1, block=1), cfg_tx(NRZ_EN), out_line(8),
+            I(Op.CRC, op=CrcOp.EMIT)]
     e = eng(prog, out_base=0, in_base=1)  # in_base elsewhere: RX off anyway
     e.tx_fifo.append(0x5A)
     wire = []
@@ -449,6 +455,7 @@ def test_out_line_then_crc_emit_back_to_back():
     data = [(0x5A >> k) & 1 for k in range(8)]
     crc = crc_bytes(CRC16_USB, b"\x5a")
     expect = data + [(crc >> k) & 1 for k in range(16)]
+    wire = wire[1:]  # the CFG tick's slot runs before OUT LINE: one idle sample
     assert wire[:24] == expect          # no idle gap between data and CRC
     assert e.flags["line_unf"]          # then the buffer runs dry
     # decode by hand through the RX CRC: residue check
@@ -505,10 +512,11 @@ USB = CoderConfig(6, Enc.NRZI, diff=True, idle=1)
 
 def _tx_prog():
     c = USB.to_cfg() | NRZ_EN
-    return [I(Op.CRC, op=CrcOp.RESET), I(Op.CRC, op=CrcOp.ENABLE),
+    return [cfg_tx(c),  # TX on first: with TX off nothing drains and EMIT would see a stale CRC
+            I(Op.CRC, op=CrcOp.RESET), I(Op.CRC, op=CrcOp.ENABLE),
             I(Op.PUSHPULL, dir=1, block=1), out_line(8),
             I(Op.PUSHPULL, dir=1, block=1), out_line(8),
-            I(Op.CRC, op=CrcOp.EMIT), I(Op.CRC, op=CrcOp.DISABLE), cfg_tx(c),
+            I(Op.CRC, op=CrcOp.EMIT), I(Op.CRC, op=CrcOp.DISABLE),
             cfg_force(1),                                  # queue the EOP
             I(Op.JMP, cond=Cond.NOT_LTX_EMPTY, target=10),     # 1-instr poll
             cfg_force(0),                                      # release

@@ -300,9 +300,12 @@ class EngineOps:
 
     def _op_crc(self, i: Instr, pins: int, irq: int):
         op = i.args["op"]
-        if op in (CrcOp.RESET, CrcOp.EMIT) and self.line.crc_pending():
+        if op == CrcOp.EMIT and self.line.crc_pending():
             return None  # wait for queued TX bits to be absorbed (no delay while stalled)
         if op == CrcOp.RESET:
+            # never stalls: still-queued bits would have been absorbed and then wiped by the
+            # reset, so dropping their feed tags gives the same register (init) with no wait
+            self.line.ltx_feed = [False] * len(self.line.ltx_feed)
             self.crc.reset()
         elif op == CrcOp.ENABLE:
             self.crc_en = True

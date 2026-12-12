@@ -185,7 +185,7 @@ Every item names the artefact a judge can click. Dates are the plan of record; s
 - [ ] **G5 — Dec 24: line coder, CRC banks, edge resync in RTL.** Lockstep on every firmware program; the feature table in the README flips from "model" to "RTL".
 - [ ] **G6 — Dec 31: post-freeze rehearsal.** Draw a protocol from the same distribution, record commit-then-reveal, implement on a branch from the freeze tag, measure time-to-first-frame. Publish the rehearsal as evidence the kit works.
 - [ ] **G7 — Jan 5: one-command judge replay and claim hygiene.** A single script runs the model suite, a lockstep sample, the formal core and a GL waveform. One test count, one protocol count, one clock number. `README.md` matches CI and tags. Regenerate `docs/isa.md` tables.
-- [ ] **G8 — Jan 8: write-up v1.** 8-12 pages, architecture figure, all `TODO-N` tags resolved, honest-misses section intact, AI-tools disclosure section added.
+- [ ] **G8 - Jan 8: write-up v1.** 8-12 pages, architecture figure, all `TODO-N` tags resolved, honest-misses section intact. The required AI-tools disclosure is already at [`docs/process/ai-tools.md`](../process/ai-tools.md); link it from the write-up.
 - [ ] **G9 — Jan 10: demo video.** Three minutes: playground, a waveform, the GL replay, the post-freeze result.
 - [ ] **G10 — Jan 12: RTL freeze tag.** Sealed GDS hash; outsider challenge opens with a public timestamp.
 - [ ] **G11 — Jan 15: final GDS + precheck + GL.** Submission dry run from a fresh clone.
@@ -231,14 +231,14 @@ To make that story win, five proofs must be visible:
 | L26 | "53 programs" | 55 `.pasm` files; the protocol matrix has 18 rows | Fixed 2026-12-12: "55 programs" |
 | L168 | "623 tests in `sw/tests/`" | same suite as above | Fixed 2026-12-12 |
 | L25 | `pasm --timing` "planned" | Implemented and checked (L30) | Fixed 2026-12-12 |
-| L11 | "RTL is next" | Engine core, FIFOs, IN/OUT/WAIT/IRQ, SPI host/regmap exist | Open: point at the Status table |
+| L11 | "RTL is next" | Engine core, FIFOs, IN/OUT/WAIT/IRQ, SPI host/regmap exist | Fixed 2026-12-12 |
 | L196 | "14 risks" | `docs/process/risk-register.md` has 16 | Fixed 2026-12-12 |
 | L270 | "Dec 11-18: R4 IN/OUT/FIFOs/WAIT" | Marked done in L27 | Fixed 2026-12-12: row now describes R5/R6 |
-| L35 | GDS row mixes stub and floorplan spikes | Real engine GDS absent | Open: split "stub/spike" from "real engine" |
+| L35 | GDS row mixes stub and floorplan spikes | Real engine GDS absent | Acceptable: the text separates stub from spike; real-engine GDS still absent (G1) |
 | L34 | Engine GL suite "planned" | True | Keep, but say what runs instead today |
-| - | No AI-tools disclosure | Required by the submission list | Open: add `docs/process/ai-tools.md` |
+| - | No AI-tools disclosure | Required by the submission list | Fixed 2026-12-12: `docs/process/ai-tools.md` |
 
-Also missing for submission: a short **AI-tools disclosure** page (required by the submission list). Add `docs/process/ai-tools.md` with models, roles, and the human review loop.
+The claim fixes and the AI-tools disclosure are done. Remaining before submission: the real-engine GDS (`v0-safe`), the engine gate-level suite, and a one-command judge replay.
 
 ---
 
@@ -266,4 +266,4 @@ Open intelligence questions:
 
 ## 10. Changelog
 
-- **2026-12-12** — First snapshot at `48494bf`. Fixed the formal port, the formal non-interference holes and the stale mutation anchor (`a60315d`, `48494bf`); formal suite 6/6 and 29/29 planted bugs verified locally. Corrected the README test counts, protocol count, risk count, `pasm --timing` status and the stale Dec 11-18 schedule row. Re-read wirelingo (2026-12-06), Nuntius (2026-12-01) and nathanhumphrey (2026-12-11) at source level: corrected the competitor matrix, withdrew three "unique" claims that the field also has, and reframed the first-place case around the RTL-level formal contract plus one-command replay.
+- **2026-12-12** — First snapshot at `48494bf`. Fixed the formal port, the formal non-interference holes and the stale mutation anchor (`a60315d`, `48494bf`); formal suite 6/6 and 29/29 planted bugs verified locally. Corrected the README test counts, protocol count, risk count, `pasm --timing` status and the stale Dec 11-18 schedule row. Re-read wirelingo (2026-12-06), Nuntius (2026-12-01) and nathanhumphrey (2026-12-11) at source level: corrected the competitor matrix, withdrew three "unique" claims that the field also has, and reframed the first-place case around the RTL-level formal contract plus one-command replay. Added the required AI-tools disclosure (`docs/process/ai-tools.md`), fixed the "RTL is next" line and retitled `docs/isa.md` to v1.2 to match its contents.

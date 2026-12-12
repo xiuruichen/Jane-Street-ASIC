@@ -1,4 +1,4 @@
-# Polyglot ISA v1.1
+# Polyglot ISA v1.2
 
 Executable spec. Source of truth for values: `sw/polyglot/isa.py`. Revisable only at the Dec 12 gate. v1.1 is the Dec 12 gate revision; v1.2 adds hardware wrap (see Changelog).
 

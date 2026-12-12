@@ -8,7 +8,7 @@ Website and playground: https://xiuruichen.github.io/Jane-Street-ASIC/
 
 Entry to the [Jane Street protocol-emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/). Target: IHP SG13 CMOS5L via Tiny Tapeout, 8x4 tiles, 60 MHz. Deadline: Jan 18 2027, 11:59pm AoE.
 
-What is different from a PIO-style engine (all of it is implemented in the golden model today; RTL is next, see [Status](#status-at-a-glance)):
+What is different from a PIO-style engine (all of it is implemented in the golden model today, and the RTL blocks are being wired into the chip; see [Status](#status-at-a-glance)):
 
 - **The protocol machinery is a peripheral of the engine, not code.** A programmable line coder (NRZ, NRZI, Manchester, configurable bit stuffing), an any-polynomial CRC unit with two host-loaded banks, and a fractional divider that hard-resyncs on input edges (a tiny clock-recovery loop). `CFG` switches coder or CRC bank in the middle of a packet.
 - **Packet-level decisions in one instruction.** `WAIT ... timeout` branches to a handler when a counter expires. `MATCH` tests the newest 16 received bits under a mask. `JTAB` jumps through a table indexed by a bit field of the shift register.
@@ -195,6 +195,7 @@ Everything in this repo, code and documents, was written with AI assistance. The
 - **Judge reviews.** At each milestone an Opus reviewer scores the repo as a competition judge against the published criteria. Four done; the log lists the scores and what we changed because of them. Review 3 scored verification 3/10 and named a missing lockstep harness and formal as the top gaps (both now built or under way); review 4 (verification 4/10) pulled formal forward to now and set a Dec 24 date for the line coder and CRC in RTL.
 - **Risk register.** [`docs/process/risk-register.md`](docs/process/risk-register.md): 16 risks with trigger dates and named fallbacks. Biggest: engine logic not routing (R1), 60 MHz slow-corner timing (R2), model and RTL both wrong because the same AI wrote them (R4).
 - **Independence measures** for R4: sigrok and crcmod as oracles, property tests, formal, and an outsider-chosen post-freeze protocol.
+- **Disclosure.** [`docs/process/ai-tools.md`](docs/process/ai-tools.md) lists the AI tools and model families used, what each wrote, and the controls on AI-written code.
 - **People.** The PM (xiuruichen) sets goals and takes gate decisions; Max Sun contributed protocol firmware (USB endpoint zero, 10BASE-T TX, CAN, I2C target, PS/2, JTAG, SWD).
 - **Numbers.** 4 judge reviews, 1,300+ tests, 29 property tests, lockstep co-sim with planted-bug checks.
 

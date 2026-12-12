@@ -7,8 +7,7 @@
 // The `dbg_*` inputs exist only with `POLYGLOT_SIM` defined: they are the sim-only back door of the lockstep
 // harness (config register poke and host run/halt/step/restart masks, applied on the clk edge like the host
 // path). Without the define the ports are absent and the chip sees constant 0 (scripts/check_no_dbg.sh proves
-// the synthesized top is identical either way); the real host path (regmap/SPI) arrives in R6.
-// IMEM is the RM_IHPSG13_1P_256x32_c2_bm_bist macro per engine (read-only here; the write port arrives in R6).
+// the synthesized top is identical either way). SPI writes IMEM only while the addressed engine is halted.
 module polyglot_chip #(
     parameter int N_ENGINES = 2,
     parameter int FIFO_DEPTH = 2
@@ -39,6 +38,9 @@ module polyglot_chip #(
     output logic [7:0] uio_oe
 );
   logic clear;
+  logic [N_ENGINES-1:0] imem_we;
+  logic [7:0] imem_waddr;
+  logic [31:0] imem_wdata;
   logic [N_ENGINES*isa_pkg::ISA_IMEM_AW-1:0] imem_addr;
   logic [N_ENGINES*32-1:0]          imem_q;
   logic                             dmem_en, dmem_we;
@@ -50,8 +52,8 @@ module polyglot_chip #(
 
   for (genvar e = 0; e < N_ENGINES; e++) begin : g_imem
     RM_IHPSG13_1P_256x32_c2_bm_bist u_imem (
-        .A_CLK(clk), .A_MEN(~clear), .A_WEN(1'b0), .A_REN(1'b1),
-        .A_ADDR(imem_addr[e*isa_pkg::ISA_IMEM_AW+:isa_pkg::ISA_IMEM_AW]), .A_DIN(32'd0),
+        .A_CLK(clk), .A_MEN(~clear), .A_WEN(imem_we[e]), .A_REN(~imem_we[e]),
+        .A_ADDR(imem_we[e] ? imem_waddr : imem_addr[e*isa_pkg::ISA_IMEM_AW+:isa_pkg::ISA_IMEM_AW]), .A_DIN(imem_wdata),
         .A_DLY(1'b1), .A_DOUT(imem_q[e*32+:32]), .A_BM(32'hFFFFFFFF), .A_BIST_CLK(1'b0),
         .A_BIST_EN(1'b0), .A_BIST_MEN(1'b0), .A_BIST_WEN(1'b0), .A_BIST_REN(1'b0),
         .A_BIST_ADDR(8'd0), .A_BIST_DIN(32'd0), .A_BIST_BM(32'd0));
@@ -68,6 +70,7 @@ module polyglot_chip #(
       .dbg_cfg_wdata(dbg_cfg_wdata),
 `endif
       .clk(clk), .clear(clear), .ui_in(ui_in), .uo_out(uo_out), .uio_in(uio_in),
+      .imem_we, .imem_waddr, .imem_wdata,
       .uio_out(uio_out), .uio_oe(uio_oe), .imem_addr(imem_addr), .imem_q(imem_q),
       .dmem_en(dmem_en), .dmem_we(dmem_we), .dmem_addr(dmem_addr), .dmem_wdata(dmem_wdata),
       .dmem_q(dmem_q));

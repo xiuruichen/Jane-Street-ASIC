@@ -40,6 +40,8 @@ jobs:
           verilator --lint-only -Wall -DPOLYGLOT_SIM --top-module polyglot_dbg -Irtl/sim rtl/isa_pkg.sv $(ls rtl/*.sv | grep -v isa_pkg) rtl/sim/*.sv
       - name: Unit tests of single modules (shifter modes and widths, rot16)
         run: test/unit/run.sh
+      - name: Boot both engines over SPI without simulation hooks
+        run: make -f test/pin_boot/Makefile check
       - name: Fetch IHP sg13cmos5l PDK (pinned like the precheck)
         run: |
           ciel enable --pdk-family ihp-sg13 --pdk-root "$PDK_ROOT" "$PDK_HASH"

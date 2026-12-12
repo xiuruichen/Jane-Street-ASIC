@@ -1,5 +1,9 @@
 name: hw
 on: [push, workflow_dispatch]
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: false
+
 jobs:
   rtl:
     runs-on: ubuntu-24.04

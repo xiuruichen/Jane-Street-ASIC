@@ -18,6 +18,32 @@ SET = settings(max_examples=60, deadline=None,
                suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large])
 
 
+@pytest.mark.parametrize("branches", [6, 7])
+def test_cycle_budget(branches, tmp_path, capsys):
+    # Equal-cost diamonds: 64 paths fit exactly, 128 cannot be certified.
+    src = f"; .timing head = {3 * branches + 1} tick\nhead:\n"
+    for n in range(branches):
+        src += f" jmp !y alt{n}\n nop\n jmp join{n}\nalt{n}: nop [1]\njoin{n}:\n"
+    f = tmp_path / "paths.pasm"
+    f.write_text(src + " jmp head\n")
+    rc = main([str(f), "--timing-json"])
+    data = json.loads(capsys.readouterr().out)
+    assert rc == (0 if branches == 6 else 2)
+    assert data["ok"] == (branches == 6)
+    if branches == 7:
+        assert "incomplete" in data["checks"][0]["error"]
+        assert data["loops"][0]["ticks_max"] is None
+
+
+def test_step_limit_does_not_fall_back_to_block(monkeypatch):
+    monkeypatch.setattr("polyglot.asm.timing.STEP_LIMIT", 1)
+    src = "; .timing head = 1 tick\nhead: nop\ntail: jmp head\n"
+    timing = Timing(assemble(src), src)
+    assert not timing.to_dict()["ok"]
+    assert "bounds unknown" in timing.report()
+    assert "FAIL" in timing.report()
+
+
 class Rec(Engine):
     """Engine that logs every instruction execution: (clk, tick#, pc, stalled-on-entry)."""
 

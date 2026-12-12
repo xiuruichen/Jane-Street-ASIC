@@ -29,7 +29,7 @@ from polyglot.host import SpiHost
 from collections import deque
 
 PROFILE = os.environ.get("HYPOTHESIS_PROFILE", "default")
-EXAMPLES = {"ci": 40, "nightly": 300}.get(PROFILE, 3)
+EXAMPLES = int(os.environ.get("CHIP_EXAMPLES", {"ci": 40, "nightly": 300}.get(PROFILE, 3)))
 CHUNK = 64
 ERR_W1C = 0x03000FF0
 
@@ -179,3 +179,25 @@ def test_chip_spi_smoke():
     from polyglot.engine import EngineConfig
     tap = record([[], []], [EngineConfig(), EngineConfig()], [("DIV", 0)], 1, 6, 0)
     assert replay(tap, 1) > 1000
+
+
+def test_chip_spi_irq_w1c_race():
+    """Both engines set IRQ 0 every other tick while the host W1Cs IRQ_FLAGS over SPI: the host clear lands in the
+    same clk as an engine set about half the time. The model applies the host clear after the engine tick (clear
+    wins); a different order in chip.sv shows in the irq_flags snapshot key."""
+    from polyglot.asm import assemble
+    from polyglot.engine import EngineConfig
+    prog = assemble("loop:\n irq set 0\n irq set 1\n jmp loop\n").words
+    tap = Tap(LogChip(n_engines=2))
+    h = SpiHost(tap, sck_div=4)
+    h.idle(4)
+    for e in range(2):
+        h.load_program(e, prog)
+    h.write_reg(regmap.G_IRQ_OUT_MASK, 0xFF)
+    h.ctrl(run=3)
+    for k in range(60):
+        h.write_reg(regmap.G_IRQ_FLAGS, 0x03 if k % 3 else 0x01)
+        h.idle(k % 5)
+    h.read_reg(regmap.G_IRQ_FLAGS)
+    h.idle(20)
+    assert replay(tap, 7) > 1000

@@ -103,6 +103,7 @@ The submission form is still "to be published closer to the deadline" (as of thi
 - TT flow with IHP SRAM macros green in CI (`gds` workflow); 4-macro stub hardens and passes precheck and GL.
 - Floorplan spikes: 2 engines + 3 macros route clean at 17.2 ns; 4 engine-sized blocks + 5 macros route clean but miss slow-corner setup by 1.48 ns at 20 ns. The FP4 hybrid (three real `engine.sv` instances at a realistic size, 3 IMEM + 1 DMEM, 16.67 ns) routes DRT 0 / LVS clean but has slow-corner setup **-1.734 ns**; N=2 is the only closed engine count. The named recovery path is slow-corner resizing plus a prefix adder for the JTAB add, with the A_DOUT pipeline as the fallback.
 - Browser playground running the repo's own model and assembler in Pyodide; live site green.
+- One-command judge replay (`scripts/judge_replay.sh`): generator freshness, UART demo on the model, key model tests, formal timing, and a lockstep build plus directed test, with labelled skips for missing tools. GDS/GL remain CI-linked.
 
 ### B-grade (documented, test-backed, not re-run here)
 
@@ -162,7 +163,7 @@ The honest version matters more than the flattering one: several "unique" claims
 | Executable Python spec as the normative ISA text | **Yes** | none found with a normative executable spec | **Leads** (small) |
 | DMEM TDM rings, chaining, hardware wrap | Model + RTL blocks | wirelingo: joinable FIFOs + virtual pins + flags; nathan: lane flags + slot buffers | **Different, unproven** |
 | Post-freeze challenge executed | **No** | wirelingo: 7; Nuntius: 3/3 public draw; nathan: fresh-context agent + PIT; | **Behind** |
-| One-command judge replay | **No** | wirelingo: `docs/judge/replay.py`; nathan: `ci/run_gates.sh`; Nuntius: `make demo` | **Behind** |
+| One-command judge replay | **Partial**: model demo, model tests, formal timing and a lockstep sample in `scripts/judge_replay.sh`; no GL/GDS step yet | wirelingo: `docs/judge/replay.py`; nathan: `ci/run_gates.sh`; Nuntius: `make demo` | **Behind on GL**, ahead on formal |
 | UX: browser IDE, 3D GDS, manual | Playground only | wirelingo: full Studio + 3D + PDF; Nuntius: 3D layout + demo | **Behind** |
 
 The realistic conclusion: **our ideas are competitive; our evidence is not yet.** The chip is not differentiated by having a coder, a CRC or clock recovery — the field has those. It is differentiated by the formal contract on the real RTL and by the specific way those blocks are exposed as orthogonal, per-engine configuration. Both must be visible in RTL, in numbers, and in the write-up, or the novelty score stays at 6.
@@ -199,7 +200,7 @@ Every item names the artefact a judge can click. Dates are the plan of record; s
 - [ ] **G4 — Dec 20: hardware decision.** If no board: publish a simulation-only demo plan and do not claim hardware. If yes: one Cmod A7-35T, USB enumeration and 10BASE-T capture as the demo.
 - [ ] **G5 — Dec 24: line coder, CRC banks, edge resync in RTL.** Lockstep on every firmware program; the feature table in the README flips from "model" to "RTL".
 - [ ] **G6 — Dec 31: post-freeze rehearsal.** Draw a protocol from the same distribution, record commit-then-reveal, implement on a branch from the freeze tag, measure time-to-first-frame. Publish the rehearsal as evidence the kit works.
-- [ ] **G7 — Jan 5: one-command judge replay and claim hygiene.** A single script runs the model suite, a lockstep sample, the formal core and a GL waveform. One test count, one protocol count, one clock number. `README.md` matches CI and tags. Regenerate `docs/isa.md` tables.
+- [ ] **G7 - Jan 5: judge replay and claim hygiene.** `scripts/judge_replay.sh` now runs the model demo, key model tests, formal timing and a lockstep sample (2026-12-12). Add the GL waveform step after `v0-safe`/G2. One test count, one protocol count, one clock number. `README.md` matches CI and tags. Regenerate `docs/isa.md` tables.
 - [ ] **G8 - Jan 8: write-up v1.** 8-12 pages, architecture figure, all `TODO-N` tags resolved, honest-misses section intact. The required AI-tools disclosure is already at [`docs/process/ai-tools.md`](../process/ai-tools.md); link it from the write-up.
 - [ ] **G9 — Jan 10: demo video.** Three minutes: playground, a waveform, the GL replay, the post-freeze result.
 - [ ] **G10 — Jan 12: RTL freeze tag.** Sealed GDS hash; outsider challenge opens with a public timestamp.
@@ -223,7 +224,7 @@ To make that story win, five proofs must be visible:
 1. **Flexibility, executed.** The post-freeze draw must be run and published with the sealed hash before the deadline. Nuntius and wirelingo already did this; matching them is necessary, beating them means a harder draw (a protocol with a non-trivial line code, not just a frame format) and a short, published time-to-first-frame.
 2. **Machinery, measured.** Publish per-feature numbers: coder modes, CRC polynomials, divider jitter and resync latency, area per block, cycles per bit. Lead with the orthogonal stuffing/coder configuration and the two-bank CRC switch, not with the mere existence of the blocks.
 3. **Verification, unbounded.** State the exact contract, the assumptions, the counterexamples that forced each assumption, and the mutant that would have slipped through without it. This is where we can beat wirelingo's Lean-on-a-manual-spec: ours is on the RTL.
-4. **Reproducible in one command.** A judge must be able to run a short replay without reading a plan: a script that runs the model suite, a lockstep sample, the formal core and a GL waveform against the submitted GDS. wirelingo and nathan both have this; we do not.
+4. **Reproducible in one command.** A judge must be able to run a short replay without reading a plan. `scripts/judge_replay.sh` now covers the model, the formal timing proof and a lockstep sample; it must gain the gate-level waveform step once the real GDS exists. wirelingo and nathan already have the full version.
 5. **Honesty, structured.** The notebook's negative results (routing failure, IR-drop flow bug, timing misses) are a credibility asset. Keep them, date them, and say what changed because of them.
 
 **What first place also needs, and we do not control:** wirelingo not fabricating, Nuntius' official CI staying green or failing, nathan's v2 not closing, loom staying small. We cannot plan on those. The controllable path is to be the only entry with a *formal, RTL-level reprogrammability argument* backed by a *completed* chip and an *executed* outsider draw.
@@ -244,6 +245,7 @@ To make that story win, five proofs must be visible:
 | L24 | "800+ tests" | 1303 collected, 1275 pass (not slow) | Fixed 2026-12-12: "1,300+ tests: the non-slow suite passed 1,275 (1 skipped, 27 deselected)" |
 | L26 | "945 passing tests" | same | Fixed 2026-12-12 |
 | L26 | "53 programs" | 55 `.pasm` files; the protocol matrix has 18 rows | Fixed 2026-12-12: "55 programs" |
+| L258 | "125 or more (53 today)" | 55 `.pasm` files | Fixed 2026-12-12: "(55 today)" |
 | L168 | "623 tests in `sw/tests/`" | same suite as above | Fixed 2026-12-12 |
 | L25 | `pasm --timing` "planned" | Implemented and checked (L30) | Fixed 2026-12-12 |
 | L11 | "RTL is next" | Engine core, FIFOs, IN/OUT/WAIT/IRQ, SPI host/regmap exist | Fixed 2026-12-12 |
@@ -253,7 +255,7 @@ To make that story win, five proofs must be visible:
 | L34 | Engine GL suite "planned" | True | Keep, but say what runs instead today |
 | - | No AI-tools disclosure | Required by the submission list | Fixed 2026-12-12: `docs/process/ai-tools.md` |
 
-The claim fixes and the AI-tools disclosure are done. Remaining before submission: the real-engine GDS (`v0-safe`), the engine gate-level suite, and a one-command judge replay.
+The claim fixes, the AI-tools disclosure and the first version of the judge replay are done. Remaining before submission: the real-engine GDS (`v0-safe`), the engine gate-level suite, and the GL step of the replay.
 
 ---
 
@@ -281,4 +283,4 @@ Open intelligence questions:
 
 ## 10. Changelog
 
-- **2026-12-12** — First snapshot at `48494bf`. Fixed the formal port, the formal non-interference holes and the stale mutation anchor (`a60315d`, `48494bf`); formal suite 6/6 and 29/29 planted bugs verified locally. Corrected the README test counts, protocol count, risk count, `pasm --timing` status and the stale Dec 11-18 schedule row. Re-read wirelingo (2026-12-06), Nuntius (2026-12-01) and nathanhumphrey (2026-12-11) at source level: corrected the competitor matrix, withdrew three "unique" claims that the field also has, and reframed the first-place case around the RTL-level formal contract plus one-command replay. Added the required AI-tools disclosure (`docs/process/ai-tools.md`), fixed the "RTL is next" line and retitled `docs/isa.md` to v1.2 to match its contents. Re-read the official competition post and quoted its explicit statements: fewer protocols with a strong architecture can win, hardware line coding/CRC/clock recovery is rewarded, and area use is a tiebreaker.
+- **2026-12-12** — First snapshot at `48494bf`. Fixed the formal port, the formal non-interference holes and the stale mutation anchor (`a60315d`, `48494bf`); formal suite 6/6 and 29/29 planted bugs verified locally. Corrected the README test counts, protocol count, risk count, `pasm --timing` status and the stale Dec 11-18 schedule row. Re-read wirelingo (2026-12-06), Nuntius (2026-12-01) and nathanhumphrey (2026-12-11) at source level: corrected the competitor matrix, withdrew three "unique" claims that the field also has, and reframed the first-place case around the RTL-level formal contract plus one-command replay. Added the required AI-tools disclosure (`docs/process/ai-tools.md`), fixed the "RTL is next" line and retitled `docs/isa.md` to v1.2 to match its contents. Re-read the official competition post and quoted its explicit statements: fewer protocols with a strong architecture can win, hardware line coding/CRC/clock recovery is rewarded, and area use is a tiebreaker. Added `scripts/judge_replay.sh` and `docs/judge-replay.md`: one command runs the generator check, a UART model demo, key model tests, the formal timing proof, and a lockstep build plus directed test, with explicit labelled skips for GDS and gate level.

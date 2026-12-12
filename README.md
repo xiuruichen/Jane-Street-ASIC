@@ -44,6 +44,7 @@ Python 3.12+. Run from the repo root. This was run end to end in WSL Ubuntu 24.0
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e "sw[dev]"                      # golden model, pasm, tests (pytest, hypothesis)
+./scripts/judge_replay.sh                     # one command: model demo, model tests, formal, lockstep build
 
 # 1. assemble a firmware file (UART TX, 115200 baud) and look at it
 python -m polyglot.asm sw/firmware/uart_tx_line.pasm -D BAUD=115200 -o uart_tx.json
@@ -218,7 +219,7 @@ test/lockstep/           Verilator + Hypothesis lockstep harness vs. the model
 hw/                      Hardcaml spike stub and engine-area skeleton (spike code)
 src/, tt/, info.yaml     Tiny Tapeout project (stub RTL today), tt-support-tools
 test/                    cocotb RTL and gate-level testbench
-scripts/                 env and area-budget helpers
+scripts/                 env, area-budget, STA, mutation and judge-replay helpers
 .github/workflows/       test, docs, hw, gds (precheck + GL), fpga (disabled)
 ```
 
@@ -233,7 +234,7 @@ CI does it on every push: the `gds` workflow runs the Tiny Tapeout flow (`tt-gds
 ./tt/tt_tool.py --pdk $PDK --harden               # about 14 min on 12 cores, stub design
 ```
 
-Pinned versions (full table in [`docs/env.md`](docs/env.md)): LibreLane 3.1.0rc1 (Docker image `ghcr.io/librelane/librelane:3.1.0rc1`), tt-support-tools `213aaa9`, PDK `e73adb40`, yosys 0.71, Verilator 5.055, iverilog 13.0, sigrok-cli 0.7.2, Python 3.12. `scripts/check_env.sh` prints and checks them. Note: the committed `src/` is the spike stub, so a local harden today reproduces the stub, not the final chip.
+Pinned versions (full table in [`docs/env.md`](docs/env.md)): LibreLane 3.1.0rc1 (Docker image `ghcr.io/librelane/librelane:3.1.0rc1`), tt-support-tools `213aaa9`, PDK `e73adb40`, yosys 0.71, Verilator 5.055, iverilog 13.0, sigrok-cli 0.7.2, Python 3.12. `scripts/check_env.sh` prints and checks them. Note: the committed `src/` is the spike stub, so a local harden today reproduces the stub, not the final chip. For a short local replay of the model, formal and lockstep evidence, see [`docs/judge-replay.md`](docs/judge-replay.md).
 
 ## Roadmap and key dates
 
@@ -255,12 +256,12 @@ Nothing lower on this list may delay anything higher.
 | Axis | Target |
 |---|---|
 | Engines | 2 engines, one instruction per clock each, at 60 MHz (decided from measured area, Dec 11) |
-| Protocol programs | 125 or more (53 today), every one checked by an independent oracle (sigrok, Scapy, third-party models) |
+| Protocol programs | 125 or more (55 today), every one checked by an independent oracle (sigrok, Scapy, third-party models) |
 | Formal | 200 or more SymbiYosys tasks, including any-program timing and the non-interference miter |
 | Mutation testing | 2,500 or more generated RTL mutants, 98% or more killed, every survivor proven equivalent |
 | Real hardware | USB enumeration and 10BASE-T on the FPGA bench, every program compared against the model |
 | Post-freeze | Protocols chosen by outsiders after the freeze, sealed with a hash, all implemented on the frozen chip |
-| Presentation | Write-up, browser playground, GDS viewer, one-command judge replay |
+| Presentation | Write-up, browser playground, GDS viewer, one-command judge replay (`./scripts/judge_replay.sh`; the gate-level step lands with `v0-safe`) |
 
 ### Schedule
 

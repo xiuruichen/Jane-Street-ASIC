@@ -2,12 +2,18 @@
 pipelined-fetch clock fallback, ISA divider minimum 2). A test-side patch of
 ``Divider.period``; the model itself is unchanged. Only chips at the real 60 MHz clock are
 clamped: scaled-clock tests (``f_clk`` below 60 MHz) deliberately run firmware that has a real
-divider of 60 or more at a divider of 1, which the fallback does not affect."""
+divider of 60 or more at a divider of 1, which the fallback does not affect. The clamp is applied to the
+firmware tests only (test_fw_*, test_usb_*, test_eth_*), see _FW_TESTS."""
 import re
 
 import pytest
 
 _CUR = {"f_clk": 60_000_000}
+# --div-min is about FIRMWARE: the fallback clock needs every protocol to run at divider >= 2. The model's own
+# unit and property tests (test_engine, test_chip, test_divider, test_dmem_*, test_prop_*, test_asm_timing)
+# state divider-1 behaviour of the golden model itself (tick every clk, 1 + delay clks per instruction, one
+# RX word per N+1 clks) and are meaningless under the clamp, so the clamp applies only to the firmware tests.
+_FW_TESTS = re.compile(r"^(test_fw_|test_usb_|test_eth_)")
 
 
 def pytest_addoption(parser):
@@ -23,7 +29,7 @@ def pytest_addoption(parser):
 @pytest.fixture(autouse=True)
 def _div_min(request, monkeypatch):
     n = request.config.getoption("--div-min")
-    if n > 1:
+    if n > 1 and _FW_TESTS.match(request.node.module.__name__):
         from polyglot.chip import Chip
         from polyglot.divider import Divider
         init = Chip.__init__

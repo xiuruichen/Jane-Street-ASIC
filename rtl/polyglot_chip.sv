@@ -38,9 +38,6 @@ module polyglot_chip #(
     output logic [7:0] uio_oe
 );
   logic clear;
-  logic [N_ENGINES-1:0] imem_we;
-  logic [7:0] imem_waddr;
-  logic [31:0] imem_wdata;
   logic [N_ENGINES*isa_pkg::ISA_IMEM_AW-1:0] imem_addr;
   logic [N_ENGINES*32-1:0]          imem_q;
   logic                             dmem_en, dmem_we;
@@ -50,16 +47,57 @@ module polyglot_chip #(
   // reset synchronizer: the flops have no reset themselves, clear is held while rst_n is low
   sync2 #(.W(1)) u_rst_sync (.clk(clk), .clear(1'b0), .d(~rst_n), .q(clear));
 
+  logic [N_ENGINES-1:0]             imem_we;
+  logic [7:0]                       imem_waddr;
+  logic [31:0]                      imem_wdata;
+  logic [N_ENGINES*8-1:0]           imem_a;      // macro address: host write address or the engine fetch address
+  for (genvar e = 0; e < N_ENGINES; e++) begin : g_ima
+    assign imem_a[e*8+:8] = imem_we[e] ? imem_waddr : imem_addr[e*isa_pkg::ISA_IMEM_AW+:isa_pkg::ISA_IMEM_AW];
+  end
+
+  // Macros: IMEM per engine (host write while halted, read otherwise) and the shared DMEM. In synthesis they are
+  // explicitly named instances imem0 / imem1 / dmem (docs/v0-flow.md: the MACROS paths of src/config.json). The
+  // sim build keeps the generate block `g_imem[e].u_imem` that the generated lockstep map (gen_hw.py) points at.
+`ifdef POLYGLOT_SIM
   for (genvar e = 0; e < N_ENGINES; e++) begin : g_imem
     RM_IHPSG13_1P_256x32_c2_bm_bist u_imem (
         .A_CLK(clk), .A_MEN(~clear), .A_WEN(imem_we[e]), .A_REN(~imem_we[e]),
-        .A_ADDR(imem_we[e] ? imem_waddr : imem_addr[e*isa_pkg::ISA_IMEM_AW+:isa_pkg::ISA_IMEM_AW]), .A_DIN(imem_wdata),
+        .A_ADDR(imem_a[e*8+:8]), .A_DIN(imem_wdata),
         .A_DLY(1'b1), .A_DOUT(imem_q[e*32+:32]), .A_BM(32'hFFFFFFFF), .A_BIST_CLK(1'b0),
         .A_BIST_EN(1'b0), .A_BIST_MEN(1'b0), .A_BIST_WEN(1'b0), .A_BIST_REN(1'b0),
         .A_BIST_ADDR(8'd0), .A_BIST_DIN(32'd0), .A_BIST_BM(32'd0));
   end
+`else
+  RM_IHPSG13_1P_256x32_c2_bm_bist imem0 (
+      .A_CLK(clk), .A_MEN(~clear), .A_WEN(imem_we[0]), .A_REN(~imem_we[0]),
+      .A_ADDR(imem_a[0*8+:8]), .A_DIN(imem_wdata),
+      .A_DLY(1'b1), .A_DOUT(imem_q[0*32+:32]), .A_BM(32'hFFFFFFFF), .A_BIST_CLK(1'b0),
+      .A_BIST_EN(1'b0), .A_BIST_MEN(1'b0), .A_BIST_WEN(1'b0), .A_BIST_REN(1'b0),
+      .A_BIST_ADDR(8'd0), .A_BIST_DIN(32'd0), .A_BIST_BM(32'd0));
+  RM_IHPSG13_1P_256x32_c2_bm_bist imem1 (
+      .A_CLK(clk), .A_MEN(~clear), .A_WEN(imem_we[1]), .A_REN(~imem_we[1]),
+      .A_ADDR(imem_a[1*8+:8]), .A_DIN(imem_wdata),
+      .A_DLY(1'b1), .A_DOUT(imem_q[1*32+:32]), .A_BM(32'hFFFFFFFF), .A_BIST_CLK(1'b0),
+      .A_BIST_EN(1'b0), .A_BIST_MEN(1'b0), .A_BIST_WEN(1'b0), .A_BIST_REN(1'b0),
+      .A_BIST_ADDR(8'd0), .A_BIST_DIN(32'd0), .A_BIST_BM(32'd0));
+  for (genvar e = 2; e < N_ENGINES; e++) begin : g_imem_x   // N=3 stretch: imem2 (not part of the N=2 tape-out)
+    RM_IHPSG13_1P_256x32_c2_bm_bist u_imem (
+        .A_CLK(clk), .A_MEN(~clear), .A_WEN(imem_we[e]), .A_REN(~imem_we[e]),
+        .A_ADDR(imem_a[e*8+:8]), .A_DIN(imem_wdata),
+        .A_DLY(1'b1), .A_DOUT(imem_q[e*32+:32]), .A_BM(32'hFFFFFFFF), .A_BIST_CLK(1'b0),
+        .A_BIST_EN(1'b0), .A_BIST_MEN(1'b0), .A_BIST_WEN(1'b0), .A_BIST_REN(1'b0),
+        .A_BIST_ADDR(8'd0), .A_BIST_DIN(32'd0), .A_BIST_BM(32'd0));
+  end
+`endif
+  if (N_ENGINES < 2) begin : g_chk_n
+    $error("polyglot_chip needs N_ENGINES >= 2 (imem0 and imem1 are explicit)");
+  end
 
-  assign dmem_q = '0;
+  RM_IHPSG13_1P_512x32_c2_bm_bist dmem (
+      .A_CLK(clk), .A_MEN(dmem_en & ~clear), .A_WEN(dmem_we), .A_REN(~dmem_we),
+      .A_ADDR(dmem_addr), .A_DIN(dmem_wdata), .A_DLY(1'b1), .A_DOUT(dmem_q), .A_BM(32'hFFFFFFFF),
+      .A_BIST_CLK(1'b0), .A_BIST_EN(1'b0), .A_BIST_MEN(1'b0), .A_BIST_WEN(1'b0), .A_BIST_REN(1'b0),
+      .A_BIST_ADDR(9'd0), .A_BIST_DIN(32'd0), .A_BIST_BM(32'd0));
 
   chip #(.N_ENGINES(N_ENGINES), .FIFO_DEPTH(FIFO_DEPTH)) u_chip (
 `ifdef POLYGLOT_SIM
@@ -75,5 +113,5 @@ module polyglot_chip #(
       .dmem_en(dmem_en), .dmem_we(dmem_we), .dmem_addr(dmem_addr), .dmem_wdata(dmem_wdata),
       .dmem_q(dmem_q));
 
-  wire unused_ok = &{1'b0, ena, dmem_en, dmem_we, dmem_addr, dmem_wdata};
+  wire unused_ok = &{1'b0, ena};
 endmodule

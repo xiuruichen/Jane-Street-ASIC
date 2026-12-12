@@ -9,13 +9,13 @@ trace decoder: `sw/polyglot/usb_host.py`.
 
 | Part | Where |
 |---|---|
-| SYNC, NRZI, bit stuffing, EOP, CRC5/CRC16 check and generation, handshakes, address filter, reset detection | bit-engines, firmware `sw/firmware/usb_ls_ep0.pasm` (242 instructions) |
+| SYNC, NRZI, bit stuffing, EOP, CRC5/CRC16 check and generation, handshakes, address filter, reset detection | bit-engines, firmware `sw/firmware/usb_ls_ep0.pasm` (251 instructions) |
 | EP0 control: descriptors, requests, DATA0/DATA1 toggle, retransmission, SET_ADDRESS, HID reports | SPI host (the external MCU), `DeviceCtl` in `usb_bench.py`, using only the documented host interface (`docs/protocols.md`) |
 
 Engine split (2 engines, the N=2 baseline): engine 0 is endpoint 0 (`USB_ADDR` 0, IRQ 0 reset,
 1 ack, 4 sent); engine 1 runs the same program as endpoint 1 for the HID interrupt IN
 (`USB_ADDR` 0x80, IRQ 3 reset, 2 ack, 5 sent; the address is `addr | ep << 7`). Both engines
-see the whole bus and ignore tokens that do not match their MATCH value. Each is 242
+see the whole bus and ignore tokens that do not match their MATCH value. Each is 251
 instructions (of 256). DMEM: four rings, 96 of 512 words (TX 32 + RX 16 per engine).
 Changes to the firmware for U1: `SENT_IRQ` (raised after each DATA packet is sent, so the SPI host
 can tell "sent, not acknowledged" from "not yet sent" and retransmit with the same toggle),

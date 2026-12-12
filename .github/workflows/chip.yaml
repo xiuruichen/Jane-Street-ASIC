@@ -1,0 +1,29 @@
+name: chip
+on: [push, workflow_dispatch]
+jobs:
+  chip-lockstep:
+    runs-on: ubuntu-24.04
+    env:
+      OSS_CAD_DATE: "2026-12-09"
+      VERILATOR_PIN: "Verilator 5.055 devel rev v5.054-582-g3b026d650"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          version: ${{ env.OSS_CAD_DATE }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verilator version is the pinned one
+        run: verilator --version | grep -F "$VERILATOR_PIN"
+      - name: Install python deps
+        run: pip install -e "sw[dev]"
+      - name: N=3 elaborates and lints (-Wall); N=2 macros are explicit imem0/imem1/dmem
+        run: |
+          verilator --lint-only -Wall -GN_ENGINES=3 --top-module polyglot_top rtl/isa_pkg.sv $(ls rtl/*.sv | grep -v isa_pkg) rtl/stubs/*.sv
+          grep -n "RM_IHPSG13_1P_256x32_c2_bm_bist imem0\|RM_IHPSG13_1P_256x32_c2_bm_bist imem1\|RM_IHPSG13_1P_512x32_c2_bm_bist dmem" rtl/polyglot_chip.sv
+      - name: Build the chip lockstep process (make -j2)
+        run: make -C test/lockstep -j2
+      - name: Chip lockstep through the SPI pins (Hypothesis ci profile)
+        run: cd test/lockstep && HYPOTHESIS_PROFILE=ci python -m pytest -q test_chip_spi.py

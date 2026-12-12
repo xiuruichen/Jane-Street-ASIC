@@ -17,6 +17,7 @@
 ;                only knows 1-byte word addresses, so it is not used) plus the I2C target
 ;                model. Spec: Microchip 24LC32A datasheet, NXP UM10204.
 .config {
+    div=2                           ; no timing of its own; 2 keeps it legal at divider minimum 2
     out_shift_right=0 in_shift_right=0
 }
 .macro wr                           ; push the i2c_ctrl WRITE word for the byte in x

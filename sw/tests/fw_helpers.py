@@ -30,6 +30,12 @@ def build(name: str, **defines):
     return assemble(fw_source(name), defines=defines or None)
 
 
+def div_floor() -> int:
+    """Smallest divider period (clks) the model allows right now: 1, or N under ``--div-min N``."""
+    from polyglot.divider import Divider
+    return Divider(0, 0).period // 256
+
+
 def ticks_clks(prog) -> float:
     return (prog.config.div_int * 256 + prog.config.div_frac) / 256
 

@@ -17,6 +17,7 @@
 ; Oracle       : crcmod CRC-8 (third-party), the I2C target model and sigrok-cli i2c
 ;                (stacked on the bus capture). Spec: SMBus 3.0 (PEC), NXP UM10204.
 .config {
+    div=2                           ; no timing of its own; 2 keeps it legal at divider minimum 2
     out_base=15 out_count=1
     out_shift_right=0 in_shift_right=0
     crc_a=CRC1_PARITY

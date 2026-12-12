@@ -10,8 +10,8 @@ Pin map used by the original firmware (logical pins): UART TX P14, UART RX P11, 
 | UART TX 8E1, 7N2 | same file, `.define` variants | 1 | 16 | 115200, 1M; parity from the CRC unit | in-repo + sigrok `uart` (parity, stop bits) | pass |
 | UART RX 8N1 | `uart_rx_line.pasm` | 1 | 29 | 9600 (slow), 115200, 1M, 3M, 256 bytes at 9600/115200/1M/3M; baud mismatch swept -5 % to +5 % in 0.5 % steps at 115200 and 1M (64 bytes each, all pass; edges -5.0/+5.5 % at 1M, -5.5/+5.5 % at 115200); gaps between frames; framing error; break | sigrok `uart` on the stimulus, exact word check | pass |
 | UART RX 8E1, 7N2 | same file | 1 | 29 | 115200, 1M | word check (parity and stop bits in the word) | pass |
-| SPI controller | `spi_ctrl.pasm` | 1 | 22 | modes 0-3, 8 and 32 bit, MSB and LSB first at clk/4 and clk/8; mode 0 and 3 at clk/16, 1 MHz, 100 kHz | Python SPI target + sigrok `spi` (5 configs) | pass |
-| SPI target | `spi_target.pasm` | 1 | 13 | modes 0 and 3, 8 and 32 bit, MSB/LSB, master at clk/8, clk/12, 1 MHz; CS spacing and CS-abort behaviour pinned | Python SPI master + sigrok `spi` | pass |
+| SPI controller | `spi_ctrl.pasm` | 1 | 22 | modes 0-3, 8 and 32 bit, MSB and LSB first at clk/6 (10 MHz, 2:1 duty) and clk/8 (7.5 MHz); mode 0 and 3 at clk/16, clk/32, 1 MHz, 100 kHz; divider 2 (clk/4 = 15 MHz needs divider 1) | Python SPI target + sigrok `spi` (5 configs) | pass |
+| SPI target | `spi_target.pasm` | 1 | 13 | modes 0 and 3, 8 and 32 bit, MSB/LSB, master up to clk/12 (5 MHz) at divider 2 (clk/8 = 7.5 MHz at divider 1), 1 MHz; CS spacing and CS-abort behaviour pinned | Python SPI master + sigrok `spi` | pass |
 | I2C controller | `i2c_ctrl.pasm` | 1 | 77 | 100 kHz and 400 kHz; write, read, repeated START, NACK address/data, clock stretching (100k, 400k, after the address byte only), stretch timeout; UM10204 timing measured from the pin trace | Python target + sigrok `i2c` (data, ACK/NACK) | pass |
 | I2C target | `i2c_target.pasm` | 1 | 70 | 100 and 400 kHz; 7-bit address match, wrong-address NACK, write, read, repeated START and empty TX | Open-drain bus paired with the controller firmware | pass |
 | 1-Wire controller | `onewire_ctrl.pasm` | 1 | 89 | standard speed: reset/presence, write/read byte and bit, READ ROM with the on-chip CRC unit (bank A = CRC8_MAXIM, CRC_STATUS via CRC_OK; good and corrupted ROMs), slot timing from the trace | Python slave + sigrok `onewire_link` | pass |
@@ -23,7 +23,7 @@ Pin map used by the original firmware (logical pins): UART TX P14, UART RX P11, 
 | JTAG controller | `jtag_ctrl.pasm` | 1 | 18 | 1–16 clocks per command, reset, 32-bit IDCODE scan and TDI at 3.75 MHz in the scan loop | TAP model | pass |
 | SWD controller | `swd_ctrl.pasm` | 1 | 79 | line reset and mode select, DP read/write, AP WAIT, one-cycle turnaround, 32-bit data and parity | SWD target stimulus | pass |
 | UART RX to I2C write bridge | `uart_i2c_bridge.pasm` + `i2c_ctrl.pasm` | 2 | 46 + 77 | 115200 baud in, 400 kHz out, two packets | sigrok `uart` and `i2c`, target log | pass |
-| SPI controller + UART TX concurrently | `spi_ctrl.pasm` + `uart_tx_line.pasm` | 2 | 22 + 16 | SPI clk/4 mode 1 32 bit, UART 1 Mbaud | sigrok `spi` and `uart` | pass |
+| SPI controller + UART TX concurrently | `spi_ctrl.pasm` + `uart_tx_line.pasm` | 2 | 22 + 16 | SPI clk/6 mode 1 32 bit, UART 1 Mbaud | sigrok `spi` and `uart` | pass |
 
 ## Host word formats for the additional firmware
 
@@ -107,7 +107,7 @@ Time scaling: sim speed is about 60 k clks/s, so long frames (NEC 108 ms, RC-5 2
 | 26 | Wiegand-26 receiver (parity on the CRC unit) | `wiegand_rx.pasm` | 47 | 1 | sigrok `wiegand` on the stimulus + Python pulse-train words | good cards, bad P1, bad P2, short frame; 20 us / 200 us and 50 us / 400 us and 100 us / 1 ms at 60 MHz | SIA AC-01 |
 | 27 | SMBus write with PEC (CRC-8 on the CRC unit, chained to `i2c_ctrl`) | `smbus_pec_tx.pasm` | 37 | 2 | crcmod CRC-8 + I2C target model + sigrok `i2c` | 1 to 4 data bytes, 100 kHz SCL asserted | SMBus 3.0 |
 | 28 | 24Cxx EEPROM page write and random/sequential read (chained to `i2c_ctrl`) | `eeprom24_rw.pasm` | 76 | 2 | I2C target model + sigrok `i2c` | write 3 bytes, read 4 bytes, 16-bit address | Microchip 24LC32A |
-| 29 | PDM transmitter (first-order sigma-delta) | `pdm_tx.pasm` | 27 | 1 | self-oracle: independent windowed-average decimator (sigrok has no PDM decoder) | 2.4 MHz clock exact, 48 kHz sample rate, 5 densities, ramp | MEMS microphone PDM format |
+| 29 | PDM transmitter (first-order sigma-delta) | `pdm_tx.pasm` | 27 | 1 | self-oracle: independent windowed-average decimator (sigrok has no PDM decoder) | 1.2 MHz clock exact (2.4 MHz at divider 1), 24 kHz sample rate (48 kHz at divider 1), 5 densities, ramp | MEMS microphone PDM format |
 
 ## P10 limits and findings
 

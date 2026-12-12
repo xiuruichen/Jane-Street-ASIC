@@ -63,6 +63,7 @@ module engine #(
     output logic [31:0]             host_rx_dout,
     output logic                    host_rx_empty,
     output logic                    host_tx_full,
+    output logic                    host_tx_room,   // a host TX push this clk is accepted (not full, or full and the engine pops now)
     output logic                    running,
     output logic                    exec_pending,
     output logic                    ovf_flag,
@@ -498,7 +499,7 @@ module engine #(
   assign chip_oe  = oe_q | (side_on_q ? smask_sh_q : 16'h0000);
 
   // ---- host config writes (accepted only while halted and valid, like regmap._e_write) --------------------
-  logic running_n, cfg_ok, cfg_valid, div_wr_chg;
+  logic running_n, cfg_ok, cfg_valid, div_wr_chg, flags_w1c;
   logic [15:0] cw_div_int;
   logic [7:0]  cw_div_frac;
   assign cw_div_int  = cfg_wdata[isa_pkg::REG_E_DIV_DIV_INT_LSB+:16];
@@ -524,7 +525,9 @@ module engine #(
   // halted after that). A refused write (running engine or invalid value) raises cfg_err, which the chip
   // latches into the sticky wr_err.
   assign cfg_ok     = cfg_we && !running_q && cfg_valid;
-  assign cfg_err    = cfg_we && (running_q || !cfg_valid);
+  // FLAGS (write-1-to-clear, bits FLAG_BITS) is accepted while the engine runs and never refused
+  assign flags_w1c  = cfg_we && cfg_addr == isa_pkg::REG_E_FLAGS_OFF;
+  assign cfg_err    = cfg_we && !flags_w1c && (running_q || !cfg_valid);
   assign running_n  = host_halt ? 1'b0 : host_run ? 1'b1 : running_q;
   // a DIV write that differs from the shadow (the model's EngineConfig) re-creates the divider: live period
   // from the write, acc back to 0
@@ -704,6 +707,10 @@ module engine #(
           default: ;
         endcase
       end
+      // FLAGS write-1-to-clear (regmap._e_write): the host op lands after the tick, so a clear wins over a set of
+      // the same clk. Bit order = regmap.FLAG_BITS (4 overflow, 5 illegal; 0-3 are the Phase 3 line flags).
+      if (flags_w1c && cfg_wdata[4]) ovf_q     <= 1'b0;
+      if (flags_w1c && cfg_wdata[5]) illegal_q <= 1'b0;
     end
   end
 
@@ -834,6 +841,7 @@ module engine #(
   assign host_rx_dout  = rxf_dout;
   assign host_rx_empty = rxf_empty;
   assign host_tx_full  = txf_full;
+  assign host_tx_room  = !txf_full || tx_pop;   // fifo.sv accepts a push on full + pop
   assign running       = running_q;
   assign ovf_flag      = ovf_q;
   assign dm_req        = 1'b0;

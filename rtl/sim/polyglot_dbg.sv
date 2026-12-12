@@ -51,6 +51,8 @@ module polyglot_dbg #(
 
   assign cycle      = cycle_q;
   assign wr_err     = u_core.u_chip.wr_err_q;
+  assign host_ovf_0 = u_core.u_chip.host_ovf_q[0];
+  assign host_ovf_1 = u_core.u_chip.host_ovf_q[1];
   assign flags      = u_core.u_chip.irq_flags;
   assign running    = u_core.u_chip.e_running;
   assign sync_ui_0  = u_core.u_chip.u_sync_ui.s1;

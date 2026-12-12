@@ -187,7 +187,8 @@ DBG_UNIMPL_PATH = ROOT / "test" / "lockstep" / "unimplemented_keys.txt"
 # variable-length containers: flattened to one `<key>_n` count (content check arrives with the RTL)
 _VARIABLE = {"tx_fifo", "rx_fifo", "ltx_buf", "lrx_buf", "hostq", "host_rq", "host_rq_ok", "hdr"}
 # implemented debug signals: flattened key -> width in bits (engine keys are prefixed e<k>_)
-DBG_GLOBAL = {"cycle": 32, "wr_err": 1, "flags": 8, "running": DBG_N, "sync_ui_0": 8, "sync_ui_1": 8}
+DBG_GLOBAL = {"cycle": 32, "wr_err": 1, "flags": 8, "running": DBG_N, "sync_ui_0": 8, "sync_ui_1": 8,
+              "host_ovf_0": 1, "host_ovf_1": 1}   # R4 hook d: sticky host TX overflow (no room after the engine pop)
 DBG_ENGINE = {"pc": 8, "delay_left": 5, "acc": 24, "pins_out": 16, "pins_oe": 16, "irq_set": 8,
               "irq_clr": 8, "running": 1, "div_int": 16, "div_frac": 8, "step_pend": 1,
               # R4 hook (a): host EXEC injection

@@ -93,7 +93,7 @@ module chip #(
   logic [N*32-1:0] dm_wdata_e, dm_rdata_e;
   logic [N*8-1:0] e_irq_set, e_irq_clr;
   logic [N*32-1:0] e_rx_dout;
-  logic [N-1:0]   e_rx_empty, e_tx_full;
+  logic [N-1:0]   e_rx_empty, e_tx_full, e_tx_room, host_ovf_q;
   logic [31:0]    host_rdata;
   logic           host_rvalid;
 
@@ -118,7 +118,7 @@ module chip #(
         .host_exec_valid(h_exec_valid[e]),
         .host_exec_word(h_exec_word[e*32+:32]), .host_tx_push(h_tx_push[e]), .host_tx_din(h_tx_din[e*32+:32]),
         .host_rx_pop(h_rx_pop[e]),
-        .host_rx_dout(e_rx_dout[e*32+:32]), .host_rx_empty(e_rx_empty[e]), .host_tx_full(e_tx_full[e]), .running(e_running[e]),
+        .host_rx_dout(e_rx_dout[e*32+:32]), .host_rx_empty(e_rx_empty[e]), .host_tx_full(e_tx_full[e]), .host_tx_room(e_tx_room[e]), .running(e_running[e]),
         .exec_pending(e_exec_pending[e]), .ovf_flag(e_ovf[e]), .dm_req(dm_req_e[e]),
         .dm_we(dm_we_e[e]), .dm_addr(dm_addr_e[e*9+:9]), .dm_wdata(dm_wdata_e[e*32+:32]),
         .dm_gnt(dm_gnt_e[e]), .dm_rdata(dm_rdata_e[e*32+:32]), .dm_rvalid(dm_rvalid_e[e]));
@@ -159,6 +159,12 @@ module chip #(
     if (clear) irq_flags <= '0;
     else       irq_flags <= (irq_flags | irq_set_all) & ~irq_clr_all;
   end
+  // sticky host TX overflow (model Chip.host_ovf): a host push with no room after this clk's engine pop is dropped.
+  // Cleared by reset only until the ERR_FLAGS W1C register arrives (R5 host_if owns it).
+  always_ff @(posedge clk) begin
+    if (clear) host_ovf_q <= '0;
+    else       host_ovf_q <= host_ovf_q | (h_tx_push & ~e_tx_room);
+  end
   // sticky write-error flag (model Chip.wr_err): a config write refused by a running engine. Cleared by reset
   // only until the ERR_FLAGS W1C register arrives (R6).
   always_ff @(posedge clk) begin
@@ -168,5 +174,5 @@ module chip #(
   assign uo_out    = {miso, 1'b0, uo_pins, 3'b000};
   wire unused_ok = &{1'b0, eng_out, eng_oe, wr_err_q, ui_in_s[4:0], irq_out_mask, e_ovf, op_valid, op_cmd, op_eng, op_addr,
                      op_wdata, ctrl_we, ctrl_val, irq_flags_clr, rd_req, spi_wr_err, rm_wr_err,
-                     e_rx_dout, e_rx_empty, e_tx_full};
+                     e_rx_dout, e_rx_empty, e_tx_full, host_ovf_q};
 endmodule

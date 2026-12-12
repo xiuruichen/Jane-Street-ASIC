@@ -53,6 +53,8 @@ VPROCS = {2: VPROC, 4: VPROC4}
 CHUNK = 64  # clks per pipe round trip (keeps both pipe directions far below the 64 KiB buffer)
 # engine registers (offset) that exist in RTL so far; each RTL task adds its own
 RTL_REGS = {regmap.E_REGS[n] for n in ("DIV", "WRAP", "PIN_IN", "PIN_OUT", "PIN_SET", "PIN_SIDE", "SHIFT")}
+# registers a cfg event may write mid-run: those plus FLAGS (write-1-to-clear, accepted while running; not part of a config)
+EVENT_REGS = RTL_REGS | {regmap.E_REGS["FLAGS"]}
 IDLE_UI = 0b010_00000  # SCK=0, CS_n=1, MOSI=0: the SPI target stays idle (no SPI RTL yet)
 # engine-owned registers read back through cfg_rdata (R4 hook b), one per clk in rotation
 RD_OFFS = [regmap.E_REGS[n] for n in ("DIV", "PIN_IN", "PIN_OUT", "PIN_SET", "PIN_SIDE", "SHIFT", "WRAP", "PC", "FLAGS", "STATE")]
@@ -188,7 +190,7 @@ def _cfg_events(stim: Stimulus, cycles: int) -> dict[int, tuple]:
     out: dict[int, tuple] = {}
     for clk, eng, reg, val in stim.cfg_events:
         off = regmap.E_REGS[reg]
-        if off not in RTL_REGS:
+        if off not in EVENT_REGS:
             raise NotImplementedError(f"cfg event on {reg}: RTL does not implement register {off:#x}")
         if 0 <= clk < cycles and clk not in out:  # one write per clk; the first event wins
             out[clk] = (eng, off, val)

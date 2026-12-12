@@ -6,6 +6,8 @@
 , output logic [1:0] running
 , output logic [7:0] sync_ui_0
 , output logic [7:0] sync_ui_1
+, output logic host_ovf_0
+, output logic host_ovf_1
 , output logic [7:0] e0_pc
 , output logic [4:0] e0_delay_left
 , output logic [23:0] e0_acc

@@ -313,7 +313,7 @@ REG_NAMES = ("DIV", "WRAP", "PIN_IN", "PIN_OUT", "PIN_SET", "PIN_SIDE", "SHIFT")
 # Registers written mid-run and in halted episodes. PIN_SIDE is included since fix round 1: the model's
 # Chip._merge runs before the host ops of a clk, so a side-set mask change shows on the chip outputs one clk later
 # than on the engine's own pins; the RTL reproduces that with a one-clk shadow of the mask (notebook section 6).
-MIDRUN_REGS = REG_NAMES
+MIDRUN_REGS = REG_NAMES + ("FLAGS",)   # FLAGS is write-1-to-clear and accepted while the engine runs (R4 hook c)
 _RAW = st.one_of(st.integers(0, 0xFFFFFFFF), st.integers(0, 0x1F1F1F1F))
 
 
@@ -323,6 +323,8 @@ def reg_writes(draw, names=REG_NAMES) -> tuple[str, int]:
     drawn config (always valid), sometimes a raw 32-bit word (a count above 16 or a threshold outside 1..32 must
     be refused with wr_err and change nothing)."""
     reg = draw(st.sampled_from(list(names)))
+    if reg == "FLAGS":   # W1C mask: single flags, both software-visible bits, everything, or raw junk (bits above 5 are ignored)
+        return reg, draw(st.one_of(st.sampled_from([0x10, 0x20, 0x30, 0x3F, 0, 1 << 31]), st.integers(0, 63), _RAW))
     if draw(st.integers(0, 3)) == 0:
         return reg, draw(_RAW)
     if reg == "DIV" and draw(st.booleans()):  # small periods, so a host write can equal what SETR DIV left live

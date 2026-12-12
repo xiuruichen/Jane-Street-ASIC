@@ -40,3 +40,8 @@ test/lockstep/build/
 .hypothesis/
 formal/work/
 test/lockstep/build4/
+
+# host chip-top build artifacts
+test/lockstep/host/build_n2/
+test/lockstep/host/build_n3/
+test/lockstep/host/.build.lock

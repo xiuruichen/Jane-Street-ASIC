@@ -104,7 +104,8 @@ def pytest_collection_modifyitems(config, items):
         return
     i, n = (int(x) for x in spec.split("/"))
     assert 1 <= i <= n, spec
-    table = json.loads(_WEIGHTS.read_text()).get(_mode(config), {}) if _WEIGHTS.exists() else {}
+    allw = json.loads(_WEIGHTS.read_text()) if _WEIGHTS.exists() else {}
+    table = allw.get(_mode(config)) or allw.get("standard", {})     # no div2 table yet: use the standard one
     known = sorted(table.values())
     default = known[len(known) // 2] if known else 1.0
     w = {it.nodeid: table.get(it.nodeid, default) for it in items}

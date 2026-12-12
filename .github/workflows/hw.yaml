@@ -84,5 +84,19 @@ jobs:
         run: cd sw && python -m polyglot.gen_hw --check
       - name: Build the Verilator processes (FIFO depth 2 and depth 4; make -j2)
         run: make -C test/lockstep all4
+      - name: Install independent protocol decoders
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y sigrok-cli
+      - name: Decode simultaneous SPI and UART from Verilator pins
+        run: |
+          sigrok-cli --version
+          python -m pytest -q test/lockstep/test_dual_wire.py --basetemp=dual-traces
+          test "$(find dual-traces -name 'dual-mode-*.vcd' | wc -l)" -eq 4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dual-engine-waveforms
+          path: dual-traces/*/dual-mode-*.vcd
+          if-no-files-found: error
       - name: Lockstep co-sim vs the golden model (Hypothesis ci profile, derandomized)
         run: HYPOTHESIS_PROFILE=ci python -m pytest -q test/lockstep

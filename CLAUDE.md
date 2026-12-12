@@ -36,6 +36,7 @@ Polyglot is our entry to the Jane Street protocol-emulator ASIC competition: IHP
 - Line endings are LF, enforced by `.gitattributes`.
 
 ## Current state
+`dual-wire`: `test/lockstep/test_dual_wire.py` runs simultaneous SPI (15 MHz, modes 0-3) and UART (1 Mbaud) on two Verilated engines at a nominal 60 MHz. The host stimulus uses the debug FIFO interface. The hw workflow publishes `dual-engine-waveforms` for independent inspection. Hardware timing closure and gate-level replay are separate milestones.
 Updated 2026-12-11. Plan: `docs/superpowers/plans/2026-12-10-phase2-rtl.md` (Phase 2 RTL, priority list at the end). The README "Roadmap and key dates" section is the public source of truth for direction; keep it in sync.
 - **Done (all pushed unless noted):**
   - **A1-A5 and the Dec 12 gate (A5, be21240):** the TT 8x4 flow with IHP SRAM macros is green in CI. The A5 gate chose Hardcaml on spike evidence; the PM then reopened the HDL on Dec 10 and the project switched to SystemVerilog (see Decisions). Engine skeleton from A4: 121k um2 (7978 cells) per engine at synthesis; macros 256x32 = 49.5k um2, 512x32 = 79.7k um2; at most 3 macro columns.

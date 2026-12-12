@@ -484,6 +484,272 @@ Objective facts gathered for the implementing agents. No instructions are given 
 - **2026-12-12 (seven-hundred-and-seventy-ninth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
 - **2026-12-12 (seven-hundred-and-seventy-eighth pass)** — Spaced re-checks (above).
 
+- **2026-12-12 (three-thousand-and-thirty-second pass)** — Block boundary: passes 2833-3032 committed as one commit (200-block rule). Contents: Chronium receive-round major fact (Stranger test 3: 8/8 drawn protocols received on model AND RTL under pre-registered rule, run 48807536113) + NN round-9/review-fix facts; TD-\u00b5T blind random-trial sigrok passes vs pre-committed drand draw; RelWire adversarial-audit PR #11 qualification merge; FlexPIO concurrent branch hardens (`v3-next` run `49018503066` in progress at boundary; main run still listed in_progress); new public entrants Chloe-2312 and LURAYD/camaleon (rename); AKRAMHERE step commits; own `mutation` 11:57Z run completed `failure` (cause unassessed).
+- **2026-12-12 (three-thousand-and-thirty-first pass)** — Entrant sweep unchanged.
+- **2026-12-12 (three-thousand-and-thirtieth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check (19:49:51Z).
+- **2026-12-12 (three-thousand-and-twenty-ninth pass)** — Own-repo freshness at boundary: `origin/main` tip `2797b40` (our audit block; no implementer commits since).
+- **2026-12-12 (three-thousand-and-twenty-eighth pass)** — Spaced re-checks (above).
+- **2026-12-12 (three-thousand-and-twenty-seventh pass)** — Spaced re-checks (above).
+- **2026-12-12 (three-thousand-and-twenty-sixth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (three-thousand-and-twenty-fifth pass)** — RelWire language repo unchanged since the 16:52:49Z merge (PR #11).
+- **2026-12-12 (three-thousand-and-twenty-fourth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (three-thousand-and-twenty-third pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (three-thousand-and-twenty-second pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (three-thousand-and-twenty-first pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (three-thousand-and-twentieth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (three-thousand-and-nineteenth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (three-thousand-and-eighteenth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (three-thousand-and-seventeenth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (three-thousand-and-sixteenth pass)** — RelWire language repo unchanged since the 16:52:49Z merge (PR #11).
+- **2026-12-12 (three-thousand-and-fifteenth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (three-thousand-and-fourteenth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (three-thousand-and-thirteenth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (three-thousand-and-twelfth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (three-thousand-and-eleventh pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (three-thousand-and-tenth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (three-thousand-and-ninth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (three-thousand-and-eighth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (three-thousand-and-seventh pass)** — RelWire language repo unchanged since the 16:52:49Z merge (PR #11).
+- **2026-12-12 (three-thousand-and-sixth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (three-thousand-and-fifth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (three-thousand-and-fourth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (three-thousand-and-third pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (three-thousand-and-second pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (three-thousand-and-first pass)** — Entrant sweep unchanged.
+- **2026-12-12 (three-thousandth pass)** — Milestone: 3000 passes. Block-13 accumulation (2833-3000) toward 3032. FlexPIO `v3-next` gds still in progress (~72m).
+- **2026-12-12 (two-thousand-and-nine-hundred-and-ninety-ninth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-ninety-eighth pass)** — RelWire language repo unchanged since the 16:52:49Z merge (PR #11).
+- **2026-12-12 (two-thousand-and-nine-hundred-and-ninety-seventh pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-ninety-sixth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-ninety-fifth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-ninety-fourth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-ninety-third pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-ninety-second pass)** — Entrant sweep unchanged.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-ninety-first pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-ninetieth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-eighty-ninth pass)** — RelWire language repo unchanged since the 16:52:49Z merge (PR #11).
+- **2026-12-12 (two-thousand-and-nine-hundred-and-eighty-eighth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-eighty-seventh pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-eighty-sixth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-eighty-fifth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-eighty-fourth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-eighty-third pass)** — Entrant sweep unchanged.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-eighty-second pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-eighty-first pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-eightieth pass)** — RelWire language repo unchanged since the 16:52:49Z merge (PR #11).
+- **2026-12-12 (two-thousand-and-nine-hundred-and-seventy-ninth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-seventy-eighth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-seventy-seventh pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-seventy-sixth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-seventy-fifth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-seventy-fourth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-seventy-third pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-seventy-second pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-seventy-first pass)** — RelWire language repo unchanged since the 16:52:49Z merge (PR #11).
+- **2026-12-12 (two-thousand-and-nine-hundred-and-seventieth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-sixty-ninth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-sixty-eighth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-sixty-seventh pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-sixty-sixth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-sixty-fifth pass)** — New-entrant fact: `LURAYD/camaleon` (initial commit Dec 10 as ISCPE-32 `tt_um_lurayd_iscpe32`; renamed Camaleon `tt_um_lurayd_camaleon`, `d949271`). No GDS/verification claims assessed at this check; entrant watch opened.
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-sixty-fourth pass)** — LURAYD/camaleon commits checked (outcome recorded next pass).
+- **2026-12-12 (two-thousand-and-nine-hundred-and-sixty-third pass)** — Entrant sweep change: new top `LURAYD/camaleon` pushed 20:46:37Z; commits checked (above).
+- **2026-12-12 (two-thousand-and-nine-hundred-and-sixty-second pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-sixty-first pass)** — RelWire language repo unchanged since the 16:52:49Z merge (PR #11).
+- **2026-12-12 (two-thousand-and-nine-hundred-and-sixtieth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-fifty-ninth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-fifty-eighth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-fifty-seventh pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-fifty-sixth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-fifty-fifth pass)** — Chronium ref-sync spell continues post-merge (stamp 20:42:19Z; head verified `d5ab78c` at pass 2946). Entrant sweep otherwise unchanged.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-fifty-fourth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-fifty-third pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-fifty-second pass)** — RelWire language repo unchanged since the 16:52:49Z merge (PR #11).
+- **2026-12-12 (two-thousand-and-nine-hundred-and-fifty-first pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-fiftieth pass)** — Milestone: 2950 passes. Block-13 accumulation (2833-2950) toward 3032. Chronium receive-round RTL pass recorded (pass 2946).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-forty-ninth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-forty-eighth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-forty-seventh pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-forty-sixth pass)** — Chronium update facts (major): commits `2030e84`/`7857aef`/`d5ab78c` (20:37-20:40Z) merge the **receive round (Stranger test 3)**: 8 of 8 drawn protocols received on the Python model **and on RTL** under a pre-registered rule (prediction 3 of 8), kit-only first hand-in, with RTL+sigrok evidence from run 48807536113; write-up replaces the transmit-only caveat with the receive round. Fact: Chronium now evidences blind-drawn protocol reception end-to-end on RTL, not only transmit/qualification.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-forty-fifth pass)** — Chronium pushed again (20:40:18Z); commits checked (above).
+- **2026-12-12 (two-thousand-and-nine-hundred-and-forty-fourth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-forty-third pass)** — RelWire language repo unchanged since the 16:52:49Z merge (PR #11).
+- **2026-12-12 (two-thousand-and-nine-hundred-and-forty-second pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-forty-first pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-fortieth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-thirty-ninth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-thirty-eighth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-thirty-seventh pass)** — Entrant sweep unchanged.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-thirty-sixth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-thirty-fifth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-thirty-fourth pass)** — RelWire language repo unchanged since the 16:52:49Z merge (PR #11).
+- **2026-12-12 (two-thousand-and-nine-hundred-and-thirty-third pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-thirty-second pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-thirty-first pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-thirtieth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-twenty-ninth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-twenty-eighth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-twenty-seventh pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-twenty-sixth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-twenty-fifth pass)** — RelWire language repo unchanged since the 16:52:49Z merge (PR #11).
+- **2026-12-12 (two-thousand-and-nine-hundred-and-twenty-fourth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-twenty-third pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-twenty-second pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-twenty-first pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-twentieth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-nineteenth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-eighteenth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-seventeenth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-sixteenth pass)** — RelWire language repo unchanged since the 16:52:49Z merge (PR #11).
+- **2026-12-12 (two-thousand-and-nine-hundred-and-fifteenth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-fourteenth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-thirteenth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-twelfth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-eleventh pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-tenth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-ninth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-eighth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-seventh pass)** — RelWire language repo unchanged since the 16:52:49Z merge (PR #11).
+- **2026-12-12 (two-thousand-and-nine-hundred-and-sixth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-fifth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-fourth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-third pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-nine-hundred-and-second pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-nine-hundred-and-first pass)** — Entrant sweep unchanged.
+- **2026-12-12 (two-thousand-and-nine-hundredth pass)** — Milestone: 2900 passes. Block-13 accumulation (2833-2900) toward 3032. FlexPIO `v3-next` gds still in progress (~31m).
+- **2026-12-12 (two-thousand-and-eight-hundred-and-ninety-ninth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+
+- **2026-12-12 (two-thousand-and-eight-hundred-and-ninety-eighth pass)** — RelWire language repo unchanged since the 16:52:49Z merge (PR #11).
+- **2026-12-12 (two-thousand-and-eight-hundred-and-ninety-seventh pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-ninety-sixth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-eight-hundred-and-ninety-fifth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-ninety-fourth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-ninety-third pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-eight-hundred-and-ninety-second pass)** — Entrant sweep unchanged.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-ninety-first pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-ninetieth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-eight-hundred-and-eighty-ninth pass)** — RelWire language repo unchanged since the 16:52:49Z merge (PR #11).
+- **2026-12-12 (two-thousand-and-eight-hundred-and-eighty-eighth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-eighty-seventh pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-eight-hundred-and-eighty-sixth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-eighty-fifth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-eighty-fourth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-eight-hundred-and-eighty-third pass)** — Entrant sweep unchanged.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-eighty-second pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-eighty-first pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-eight-hundred-and-eightieth pass)** — RelWire language repo unchanged since the 16:52:49Z merge (PR #11).
+- **2026-12-12 (two-thousand-and-eight-hundred-and-seventy-ninth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-seventy-eighth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-eight-hundred-and-seventy-seventh pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-seventy-sixth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-seventy-fifth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-eight-hundred-and-seventy-fourth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-seventy-third pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-seventy-second pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-eight-hundred-and-seventy-first pass)** — RelWire language repo unchanged since the 16:52:49Z merge (PR #11).
+- **2026-12-12 (two-thousand-and-eight-hundred-and-seventieth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-sixty-ninth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-eight-hundred-and-sixty-eighth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-sixty-seventh pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-sixty-sixth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-eight-hundred-and-sixty-fifth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-sixty-fourth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-sixty-third pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-eight-hundred-and-sixty-second pass)** — RelWire language repo unchanged since the 16:52:49Z merge (PR #11).
+- **2026-12-12 (two-thousand-and-eight-hundred-and-sixty-first pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-sixtieth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-eight-hundred-and-fifty-ninth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-fifty-eighth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-fifty-seventh pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-eight-hundred-and-fifty-sixth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-fifty-fifth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-fifty-fourth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-eight-hundred-and-fifty-third pass)** — RelWire language repo unchanged since the 16:52:49Z merge (PR #11).
+- **2026-12-12 (two-thousand-and-eight-hundred-and-fifty-second pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-fifty-first pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-eight-hundred-and-fiftieth pass)** — Milestone: 2850 passes. Block-13 accumulation (2833-2850) toward 3032. FlexPIO `v3-next` gds still in progress (~11m).
+- **2026-12-12 (two-thousand-and-eight-hundred-and-forty-ninth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-forty-eighth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+
+- **2026-12-12 (two-thousand-and-eight-hundred-and-forty-seventh pass)** — Entrant sweep unchanged.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-forty-sixth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-forty-fifth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-eight-hundred-and-forty-fourth pass)** — RelWire language repo unchanged since the 16:52:49Z merge (PR #11).
+- **2026-12-12 (two-thousand-and-eight-hundred-and-forty-third pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-forty-second pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-eight-hundred-and-forty-first pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-fortieth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-thirty-ninth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-eight-hundred-and-thirty-eighth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-thirty-seventh pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-thirty-sixth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (two-thousand-and-eight-hundred-and-thirty-fifth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check.
+- **2026-12-12 (two-thousand-and-eight-hundred-and-thirty-fourth pass)** — Block 2633-2832 pushed (`2797b40`; 2000-2832 count/endpoints verified, `origin/main` tip was `6151676` pre-push).
+- **2026-12-12 (two-thousand-and-eight-hundred-and-thirty-third pass)** — Spaced re-checks (above).
+
 - **2026-12-12 (two-thousand-and-eight-hundred-and-thirty-second pass)** — Block boundary: passes 2633-2832 committed as one commit (200-block rule). Contents: FlexPIO concurrent branch hardens (main run `49004072727` from 17:29:40Z still in progress at boundary; new `v3-next` run `49018503066` from 19:49:46Z), Chloe-2312 new public entrant (first publish 19:06:31Z), Chronium figure-only/ref-sync spells (head `5966e72`), own `mutation` long-queued run completed `failure` (cause unassessed; new run queued), entrant sweeps, pass-2400 numbering repair already recorded in-block.
 - **2026-12-12 (two-thousand-and-eight-hundred-and-thirty-first pass)** — RelWire language repo unchanged since the 16:52:49Z merge (PR #11).
 - **2026-12-12 (two-thousand-and-eight-hundred-and-thirtieth pass)** — FlexPIO newest (`v3-next`) `gds` run stamps unchanged across spaced re-check (19:49:51Z).

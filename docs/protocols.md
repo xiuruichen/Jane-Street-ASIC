@@ -154,3 +154,15 @@ All other firmware runs unchanged at divider 2 (the whole firmware suite passes 
 - **J1708** has no collision detection on the sent bits and starts 2 to 5 bit times after the idle time (loop and set-up latency).
 - **NMEA** needs 18 instructions per character at one tick per bit, so characters are 18 bit times apart.
 - **sigrok quirks**: `tlc5620` needs `load` and `ldac` as extra channels; `nrf24l01` and `sdcard_spi` stack on `spi` with `cs`.
+
+## P12 breadth batches (rows 54 on)
+
+**Total: 58 programs** after batch 1 (53 above + rows 54 to 58). Same counting rule: one `.pasm` file, its own test, an independent oracle; the test is `sw/tests/test_fw_p11_sensors.py` and runs at the real 60 MHz clock. "Self-oracle" means a model written from the data sheet inside the test, separate from the firmware. The Python suite runs in CI (`.github/workflows/sw.yaml`, sharded, oracles required).
+
+| # | Protocol | Firmware | Instr. | Engines | Oracle | Rates / modes tested | Spec |
+|---|---|---|---|---|---|---|---|
+| 54 | WS2811 LED driver, 400 kHz low-speed mode | `ws2811_tx.pasm` | 4 | 1 | sigrok `rgb_led_ws281x` (decoder reads the wire as GRB) + pulse-width decoder with the data sheet limits | 12 pixels twice, latch gap > 50 us; T0H 0.5 / T1H 1.3 us within +-150 ns, 2.5 us bit period | Worldsemi WS2811 data sheet |
+| 55 | TM1637 LED display driver (2-wire, ACK) | `tm1637_display.pasm` | 23 | 1 | self-oracle: TM1637 pin model (START/STOP, bit decoder, ACK driver) | data command 0x40, address 0xC0 + 4 digits, display control 0x88+5; all byte values LSB first; every ACK read back; CLK high 4 us, START hold 4 us, CLK pulses >= 400 ns | Titan Micro TM1637 data sheet |
+| 56 | HX711 24-bit ADC read-out | `hx711_read.pasm` | 31 | 1 | self-oracle: HX711 pin model (ready flag, MSB-first shift, gain by pulse count) | 6 values incl. 0x800000, 0xFFFFFF, sign extension; 1, 2, 3 gain pulses; waits for DOUT low; PD_SCK high 3 us (data) / 2 us (gain), < 50 us | Avia HX711 data sheet |
+| 57 | PWM input capture (high and low time) | `pwm_capture.pasm` | 13 | 1 | sigrok `pwm` (duty) on the stimulus + programmed times | 10, 50, 75 % at 10 kHz and 1 kHz with changing duty; counts within +-2 us | generic PWM definition |
+| 58 | Frequency counter (1 ms gate) | `freq_counter.pasm` | 7 | 1 | sigrok `counter` (rising edges of a 700-edge burst) + programmed frequency | 1, 2.5, 10 MHz (10 MHz needs divider 1; `DIV=2` with `GATE=30000` counts to 5 MHz), 1 kHz, no input | generic edge counting |

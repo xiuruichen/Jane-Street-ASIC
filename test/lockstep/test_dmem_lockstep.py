@@ -16,7 +16,7 @@ from hypothesis import given, settings, strategies as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "dmem"))
 from polyglot.dmem import Dmem  # noqa: E402
-from proc import proc  # noqa: E402
+from dmem_proc import proc  # noqa: E402
 
 M32 = 0xFFFFFFFF
 SIZES = [0, 1, 2, 3, 4, 5, 8, 16, 33, 512]

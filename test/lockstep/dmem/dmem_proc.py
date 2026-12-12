@@ -5,7 +5,7 @@ import atexit
 import subprocess
 from pathlib import Path
 
-import spec
+import dmem_spec as spec
 
 HERE = Path(__file__).resolve().parent
 

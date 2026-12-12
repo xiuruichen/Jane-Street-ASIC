@@ -1,0 +1,121 @@
+name: sw
+# The whole Python suite (sw/tests), slow tests included, split over shards. Oracles (sigrok-cli with its
+# decoders, tshark, scapy, usb_protocol, crccheck) must be present: a missing one fails the job and
+# so does a skipped test (POLYGLOT_REQUIRE_ORACLES=1, see sw/tests/conftest.py).
+# Second mode "div2" (pytest --div-min=2, the divider-2 clock fallback) runs on dispatch and nightly only.
+on:
+  push:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 3 * * *"
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: false
+
+env:
+  SHARDS: "6"
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+      modes: ${{ steps.m.outputs.modes }}
+    steps:
+      - id: m
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, os
+          n = int(os.environ["SHARDS"])
+          modes = [("standard", "")]
+          if os.environ["GITHUB_EVENT_NAME"] != "push":
+              modes.append(("div2", "--div-min=2"))
+          inc = [{"mode": m, "opt": o, "shard": i, "of": n} for m, o in modes for i in range(1, n + 1)]
+          print("matrix=" + json.dumps({"include": inc}))
+          print("modes=" + json.dumps([m for m, _ in modes]))
+          EOF
+
+  collect:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e "sw[dev]" pytest-xdist scapy==2.8.0 usb-protocol==0.9.1 crccheck==1.3.1
+      - name: Collect every test id (the reference the shards are checked against)
+        run: |
+          cd sw
+          python -m pytest --collect-only -q -p no:cacheprovider | grep '::' > "$RUNNER_TEMP/ids.txt"
+          wc -l "$RUNNER_TEMP/ids.txt"
+          test "$(sort "$RUNNER_TEMP/ids.txt" | uniq -d | wc -l)" = 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: collected-ids
+          path: ${{ runner.temp }}/ids.txt
+
+  test:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      POLYGLOT_REQUIRE_ORACLES: "1"
+      USB_ARTIFACT_DIR: ${{ github.workspace }}/usb-artifacts
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install oracles (sigrok-cli with decoders, tshark)
+        run: |
+          echo "wireshark-common wireshark-common/install-setuid boolean false" | sudo debconf-set-selections
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y sigrok-cli tshark
+          sigrok-cli --version | head -1
+          tshark --version | head -1
+      - name: Install python deps (versions pinned like the local runs)
+        run: pip install -e "sw[dev]" pytest-xdist scapy==2.8.0 usb-protocol==0.9.1 crccheck==1.3.1
+      - name: "Shard ${{ matrix.shard }}/${{ matrix.of }} (${{ matrix.mode }})"
+        run: |
+          cd sw
+          python -m pytest -q -n 4 -p no:cacheprovider -rs --durations=15 \
+            --shard ${{ matrix.shard }}/${{ matrix.of }} ${{ matrix.opt }} \
+            --report-json "$RUNNER_TEMP/report.json"
+      - name: Keep the report
+        if: always()
+        run: |
+          mkdir -p reports
+          test -f "$RUNNER_TEMP/report.json" && cp "$RUNNER_TEMP/report.json" "reports/report-${{ matrix.mode }}-${{ matrix.shard }}.json" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report-${{ matrix.mode }}-${{ matrix.shard }}
+          path: reports
+          if-no-files-found: ignore
+
+  gate:
+    needs: [plan, collect, test]
+    if: ${{ always() && needs.collect.result == 'success' && needs.plan.result == 'success' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: collected-ids
+          path: ids
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: report-*
+          path: reports
+          merge-multiple: true
+      - name: Union of the shards equals the collected set; no failures; list the remaining skips
+        run: |
+          rc=0
+          for mode in $(echo '${{ needs.plan.outputs.modes }}' | python3 -c 'import json,sys; print(*json.load(sys.stdin))'); do
+            echo "== $mode =="
+            python3 sw/tests/ci_tools.py gate --mode "$mode" --collected ids/ids.txt reports/report-$mode-*.json || rc=1
+          done
+          exit $rc

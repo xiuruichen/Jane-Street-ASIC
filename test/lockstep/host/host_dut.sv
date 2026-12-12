@@ -109,6 +109,7 @@ module host_dut #(
   logic [7:0]      irq_q, irq_clr, irq_mask;
   logic            irq_out, miso, hq_valid, commit_valid, rd_req;
   logic [31:0]     status;
+  logic            wr_err_unused;
   logic [N*(7+1)-1:0] x_crc_a_ctl;
   logic [N*(31+1)-1:0] x_crc_a_poly;
   logic [N*(31+1)-1:0] x_crc_a_init;
@@ -134,7 +135,7 @@ module host_dut #(
       .hq_addr(o_hq_addr), .hq_wdata(o_hq_wdata), .commit_valid(commit_valid), .commit_eng(o_commit_eng),
       .rd_data(rd_data), .rd_valid(rd_valid), .rd_ok(rd_ok), .rd_req(rd_req), .irq_flags(irq_q),
       .irq_flags_clr(irq_clr), .irq_out_mask(irq_mask), .irq_out(irq_out), .host_ovf_set(ovf_set[N-1:0]),
-      .hostq_ovf_set(hostq_set), .status(status),
+      .hostq_ovf_set(hostq_set), .status(status), .wr_err(wr_err_unused),
       .crc_a_ctl(x_crc_a_ctl),      .crc_a_poly(x_crc_a_poly),      .crc_a_init(x_crc_a_init),      .crc_a_xorout(x_crc_a_xorout),      .crc_a_residue(x_crc_a_residue),      .crc_b_ctl(x_crc_b_ctl),      .crc_b_poly(x_crc_b_poly),      .crc_b_init(x_crc_b_init),      .crc_b_xorout(x_crc_b_xorout),      .crc_b_residue(x_crc_b_residue),      .coder_tx_cfg(x_coder_tx_cfg),      .coder_rx_cfg(x_coder_rx_cfg),      .resync_cfg(x_resync_cfg),
       .crc_a_changed(x_ca), .crc_b_changed(x_cb), .coder_tx_changed(x_tx), .coder_rx_changed(x_rx));
 

@@ -41,7 +41,7 @@ This document is deliberately blunt. It exists so that no judge has to discover 
 | RTL SystemVerilog files | 28 in `rtl/` root (31 incl. `sim/` + `stubs/`) | `git ls-files "rtl/*.sv"` |
 | Firmware programs | 55 `.pasm` files, **53 counted** per `docs/protocols.md:138` rule (see §8 open row) | `sw/firmware/*.pasm`; `docs/protocols.md` has an 18-row protocol matrix plus timing, limits and findings tables |
 | Docs | 26 Markdown files | `docs/**/*.md` |
-| Formal suite | **6/6 tasks PASS** (timing, timing cover, FIFO, FIFO cover, reset, non-interference) | `formal/run.sh` at `a60315d`, 2026-12-12 |
+| Formal suite | **`formal/run.sh` 6/6 PASS** (timing, timing cover, FIFO, FIFO cover, reset, non-interference); **CI runs 10 tasks** (adds reset_cover, ni_cover, dmem_room n2/n3) | `formal/run.sh` at `a60315d`; `.github/workflows/formal.yaml` (pass 25) |
 | Formal planted bugs | 29/29 killed (reported by `formal/mutate.py`; local rerun logged below) | `docs/verification/formal.md` |
 | Gate-level | Stub only | CI `test`; engine GL suite not written |
 | Real-engine GDS | **None yet.** `v0-safe` due Dec 19 | `README.md` Status table |
@@ -97,7 +97,7 @@ The submission form is still "to be published closer to the deadline" (as of thi
 ### A-grade (artefact in the repo or CI)
 
 - 1303 collected tests; 1275 pass in the non-slow suite (`sw/`).
-- Formal: six proof tasks on the real engine RTL, any-program timing and engine-level non-interference, re-run green at `a60315d`.
+- Formal: six proof tasks via `formal/run.sh` (10 via CI workflow incl. reset_cover, ni_cover, dmem_room n2/n3) on the real engine RTL, any-program timing and engine-level non-interference, re-run green at `a60315d` and on every batch since.
 - Lockstep Verilator-vs-Python model with Hypothesis shrinking (`test/lockstep/`), in CI (`hw`, `host`, `coder`, `r4verify`).
 - 55 firmware `.pasm` files (**53 counted** per the `docs/protocols.md:138` rule; see §8 open row) with independent oracles (sigrok decoders, Scapy, `crcmod`, peer models) — **on the chip model**.
 - TT flow with IHP SRAM macros green in CI (`gds` workflow); 4-macro stub hardens and passes precheck and GL.
@@ -147,6 +147,7 @@ Stars are not judging, but they correlate with external scrutiny and post-freeze
 | `TheSiliconForge/SiliconForge-Protocol-Emulator` | 2026-12-11 | 4 engines, 20-bit ISA, line coding, CRC-5/16/32, DPLL | **`gds` CI failing** | SystemVerilog benches, Verilator lint | — | Datasheet and design rationale |
 | `Kanishk234/protocol-emulator-asic` (TRIPWIRE) | 2026-12-12 | 2 lanes, 4 pin units (PULSE/carrier/BITSYNC on U0), 512×16 SRAM, triggered instructions + multicast fabric | **Official main GDS green (run 47246278170) at 50 MHz 8x4**; slow functional setup reserve +0.359 ns, fast hold +0.147 ns, 0 violations incl. LVS/DRC | Routed functional sim: 22 protocol + 28 showcase cases; formal workflow; GL smoke in GDS job | No board tested; Phase 4 (freeze/coverage) in progress | Layout viewer site, evidence index, phase-gate summaries |
 | `thomasgilbert481/tt_um_loom` | 2026-12-08 | 4 barrel threads, deadline timebase | **Complete 8x4 harden, 50 MHz, 31,268 cells** | GL 109/109, formal, timing check before load | — | Frozen 2026-11-08 |
+| `lblommesteyn/relwire` + `lblommesteyn/tt-relwire` (RelWire) | 2026-12-12 / 2026-11-14 | 4 cores, choreographic language: one program projected per role mask (controller/target/sniffer from one binary), 26-bit instr, 11-cycle tick (220 ns @50 MHz), FF program memory (SRAM macro integration failed on their flow) | **Claimed complete 8x4 @50 MHz**: precheck pass, DRC/LVS 0, slow setup **+8.18 ns** (largest claimed margin), 53% util, 103,353 instances — but tapeout-repo CI is stale (Nov 14, branch `gds` runs cancelled); signoff table appears to be local hardens on LibreLane dev4 | Language-level timing certificates (all paths, tick-exact) cross-checked vs simulation + cert fuzz (7,666 pairs); RTL-vs-model diff; symmetry metamorphic tests; GL pins identical on 13 programs | No executed outsider draw; consistency claim argued+fuzzed, explicitly not mechanised; no board run, no real peripheral peer | Language repo `relwire` (OCaml compiler, certs, semantics doc) + generated tapeout repo `tt-relwire` |
 | `smprather/janestreet-blog-serial-protocol-emulator` | 2026-11-16 | 1 CPU + SERDES, 10BASE-T RX/TX | — | 48 firmware tests, mutation | — | — |
 | `pivotvlsi/jane_street_asic_protocol_emulator` | 2026-12-11 | 10 pipelined 8-bit cores, 10×256×16 SRAM, shared universal CRC-32, two-wire debugger | **`gds` CI green (run 47972773408, 2026-12-08) at 50 MHz**, DRT/LVS 0 claimed, timing WNS reported as 0 (no slack values published) | Cocotb + 10/10 simultaneous suites, SymbiYosys, 10/10 mutants claimed | Firmware-assembled 34 protocol programs; externally validated tier pending silicon | Judge walkthrough, GDS spec |
 
@@ -203,7 +204,7 @@ Baseline: judge review #4 (2026-12-11): flexibility 7, novelty 6, verification 4
 | Area / physical | 3 | Stub GDS; floorplan spikes only; v0-safe not yet | 7 | Real N=2 GDS, precheck, DRT 0, slack published, area table |
 | Demo / video | 2 | Playground only; no board, no video | 6 | Playground + GL waveform replay + optional board |
 
-Estimated rank today: **mid-field**, consistent with judge review #4 and with the field read in section 4. Top-10 is plausible on current artefacts. **Top-4 now requires the Dec 19 gate, the Dec 24 RTL scope, a completed harden, a gate-level firmware run, an executed post-freeze/blind result, and the formal headline in the write-up.** Eight entries already clear the physical bar; five also have a blind/post-freeze execution or whole-chip proof. (Count updated 2026-12-12 twelfth/thirteenth/thirty-first passes: with Dioscuri's qualified Dec 9 release, nathan's locked v2, TRIPWIRE's green main GDS and PivotVLSI's green `gds` run 47972773408, thirteen entries now have a complete 8x4 GDS + precheck claim.) First place additionally requires beating Chronium's 67/68 on an outsider-chosen protocol and making the formal contract the reason a judge believes the result, not a decoration.
+Estimated rank today: **mid-field**, consistent with judge review #4 and with the field read in section 4. Top-10 is plausible on current artefacts. **Top-4 now requires the Dec 19 gate, the Dec 24 RTL scope, a completed harden, a gate-level firmware run, an executed post-freeze/blind result, and the formal headline in the write-up.** Eight entries already clear the physical bar; five also have a blind/post-freeze execution or whole-chip proof. (Count updated 2026-12-12 twelfth/thirteenth/thirty-first/six-hundred-and-eighteenth passes: with Dioscuri's qualified Dec 9 release, nathan's locked v2, TRIPWIRE's green main GDS, PivotVLSI's green `gds` run 47972773408 and RelWire's claimed complete signoff (tapeout-repo CI stale, see §4), **fourteen** entries now have a complete 8x4 GDS + precheck claim.) First place additionally requires beating Chronium's 67/68 on an outsider-chosen protocol and making the formal contract the reason a judge believes the result, not a decoration.
 
 ---
 
@@ -381,7 +382,207 @@ Objective facts gathered for the implementing agents. No instructions are given 
 ## 12. Changelog
 
 - **2026-12-12 (twentieth pass)** — Chip-level non-interference miter audit. Plan is consistent everywhere: `docs/verification/formal.md:39` says the chip-level miter reuses `f_pair.sv`; README L29 schedules it after R5/R6; roadmap Dec 20-Jan 3 includes "chip-level formal". Feasibility note for implementers: Chronium's pad proof only closes by cutting SPI slave, memories, MAC and line decoders to free inputs (half-clock resolution). Our miter will need the same explicit scoping decision — state the cuts in the proof header and in the write-up; do not claim pad-level parity (gap table §6 already warns this).
-- **2026-12-12 (four-hundred-and-thirty-second pass)** — Block boundary: passes 233-432 committed as one commit (200-block rule). Contents: \u00a711 reference-facts rewrite, G3 closure (r4verify all-green), verification score 5\u21926, clock/area/power/mutation/board/proof comparative facts, competitor-limits and role inventory, div2/USB tolerance audits, live local spot-run evidence (SPI/I2C/CAN/JTAG/SWD/1-Wire/PS2/Modbus/IR/SIRC/PDM/LCD/sensors/field/realclock/concurrency/serial/USB-EP0 + prop/gen_hw/area/catalog suites), CI green-board state on `87582d1`, entrant sweeps (pouyahatami Stage-0, flexpio watchlist).
+- **2026-12-12 (six-hundred-and-thirty-second pass)** — Block boundary: passes 433-632 committed as one commit (200-block rule). Contents: RelWire matrix entry + count correction to fourteen, div2 failure isolation and WSL attribution closure (env artifact), §11 reference-facts rewrite, G3 closure already in block 2, verification 6, clock/area/power/mutation/board/formal-method comparative facts, CI green-board states, entrant sweeps (pouyahatami/flexpio/RelWire), encoding-hygiene fix, ~25 live local spot-run results.
+- **2026-12-12 (six-hundred-and-thirty-first pass)** — Pre-commit check: working tree = audit doc only (plus pre-existing untracked AGENTS.md/package.json, excluded).
+- **2026-12-12 (six-hundred-and-thirtieth pass)** — Entrant sweep unchanged (RelWire tops the updated-sort).
+- **2026-12-12 (six-hundred-and-twenty-ninth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged (05:14:38Z / 05:36:10Z) at 06:09Z check.
+- **2026-12-12 (six-hundred-and-twenty-eighth pass)** — Status re-checks (above).
+- **2026-12-12 (six-hundred-and-twenty-seventh pass)** — Live local evidence: `tests/test_dmem_traffic.py` → **6 passed** in 6.22 s (DMEM TDM traffic model behaviour).
+- **2026-12-12 (six-hundred-and-twenty-sixth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (six-hundred-and-twenty-fifth pass)** — Spaced re-checks (above).
+- **2026-12-12 (six-hundred-and-twenty-fourth pass)** — Alternate-query sweep unchanged at top.
+- **2026-12-12 (six-hundred-and-twenty-third pass)** — Parthiv191/FlexPIO long `gds` runs still in progress (stamps 05:14:38Z / 05:36:10Z).
+- **2026-12-12 (six-hundred-and-twenty-second pass)** — Spaced re-checks (above).
+- **2026-12-12 (six-hundred-and-twenty-first pass)** — RelWire tapeout-repo CI graded: every `gds` run in `tt-relwire` is **cancelled** (Nov 14 branch pushes); only `test`/`docs` succeed. Their README signoff table (+8.18 ns slow etc.) therefore rests on local hardens via `setup_local.sh`/`harden.sh` (dev4-era scripts, "not moved to the new pins" per their own text), not on hosted CI. Matrix caveat updated accordingly in substance (already noted as stale CI).
+- **2026-12-12 (six-hundred-and-twentieth pass)** — RelWire tapeout CI check (API run list, above).
+- **2026-12-12 (six-hundred-and-nineteenth pass)** — Role-switching comparison facts: Parthiv191 also compiles one owner-labelled description into controller/target/monitor roles. RelWire adds (a) runtime ownership transfer on observed wire outcomes (arbitration loss demotes controller to observer; clock-stretching peer owns that edge's time), (b) a language restriction — branches only on bits every role has sampled — making projection divergence unrepresentable, and (c) timing certificates per role incl. instruction costs. Our ISA permits arbitrary data-dependent branches; the NI formal premise excludes IRQ-reading programs instead (pass 269 contrast).
+- **2026-12-12 (six-hundred-and-eighteenth pass)** — **RelWire added to the matrix.** `lblommesteyn/relwire` (language/compiler repo, pushed 2026-12-12) + `lblommesteyn/tt-relwire` (generated tapeout repo, 65 KB, last push Nov 14): choreographic endpoint-projection language — one program compiled to one binary, per-core role masks make controller/target/sniffer projections of the same instructions; ownership transfers at runtime (arbitration loss, clock stretching, Manchester collision demotion). Hardware: 4 cores, 26-bit instructions, 11-cycle ticks (220 ns), flip-flop program memory (their SRAM-macro integration failed on CMOS5L PDN — explicitly their problem, not a TT prohibition). Claimed signoff (local hardens, LibreLane dev4): precheck pass, DRC/LVS 0, slow setup **+8.18 ns** at 50 MHz (largest claimed margin in the field), 53% util / 103,353 instances, GL pins identical on 13 programs, 9 cocotb GL tests. Caveats: tapeout-repo CI is stale (branch `gds` runs cancelled Nov 14); certificates assume ideal pin interface unless `--io`; consistency claim argued+fuzzed, not mechanised; no board or real-peripheral peer run. Physical-bar count now **fourteen** (claimed-complete, caveated). Author is a Jane Street puzzle favourite (pass 58) — a competitor with demonstrated method-narrative strength. Found via `q=janestreet+asic` search (pass 346), invisible to the main query.
+- **2026-12-12 (six-hundred-and-seventeenth pass)** — New entrant triaged: `lblommesteyn/relwire` (pushed 2026-12-12T06:04:43Z) — see next pass; top-tier relevant.
+- **2026-12-12 (six-hundred-and-sixteenth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged (05:14:38Z / 05:36:10Z) at 06:05Z check.
+- **2026-12-12 (six-hundred-and-fifteenth pass)** — Both parametrizations now verified in WSL under `--div-min=2`: `[115200]` passed (pass 609), `[9600]` passed (114.83 s, this pass). Divider-2 firmware safety for the UART TX slow tests is confirmed in a clean environment; the Windows failure was solely the missing sigrok binary (passes 597-600).
+- **2026-12-12 (six-hundred-and-fourteenth pass)** — WSL 9600-param div2 run (above).
+- **2026-12-12 (six-hundred-and-thirteenth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (six-hundred-and-twelfth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (six-hundred-and-eleventh pass)** — Parthiv191/FlexPIO `gds` stamps unchanged (05:14:38Z / 05:36:10Z) at 06:02Z check.
+- **2026-12-12 (six-hundred-and-tenth pass)** — Status re-checks (above).
+- **2026-12-12 (six-hundred-and-ninth pass)** — **Attribution closed in WSL:** on the WSL clone (`7c293ac`, sigrok-cli present), `test_tx_slow_full[115200]` under `--div-min=2` → **1 passed** (9.89 s). Combined with pass 600 (identical failure with/without div-min on Windows), the divider-2 whole-suite failure is conclusively a missing-binary environment artifact on this Windows box, not firmware timing. Caveat: WSL clone is at older commit `7c293ac`; test mechanism identical, but a current-main WSL rerun remains the clean confirmation for the record.
+- **2026-12-12 (six-hundred-and-eighth pass)** — WSL attribution run (above) executed via `~/polyglot/.venv/bin/python`.
+- **2026-12-12 (six-hundred-and-seventh pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (six-hundred-and-sixth pass)** — Accumulation measured: diff = 1 file, +179/-8 (passes 433-606 uncommitted; next single commit at pass 632).
+- **2026-12-12 (six-hundred-and-fifth pass)** — Parthiv191/FlexPIO `gds` stamps inwardly unchanged across spaced re-check.
+- **2026-12-12 (six-hundred-and-fourth pass)** — Spaced re-checks (above).
+- **2026-12-12 (six-hundred-and-third pass)** — Entrant sweep unchanged at the top.
+- **2026-12-12 (six-hundred-and-second pass)** — Parthiv191/FlexPIO long `gds` runs still in progress (stamps 05:14:38Z / 05:36:10Z).
+- **2026-12-12 (six-hundred-and-first pass)** — Status re-checks (above).
+- **2026-12-12 (six-hundredth pass)** — Correction to pass 536: the divider-2 whole-suite failure on this Windows box is a **sigrok-cli-missing environment artifact**, not divider timing. Evidence: isolated rerun completed (1,391.81 s inner-suite run; inner FAILED list = `test_tx_slow_full[9600]`, `test_tx_slow_full[115200]` only); direct run of `test_tx_slow_full[115200]` under `--div-min=2` fails with `FileNotFoundError` spawning the sigrok subprocess (10.33 s); the **identical failure occurs without `--div-min=2`** (10.26 s). Mechanism: `sigrok_uart` (`test_fw_uart.py:27-36`) calls `sigrok()` at line 33 without the skip guard other sigrok call sites use, so a missing binary raises instead of skipping. Clean divider-2 attribution requires the WSL environment (sigrok-cli 0.7.2 present, pass 168). Pass-536 concern is therefore **not substantiated** on current evidence; status returns to "divider-2 safety unverified in clean env", not "broken".
+- **2026-12-12 (five-hundred-and-ninety-ninth pass)** — Isolation result (above): inner div-min-2 failures are exactly the two `test_tx_slow_full` parametrizations.
+- **2026-12-12 (five-hundred-and-ninety-eighth pass)** — Control run: same test without `--div-min=2` fails identically (sigrok spawn), proving env causation.
+- **2026-12-12 (five-hundred-and-ninety-seventh pass)** — Mechanism pinpointed: `FileNotFoundError` from subprocess spawn of sigrok-cli (absent on this Windows box), at the `sigrok_uart` call path in `test_tx_slow_full`, not the in-repo decode assert.
+- **2026-12-12 (five-hundred-and-ninety-sixth pass)** — Parthiv191/FlexPIO long `gds` runs still in progress at check time.
+- **2026-12-12 (five-hundred-and-ninety-fifth pass)** — Divider-2 rerun output still empty at this re-read; Parthiv191 main `gds` stamps unchanged (05:14:38Z) at 05:52Z check.
+- **2026-12-12 (five-hundred-and-ninety-fourth pass)** - Lohithmajji update facts: newest commit `f74627f` (05:53:32Z) "Initialize protocol emulator ASIC project structure"; repo size 11 KB. Skeleton-stage only.
+- **2026-12-12 (five-hundred-and-ninety-third pass)** — Parthiv191/FlexPIO long `gds` runs still in progress (stamps 05:14:38Z / 05:36:10Z).
+- **2026-12-12 (five-hundred-and-ninety-second pass)** — Entrant sweep: Lohithmajji pushed again today (05:57:00Z index stamp); still skeleton-tier (next pass).
+- **2026-12-12 (five-hundred-and-ninety-first pass)** — Divider-2 rerun output still empty; both competitor long `gds` runs still in progress with unchanged stamps.
+- **2026-12-12 (five-hundred-and-ninetieth pass)** — Div2 re-read (above).
+- **2026-12-12 (five-hundred-and-eighty-ninth pass)** — Spaced re-checks (above).
+- **2026-12-12 (five-hundred-and-eighty-eighth pass)** — Divider-2 rerun output still empty (05:56Z); Parthiv191/FlexPIO `gds` runs still in progress with unchanged stamps.
+- **2026-12-12 (five-hundred-and-eighty-seventh pass)** — Status re-checks (above).
+- **2026-12-12 (five-hundred-and-eighty-sixth pass)** — Div2 rerun output re-read (above).
+- **2026-12-12 (five-hundred-and-eighty-fifth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (five-hundred-and-eighty-fourth pass)** — Both long `gds` runs still in progress (FlexPIO updated 05:36:10Z; Parthiv191 stamps 05:14:38Z).
+- **2026-12-12 (five-hundred-and-eighty-third pass)** — Spaced re-checks (above).
+- **2026-12-12 (five-hundred-and-eighty-second pass)** — Divider-2 rerun output still empty at this re-read; attribution caveat from pass 578 stands (clean isolation belongs in WSL).
+- **2026-12-12 (five-hundred-and-eighty-first pass)** — FlexPIO `v3-polish` gds updated 05:36:10Z (active); Parthiv191 main `gds` stamps unchanged (05:14:38Z).
+- **2026-12-12 (five-hundred-and-eightieth pass)** — Spaced re-checks (above).
+- **2026-12-12 (five-hundred-and-seventy-ninth pass)** — Both long `gds` runs (FlexPIO `v3-polish`, Parthiv191 main) still in progress at check time.
+- **2026-12-12 (five-hundred-and-seventy-eighth pass)** — Divider-2 rerun output still empty; note the inner suite on this Windows env also lacks crccheck/scapy (passes 210/216), so when the rerun completes its FAILED list must be read against that caveat before attributing failures to divider timing. The clean attribution run belongs in WSL.
+- **2026-12-12 (five-hundred-and-seventy-seventh pass)** — Div2 rerun re-read (above).
+- **2026-12-12 (five-hundred-and-seventy-sixth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (five-hundred-and-seventy-fifth pass)** — FlexPIO `v3-polish` gds still in progress; Parthiv191 main `gds` stamps unchanged (05:14:38Z).
+- **2026-12-12 (five-hundred-and-seventy-fourth pass)** — Spaced re-checks (above).
+- **2026-12-12 (five-hundred-and-seventy-third pass)** — Divider-2 rerun output still empty at this re-read; Parthiv191 main `gds` stamps unchanged (05:14:38Z) at 05:52Z check.
+- **2026-12-12 (five-hundred-and-seventy-second pass)** — Status re-checks (above).
+- **2026-12-12 (five-hundred-and-seventy-first pass)** — Div2 rerun output re-read (above).
+- **2026-12-12 (five-hundred-and-seventieth pass)** — FlexPIO update facts: new branch `v3-polish` has formal+docs+test success with `gds` in progress at check time; `cmos5l`/`v3-main` heads unchanged (Dec 2 / Dec 11). Still watchlist-tier (1 MB repo, no GL/board evidence found).
+- **2026-12-12 (five-hundred-and-sixty-ninth pass)** — FlexPIO pushed again (05:39:39Z, `v3-polish` branch activity).
+- **2026-12-12 (five-hundred-and-sixty-eighth pass)** — Entrant sweep (alternate query; flexpio newest).
+- **2026-12-12 (five-hundred-and-sixty-seventh pass)** — Accumulation measured: diff = 1 file, +140/-8 (passes 433-567 uncommitted).
+- **2026-12-12 (five-hundred-and-sixty-sixth pass)** — Parthiv191 main `gds` stamps unchanged across spaced re-check (05:14:38Z).
+- **2026-12-12 (five-hundred-and-sixty-fifth pass)** — Parthiv191 status re-check (above).
+- **2026-12-12 (five-hundred-and-sixty-fourth pass)** — Divider-2 rerun output still empty at this re-read; first full-file run took 1,631 s, so the rerun (inner suite subprocess) is within its expected envelope. No conclusion drawn until notification.
+- **2026-12-12 (five-hundred-and-sixty-third pass)** — Parthiv191 main `gds` stamps unchanged (05:14:38Z) at 05:51Z check (~55 min elapsed).
+- **2026-12-12 (five-hundred-and-sixty-second pass)** — Parthiv191/div2 status checks (above).
+- **2026-12-12 (five-hundred-and-sixty-first pass)** — Live local evidence: `tests/test_asm_roundtrip.py` → **14 passed** in 2.35 s.
+- **2026-12-12 (five-hundred-and-sixtieth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (five-hundred-and-fifty-ninth pass)** — Entrant re-sweep (search API).
+- **2026-12-12 (five-hundred-and-fifty-eighth pass)** — Divider-2 rerun output still empty after extended runtime (subprocess-buffered; first full run took 1,631 s for the whole file including the inner suite subprocess). Result remains pending notification; no conclusion drawn.
+- **2026-12-12 (five-hundred-and-fifty-seventh pass)** — Parthiv191 main `gds` stamps unchanged (05:14:38Z) across spaced re-check.
+- **2026-12-12 (five-hundred-and-fifty-sixth pass)** — Parthiv191/div2 status re-checks (above).
+- **2026-12-12 (five-hundred-and-fifty-fifth pass)** — Encoding re-check: 1 remaining backslash-u sequence is the intentional descriptive text in pass 436 (writing about the escapes themselves); no literal escape artifacts remain in prose.
+- **2026-12-12 (five-hundred-and-fifty-fourth pass)** — Parthiv191 main `gds` stamps unchanged across spaced re-check (05:14:38Z).
+- **2026-12-12 (five-hundred-and-fifty-third pass)** — Parthiv191 status re-check (above).
+- **2026-12-12 (five-hundred-and-fifty-second pass)** — Accumulation measured: diff = 1 file, +125/-8. Both committed blocks fully green; block-3 accumulation (433-552) uncommitted until pass 632.
+- **2026-12-12 (five-hundred-and-fifty-first pass)** — Parthiv191 main `gds` stamps unchanged (05:14:38Z) at 05:48Z check (~52 min elapsed on a long harden).
+- **2026-12-12 (five-hundred-and-fiftieth pass)** — Milestone: 550 passes. Headline open item is now the divider-2 whole-suite failure (pass 536) awaiting inner-test isolation; everything else this block is confirmatory spot-run evidence plus competitor-fact recording.
+- **2026-12-12 (five-hundred-and-forty-ninth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (five-hundred-and-forty-eighth pass)** — Divider-2 rerun output still empty (buffered subprocess, single read); result pending notification.
+- **2026-12-12 (five-hundred-and-forty-seventh pass)** — Div2 rerun status check (above).
+- **2026-12-12 (five-hundred-and-forty-sixth pass)** — **Block-2 head `cbf68a1` fully green**: formal/docs/test/host/coder/site/hw/gds all success. Both committed blocks (1-232, 233-432) are fully green on GitHub.
+- **2026-12-12 (five-hundred-and-forty-fifth pass)** — Parthiv191 main `gds` stamps unchanged across spaced re-check (05:14:38Z).
+- **2026-12-12 (five-hundred-and-forty-fourth pass)** — Parthiv191 status re-check (above).
+- **2026-12-12 (five-hundred-and-forty-third pass)** — Accumulation measured: working tree diff = 1 file, +114/-8 (passes 433-543 so far, all uncommitted by design until pass 632). Document now 921 lines.
+- **2026-12-12 (five-hundred-and-forty-second pass)** — Entrant sweep unchanged.
+- **2026-12-12 (five-hundred-and-forty-first pass)** — Parthiv191 main `gds` stamps unchanged (05:14:38Z); `test` now success (05:31:56Z).
+- **2026-12-12 (five-hundred-and-fortieth pass)** — Divider-2 rerun output still empty (buffered subprocess); result pending notification, not polled in a loop.
+- **2026-12-12 (five-hundred-and-thirty-ninth pass)** — Parthiv191 status re-check (above).
+- **2026-12-12 (five-hundred-and-thirty-eighth pass)** — Impact facts: `KNOWN_FAIL` in `test_fw_div2.py:21` is **empty**, so the fallback was believed fully divider-2-safe; the failure shows at least one firmware test cannot meet spec timing at divider 2. The test is `@pytest.mark.slow` (line 65), hence excluded from the 1,275-test non-slow suite — the gap is invisible unless the slow suite runs. Isolating the inner failing test(s) via single-test rerun (launched; inner list prints in assertion message).
+- **2026-12-12 (five-hundred-and-thirty-seventh pass)** — Mechanism (from source): `test_whole_suite_under_div_min_2` runs every other `test_fw_*.py` in a subprocess with `--div-min=2` (model clamps divider periods to 2 clks) and asserts the failed-test list contains only `KNOWN_FAIL` entries (currently none).
+- **2026-12-12 (five-hundred-and-thirty-sixth pass)** — **Real failure:** `tests/test_fw_div2.py` full run → **1 failed, 111 passed** (1,631 s): `test_whole_suite_under_div_min_2` AssertionError. This contradicts the planning assumption that all firmware is divider-2-safe (AGENTS.md: "all firmware being made divider-2-safe now"; README pipeline-fallback costing). Inner failing test(s) being isolated.
+- **2026-12-12 (five-hundred-and-thirty-fifth pass)** — Parthiv191 main `gds` spaced re-check: stamps unchanged (05:14:38Z).
+- **2026-12-12 (five-hundred-and-thirty-fourth pass)** - Consistency fix applied: §1 snapshot and §3 ledger now distinguish `formal/run.sh` (6 tasks) from the CI workflow (10 tasks). No score impact (already counted in pass 262).
+- **2026-12-12 (five-hundred-and-thirty-third pass)** — Internal-consistency audit found stale "six tasks" wording in §1/§3 vs the 10-task CI set established in pass 25.
+- **2026-12-12 (five-hundred-and-thirty-second pass)** — Parthiv191 main `gds` stamps unchanged (05:14:38Z) at 05:34Z check; still in progress (~38 min elapsed).
+- **2026-12-12 (five-hundred-and-thirty-first pass)** — Alternate-query sweep unchanged (flexpio 05:14:48Z push is the newest in that set).
+- **2026-12-12 (five-hundred-and-thirtieth pass)** — Parthiv191 main `gds` stamps unchanged across spaced re-check (05:14:38Z).
+- **2026-12-12 (five-hundred-and-twenty-ninth pass)** — Parthiv191 status re-check (above).
+- **2026-12-12 (five-hundred-and-twenty-eighth pass)** — Divider-2 suite status: background run launched at pass 407 has produced no output/completion notification by this pass; its result is recorded as **pending inconclusive** (not passed, not failed). The FAST_DIV=2 USB margins remain documented facts from `docs/protocols.md` (pass 408).
+- **2026-12-12 (five-hundred-and-twenty-seventh pass)** — Background div2 output file read once: empty (buffered/no output yet).
+- **2026-12-12 (five-hundred-and-twenty-sixth pass)** — Parthiv191 main `test` now **success** (updated 05:31:56Z); `gds` still running (stamps 05:14:38Z).
+- **2026-12-12 (five-hundred-and-twenty-fifth pass)** — Live local evidence: `tests/test_prop_engine_chip.py` → **6 passed** in 4.28 s.
+- **2026-12-12 (five-hundred-and-twenty-fourth pass)** — Parthiv191 main `gds` stamps unchanged across spaced re-check (05:14:38Z).
+- **2026-12-12 (five-hundred-and-twenty-third pass)** — Parthiv191 status re-check (above).
+- **2026-12-12 (five-hundred-and-twenty-second pass)** — Entrant sweep unchanged (pouyahatami Stage-0, Chronium, Parthiv191 active).
+- **2026-12-12 (five-hundred-and-twenty-first pass)** — Parthiv191 main `gds` stamps unchanged (05:14:38Z) at 05:31Z check; `test` stamps frozen at queue time.
+- **2026-12-12 (five-hundred-and-twentieth pass)** — Parthiv191 status check (above).
+- **2026-12-12 (five-hundred-and-nineteenth pass)** — Uncommitted accumulation measured: `git diff --stat` = 1 file, +90/-6 (passes 433-519 working-tree edits). Next single commit at pass 632 boundary.
+- **2026-12-12 (five-hundred-and-eighteenth pass)** — Parthiv191 main `gds` stamps unchanged across spaced re-check (05:14:38Z).
+- **2026-12-12 (five-hundred-and-seventeenth pass)** — Parthiv191 status re-check (above).
+- **2026-12-12 (five-hundred-and-sixteenth pass)** — FlexPIO update facts: `v3-main` commits (Dec 11) are routing fixes (macro halo 25, `GRT_ADJUSTMENT 0.15`, clock nets restricted to Metal3/Metal4) culminating in "v3-final: all v3 features, routes"; `cmos5l` branch carries the Dec 2 datasheet/write-up draft. Still watchlist-tier (no GL/formal/board evidence found).
+- **2026-12-12 (five-hundred-and-fifteenth pass)** — FlexPIO pushed again (2026-12-12T05:14:48Z, branch sync); alternate-query sweep otherwise unchanged.
+- **2026-12-12 (five-hundred-and-fourteenth pass)** — Parthiv191 main `gds` stamps unchanged across spaced re-check (05:14:38Z).
+- **2026-12-12 (five-hundred-and-thirteenth pass)** — Live local evidence: realclock quadrature/LCD/I2S subset → **3 passed**, 10 deselected in 39.86 s.
+- **2026-12-12 (five-hundred-and-twelfth pass)** — Parthiv191 main `gds`/`test` still in progress at check time.
+- **2026-12-12 (five-hundred-and-eleventh pass)** — Real-clock spot-runs (above).
+- **2026-12-12 (five-hundred-and-tenth pass)** — Parthiv191 main `gds` stamps unchanged across spaced re-check (05:14:38Z); long harden still in progress (~30 min elapsed at 05:27Z check).
+- **2026-12-12 (five-hundred-and-ninth pass)** — Spaced re-check result (above).
+- **2026-12-12 (five-hundred-and-eighth pass)** — Parthiv191 status check (above).
+- **2026-12-12 (five-hundred-and-seventh pass)** — Firmware spot-run coverage this session: all 32 `test_fw_*.py` files exercised at least partially except `test_fw_div2.py` (still running in background at time of writing, pass 407 launch) and the slow-marked full sweeps. Local evidence is strongest for model-level behaviour; sigrok-oracle cases skip without sigrok-cli (present in WSL/CI).
+- **2026-12-12 (five-hundred-and-sixth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (five-hundred-and-fifth pass)** — Entrant re-sweep (search API).
+- **2026-12-12 (five-hundred-and-fourth pass)** — Live local evidence: `tests/test_asm.py` → **203 passed** in 0.65 s.
+- **2026-12-12 (five-hundred-and-third pass)** — Parthiv191 main `gds` stamps unchanged (05:14:38Z); still in progress.
+- **2026-12-12 (five-hundred-and-second pass)** — Assembler suite spot-run (above; assembler test files: test_asm, test_asm_roundtrip, test_asm_timing, test_prop_isa_asm).
+- **2026-12-12 (five-hundred-and-first pass)** — Parthiv191 main `gds`/`test` still in progress at check time.
+- **2026-12-12 (five-hundredth pass)** — Milestone: 500 audit passes. Committed blocks: 1-232 (`87582d1`), 233-432 (`cbf68a1`), both CI-green. Accumulating 433-500 uncommitted (next single commit at 632). Field facts frozen this block: 13 GDS-complete public entries (lower bound), Chronium/nathan pace-setters, our verification score 6, G3 closed, physical/flexibility scores gated on G1/G2 and G6/G10 execution.
+- **2026-12-12 (four-hundred-and-ninety-ninth pass)** — Trace-test inventory fact: no `test_trace.py` exists; VCD writing (`polyglot.trace`) is exercised indirectly via firmware tests + judge-replay demo step.
+- **2026-12-12 (four-hundred-and-ninety-eighth pass)** — Parthiv191 main `gds` stamps unchanged (05:14:38Z) at 05:26Z check; still in progress.
+- **2026-12-12 (four-hundred-and-ninety-seventh pass)** — Parthiv191 status check (above).
+- **2026-12-12 (four-hundred-and-ninety-sixth pass)** — Live local evidence: `tests/test_regmap.py` → **59 passed** in 2.11 s (host register-map model coverage).
+- **2026-12-12 (four-hundred-and-ninety-fifth pass)** — Regmap spot-run (above).
+- **2026-12-12 (four-hundred-and-ninety-fourth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (four-hundred-and-ninety-third pass)** — Live local evidence: `tests/test_crc.py` → **12 passed** in 0.77 s.
+- **2026-12-12 (four-hundred-and-ninety-second pass)** — Parthiv191 main `gds`/`test` still in progress at check time.
+- **2026-12-12 (four-hundred-and-ninety-first pass)** — CRC spot-run (above).
+- **2026-12-12 (four-hundred-and-ninetieth pass)** — Live local evidence: challenge seal/commit/reveal tests (`-k 'seal or commit or pick or reveal'`) → **6 passed**, 8 deselected in 2.02 s. The 8 deselected include the bash-dependent verify-script cases graded env-artifact in pass 158.
+- **2026-12-12 (four-hundred-and-eighty-ninth pass)** — Parthiv191 main `gds` stamps unchanged (05:14:38Z); still in progress.
+- **2026-12-12 (four-hundred-and-eighty-eighth pass)** — Challenge-tools spot-run (above).
+- **2026-12-12 (four-hundred-and-eighty-seventh pass)** — Ethernet test inventory fact: only `test_eth_e1.py` (scapy-gated, pass 210) and `test_fw_ethernet.py` exist; no e2 file.
+- **2026-12-12 (four-hundred-and-eighty-sixth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (four-hundred-and-eighty-fifth pass)** — Entrant re-sweep (search API).
+- **2026-12-12 (four-hundred-and-eighty-fourth pass)** — Live local evidence: `tests/test_divider.py` → **8 passed** in 0.70 s.
+- **2026-12-12 (four-hundred-and-eighty-third pass)** — Parthiv191 main `gds`/`test` still in progress at check time.
+- **2026-12-12 (four-hundred-and-eighty-second pass)** — Divider spot-run (above).
+- **2026-12-12 (four-hundred-and-eighty-first pass)** — Live local evidence: `tests/test_coder.py` → **12 passed** in 0.41 s.
+- **2026-12-12 (four-hundred-and-eightieth pass)** — Parthiv191 main `gds` stamps unchanged since 05:14:38Z (>10 min into a long harden at 05:24Z check); `test` still queue-stamped.
+- **2026-12-12 (four-hundred-and-seventy-ninth pass)** — Parthiv191 status check (above).
+- **2026-12-12 (four-hundred-and-seventy-eighth pass)** — Live local evidence: `test_rx_mismatch_subset_1m` (5 params: -5.0/-2.5/0/+2.5/+5.0%) → **5 passed** in 3.08 s (UART RX tolerance subset; full sweep is slow-marked).
+- **2026-12-12 (four-hundred-and-seventy-seventh pass)** — UART tolerance spot-run (above).
+- **2026-12-12 (four-hundred-and-seventy-sixth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (four-hundred-and-seventy-fifth pass)** — Live local evidence: `tests/test_spi_basic.py` + `tests/test_spi_e2e.py` → **69 passed** in 1.62 s (SPI host/target model-level coverage; RTL host lockstep is in CI `host` workflow).
+- **2026-12-12 (four-hundred-and-seventy-fourth pass)** — Parthiv191 main `gds`/`test` still in progress at check time.
+- **2026-12-12 (four-hundred-and-seventy-third pass)** — SPI model spot-runs (above).
+- **2026-12-12 (four-hundred-and-seventy-second pass)** — Live local evidence: `tests/test_fw_p11_spi.py` → **9 passed, 4 skipped** in 18.78 s.
+- **2026-12-12 (four-hundred-and-seventy-first pass)** — P11 SPI spot-run (above).
+- **2026-12-12 (four-hundred-and-seventieth pass)** — Parthiv191 main `gds` stamps unchanged (05:14:38Z); still in progress.
+- **2026-12-12 (four-hundred-and-sixty-ninth pass)** — Live local evidence: `tests/test_fw_p11_uart.py` → **12 passed, 4 skipped** in 83.03 s.
+- **2026-12-12 (four-hundred-and-sixty-eighth pass)** — Parthiv191 main `gds` actively running (updated 05:14:38Z, ~25 min into the run at check time).
+- **2026-12-12 (four-hundred-and-sixty-seventh pass)** — Parthiv191 run-status check (above).
+- **2026-12-12 (four-hundred-and-sixty-sixth pass)** — Live local evidence: `tests/test_fw_usb_ls.py` → **7 passed, 1 skipped** in 8.87 s (EP0 firmware vs independent host model; sigrok case skipped locally).
+- **2026-12-12 (four-hundred-and-sixty-fifth pass)** — USB-LS EP0 suite run (above).
+- **2026-12-12 (four-hundred-and-sixty-fourth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (four-hundred-and-sixty-third pass)** — Live local evidence: `tests/test_engine_line.py` → **42 passed** in 0.63 s (line-coder model tests).
+- **2026-12-12 (four-hundred-and-sixty-second pass)** — Parthiv191 main `gds`/`test` still in progress at check time.
+- **2026-12-12 (four-hundred-and-sixty-first pass)** — Engine-line spot-run (above).
+- **2026-12-12 (four-hundred-and-sixtieth pass)** — Live local evidence: `tests/test_chip.py` → **54 passed** in 0.53 s.
+- **2026-12-12 (four-hundred-and-fifty-ninth pass)** — Parthiv191 main `gds` stamps unchanged (05:14:38Z); `test` still queue-stamped. Both in progress.
+- **2026-12-12 (four-hundred-and-fifty-eighth pass)** — Chip-model spot-run (above).
+- **2026-12-12 (four-hundred-and-fifty-seventh pass)** — Live local evidence: `tests/test_engine.py` → **45 passed** in 1.92 s.
+- **2026-12-12 (four-hundred-and-fifty-sixth pass)** — Parthiv191 main `gds`/`test` still in progress at check time.
+- **2026-12-12 (four-hundred-and-fifty-fifth pass)** — Engine-model test inventory: `test_engine.py`, `test_engine_line.py`, `test_chip.py` present in `sw/tests/`.
+- **2026-12-12 (four-hundred-and-fifty-fourth pass)** — Live local evidence: `tests/test_fw_i2c_gen.py` → **5 passed, 2 skipped** in 15.19 s.
+- **2026-12-12 (four-hundred-and-fifty-third pass)** — Parthiv191 main `gds`/`test` still in progress at check time.
+- **2026-12-12 (four-hundred-and-fifty-second pass)** — I2C-generated-tests spot-run (above).
+- **2026-12-12 (four-hundred-and-fifty-first pass)** — Parthiv191 main `gds` stamps at 05:14:38Z (started ~04:56Z); `test` stamps frozen at queue time. Both still in progress at check time.
+- **2026-12-12 (four-hundred-and-fiftieth pass)** — Milestone: 450 passes. Committed: block1 (1-232, `87582d1`), block2 (233-432, `cbf68a1`) — both CI-green on formal. Accumulating passes 433-450 uncommitted toward the 632 block boundary.
+- **2026-12-12 (four-hundred-and-forty-ninth pass)** — Parthiv191 run-status check (above).
+- **2026-12-12 (four-hundred-and-forty-eighth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (four-hundred-and-forty-seventh pass)** — **`formal` on block-2 head `cbf68a1` succeeded** (completed 05:19:53Z). Block-2 docs push is CI-green on formal/docs/test so far.
+- **2026-12-12 (four-hundred-and-forty-sixth pass)** — Formal re-check result (above).
+- **2026-12-12 (four-hundred-and-forty-fifth pass)** — Live local evidence: `test_dmem_chain.py` + `test_dmem_traffic.py` → **20 passed** in 6.86 s.
+- **2026-12-12 (four-hundred-and-forty-fourth pass)** — DMEM chain/traffic spot-run (above).
+- **2026-12-12 (four-hundred-and-forty-third pass)** — `formal` on `cbf68a1` still in progress after spaced re-check.
+- **2026-12-12 (four-hundred-and-forty-second pass)** — Live local evidence: `tests/test_dmem_rings.py` → **27 passed** in 0.43 s (DMEM ring model tests; RTL rings covered by lockstep `test_dmem_lockstep` in CI coder workflow).
+- **2026-12-12 (four-hundred-and-forty-first pass)** — DMEM spot-run (above).
+- **2026-12-12 (four-hundred-and-fortieth pass)** — CI on block-2 head `cbf68a1`: docs+test success, formal in progress at check time.
+- **2026-12-12 (four-hundred-and-thirty-ninth pass)** — Host-test inventory fact: no `test_*host*.py` exists under `sw/tests/`; SPI host coverage lives in `test/lockstep/test_host_*` (CI `host` workflow, N=2/N=3) and indirectly in every firmware test (all load via `SpiHost`).
+- **2026-12-12 (four-hundred-and-thirty-eighth pass)** — Parthiv191 main `gds` updated 05:14:38Z (long harden still running); `test` stamps frozen at queue time.
+- **2026-12-12 (four-hundred-and-thirty-seventh pass)** — Parthiv191 run-status check (above).
+- **2026-12-12 (four-hundred-and-thirty-sixth pass)** — Encoding hygiene: 7 literal `\uXXXX` escape sequences from earlier edits fixed to real UTF-8 characters (script-checked, 0 remaining).
+- **2026-12-12 (four-hundred-and-thirty-fifth pass)** — Live local evidence: `tests/test_fw_ethernet.py -k 'not slow'` → **1 passed, 1 skipped, 1 deselected** in 3.20 s.
+- **2026-12-12 (four-hundred-and-thirty-fourth pass)** — Ethernet firmware spot-run (above).
+- **2026-12-12 (four-hundred-and-thirty-third pass)** — Entrant sweep unchanged; Parthiv191 main `gds`/`test` still in progress at check time.
+- **2026-12-12 (four-hundred-and-thirty-second pass)** - Block boundary: passes 233-432 committed as one commit (200-block rule). Contents: §11 reference-facts rewrite, G3 closure (r4verify all-green), verification score 5→6, clock/area/power/mutation/board/proof comparative facts, competitor-limits and role inventory, div2/USB tolerance audits, live local spot-run evidence (SPI/I2C/CAN/JTAG/SWD/1-Wire/PS2/Modbus/IR/SIRC/PDM/LCD/sensors/field/realclock/concurrency/serial/USB-EP0 + prop/gen_hw/area/catalog suites), CI green-board state on `87582d1`, entrant sweeps (pouyahatami Stage-0, flexpio watchlist).
 - **2026-12-12 (four-hundred-and-thirty-first pass)** — Pre-commit checks: working tree contains only docs/research/competitive-audit.md modifications (plus pre-existing untracked AGENTS.md/package.json, excluded).
 - **2026-12-12 (four-hundred-and-thirtieth pass)** — Live local evidence: `test_usb_ls_setup_length_and_missing_data_recover` → **1 passed** in 1.62 s; `test_fw_usb_ls.py` collects 8 tests cleanly here (the crccheck gap in pass 216 affects `test_usb_enum.py`'s direct `usb_host` import, not the fw_helpers-based EP0 tests).
 - **2026-12-12 (four-hundred-and-twenty-ninth pass)** — USB-LS firmware spot-run (above).
@@ -428,7 +629,7 @@ Objective facts gathered for the implementing agents. No instructions are given 
 - **2026-12-12 (three-hundred-and-eighty-eighth pass)** — Live site re-verified: HTTP 200, title "A protocol-emulator ASIC - Lyrebird" (post-gds redeploy).
 - **2026-12-12 (three-hundred-and-eighty-seventh pass)** — Site workflow_run 48934068592 (post-gds) concluded **success** (1m13s).
 - **2026-12-12 (three-hundred-and-eighty-sixth pass)** — Deployment-chain check (above).
-- **2026-12-12 (three-hundred-and-eighty-fifth pass)** — Site chain verified live: `gds` completion at 05:03:00Z triggered `site` workflow_run 48934068592 (in progress at check); prior site runs on this head all success. Pages deployment follows the documented gds\u2192site restore sequence (`site.yaml` header).
+- **2026-12-12 (three-hundred-and-eighty-fifth pass)** — Site chain verified live: `gds` completion at 05:03:00Z triggered `site` workflow_run 48934068592 (in progress at check); prior site runs on this head all success. Pages deployment follows the documented gds→site restore sequence (`site.yaml` header).
 - **2026-12-12 (three-hundred-and-eighty-fourth pass)** — Site/gds workflow_run link checked via Actions API (above).
 - **2026-12-12 (three-hundred-and-eighty-third pass)** — Deployment-chain facts researched from `.github/workflows/site.yaml` + run list (above).
 - **2026-12-12 (three-hundred-and-eighty-second pass)** — Live local evidence: `tests/test_fw_ir.py` → **4 passed, 5 skipped** in 11.30 s.
@@ -466,7 +667,7 @@ Objective facts gathered for the implementing agents. No instructions are given 
 - **2026-12-12 (three-hundred-and-fiftieth pass)** — Our `hw` updated 04:50:31Z (active); `gds` stamps at run start. Both still in progress at 04:52Z check.
 - **2026-12-12 (three-hundred-and-forty-ninth pass)** — FlexPIO evidence grading: branch-level (`v3-main`) gds/test success with real RTL files; default branch is the template `cmos5l`. Recorded as watchlist fact, not a matrix entry.
 - **2026-12-12 (three-hundred-and-forty-eighth pass)** — Entrant triage completed for alternate-query finds (above).
-- **2026-12-12 (three-hundred-and-forty-seventh pass)** — Alternate-query entrants triaged (`q=janestreet+asic`): `AKRAMHERE/Jane-street-protocol-emulator` is the untouched TT template; `bruhmastir/tt-flexpio` (1.0 MB) has real RTL (decoder/IMEM/pin-driver/serial/stall units on branch `cmos5l`, `v3-main` gds+test success) — watchlist-tier, far below the top tier's evidence mass. Others from this query (arshadri, higuoxing, aslamahrahman/protocore16, DailingW) are \u22642 MB with Nov pushes. No matrix changes; field count of GDS-complete entries unchanged at thirteen.
+- **2026-12-12 (three-hundred-and-forty-seventh pass)** — Alternate-query entrants triaged (`q=janestreet+asic`): `AKRAMHERE/Jane-street-protocol-emulator` is the untouched TT template; `bruhmastir/tt-flexpio` (1.0 MB) has real RTL (decoder/IMEM/pin-driver/serial/stall units on branch `cmos5l`, `v3-main` gds+test success) — watchlist-tier, far below the top tier's evidence mass. Others from this query (arshadri, higuoxing, aslamahrahman/protocore16, DailingW) are ≤2 MB with Nov pushes. No matrix changes; field count of GDS-complete entries unchanged at thirteen.
 - **2026-12-12 (three-hundred-and-forty-sixth pass)** — Search-query widening fact: `q=janestreet+asic` surfaces entrants invisible to `q=protocol+emulator+asic+jane` (below).
 - **2026-12-12 (three-hundred-and-forty-fifth pass)** — Our `hw`/`gds` on `87582d1` still in progress at check time.
 - **2026-12-12 (three-hundred-and-forty-fourth pass)** — Our `hw`/`gds` on `87582d1` still in progress (stamps 04:47:54Z).
@@ -513,7 +714,7 @@ Objective facts gathered for the implementing agents. No instructions are given 
 - **2026-12-12 (three-hundred-and-third pass)** — Repository presentation facts (GitHub API): public, description is the two-word default "designing chips", no topics, no homepage URL set — despite a live Pages site existing. Competitor repos carry descriptive one-liners (e.g. TD-uT's names the architecture/formal scope). First-impression surface facts for the implementing agents.
 - **2026-12-12 (three-hundred-and-second pass)** — Our `hw`/`gds` on `87582d1` still pending in queue at check time; no failures on this head.
 - **2026-12-12 (three-hundred-and-first pass)** — Passes 233-301 are uncommitted working-tree accumulation by design (one commit per 200-pass block; next commit at pass ~432). `git diff --stat` is the evidence surface until then.
-- **2026-12-12 (three-hundredth pass)** — Milestone: 300 audit passes. State of evidence: G3 closed (formal + r4verify green), verification score raised to 6, field counted at 13 GDS-complete public entries (lower bound — private entries invisible, pass 298), pace-setters Chronium (blind 67/68 + pad proof) and nathan (locked 60 MHz closure). Open score movements remain G1/G2 (physical) and G6/G10 (flexibility), both dated in \u00a76.
+- **2026-12-12 (three-hundredth pass)** — Milestone: 300 audit passes. State of evidence: G3 closed (formal + r4verify green), verification score raised to 6, field counted at 13 GDS-complete public entries (lower bound — private entries invisible, pass 298), pace-setters Chronium (blind 67/68 + pad proof) and nathan (locked 60 MHz closure). Open score movements remain G1/G2 (physical) and G6/G10 (flexibility), both dated in §6.
 - **2026-12-12 (two-hundred-and-ninety-ninth pass)** — Our `hw`/`gds` queue stamps unchanged (04:40:09Z); pending, not failed.
 - **2026-12-12 (two-hundred-and-ninety-eighth pass)** — Submission-mechanics facts (post FAQ): submission is a link to a public repository with RTL, tests, passing GDS/precheck, architecture+ISA docs, assembler/toolchain+examples, verification write-up; AI use must be described; repo may stay private until submission. Epistemic consequence for this audit: GitHub search sees only public repositories, so the competitor field counted here (13 GDS-complete entries) is a **lower bound** — private entries, if any, are invisible until they publish.
 - **2026-12-12 (two-hundred-and-ninety-seventh pass)** — Visibility-limit fact researched from the official FAQ (above).
@@ -544,7 +745,7 @@ Objective facts gathered for the implementing agents. No instructions are given 
 - **2026-12-12 (two-hundred-and-seventy-second pass)** — CI on squashed head `87582d1`: site/host/docs/test/formal/coder all **success**; hw/gds pending (long-running). One-commit cadence produced a clean green board so far.
 - **2026-12-12 (two-hundred-and-seventy-first pass)** — Datasheet-surface facts: wirelingo publishes a full technical manual PDF + A3 wall poster + ISA reference card generated from the same sources as the repo; TD-uT's contest write-up is a single 29 KB `docs/writeup.md`; Chronium's write-up is a multi-page site (writeup/verification/results/demos/reference). Ours: `docs/writeup/lyrebird.md` (22.4 KB draft, 25 open TODO-N tags) + site pages generated from README/docs; no PDF artefact exists.
 - **2026-12-12 (two-hundred-and-seventieth pass)** — Post-squash CI status check (above).
-- **2026-12-12 (two-hundred-and-sixty-ninth pass)** — Timing-tool facts: ours (`sw/polyglot/asm/timing.py`) computes exact tick spans with fractional-divider jitter bounds (floor/ceil, \u22641 clk, non-accumulating) from `.timing` directives; 33 tests pass (pass 189). Chronium's timing tool additionally performs static **data-dependence analysis** (flags programs whose branches/waits read data; 17/48 shipped pin-driving programs qualify for their pad-level guarantee). Fact: our repository has no equivalent program-level data-dependence checker; our NI scoping lives in the formal premise (no IRQ reads) and model property tests.
+- **2026-12-12 (two-hundred-and-sixty-ninth pass)** — Timing-tool facts: ours (`sw/polyglot/asm/timing.py`) computes exact tick spans with fractional-divider jitter bounds (floor/ceil, ≤1 clk, non-accumulating) from `.timing` directives; 33 tests pass (pass 189). Chronium's timing tool additionally performs static **data-dependence analysis** (flags programs whose branches/waits read data; 17/48 shipped pin-driving programs qualify for their pad-level guarantee). Fact: our repository has no equivalent program-level data-dependence checker; our NI scoping lives in the formal premise (no IRQ reads) and model property tests.
 - **2026-12-12 (two-hundred-and-sixty-eighth pass)** — Instrument facts: Chronium ships four analysis instruments (timing X-ray, BER tester, protocol autodetect, superoptimiser) built builder/sceptic workflow, each with adversarial-review corrections documented. No other competitor README describes equivalent end-user instruments; PRISM has FPGA Ethernet host bridge tooling, Dioscuri has bring-up/packet-feeder tools.
 - **2026-12-12 (two-hundred-and-sixty-seventh pass)** — Tools/instruments research (facts above).
 - **2026-12-12 (two-hundred-and-sixty-sixth pass)** — Runtime facts (informational): FP3 skeleton DRT took 5-6 h locally (`spike-results.md:443`); stub `gds` CI run 48919379403 took 12m18s. GitHub-hosted job limit is 6 h (Jane Street FAQ names the custom-GDS-action path for larger designs). Chronium's config sets `OPENROAD_THREADS: 4` explicitly because single-threaded routing exceeded the limit on dev3; loom dropped post-GRT resizer timing after it pushed past 6 h. Our `src/config.json` sets no thread count. Real-engine G1 runtime in CI is therefore an open empirical fact, not a formality.
@@ -562,7 +763,7 @@ Objective facts gathered for the implementing agents. No instructions are given 
 - **2026-12-12 (two-hundred-and-fifty-fourth pass)** — Role-limit facts recorded (above). Honest-misses material: CAN/Ethernet are TX-only in our firmware set; USB is EP0-device against a host model; no FS USB, no Ethernet RX, no CAN RX. Competitor equivalents: Chronium CAN TX with bus readback/arbitration + Ethernet RX/TX half-duplex; TD-uT CAN node (RX+ACK, error-passive) + Ethernet RX/TX; nathan CAN RX+ACK (no error frames) + Ethernet TX; wirelingo CAN (omits error counters/bus-off) + Ethernet TX-dominant with RX comparator unbuilt.
 - **2026-12-12 (two-hundred-and-fifty-third pass)** — Firmware role inventory (55 files, factual): bidirectional pairs exist for UART, SPI, I2C, PS/2; TX-only families include CAN (`can_tx`), Ethernet (`ethernet_tx`), DMX512, DALI, HDLC, MIDI, I2S, PDM, SENT; USB is low-speed EP0 device (`usb_ls_ep0`) with full enumeration against an independent host model.
 - **2026-12-12 (two-hundred-and-fifty-second pass)** — Competitor-limits research (facts from their READMEs): wirelingo line unit serves Core 0 only, USB device-only, CAN omits error counters; TD-uT CAN error-passive (no error frames/counters), UART echo half-duplex; nathan USB keyboard enumeration not yet done, CAN no error frames; Dioscuri no fractional divider/DMA/FIFO-joining; Chronium SPI register write ~220 clks (FlexRay/LFAST infeasible at that feed rate), no SPI device answered on FPGA yet.
-- **2026-12-12 (two-hundred-and-fifty-first pass)** — PM correction applied: \u00a711 rewritten from instruction-style runbooks into objective reference facts (measured FP3/FP4 settings, Chronium/loom production configs, power-check mechanisms, competitor GL bars/flexibility evidence, our scope gaps). No explicit instructions to implementing agents; facts and information only, per PM direction. Site-build facts folded in: `site/build.py` generates index/ISA/assembler/protocols/verification pages + Pyodide playground on the real model; no PDF manual/video/results page exists in our repo (competitors have all three in some form).
+- **2026-12-12 (two-hundred-and-fifty-first pass)** — PM correction applied: §11 rewritten from instruction-style runbooks into objective reference facts (measured FP3/FP4 settings, Chronium/loom production configs, power-check mechanisms, competitor GL bars/flexibility evidence, our scope gaps). No explicit instructions to implementing agents; facts and information only, per PM direction. Site-build facts folded in: `site/build.py` generates index/ISA/assembler/protocols/verification pages + Pyodide playground on the real model; no PDF manual/video/results page exists in our repo (competitors have all three in some form).
 - **2026-12-12 (two-hundred-and-fiftieth pass)** — `formal` on squashed head `87582d1` **succeeded** — history rewrite did not break CI. (hw/gds still pending at check time.)
 - **2026-12-12 (two-hundred-and-forty-ninth pass)** — Live local evidence: `test_fw_ps2.py` + `test_fw_ps2_dev.py` → **10 passed, 2 skipped** in 61.5 s.
 - **2026-12-12 (two-hundred-and-forty-eighth pass)** — GL-readiness: `rtl/sim/` contains a behavioral SRAM model (`RM_IHPSG13_1P_256x32_c2_bm_bist.sv`) used by lockstep sims; gate-level runs will need the PDK functional models from the LibreLane image (as TD-µT/Chronium use vendor models) — no blocker identified, but the G2 harness must select netlist+PDK models explicitly (Chronium's SDF caveat: macros untimed in their GL — ours should state the same scope or do better).

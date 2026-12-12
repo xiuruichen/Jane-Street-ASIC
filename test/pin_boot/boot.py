@@ -43,6 +43,40 @@ for div in (4, 8):
     h.start(1)
     begin = h.cycle
     h.idle(19000)
+    end = h.cycle
+    h.halt(1)
+    h.restart(2)
+    rx = assemble(Path('sw/firmware/uart_rx.pasm').read_text())
+    h.drive = lambda _: (8, 0)
+    h.load_program(1, rx.words)
+    h.configure(1, rx.config)
+    h.start(2)
+    h.idle(120)
+    for byte in (0xa5, 0x3c):
+        for bit in [0, *[(byte >> n) & 1 for n in range(8)], 1]:
+            h.drive = lambda _, bit=bit: (bit << 3, 0)
+            h.idle(60)
+    h.idle(120)
+    # Abort one bit before commit. Both original bytes must survive.
+    h.abort([7, 1, 0], extra_bits=31)
+    received = h.rx_pop(1, 2)
+    assert received == [0xa5, 0x3c], received
+    assert h.rx_pop(1) == [0]
+    assert h.status() & (1 << 9)
+    # Continuous 8N1, with the host draining each byte during the next one.
+    payload = [(n * 157 + 31) & 255 for n in range(256)]
+    stream = [bit for byte in payload for bit in [0, *[(byte >> k) & 1 for k in range(8)], 1]]
+    origin = h.cycle
+
+    def drive(t):
+        pos = (t - origin) // 60
+        return ((stream[pos] if pos < len(stream) else 1) << 3, 0)
+
+    h.drive = drive
+    for n, expected_byte in enumerate(payload):
+        h.idle(origin + (n + 1) * 600 - h.cycle)
+        word = h.rx_pop(1)[0]
+        assert word == expected_byte, (n, word, expected_byte)
     data = subprocess.check_output([sys.argv[1]], input=stimulus)
     assert len(data) == 3 * len(stimulus)
     for i, expected in enumerate(h.trace):
@@ -50,7 +84,7 @@ for div in (4, 8):
         assert got == expected, (i, got, expected)
     assert sum(bool(v & 16) for v in data[::3]) > 250
     assert sum(bool(v & 1) for v in data[1::3]) == 16
-    line = [bool(v & 16) for v in data[3*begin::3]]
+    line = [bool(v & 16) for v in data[3*begin:3*end:3]]
     rises = [i for i in range(1, len(line)) if line[i] and not line[i-1]]
     assert len(rises) == 24, rises
     assert all(b-a == 75 for a, b in zip(rises, rises[1:]))
@@ -58,4 +92,4 @@ for div in (4, 8):
         high = line.index(False, i) - i
         assert high in ((45,) if pixel & (1 << (23-n)) else (22, 23))
     assert not any(line[-16800:])  # 280 us latch at 60 MHz
-    print(f'SCK div={div}: {len(stimulus)} clocks match, UART + SPI, write rejection, halt, WS2812 reload PASS')
+    print(f'SCK div={div}: {len(stimulus)} clocks match, UART + SPI, WS2812 reload, RX abort/burst/empty + 256 gapless bytes PASS')

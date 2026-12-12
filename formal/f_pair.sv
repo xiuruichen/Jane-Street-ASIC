@@ -67,6 +67,8 @@ module f_pair (
   logic [31:0] cr_a, cr_b, rxd_a, rxd_b, dmw_a, dmw_b;
   logic        err_a, err_b, rxe_a, rxe_b, txf_a, txf_b, run_a, run_b, ep_a, ep_b, ovf_a, ovf_b;
   logic        room_a, room_b;
+  logic        two_a, two_b;
+  logic [31:0] second_a, second_b;
   logic        dmr_a, dmr_b, dmwe_a, dmwe_b;
   logic [8:0]  dma_a, dma_b;
 
@@ -76,6 +78,7 @@ module f_pair (
             .host_run(host_run), .host_halt(host_halt), .host_step(host_step), .host_restart(host_restart),
             .host_exec_valid(host_exec_valid), .host_exec_word(host_exec_word), .host_tx_push(host_tx_push),
             .host_tx_din(host_tx_din), .host_rx_pop(host_rx_pop), .host_rx_dout(rxd_a),
+            .host_rx_two(two_a), .host_rx_second(second_a),
             .host_rx_empty(rxe_a), .host_tx_full(txf_a), .host_tx_room(room_a), .running(run_a), .exec_pending(ep_a),
             .ovf_flag(ovf_a), .dm_req(dmr_a), .dm_we(dmwe_a), .dm_addr(dma_a), .dm_wdata(dmw_a),
             .dm_gnt(gnt_a), .dm_rdata(rd_a), .dm_rvalid(rv_a));
@@ -85,6 +88,7 @@ module f_pair (
             .host_run(host_run), .host_halt(host_halt), .host_step(host_step), .host_restart(host_restart),
             .host_exec_valid(host_exec_valid), .host_exec_word(host_exec_word), .host_tx_push(host_tx_push),
             .host_tx_din(host_tx_din), .host_rx_pop(host_rx_pop), .host_rx_dout(rxd_b),
+            .host_rx_two(two_b), .host_rx_second(second_b),
             .host_rx_empty(rxe_b), .host_tx_full(txf_b), .host_tx_room(room_b), .running(run_b), .exec_pending(ep_b),
             .ovf_flag(ovf_b), .dm_req(dmr_b), .dm_we(dmwe_b), .dm_addr(dma_b), .dm_wdata(dmw_b),
             .dm_gnt(gnt_b), .dm_rdata(rd_b), .dm_rvalid(rv_b));
@@ -126,6 +130,7 @@ module f_pair (
       assert (cr_a == cr_b && err_a == err_b && (rxe_a || rxd_a == rxd_b) && rxe_a == rxe_b && txf_a == txf_b);
       // A full FIFO can still accept a push if this cycle also pops.
       assert (room_a == room_b);
+      assert (two_a == two_b && (!two_a || second_a == second_b));
       assert (run_a == run_b && ep_a == ep_b && ovf_a == ovf_b);
       assert (dmr_a == dmr_b && dmwe_a == dmwe_b && dma_a == dma_b && dmw_a == dmw_b);
     end

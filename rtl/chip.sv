@@ -3,7 +3,7 @@
 // merge (pinmux), the shared IRQ flags and IRQ_OUT, the SPI host (spi_target + regmap), and DMEM TDM. The
 // SRAM macros (per-engine IMEM, shared DMEM) are not instantiated here: their ports (`imem_*`, `dmem_*`)
 // are exposed so the top level can place the macros. `clear` is the synchronous reset from the top.
-// host_if drives control, register access, IMEM writes, EXEC and direct TX. RX and DMEM queues are pending.
+// host_if drives control, register access, IMEM writes, EXEC and direct FIFOs. DMEM queues are pending.
 module chip #(
     parameter int N_ENGINES = 2,
     parameter int FIFO_DEPTH = 2
@@ -94,6 +94,13 @@ module chip #(
   logic [N*32-1:0] dm_wdata_e, dm_rdata_e;
   logic [N*8-1:0] e_irq_set, e_irq_clr;
   logic [N*32-1:0] e_rx_dout;
+  logic [N*32-1:0] e_rx_second;
+  logic [N-1:0] e_rx_two;
+  logic [15:0] hq_addr;
+  logic [1:0] commit_eng;
+  logic commit_valid, rd_req, peek_q, offset_q, result_valid, result_ok;
+  logic [N-1:0] select_q;
+  logic [31:0] result_data;
   logic [N-1:0]   e_rx_empty, e_tx_full, e_tx_room, host_ovf_q;
   logic [31:0]    host_rdata;
   logic           host_rvalid;
@@ -119,7 +126,8 @@ module chip #(
         .host_exec_valid(h_exec_valid[e] | exec_valid[e]),
         .host_exec_word(exec_valid[e] ? exec_word : h_exec_word[e*32+:32]),
         .host_tx_push(h_tx_push[e] | spi_push[e]), .host_tx_din(spi_push[e] ? hq_wdata : h_tx_din[e*32+:32]),
-        .host_rx_pop(h_rx_pop[e]),
+        .host_rx_pop(h_rx_pop[e] | (commit_valid && commit_eng == 2'(e))),
+        .host_rx_second(e_rx_second[e*32+:32]), .host_rx_two(e_rx_two[e]),
         .host_rx_dout(e_rx_dout[e*32+:32]), .host_rx_empty(e_rx_empty[e]), .host_tx_full(e_tx_full[e]), .host_tx_room(e_tx_room[e]), .running(e_running[e]),
         .exec_pending(e_exec_pending[e]), .ovf_flag(e_ovf[e]), .dm_req(dm_req_e[e]),
         .dm_we(dm_we_e[e]), .dm_addr(dm_addr_e[e*9+:9]), .dm_wdata(dm_wdata_e[e*32+:32]),
@@ -130,15 +138,42 @@ module chip #(
   for (genvar k = 0; k < N; k++) begin : g_push
     assign spi_push[k] = hq_valid && hq_kind == 2'd3 && hq_eng == 2'(k);
   end
-  // Unused queue and coder outputs belong to the next integration slice.
+  // Sample the FIFO after the request edge: includes a concurrent engine push
+  // and the preceding word's commit. Snapshot before any later push. SPI
+  // issues the next lookahead only when consuming this one (or after discard).
+  always_ff @(posedge clk) begin
+    if (clear) begin
+      peek_q <= 1'b0;
+      result_valid <= 1'b0;
+    end else begin
+      // Complete unsupported DMEM reads with an empty result so their
+      // discard count cannot poison a subsequent RX transaction.
+      peek_q <= hq_valid && !hq_kind[0];
+      offset_q <= hq_addr[0];
+      for (int k = 0; k < N; k++) select_q[k] <= hq_kind[1] && hq_eng == 2'(k);
+      if (rd_req) result_valid <= 1'b0;
+      if (peek_q) begin
+        result_valid <= 1'b1;
+        result_ok <= 1'b0;
+        result_data <= '0;
+        for (int k = 0; k < N; k++) begin
+          if (select_q[k] && (offset_q ? e_rx_two[k] : !e_rx_empty[k])) begin
+            result_ok <= 1'b1;
+            result_data <= offset_q ? e_rx_second[k*32+:32] : e_rx_dout[k*32+:32];
+          end
+        end
+      end
+    end
+  end
+  // Unused coder outputs belong to the next integration slice.
   /* verilator lint_off PINCONNECTEMPTY */
   host_if #(.N(N)) u_host (
       .clk(clk), .clear(clear), .sck(ui_in_s[7]), .cs_n(ui_in_s[6]), .mosi(ui_in_s[5]),
       .miso(miso), .host_run, .host_halt, .host_step, .host_restart,
       .imem_we, .imem_waddr, .imem_wdata, .exec_valid, .exec_word,
-      .hq_valid, .hq_kind, .hq_eng, .hq_addr(), .hq_wdata, .commit_valid(), .commit_eng(),
-      .rd_data('0), .rd_valid(1'b0), .rd_ok(1'b0), .rd_req(), .ring_ro('0),
-      .host_ovf_set(spi_push & ~e_tx_room), .hostq_ovf_set(hq_valid && hq_kind != 2'd3),
+      .hq_valid, .hq_kind, .hq_eng, .hq_addr, .hq_wdata, .commit_valid, .commit_eng,
+      .rd_data(result_data), .rd_valid(result_valid), .rd_ok(result_ok), .rd_req, .ring_ro('0),
+      .host_ovf_set(spi_push & ~e_tx_room), .hostq_ovf_set(hq_valid && !hq_kind[1]),
       .crc_a_ctl(), .crc_a_poly(), .crc_a_init(), .crc_a_xorout(), .crc_a_residue(),
       .crc_b_ctl(), .crc_b_poly(), .crc_b_init(), .crc_b_xorout(), .crc_b_residue(),
       .coder_tx_cfg(), .coder_rx_cfg(), .resync_cfg(), .crc_a_changed(), .crc_b_changed(),
@@ -184,5 +219,5 @@ module chip #(
   end
   assign uo_out    = {miso, irq_out, uo_pins, 3'b000};
   wire unused_ok = &{1'b0, eng_out, eng_oe, wr_err_q, ui_in_s[4:0], irq_out_mask, host_rdata, host_rvalid,
-                     e_rx_dout, e_rx_empty, e_tx_full, host_ovf_q};
+                     hq_addr[15:1], e_tx_full, host_ovf_q};
 endmodule

@@ -19,39 +19,76 @@ CODER_TESTS = ["test/lockstep/test_crc_lockstep.py", "test/lockstep/test_crc_vec
 CHIP_TESTS = ["test/lockstep/test_jmp_lockstep.py", "test/lockstep/test_r3_lockstep.py",
               "test/lockstep/test_keys.py"]
 
+CHIP_FULL_TESTS = CHIP_TESTS + ["test/lockstep/test_r4_lockstep.py", "test/lockstep/test_hooks_lockstep.py"]
+HOST_TESTS = ["test/lockstep/test_host_directed.py", "test/lockstep/test_host_random.py"]
+
 STAGES = {
     "coder": dict(kind="pytest", build=["make", "-C", "test/lockstep/coder"], tests=CODER_TESTS, timeout=900),
     "chip": dict(kind="pytest", build=["make", "-C", "test/lockstep", "-j2"], tests=CHIP_TESTS, timeout=1500),
     "unit_shifter": dict(kind="unit", tb="tb_shifter", dut="shifter", timeout=300),
-    "sby_timing": dict(kind="sby", sby="timing.sby", task="prove", timeout=600),
-    "sby_reset": dict(kind="sby", sby="reset.sby", task="prove", timeout=600),
-    "sby_ni": dict(kind="sby", sby="ni.sby", task="prove", timeout=900),
+    "unit_rot16": dict(kind="unit", tb="tb_rot16", dut="rot16", timeout=300),
+    # whole chip at FIFO depth 2 and 4 (all4), every chip-level lockstep test incl. R4 (IN/OUT/FIFO/WAIT) and the hooks
+    "chip_full": dict(kind="pytest", build=["make", "-C", "test/lockstep", "all4"], tests=CHIP_FULL_TESTS, timeout=3600),
+    # same tests on the depth-2 build only (one Verilator build instead of two); the depth-4 tests are deselected and the
+    # guard makes a stray reference to build4 inconclusive instead of a kill. Survivors go on to chip_full.
+    "chip_d2": dict(kind="pytest", build=["make", "-C", "test/lockstep", "build/vproc"], tests=CHIP_FULL_TESTS,
+                    args=["-k", "not depth4"], guard="build4", timeout=3600),
+    "host": dict(kind="pytest", build=["bash", "-c", "make -C test/lockstep/host N=2 && make -C test/lockstep/host N=3"],
+                 tests=HOST_TESTS, timeout=1800),
+    "dmem": dict(kind="pytest", build=["make", "-C", "test/lockstep/dmem"], tests=["test/lockstep/test_dmem_lockstep.py"],
+                 timeout=1800),
+    "sby_fifo": dict(kind="sby", sby="fifo.sby", task="prove", timeout=600),
+    "sby_crcw": dict(kind="sby", sby="crc_width.sby", task=None, timeout=600),
+    "sby_dmem2": dict(kind="sby", sby="dmem_room.sby", task="n2", timeout=900),
+    "sby_dmem3": dict(kind="sby", sby="dmem_room.sby", task="n3", timeout=900),
+    "sby_timing": dict(kind="sby", sby="timing.sby", task="prove", timeout=240),
+    "sby_reset": dict(kind="sby", sby="reset.sby", task="prove", timeout=240),
+    "sby_ni": dict(kind="sby", sby="ni.sby", task="prove", timeout=240),
 }
 
 # module name -> config. `lint` lists the files for the validity lint (the mutated file is substituted by path).
+# No `cap`: every unique mutant is run (a module is "SAMPLED" in the report only if a `cap` is set).
+# `prove_params`: parameter sets at which scripts/mutgen/prove.py must prove an equivalence (default: one, the defaults).
+ENGINE_DEPS = ["rtl/isa_pkg.sv", "rtl/fetch.sv", "rtl/divider.sv", "rtl/crc_bank.sv", "rtl/fifo.sv", "rtl/ks_adder.sv",
+               "rtl/rot16.sv", "rtl/pin_spread.sv", "rtl/shifter.sv"]   # as in formal/*.sby (crc_bank is the tied-off CRC shell)
+SBY3 = ["sby_timing", "sby_reset", "sby_ni"]
+HOST_DEPS = ["rtl/isa_pkg.sv", "rtl/sync2.sv", "rtl/host_spi.sv", "rtl/host_eng_regs.sv", "rtl/host_regs.sv",
+             "rtl/host_if.sv"]
 MODULES = {
-    "crc_core": dict(file="rtl/crc_core.sv", top="crc_core", lint=["rtl/crc_core.sv"], stages=["coder"], cap=400),
-    "crc_reg": dict(file="rtl/crc_reg.sv", top="crc_reg", lint=["rtl/crc_reg.sv"], stages=["coder"], cap=400),
-    "crc_actmux": dict(file="rtl/crc_actmux.sv", top="crc_actmux", lint=["rtl/crc_actmux.sv"], stages=["coder"],
-                       cap=400),
-    "line_tx": dict(file="rtl/line_tx.sv", top="line_tx", lint=["rtl/line_tx.sv"], stages=["coder"], cap=400),
-    "line_rx": dict(file="rtl/line_rx.sv", top="line_rx", lint=["rtl/line_rx.sv"], stages=["coder"], cap=400),
-    "shifter": dict(file="rtl/shifter.sv", top="shifter", lint=["rtl/shifter.sv"], stages=["unit_shifter", "sby_timing"],
-                    cap=400),
+    "crc_core": dict(file="rtl/crc_core.sv", top="crc_core", lint=["rtl/crc_core.sv"], stages=["coder"]),
+    "crc_reg": dict(file="rtl/crc_reg.sv", top="crc_reg", lint=["rtl/crc_reg.sv"], stages=["coder"]),
+    "crc_actmux": dict(file="rtl/crc_actmux.sv", top="crc_actmux", lint=["rtl/crc_actmux.sv"], stages=["coder"]),
+    "line_tx": dict(file="rtl/line_tx.sv", top="line_tx", lint=["rtl/line_tx.sv"], stages=["coder"]),
+    "line_rx": dict(file="rtl/line_rx.sv", top="line_rx", lint=["rtl/line_rx.sv"], stages=["coder"]),
+    "shifter": dict(file="rtl/shifter.sv", top="shifter", lint=["rtl/shifter.sv"], stages=["unit_shifter", "sby_timing"]),
     "fetch": dict(file="rtl/fetch.sv", top="fetch", lint=["rtl/isa_pkg.sv", "rtl/fetch.sv"],
-                  stages=["chip", "sby_timing", "sby_reset", "sby_ni"], cap=400),
-    # Engine: enable once R4 has committed (add "engine" to ENABLED). 640 lines, so cap the sample.
-    "engine": dict(file="rtl/engine.sv", top="engine",
-                   lint=["rtl/isa_pkg.sv", "rtl/fetch.sv", "rtl/divider.sv", "rtl/crc_core.sv", "rtl/crc_reg.sv",
-                         "rtl/crc_actmux.sv", "rtl/fifo.sv", "rtl/pin_spread.sv", "rtl/shifter.sv", "rtl/rot16.sv",
-                         "rtl/line_tx.sv", "rtl/line_rx.sv", "rtl/engine.sv"],
-                   stages=["chip", "sby_timing", "sby_reset", "sby_ni"], cap=1500),
+                  stages=["chip", "sby_timing", "sby_reset", "sby_ni"]),
+    # R4 engine and its leaves (the oracle is the whole-chip lockstep vs the Python Chip, FIFO depth 2 and 4)
+    "engine": dict(file="rtl/engine.sv", top="engine", lint=ENGINE_DEPS + ["rtl/engine.sv"],
+                   stages=SBY3 + ["chip_d2", "chip_full"], prove_params=[{"FIFO_DEPTH": 2}, {"FIFO_DEPTH": 4}]),
+    "fifo": dict(file="rtl/fifo.sv", top="fifo", lint=["rtl/fifo.sv"], stages=["sby_fifo"] + SBY3 + ["chip_d2", "chip_full"],
+                 prove_params=[{"DEPTH": 2}, {"DEPTH": 4}]),
+    "divider": dict(file="rtl/divider.sv", top="divider", lint=["rtl/divider.sv"], stages=SBY3 + ["chip_d2", "chip_full"]),
+    "ks_adder": dict(file="rtl/ks_adder.sv", top="ks_adder", lint=["rtl/ks_adder.sv"], stages=SBY3 + ["chip_d2", "chip_full"]),
+    "pin_spread": dict(file="rtl/pin_spread.sv", top="pin_spread", lint=["rtl/pin_spread.sv"],
+                       stages=SBY3 + ["chip_d2", "chip_full"]),
+    "rot16": dict(file="rtl/rot16.sv", top="rot16", lint=["rtl/rot16.sv"], stages=["unit_rot16"] + SBY3 + ["chip_d2", "chip_full"]),
+    "pinmux": dict(file="rtl/pinmux.sv", top="pinmux", lint=["rtl/pinmux.sv"], stages=["chip_d2", "chip_full"]),
+    "spi_target": dict(file="rtl/spi_target.sv", top="spi_target",
+                       lint=["rtl/isa_pkg.sv", "rtl/sync2.sv", "rtl/host_spi.sv", "rtl/host_eng_regs.sv",
+                             "rtl/host_regs.sv", "rtl/spi_target.sv"], stages=["chip_d2", "chip_full"]),
+    "host_if": dict(file="rtl/host_if.sv", top="host_if", lint=HOST_DEPS, stages=["host"],
+                    prove_params=[{"N": 2}, {"N": 3}]),
+    "host_eng_regs": dict(file="rtl/host_eng_regs.sv", top="host_eng_regs", lint=["rtl/isa_pkg.sv", "rtl/host_eng_regs.sv"],
+                          stages=["sby_crcw", "host", "chip_d2", "chip_full"],
+                          prove_params=[{"N": 2, "E": 0}, {"N": 2, "E": 1}, {"N": 3, "E": 2}]),
+    "dmem_rings": dict(file="rtl/dmem_rings.sv", top="dmem_rings", lint=["rtl/dmem_rings.sv"],
+                       stages=["dmem", "sby_dmem2", "sby_dmem3"], prove_params=[{"N": 2}, {"N": 3}]),
 }
-ENABLED = ["crc_core", "crc_reg", "crc_actmux", "line_tx", "line_rx", "shifter", "fetch"]
+ENABLED = ["crc_core", "crc_reg", "crc_actmux", "line_tx", "line_rx", "shifter", "fetch", "engine", "fifo", "divider",
+           "ks_adder", "pin_spread", "rot16", "pinmux", "spi_target", "host_if", "host_eng_regs", "dmem_rings"]
 
-# The "chip" stage (whole-chip lockstep vs the model) is defined but not used for shifter/fetch: on origin/main
-# test_jmp_lockstep.py::test_jmp_loop_lockstep fails on the clean tree (engine mid-development), so it cannot serve
-# as a kill oracle yet. Add "chip" back to the stage lists once the clean baseline is green.
 # crc_bank.sv is deliberately absent: it is a tied-off legacy shell (every output constant), so any mutant of it is
 # trivially equivalent. The CRC logic lives in crc_core / crc_reg / crc_actmux, which the coder lockstep builds.
+# chip.sv and polyglot_chip.sv are absent on purpose for now: open PR #5 rewrites them.
 SEED = 1

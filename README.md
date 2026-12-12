@@ -30,12 +30,12 @@ No block is named after a protocol. UART, SPI, I2C, 1-Wire, WS2812, low-speed US
 | Static timing tool (`pasm --timing`) | ✅ | Prints exact clocks per basic block and loop, fractional-divider jitter bounds and stall points for any program; `.timing` assertions in firmware headers fail the build if a bit period drifts. Checked against the model cycle-for-cycle on random programs ([docs/pasm.md](docs/pasm.md)). |
 | 10BASE-T Ethernet transmit | ✅ (model) | UDP frame with the FCS from the on-chip CRC-32, Manchester at 10 Mb/s from a 60 MHz clock (no jitter: 3 clocks per half-bit), link pulses; pcap decoded by scapy and tshark ([docs/ethernet.md](docs/ethernet.md)). Some Clause 14 numbers are marked unverified. |
 | Outsider challenge kit | ✅ (dry run) | Sealed GDS hash, commit-then-reveal protocol pick, and a script proving no RTL change between freeze and solution ([docs/process/outsider-challenge.md](docs/process/outsider-challenge.md)). Needs outside participants after the Jan 12 freeze. |
-| FPGA bench | ⏳ | Same RTL on a Digilent Cmod A7-35T after `v0-safe`: a real PC enumerating the USB device, 10BASE-T to a real NIC, logic-analyzer captures decoded by sigrok. |
+| FPGA bench (optional, decision Dec 20) | ⏳ | Same RTL on a Digilent Cmod A7-35T after `v0-safe`: a real PC enumerating the USB device, 10BASE-T to a real NIC, logic-analyzer captures decoded by sigrok. |
 | Gate-level sim | 🚧 | CI `gl_test` is green on the spike stub only. Engine GL suite is planned. |
 | GDS and precheck | 🚧 | `main`: a 1-macro stub passes the TT flow, precheck and GL in CI ([run 48433606987](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/48433606987)). Floorplan spike FP3 (skeleton logic, not the real engine): two engines with 3 SRAM macros route with 0 DRC errors and clean LVS and pass the official `gds` and precheck CI at 17.2 ns; **four engine-sized blocks (84k µm² each) with 5 macros also route clean** (DRT 0, LVS clean, 56% stdcell utilization) but miss slow-corner setup by 1.48 ns at 20 ns. First real-engine GDS (`v0-safe`) is due Dec 19. |
 | Write-up | 🚧 | Running notebook [`docs/writeup/notebook.md`](docs/writeup/notebook.md); the final write-up is built from it. |
 
-CI on `main` runs the `test`, `docs`, `hw` (RTL lint, yosys, lockstep) and `gds` (harden, precheck, gate-level) workflows on every push ([Actions](https://github.com/xiuruichen/Jane-Street-ASIC/actions)). An FPGA bench (Digilent Cmod A7-35T, logic analyzer, USB plug) is planned; it will run the same RTL against real hosts once the parts arrive.
+CI on `main` runs the `test`, `docs`, `hw` (RTL lint, yosys, lockstep) and `gds` (harden, precheck, gate-level) workflows on every push ([Actions](https://github.com/xiuruichen/Jane-Street-ASIC/actions)). An FPGA bench (Digilent Cmod A7-35T, logic analyzer, USB plug) is optional and not yet committed: no parts are ordered, and the decision is due Dec 20, after `v0-safe`.
 
 ## Quick start
 

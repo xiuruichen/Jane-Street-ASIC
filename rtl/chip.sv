@@ -204,7 +204,7 @@ module chip #(
       .imem_we, .imem_waddr, .imem_wdata, .exec_valid, .exec_word,
       .hq_valid, .hq_kind, .hq_eng, .hq_addr, .hq_wdata, .commit_valid, .commit_eng, .rx_dest,
       .rd_data(result_data), .rd_valid(result_valid), .rd_ok(result_ok), .rd_req, .ring_ro('0),
-      .host_ovf_set(spi_push & ~e_tx_room), .hostq_ovf_set(hq_valid && !hq_kind[1]),
+      .host_ovf_set((spi_push | h_tx_push) & ~e_tx_room), .hostq_ovf_set(hq_valid && !hq_kind[1]),
       .crc_a_ctl(), .crc_a_poly(), .crc_a_init(), .crc_a_xorout(), .crc_a_residue(),
       .crc_b_ctl(), .crc_b_poly(), .crc_b_init(), .crc_b_xorout(), .crc_b_residue(),
       .coder_tx_cfg(), .coder_rx_cfg(), .resync_cfg(), .crc_a_changed(), .crc_b_changed(),
@@ -212,7 +212,8 @@ module chip #(
       .eng_cfg_we(e_cfg_we), .eng_cfg_addr(cfg_addr),
       .eng_cfg_wdata(cfg_wdata), .eng_cfg_rdata(e_cfg_rdata), .eng_cfg_err(e_cfg_err),
       .eng_running(e_running), .eng_exec_pending(e_exec_pending), .irq_flags(irq_flags),
-      .irq_flags_clr(irq_flags_clr), .irq_out_mask(irq_out_mask), .irq_out, .status());
+      .irq_flags_clr(irq_flags_clr), .irq_out_mask(irq_out_mask), .irq_out, .status(), .wr_err(wr_err_q), .host_ovf(host_ovf_q),
+      .wr_err_ext(|(h_exec_valid & e_exec_pending)));
   /* verilator lint_on PINCONNECTEMPTY */
 
   dmem_tdm #(.N(N)) u_dmem (
@@ -236,18 +237,7 @@ module chip #(
     if (clear) irq_flags <= '0;
     else       irq_flags <= (irq_flags | irq_set_all) & ~(irq_clr_all | irq_flags_clr);
   end
-  // sticky host TX overflow (model Chip.host_ovf): a host push with no room after this clk's engine pop is dropped.
-  // Cleared by reset only until the ERR_FLAGS W1C register arrives (R5 host_if owns it).
-  always_ff @(posedge clk) begin
-    if (clear) host_ovf_q <= '0;
-    else       host_ovf_q <= host_ovf_q | (h_tx_push & ~e_tx_room);
-  end
-  // sticky write-error flag (model Chip.wr_err): a config write refused by a running engine. Cleared by reset
-  // only until the ERR_FLAGS W1C register arrives (R6).
-  always_ff @(posedge clk) begin
-    if (clear)             wr_err_q <= 1'b0;
-    else if (|e_cfg_err || |(h_exec_valid & e_exec_pending)) wr_err_q <= 1'b1;
-  end
+  // sticky wr_err and host_ovf (with their ERR_FLAGS W1C) live in host_if; the debug view reads them from there
   assign uo_out    = {miso, irq_out, uo_pins, 3'b000};
   wire unused_ok = &{1'b0, eng_out, eng_oe, wr_err_q, ui_in_s[4:0], irq_out_mask, host_rdata, host_rvalid,
                      hq_addr[15:1], e_tx_full, host_ovf_q};

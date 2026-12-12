@@ -20,7 +20,7 @@ def run_prog(src, words, clks, nets, fclk=60_000_000, ring=32, cfg_fix=None, **d
     prog = build(src, FCLK=fclk, **defs)
     if cfg_fix:
         prog = dataclasses.replace(prog, config=cfg_fix(prog.config))
-    b = Bench()
+    b = Bench(f_clk=fclk)               # scaled-clock builds (FCLK < 60 MHz) run on a scaled chip clock
     for name, fn in nets.items():
         b.add_net(name, fn)
     b.load(0, prog, tx_ring=(0, ring))

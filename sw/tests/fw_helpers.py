@@ -26,8 +26,32 @@ def fw_source(name: str) -> str:
                   lambda m: (FW / m.group(1)).read_text(), text, flags=re.M)
 
 
+# Divider knobs of the programs that run at a divider below 2 by default. Under ``--div-min N``
+# (the pipelined-fetch fallback) ``build`` sets them to N unless the test passes its own value.
+DIV_KNOBS = ("DIV", "FAST_DIV", "TICK")
+
+
+def fallback_defines(name: str, floor: int) -> dict[str, int]:
+    src = fw_source(name)
+    out = {}
+    for k in DIV_KNOBS:
+        m = re.search(rf"^\s*\.define\s+{k}\s+(\d+)\b", src, re.M)
+        if m and int(m.group(1)) < floor:       # only a default below the floor is raised
+            out[k] = floor
+    return out
+
+
 def build(name: str, **defines):
+    floor = div_floor()
+    if floor > 1:
+        defines = {**fallback_defines(name, floor), **defines}
     return assemble(fw_source(name), defines=defines or None)
+
+
+def div_floor() -> int:
+    """Smallest divider period (clks) the model allows right now: 1, or N under ``--div-min N``."""
+    from polyglot.divider import Divider
+    return Divider(0, 0).period // 256
 
 
 def ticks_clks(prog) -> float:

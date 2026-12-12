@@ -1,4 +1,4 @@
-; Instructions : 242 (of 256)
+; Instructions : 251 (of 256)
 ; Engines/pins : 1 engine. D- = P0, D+ = P1.
 ; Timing       : 1.5 Mbit/s low speed at 60 MHz (40 clks per bit), NRZI with stuffing.
 ; Oracle       : USB host stimulus, exact response interval, sigrok-cli usb_signalling and usb_packet (test_fw_usb_ls.py).
@@ -18,6 +18,7 @@
 .define ACK_IRQ 1
 .define SENT_IRQ 4
 .define FAST_DIV 1             ; system-clock-rate divider (1; 2 is the minimum-divider fallback)
+.define RESET_TICKS (600 / FAST_DIV)   ; TMR counts engine ticks: keep the reset threshold at 10 us
 .define DM 0
 .define BIT_TICKS 40
 .define SETUP 0x2d80
@@ -107,6 +108,37 @@
     jmp lrx_avail bad_fast
 .endm
 
+;
+; Token tail: exactly 8 bits must remain in the line buffer. Four bits per pass (3 instructions
+; executed per bit instead of 5) because this is the critical path to the follow-up DATA packet
+; at the divider-2 fallback. TMR counts the ticks of the two passes (2 * 8 + 2 = 18).
+.macro check_tail_token
+    stop_rx
+    jmp !crc_ok bad_fast
+    setr tmr, 18
+\@next:
+    jmp lrx_avail \@r0
+    jmp bad_fast
+\@r0:
+    in line, 1
+    jmp lrx_avail \@r1
+    jmp bad_fast
+\@r1:
+    in line, 1
+    jmp lrx_avail \@r2
+    jmp bad_fast
+\@r2:
+    in line, 1
+    jmp lrx_avail \@r3
+    jmp bad_fast
+\@r3:
+    in line, 1
+    jmp tmr_z \@end
+    jmp \@next
+\@end:
+    jmp lrx_avail bad_fast
+.endm
+
 .macro check_tail bits
     stop_rx
     jmp !crc_ok bad_fast
@@ -156,7 +188,7 @@ listen_armed:
     jmp rx_both_low token_end
     jmp bad_packet
 token_end:
-    check_tail 8
+    check_tail_token
     jmp !match bad_fast
     mov y, osr
     set x, SETUP
@@ -274,7 +306,7 @@ bad_fast:
 flush:
     jmp lrx_avail discard
     wait 0 pin 1                 ; D+ low, then D- high: wait for idle J
-    setr tmr, 600                ; 10 us at div=1 distinguishes reset from EOP
+    setr tmr, RESET_TICKS        ; 10 us (600 clks) distinguishes reset from EOP
     wait 1 pin 0 timeout bus_reset
     jmp listen
 discard:

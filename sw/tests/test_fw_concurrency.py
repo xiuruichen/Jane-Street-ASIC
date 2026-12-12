@@ -4,7 +4,7 @@ import random
 
 import pytest
 
-from fw_helpers import Bench, build, stim_device
+from fw_helpers import Bench, build, stim_device, div_floor
 from fw_models import I2cBus, I2cTarget, SpiTargetModel
 from polyglot.refdec import uart_decode, uart_wave
 from polyglot.trace import have_sigrok, sigrok, write_vcd
@@ -58,7 +58,8 @@ def test_bridge_sigrok_both_sides(tmp_path):
 
 def run_spi_and_uart():
     r = random.Random(4)
-    spi = build("spi_ctrl.pasm", FRAME=32, CPOL=0, CPHA=1, LSB=0, HALF=2, TICK=1)  # clk/4
+    half, tick = (2, 1) if div_floor() == 1 else (1, div_floor())   # clk/4, or clk/6 at divider 2
+    spi = build("spi_ctrl.pasm", FRAME=32, CPOL=0, CPHA=1, LSB=0, HALF=half, TICK=tick)
     uart = build("uart_tx_line.pasm", BAUD=1_000_000)
     tx_words = [r.randrange(1 << 32) for _ in range(8)]
     peer = [r.randrange(1 << 32) for _ in range(8)]

@@ -269,6 +269,10 @@ def test_enumeration_nominal(enum_nominal):
     verify_wire(r)
     verify_protocol(r)
     print("turnaround", r["ta"], r["proto"])
+    # USB 2.0 7.1.18.1: device response within 7.5 bit times (300 clks). Measured max 182 clks.
+    assert r["ta"]["margin_bits"] >= 2.5, r["ta"]
+    # device packets: EOP SE0 is exactly 2 bit times, bit period exactly 40 clks (verify_wire)
+    assert {p.se0_clks for p in r["host"].dev_pkts} == {80}
 
 
 @pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
@@ -289,14 +293,15 @@ def test_engine_resources():
     w = Wire()
     assert w.chip.n == 2
     sizes = [len(w.progs[e].words) for e in (0, 1)]
-    assert sizes == [242, 242] and DMEM_WORDS_USED == 96
+    assert sizes == [251, 251] and DMEM_WORDS_USED == 96
 
 
 # -- robustness ------------------------------------------------------------------------
 @pytest.mark.slow
-@pytest.mark.parametrize("ppm", [-0.015, 0.015])
+@pytest.mark.parametrize("ppm", [-0.03, -0.015, 0.015, 0.03])
 def test_host_clock_tolerance_1p5_percent(ppm):
-    """Low-speed rate tolerance +-1.5% (USB 2.0 7.1.11): edge-resync divider tracks the host."""
+    """Low-speed rate tolerance +-1.5% (USB 2.0 7.1.11): edge-resync divider tracks the host.
+    +-3% is checked as well, twice the spec; measured: full enumeration also passes at +-5%."""
     r = run_enum(ppm=ppm, polls=1)
     verify_enum(r)
     verify_wire(r)
@@ -357,3 +362,5 @@ def test_enumeration_divider_at_least_2():
     verify_wire(r)
     verify_protocol(r)
     print("turnaround at div>=2", r["ta"])
+    # measured max 262 clks (DATA -> ACK, 16-bit CRC tail check at 2 clks per instruction)
+    assert r["ta"]["max"] <= 270 and r["ta"]["margin_bits"] >= 0.7, r["ta"]

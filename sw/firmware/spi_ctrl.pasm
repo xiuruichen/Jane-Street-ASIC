@@ -14,7 +14,14 @@
 ;            SET PINS spans P1..P2, so one SET also parks MOSI low at idle.
 ; Config   : .define FRAME (1-32), CPOL, CPHA, LSB (bit order), HALF (ticks per
 ;            half SCK period, 2..32) and TICK (clks per tick, the divider).
-;            SCK = f_clk / (2 * HALF * TICK): clk/4 is HALF=2, TICK=1.
+;            SCK = f_clk / (2 * HALF * TICK); the default is TICK 1 (clk/4 at HALF=2).
+;            If the pipelined-fetch clock fallback is taken (ISA divider minimum
+;            2) build with TICK=2: clk/8 at HALF=2, clk/6 at HALF=1 (below).
+;            HALF=1 is a fast mode for TICK >= 2: the bit loop is 3 instructions, so
+;            a bit takes 3 ticks (SCK high 2 ticks in the A half, 1 tick in the B
+;            half: duty 2:1) and SCK = f_clk / (3 * TICK): clk/6 at TICK=2.
+;            Max SCK at 60 MHz: TICK 1 HALF 2 = 15 MHz; at TICK 2: HALF 2 = 7.5 MHz,
+;            HALF 1 = 10 MHz.
 ;            Mode: SA = CPOL xor CPHA is the SCK level of the "A" half (data
 ;            launch), SB = not SA the "B" half (sample); idle level = CPOL.
 ; Cycles   : one bit = 2*HALF ticks. The bit loop is 3 instructions (IN, OUT,
@@ -32,6 +39,7 @@
 .define LSB 0
 .define HALF 2
 .define TICK 1
+.define OUTD ((HALF - 1) - (HALF + 30) / 32)   ; max(HALF - 2, 0) for HALF 1..32
 .define SA (CPOL ^ CPHA)
 .define SB (1 - SA)
 .define PAD_OUT ((1 - LSB) * (32 - FRAME))   ; MSB-first: left-align the TX word
@@ -63,7 +71,7 @@ o_done:
 L_in:
     in pins, 1 side SA              ; late sample of the previous bit
 L_out:
-    out pins, 1 side SA [HALF - 2]  ; launch the next bit
+    out pins, 1 side SA [OUTD]      ; launch the next bit
     jmp x-- L_in side SB [HALF - 1] ; B edge; counts the bits
     in pins, 1 side CPOL [HALF - 1] ; last bit; SCK back to idle
     set pins, 2 side CPOL           ; CS high

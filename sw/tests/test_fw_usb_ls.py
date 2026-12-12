@@ -2,7 +2,7 @@ import struct
 
 import pytest
 
-from fw_helpers import Bench, build
+from fw_helpers import Bench, build, div_floor
 from polyglot.firmware import USB_EP0_STALL, usb_ep0_address_instruction, usb_ep0_in_words
 from polyglot.refdec import level
 from polyglot.regmap import G_IRQ_FLAGS
@@ -90,15 +90,48 @@ class UsbBench(Bench):
         (start, on), (end, off) = replies
         assert on and not off
         assert 80 <= start - self.host_eop_j <= 300
-        assert end - start == len(wave) * 40 + 1
+        tail = div_floor()      # the closing J is held for one instruction: 1 clk, FAST_DIV clks in fallback
+        assert end - start == len(wave) * 40 + tail
         dm, dp = (self.rec.changes[name] for name in ("dm", "dp"))
         assert [level(dm, t) | level(dp, t) << 1 for t in range(start, end)] == [
             symbol for symbol in wave for _ in range(40)
-        ] + [J]
+        ] + [J] * tail
 
     def expect_silence(self):
         self.run(520)
         assert not any(on for when, on in self.rec.changes["oe"] if when >= self.host_eop_j)
+
+
+def host_gap():
+    """Host idle time between a token and its DATA packet, in clks after the token's EOP.
+
+    Normal mode: 40 (one bit time, tighter than the 2 bit times of USB 2.0 7.1.18.1). Divider 2
+    (pipelined-fetch fallback): 78 = the 80-clk minimum host gap minus the 1.5 % host clock
+    tolerance. The firmware's own limit is far below both, see the boundary test."""
+    return 40 if div_floor() == 1 else 78
+
+
+def test_usb_ls_min_host_gap_margin():
+    """Smallest host gap (clks after the token EOP) at which the DATA packet is still acknowledged,
+    SETUP -> DATA0 and OUT -> DATA1. Measured: divider 1 <= 24 (sweep floor), divider 2 58 (SETUP)
+    and 64 (OUT), against the 80-clk (2 bit time) host minimum of USB 2.0 7.1.18.1. Asserted with
+    the margin: the gap still works 2 bit-time-minus-1.5 % (78 clks) at divider 2 and fails 4 clks
+    below the measured limit, so the limit cannot silently move."""
+    def acked(token_pid, payload_pid, payload, gap):
+        b = UsbBench()
+        b.send(token(token_pid))
+        b.send(data(payload_pid, payload), gap=gap)
+        b.run(400)
+        return any(on for t, on in b.rec.changes["oe"] if t >= b.host_eop_j)
+
+    setup = bytes.fromhex("8006000100001200")
+    if div_floor() == 1:
+        assert acked(SETUP, DATA0, setup, 40) and acked(OUT, DATA1, b"", 40)
+        assert acked(SETUP, DATA0, setup, 28) and acked(OUT, DATA1, b"", 28)
+        return
+    assert acked(SETUP, DATA0, setup, 78) and acked(OUT, DATA1, b"", 78)
+    assert acked(SETUP, DATA0, setup, 62) and acked(OUT, DATA1, b"", 68)     # >= 4 clks above the limit
+    assert not acked(SETUP, DATA0, setup, 50) and not acked(OUT, DATA1, b"", 56)
 
 
 def test_usb_ls_control_read_and_status():
@@ -106,7 +139,7 @@ def test_usb_ls_control_read_and_status():
     request = bytes.fromhex("8006000100001200")  # GET_DESCRIPTOR(device), 18 bytes
     descriptor = bytes.fromhex("120100010000000834127856000100000001")
     b.send(token(SETUP))
-    b.send(data(DATA0, request), gap=40)
+    b.send(data(DATA0, request), gap=host_gap())
     b.expect(bytes([ACK]))
     assert b.drain_rx(0, 2, limit=1500) == list(struct.unpack("<II", request))
 
@@ -124,7 +157,7 @@ def test_usb_ls_control_read_and_status():
         b.send(bytes([ACK]))
 
     b.send(token(OUT))
-    b.send(data(DATA1), gap=40)
+    b.send(data(DATA1), gap=host_gap())
     b.expect(bytes([ACK]))
     assert not b.chip.wr_err
 
@@ -134,7 +167,7 @@ def test_usb_ls_host_assisted_address_configuration_and_reset():
 
     def no_data_request(address, request):
         b.send(token(SETUP, addr=address))
-        b.send(data(DATA0, request), gap=40)
+        b.send(data(DATA0, request), gap=host_gap())
         b.expect(bytes([ACK]))
         assert b.drain_rx(0, 2, limit=1500) == list(struct.unpack("<II", request))
         b.host.tx_push(0, usb_ep0_in_words(b"", data1=True))

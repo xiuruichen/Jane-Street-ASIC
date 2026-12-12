@@ -279,24 +279,29 @@ class Timing:
         return before(pc, frozenset(), [4000])
 
     # ---- loops ------------------------------------------------------------------
-    def _cycles(self, h: int, allowed: set | None = None) -> list[list[int]]:
-        out, steps = [], [0]
+    def _cycles(self, h: int, allowed: set | None = None) -> list[list[int]] | None:
+        """Return None on budget exhaustion; partial paths cannot prove bounds."""
+        out, steps = [], 0
 
         def dfs(b, path):
-            steps[0] += 1
-            if steps[0] > STEP_LIMIT or len(out) >= MAX_CYCLES:
-                return
+            nonlocal steps
+            steps += 1
+            if steps > STEP_LIMIT:
+                return False
             for t, _ in self.blocks[b].succs:
                 if allowed is not None and t not in allowed:
                     continue
                 if t == h:
+                    if len(out) >= MAX_CYCLES:
+                        return False
                     out.append(path[:])
                 elif t not in path:
                     path.append(t)
-                    dfs(t, path)
+                    if not dfs(t, path):
+                        return False
                     path.pop()
-        dfs(h, [h])
-        return out
+            return True
+        return out if dfs(h, [h]) else None
 
     def _loops(self) -> None:
         entry = self.blocks[self.block_of[self.origin]].start
@@ -332,7 +337,7 @@ class Timing:
     def _loop(self, h: int, bes, body: set) -> dict:
         cyc = self._cycles(h, body)
         info = []
-        for path in cyc:
+        for path in cyc or []:
             tk = sum(self.blocks[b].ticks for b in path)
             info.append({"blocks": path, "ticks": tk, **self._clk_dict(tk)})
         tks = [c["ticks"] for c in info] or [0]
@@ -345,6 +350,10 @@ class Timing:
              "stall_in_body": sorted(pc for b in body for pc in self.blocks[b].stalls),
              "kind": "wrap" if any(k == "wrap" for _, k in bes) else "jmp",
              "counted": None}
+        if cyc is None:
+            self.warnings.append(f"pc {h}: incomplete loop analysis (path or step limit)")
+            d.update(ticks_min=None, ticks_max=None, clks_per_iter_min=None, clks_per_iter_max=None)
+            return d
         # counted loop: one jmp x--/y-- inside the body, taken edge inside, exit outside
         cands = []
         for b in body:
@@ -466,6 +475,8 @@ class Timing:
         # the innermost loop containing the label: its cycles, not paths that leave it
         inner = [lp for lp in self.loops if b in lp["body"]]
         cyc = self._cycles(b, set(min(inner, key=lambda lp: len(lp["body"]))["body"])) if inner else []
+        if cyc is None:
+            return f"{at}: incomplete loop analysis (path or step limit)"
         if cyc:
             return [sum(self.blocks[x].ticks for x in p) for p in cyc]
         return [self.blocks[b].ticks]
@@ -522,6 +533,9 @@ class Timing:
         o.append("loops:")
         for L in self.loops or []:
             name = ",".join(L["labels"]) or f"pc{L['header']}"
+            if L["ticks_min"] is None:
+                o.append(f"  {name}: incomplete loop analysis; bounds unknown")
+                continue
             tk = (f"{L['ticks_min']}" if L["ticks_min"] == L["ticks_max"]
                   else f"{L['ticks_min']}..{L['ticks_max']}")
             ck = (f"{L['clks_per_iter_min']:g}" if L["ticks_min"] == L["ticks_max"]

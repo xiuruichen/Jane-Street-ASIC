@@ -36,6 +36,8 @@ Polyglot is our entry to the Jane Street protocol-emulator ASIC competition: IHP
 - Line endings are LF, enforced by `.gitattributes`.
 
 ## Current state
+Coordination (2026-12-11, `audit-pasm`, base `45e6820`): this branch owns `sw/polyglot/asm/timing.py`, `sw/tests/test_asm_timing.py` and the corresponding `docs/pasm.md` section until merged. Timing checks now reject incomplete path searches. Keep the RTL and physical flow in their existing worktrees; check open PRs before overlapping edits. The green GDS run 48866851910 still targets the fetch stub per `info.yaml`. Prioritize real-engine GDS, precheck, slow-corner timing and gate-level protocol traces before expanding firmware breadth.
+
 Updated 2026-12-11. Plan: `docs/superpowers/plans/2026-12-10-phase2-rtl.md` (Phase 2 RTL, priority list at the end). The README "Roadmap and key dates" section is the public source of truth for direction; keep it in sync.
 - **Done (all pushed unless noted):**
   - **A1-A5 and the Dec 12 gate (A5, be21240):** the TT 8x4 flow with IHP SRAM macros is green in CI. The A5 gate chose Hardcaml on spike evidence; the PM then reopened the HDL on Dec 10 and the project switched to SystemVerilog (see Decisions). Engine skeleton from A4: 121k um2 (7978 cells) per engine at synthesis; macros 256x32 = 49.5k um2, 512x32 = 79.7k um2; at most 3 macro columns.

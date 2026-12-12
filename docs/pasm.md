@@ -191,6 +191,8 @@ The output is the same for `-D` overrides: they are applied before analysis.
 
 ### `.timing` assertions
 
+Each loop search allows up to 64 simple cycles and 20,000 block visits. If either limit is exceeded, the report marks the bounds unknown (JSON `null`). Assertions that need an incomplete search fail with exit status 2. Split the loop or simplify its branches before relying on its timing.
+
 A `.timing` line is a comment (the assembler ignores it; `--timing` reads it):
 
 ```

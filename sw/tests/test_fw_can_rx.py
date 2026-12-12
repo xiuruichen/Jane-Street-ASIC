@@ -183,12 +183,22 @@ def test_can_rx_back_to_back_frames_after_minimum_gap():
         assert r["id"] == 0x100 + i and r["data"] == bytes([i]) * (i % 4)
 
 
-@pytest.mark.parametrize("ppm", [-2000, 2000])
-def test_can_rx_bit_rate_tolerance(ppm):
-    body, wire = frame_bits(0x3A5, b"\x0f\xf0\x33\xcc\x5a\xa5\x69\x96")
-    b = run_rx([wire], ppm=ppm)
-    raw, = capture_frames(b, [wire])
-    assert raw == wire[:wire_capture_len(wire)]
+WORST_FRAMES = [
+    (0x000, b"\x00" * 8),                                  # long dominant runs and stuff bits
+    (0x7FF, b"\xff" * 8),                                  # long recessive runs
+    (0x3A5, b"\x0f\xf0\x33\xcc\x5a\xa5\x69\x96"),
+    (0x1F0, b"\xf8\x07\xf8\x07\xc3\x3c\x80\x7f"),          # runs of five either side of edges
+]
+
+
+@pytest.mark.parametrize("pct", [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5])
+def test_can_rx_bit_clock_tolerance_sweep(pct):
+    """Resync on every recessive-to-dominant edge: +-2.5 % bit-clock error over worst-case stuffed frames
+    (the CAN 2.0 oscillator budget is +-1.58 %; the old SOF-only sync tolerated about +-0.3 %)."""
+    wires = [frame_bits(i, d)[1] for i, d in WORST_FRAMES]
+    b = run_rx(wires, ppm=int(pct * 10000))
+    for wire, raw in zip(wires, capture_frames(b, wires)):
+        assert raw == wire[:wire_capture_len(wire)], pct
 
 
 # ---- planted faults: the oracle must flag them ------------------------------------------------

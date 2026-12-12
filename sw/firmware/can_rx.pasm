@@ -1,19 +1,23 @@
 ; Classical CAN receiver / bus monitor (listen-only, no ACK is driven).
 ;
-; Instructions : 12 (of 256)
+; Instructions : 16 (of 256)
 ; Engines/pins : 1 engine, input only. RXD = P8 (transceiver output, 0 = dominant; in_base and jmp_pin).
-; Protocol     : hard-syncs on the SOF falling edge, samples every bit at about 70 % of the bit time (12 ticks
-;                of delay plus about 2 ticks of edge detection, of 20) and pushes the raw stuffed bit stream. The end of the frame is found without
+; Protocol     : hard-syncs on the SOF falling edge and again on every recessive-to-dominant edge (CAN's own
+;                resynchronisation rule). It samples every bit at about 50 % of the bit time (about tick 10
+;                of 20) and pushes the raw stuffed bit stream. The end of the frame is found without
 ;                parsing it: stuffing never allows 6 equal bits inside SOF..CRC, but the 7 EOF bits
 ;                give 6 recessive bits in a row, so six 1s in a row end the capture.
 ; Host         : RX words per frame: the raw bits, 32 per word, first bit on the wire in the top bit;
 ;                then one partial word (the last count mod 32 bits, right-aligned; 0 if there are none);
 ;                then the number of sampled bits (SOF through the sixth recessive bit). The host
 ;                destuffs and checks CRC-15 (see test_fw_can_rx.py).
-; Timing       : 500 kbit/s, tick = 6 clks (100 ns), 20 ticks per bit, sample point at about tick 14 after the
-;                SOF edge. One hard sync per frame: the bit clock must
-;                be within about +-0.3 % over a frame (up to 130 bits) to keep the sample inside
-;                the bit (measured: fails at -0.4 % and +0.6 %); the test checks +-0.2 %.
+; Timing       : 500 kbit/s, tick = 6 clks (100 ns), 20 ticks per bit. The resync is done in firmware: after a
+;                recessive sample, WAIT 0 PIN with a TMR timeout looks for the falling edge; if it comes, the
+;                next sample is taken a fixed delay after it, otherwise the bit clock free-runs for one bit.
+;                (The hardware CFG RESYNC only re-aligns the divider phase, not the instruction stream, so
+;                it cannot move a program's sample point; see docs/protocols.md.) Measured on worst-case
+;                stuffed frames: passes at -4 % to +2.5 % bit-clock error (+3 % fails on one frame);
+;                the test asserts +-2.5 %, against the +-1.58 % of the CAN 2.0 oscillator budget.
 ; Oracle       : sigrok-cli can on the bus trace (identifier, DLC, data, CRC sequence) plus an
 ;                independent CRC-15 and destuffer in the test; planted faults (data bit, stuff
 ;                violation) are caught there.
@@ -28,7 +32,7 @@
 idle:
     wait 0 pin 0                    ; SOF: the bus goes dominant
     set y, 5
-    set x, 0 [8]                    ; first sample about 12 ticks (60 %) after the edge
+    set x, 0 [4]                    ; first sample about 12 ticks (60 %) after the edge
 sample:
     in pins, 1                      ; raw bit into the ISR (autopush at 32)
     add x, 1
@@ -36,8 +40,14 @@ sample:
     set y, 5                        ; dominant bit: restart the recessive run
     jmp sample [15]                 ; 5 + 15 = 20 ticks per bit
 high:
-    jmp y-- sample [16]             ; recessive bit: run counts down; 4 + 16 = 20 ticks
+    jmp y-- next                    ; recessive bit: run counts down
     push block                      ; sixth recessive bit in a row: the frame is over
     mov isr, x
     push block
 .wrap
+next:                               ; recessive bit sampled: look for the next recessive-to-dominant edge
+    setr tmr, 12
+    wait 0 pin 0 timeout late       ; edge expected about 6 ticks after the sample point
+    jmp sample [7]                  ; edge seen: hard resync, next sample 14 ticks after it
+late:
+    jmp sample [1]                  ; no edge (recessive again): keep the bit clock, 20 ticks per bit

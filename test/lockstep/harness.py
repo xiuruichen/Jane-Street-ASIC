@@ -233,7 +233,8 @@ def _fmt(v) -> str:
 
 
 def run_lockstep(programs: list[list[int]], configs: list[EngineConfig], stimulus: Stimulus, cycles: int,
-                 n_engines: int = gen_hw.DBG_N, seed: int | None = None, proc: Vproc | None = None) -> Result:
+                 n_engines: int = gen_hw.DBG_N, seed: int | None = None, proc: Vproc | None = None,
+                 *, rtl_pins: list[tuple[int, int, int]] | None = None) -> Result:
     """Run RTL and model in lockstep; raise LockstepMismatch on the first differing key.
 
     ``programs[e]`` is a list of up to 256 instruction words (zero padded), ``configs[e]`` an EngineConfig.
@@ -247,7 +248,7 @@ def run_lockstep(programs: list[list[int]], configs: list[EngineConfig], stimulu
     proc = proc or shared_proc(depths.pop())
     seed = stimulus.rand_seed if seed is None else seed
     try:
-        res = _run(proc, programs, configs, stimulus, cycles, n_engines, seed)
+        res = _run(proc, programs, configs, stimulus, cycles, n_engines, seed, rtl_pins)
     except BaseException:
         if proc in _shared.values():
             proc.close()  # unread output may be pending: never reuse a process after a failure
@@ -256,7 +257,7 @@ def run_lockstep(programs: list[list[int]], configs: list[EngineConfig], stimulu
     return res
 
 
-def _run(proc: Vproc, programs, configs, stim: Stimulus, cycles: int, n: int, seed: int) -> Result:
+def _run(proc: Vproc, programs, configs, stim: Stimulus, cycles: int, n: int, seed: int, rtl_pins=None) -> Result:
     global RUNS
     programs = [list(p) for p in programs] + [[] for _ in range(n - len(programs))]
     configs = list(configs) + [EngineConfig() for _ in range(n - len(configs))]
@@ -328,6 +329,8 @@ def _run(proc: Vproc, programs, configs, stim: Stimulus, cycles: int, n: int, se
             flat.update(out_uo=uo, out_uio=uio, out_uio_oe=oe)
             flat.update(out_rd0=model.regmap.read(0x100 | c.rd), out_rd1=model.regmap.read(0x200 | c.rd))
             diffs = _diff(rtl, flat, impl, limits)
+            if rtl_pins is not None and c.phase == "run":
+                rtl_pins.append((rtl["out_uo"], rtl["out_uio"], rtl["out_uio_oe"]))
             for k, v in rtl.items():
                 if len(SEEN[k]) < 3:
                     SEEN[k].add(v)

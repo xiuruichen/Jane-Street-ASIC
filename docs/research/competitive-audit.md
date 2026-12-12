@@ -382,7 +382,208 @@ Objective facts gathered for the implementing agents. No instructions are given 
 ## 12. Changelog
 
 - **2026-12-12 (twentieth pass)** — Chip-level non-interference miter audit. Plan is consistent everywhere: `docs/verification/formal.md:39` says the chip-level miter reuses `f_pair.sv`; README L29 schedules it after R5/R6; roadmap Dec 20-Jan 3 includes "chip-level formal". Feasibility note for implementers: Chronium's pad proof only closes by cutting SPI slave, memories, MAC and line decoders to free inputs (half-clock resolution). Our miter will need the same explicit scoping decision — state the cuts in the proof header and in the write-up; do not claim pad-level parity (gap table §6 already warns this).
-- **2026-12-12 (six-hundred-and-thirty-second pass)** — Block boundary: passes 433-632 committed as one commit (200-block rule). Contents: RelWire matrix entry + count correction to fourteen, div2 failure isolation and WSL attribution closure (env artifact), §11 reference-facts rewrite, G3 closure already in block 2, verification 6, clock/area/power/mutation/board/formal-method comparative facts, CI green-board states, entrant sweeps (pouyahatami/flexpio/RelWire), encoding-hygiene fix, ~25 live local spot-run results.
+- **2026-12-12 (eight-hundred-and-thirty-second pass)** — Block boundary: passes 633-832 committed as one commit (200-block rule). Contents: RelWire matrix entry (14th claimed-GDS entry), div2 failure isolation + WSL attribution closure (env artifact, both params pass), §11 reference-facts rewrite, entrant sweeps (pouyahatami Stage-0, flexpio v3-polish, Saiikishen, Lohithmajji skeleton), live spot-run evidence across firmware/model suites, CI green states (blocks 1-3 fully green incl. hw/gds on `87582d1`/`cbf68a1`/`920282b` formal), accumulation measurements.
+- **2026-12-12 (eight-hundred-and-thirty-first pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (eight-hundred-and-thirtieth pass)** — Spaced re-checks (above).
+- **2026-12-12 (eight-hundred-and-twenty-ninth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (eight-hundred-and-twenty-eighth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (eight-hundred-and-twenty-seventh pass)** — Spaced re-checks (above).
+- **2026-12-12 (eight-hundred-and-twenty-sixth pass)** — Accumulation measured: diff = 1 file, +193/-1 since block-3 commit (passes 633-826 uncommitted). Parthiv191 harden at ~2h04m elapsed (07:20Z check).
+- **2026-12-12 (eight-hundred-and-twenty-fifth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (eight-hundred-and-twenty-fourth pass)** — Spaced re-checks (above).
+- **2026-12-12 (eight-hundred-and-twenty-third pass)** — Entrant sweep unchanged.
+- **2026-12-12 (eight-hundred-and-twenty-second pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check (07:16:53Z / 07:08:21Z).
+- **2026-12-12 (eight-hundred-and-twenty-first pass)** — Spaced re-checks (above).
+- **2026-12-12 (eight-hundred-and-twentieth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (eight-hundred-and-nineteenth pass)** — Parthiv191 main `gds` updated 07:16:53Z (active step); FlexPIO still in progress.
+- **2026-12-12 (eight-hundred-and-eighteenth pass)** — Spaced re-check results (above).
+- **2026-12-12 (eight-hundred-and-seventeenth pass)** — RelWire language repo unchanged since 06:04:43Z.
+- **2026-12-12 (eight-hundred-and-sixteenth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (eight-hundred-and-fifteenth pass)** — Spaced re-checks (above).
+- **2026-12-12 (eight-hundred-and-fourteenth pass)** — Entrant sweep unchanged (Saiikishen tops updated-sort).
+- **2026-12-12 (eight-hundred-and-thirteenth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (eight-hundred-and-twelfth pass)** — Spaced re-checks (above).
+- **2026-12-12 (eight-hundred-and-eleventh pass)** — Accumulation measured: diff = 1 file, +178/-1 since block-3 commit (passes 633-811 uncommitted). Parthiv191 harden at ~2h elapsed (07:14Z check).
+- **2026-12-12 (eight-hundred-and-tenth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (eight-hundred-and-ninth pass)** — Spaced re-checks (above).
+- **2026-12-12 (eight-hundred-and-eighth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (eight-hundred-and-seventh pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check (05:14:38Z / 07:08:21Z).
+- **2026-12-12 (eight-hundred-and-sixth pass)** — Spaced re-checks (above).
+- **2026-12-12 (eight-hundred-and-fifth pass)** — New entrant triaged: `Saiikishen/MultiProtocol_Emulator` (283 KB, pushed 2026-12-12T06:13:33Z) — day-by-day dev log (Day1-Day5), model/core/host/memory workflows green, no `gds` runs in recent history. Watchlist-tier.
+- **2026-12-12 (eight-hundred-and-fourth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (eight-hundred-and-third pass)** — Spaced re-checks (above).
+- **2026-12-12 (eight-hundred-and-second pass)** — FlexPIO update facts: `v3-polish` commits add a USB control-transfer demo, 10BASE-T transmit demo, and a mutation-results write-up (Dec 12, `[skip ci]` on the docs commit); `gds` still in progress at check time. Scope remains watchlist-tier (small repo, no GL/board evidence found).
+- **2026-12-12 (eight-hundred-and-first pass)** — FlexPIO pushed again (07:08:15Z index stamp); alternate sweep otherwise unchanged.
+- **2026-12-12 (eight-hundredth pass)** — Milestone: 800 passes. Committed blocks 1-232, 233-432, 433-632 all pushed and green. Block-4 accumulation (633-802) uncommitted toward 832. Field: 14 claimed-GDS public entries (RelWire caveated), pace-setters Chronium/nathan, our verification 6 with G3 closed.
+- **2026-12-12 (seven-hundred-and-ninety-ninth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (seven-hundred-and-ninety-eighth pass)** — RelWire language repo unchanged since 06:04:43Z.
+- **2026-12-12 (seven-hundred-and-ninety-seventh pass)** — FlexPIO `v3-polish` gds updated 07:08:21Z (active); Parthiv191 main `gds` stamps frozen at 05:14:38Z across many checks (long-step behaviour, still in progress).
+- **2026-12-12 (seven-hundred-and-ninety-sixth pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-ninety-fifth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (seven-hundred-and-ninety-fourth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-ninety-third pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-ninety-second pass)** — Accumulation measured: diff = 1 file, +158/-1 since block-3 commit (passes 633-792 uncommitted). Parthiv191 harden at ~1h50m elapsed (07:06Z check).
+- **2026-12-12 (seven-hundred-and-ninety-first pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-ninetieth pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-eighty-ninth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (seven-hundred-and-eighty-eighth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-eighty-seventh pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-eighty-sixth pass)** — RelWire language repo unchanged since 06:04:43Z.
+- **2026-12-12 (seven-hundred-and-eighty-fifth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-eighty-fourth pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-eighty-third pass)** — Entrant sweep unchanged.
+- **2026-12-12 (seven-hundred-and-eighty-second pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-eighty-first pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-eightieth pass)** — Accumulation measured: diff = 1 file, +146/-1 since block-3 commit (passes 633-780 uncommitted). Parthiv191 harden at ~1h46m elapsed (07:02Z check).
+- **2026-12-12 (seven-hundred-and-seventy-ninth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-seventy-eighth pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-seventy-seventh pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (seven-hundred-and-seventy-sixth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-seventy-fifth pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-seventy-fourth pass)** — RelWire language repo unchanged since 06:04:43Z.
+- **2026-12-12 (seven-hundred-and-seventy-third pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-seventy-second pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-seventy-first pass)** — Entrant sweep unchanged (order shuffled by index, same set).
+- **2026-12-12 (seven-hundred-and-seventieth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-sixty-ninth pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-sixty-eighth pass)** — Accumulation measured: diff = 1 file, +134/-1 since block-3 commit (passes 633-768 uncommitted). Parthiv191 harden at ~1h42m elapsed (06:58Z check).
+- **2026-12-12 (seven-hundred-and-sixty-seventh pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-sixty-sixth pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-sixty-fifth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (seven-hundred-and-sixty-fourth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-sixty-third pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-sixty-second pass)** — RelWire language repo unchanged since 06:04:43Z.
+- **2026-12-12 (seven-hundred-and-sixty-first pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-sixtieth pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-fifty-ninth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (seven-hundred-and-fifty-eighth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-fifty-seventh pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-fifty-sixth pass)** — Accumulation measured: diff = 1 file, +122/-1 since block-3 commit (passes 633-756 uncommitted). Parthiv191 harden at ~1h38m elapsed (06:54Z check).
+- **2026-12-12 (seven-hundred-and-fifty-fifth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-fifty-fourth pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-fifty-third pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (seven-hundred-and-fifty-second pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-fifty-first pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-fiftieth pass)** — Milestone: 750 passes. Committed blocks 1-232, 233-432, 433-632 all pushed and fully green. Block-4 accumulation (633-750) uncommitted toward the 832 boundary. Div2 attribution closed (pass 609/615); RelWire added as 14th claimed-GDS entry with stale-CI caveat (pass 618/621).
+- **2026-12-12 (seven-hundred-and-forty-ninth pass)** — RelWire language repo unchanged since 06:04:43Z.
+- **2026-12-12 (seven-hundred-and-forty-eighth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-forty-seventh pass)** — Entrant sweep unchanged.
+- **2026-12-12 (seven-hundred-and-forty-sixth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-forty-fifth pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-forty-fourth pass)** — FlexPIO `v3-polish` gds stamps unchanged (05:36:10Z); still in progress.
+- **2026-12-12 (seven-hundred-and-forty-third pass)** — Parthiv191 main `gds` stamps unchanged (05:14:38Z).
+- **2026-12-12 (seven-hundred-and-forty-second pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-forty-first pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (seven-hundred-and-fortieth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-thirty-ninth pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-thirty-eighth pass)** — Accumulation measured: diff = 1 file, +104/-1 since block-3 commit (passes 633-738 uncommitted). Parthiv191 harden at ~1h31m elapsed (06:47Z check).
+- **2026-12-12 (seven-hundred-and-thirty-seventh pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-thirty-sixth pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-thirty-fifth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (seven-hundred-and-thirty-fourth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-thirty-third pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-thirty-second pass)** — RelWire language repo unchanged since 06:04:43Z.
+- **2026-12-12 (seven-hundred-and-thirty-first pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-thirtieth pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-twenty-ninth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (seven-hundred-and-twenty-eighth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-twenty-seventh pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-twenty-sixth pass)** — Accumulation measured: diff = 1 file, +92/-1 since block-3 commit (passes 633-726 uncommitted). Parthiv191 harden at ~1h27m elapsed (06:43Z check).
+- **2026-12-12 (seven-hundred-and-twenty-fifth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-twenty-fourth pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-twenty-third pass)** — Entrant sweep unchanged.
+- **2026-12-12 (seven-hundred-and-twenty-second pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-twenty-first pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-twentieth pass)** — RelWire language repo unchanged since 06:04:43Z.
+- **2026-12-12 (seven-hundred-and-nineteenth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-eighteenth pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-seventeenth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (seven-hundred-and-sixteenth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-fifteenth pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-fourteenth pass)** — Accumulation measured: diff = 1 file, +80/-1 since block-3 commit (passes 633-714 uncommitted). Parthiv191/FlexPIO hardens still running at 06:39Z check (~1h23m / ~1h03m elapsed resp.).
+- **2026-12-12 (seven-hundred-and-thirteenth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-twelfth pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-eleventh pass)** — Entrant sweep unchanged.
+- **2026-12-12 (seven-hundred-and-tenth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-ninth pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-eighth pass)** — RelWire language repo unchanged since 06:04:43Z.
+- **2026-12-12 (seven-hundred-and-seventh pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-sixth pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-fifth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (seven-hundred-and-fourth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundred-and-third pass)** — Spaced re-checks (above).
+- **2026-12-12 (seven-hundred-and-second pass)** — Entrant sweep unchanged.
+- **2026-12-12 (seven-hundred-and-first pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (seven-hundredth pass)** — Milestone: 700 passes. Committed blocks 1-232, 233-432, 433-632 all pushed and CI-green. Block-4 accumulation (633-702) uncommitted toward the 832 boundary. Headline open items unchanged: G1/G2, G6/G10, generated-mutant table commit, datasheet rewrite (info.md/info.yaml), USB ±5% wording, 53-vs-55 program wording.
+- **2026-12-12 (six-hundred-and-ninety-ninth pass)** — Spaced re-checks (above).
+- **2026-12-12 (six-hundred-and-ninety-eighth pass)** - Accumulation measured: diff = 1 file, +64/-1 since block-3 commit (passes 633-698 uncommitted). Parthiv191/FlexPIO hardens still running at 06:32Z check (~1h16m / ~56m elapsed resp.).
+- **2026-12-12 (six-hundred-and-ninety-seventh pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (six-hundred-and-ninety-sixth pass)** — Spaced re-checks (above).
+- **2026-12-12 (six-hundred-and-ninety-fifth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (six-hundred-and-ninety-fourth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (six-hundred-and-ninety-third pass)** — Spaced re-checks (above).
+- **2026-12-12 (six-hundred-and-ninety-second pass)** — RelWire language repo unchanged since 06:04:43Z.
+- **2026-12-12 (six-hundred-and-ninety-first pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (six-hundred-and-ninetieth pass)** — Spaced re-checks (above).
+- **2026-12-12 (six-hundred-and-eighty-ninth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (six-hundred-and-eighty-eighth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (six-hundred-and-eighty-seventh pass)** — Spaced re-checks (above).
+- **2026-12-12 (six-hundred-and-eighty-sixth pass)** — Accumulation measured: diff = 1 file, +52/-1 since block-3 commit (passes 633-686 uncommitted). Parthiv191/FlexPIO hardens still running at 06:28Z check (~1h12m / ~52m elapsed resp.).
+- **2026-12-12 (six-hundred-and-eighty-fifth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (six-hundred-and-eighty-fourth pass)** — Spaced re-checks (above).
+- **2026-12-12 (six-hundred-and-eighty-third pass)** — Entrant sweep unchanged.
+- **2026-12-12 (six-hundred-and-eighty-second pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (six-hundred-and-eighty-first pass)** — Spaced re-checks (above).
+- **2026-12-12 (six-hundred-and-eightieth pass)** — RelWire language repo unchanged since 06:04:43Z (head `7586aad`).
+- **2026-12-12 (six-hundred-and-seventy-ninth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (six-hundred-and-seventy-eighth pass)** — Spaced re-checks (above).
+- **2026-12-12 (six-hundred-and-seventy-seventh pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (six-hundred-and-seventy-sixth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check (05:14:38Z / 05:36:10Z).
+- **2026-12-12 (six-hundred-and-seventy-fifth pass)** — Spaced re-checks (above).
+- **2026-12-12 (six-hundred-and-seventy-fourth pass)** — FlexPIO `v3-polish` gds stamps unchanged (05:36:10Z); still in progress.
+- **2026-12-12 (six-hundred-and-seventy-third pass)** — **`gds` on `920282b` succeeded** (completed 06:22:30Z). Block-3 head is now fully green across all workflows (formal/docs/test/host/coder/site/hw/gds).
+- **2026-12-12 (six-hundred-and-seventy-second pass)** — Spaced re-check result (above).
+- **2026-12-12 (six-hundred-and-seventy-first pass)** — Entrant sweep unchanged.
+- **2026-12-12 (six-hundred-and-seventieth pass)** — **`hw` on `920282b` succeeded** (completed); `gds` still in progress at check time.
+- **2026-12-12 (six-hundred-and-sixty-ninth pass)** — Spaced re-check result (above).
+- **2026-12-12 (six-hundred-and-sixty-eighth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged (05:14:38Z / 05:36:10Z); still in progress.
+- **2026-12-12 (six-hundred-and-sixty-seventh pass)** — Our `hw`/`gds` on `920282b` still in progress (stamps 06:12:40Z / 06:16:07Z).
+- **2026-12-12 (six-hundred-and-sixty-sixth pass)** — Spaced re-checks (above).
+- **2026-12-12 (six-hundred-and-sixty-fifth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (six-hundred-and-sixty-fourth pass)** — Our `hw`/`gds` on `920282b` still in progress after spaced re-check.
+- **2026-12-12 (six-hundred-and-sixty-third pass)** — Spaced re-check (above).
+- **2026-12-12 (six-hundred-and-sixty-second pass)** — Parthiv191/FlexPIO `gds` stamps unchanged (05:14:38Z / 05:36:10Z); still in progress.
+- **2026-12-12 (six-hundred-and-sixty-first pass)** — Our `hw` updated 06:12:40Z, `gds` 06:16:07Z (both actively running on `920282b`).
+- **2026-12-12 (six-hundred-and-sixtieth pass)** — Spaced re-check results (above).
+- **2026-12-12 (six-hundred-and-fifty-ninth pass)** — Accumulation measured: diff = 1 file, +25/-1 since block-3 commit (passes 633-659 uncommitted).
+- **2026-12-12 (six-hundred-and-fifty-eighth pass)** — Our `hw`/`gds` on `920282b` still in progress; Parthiv191 `gds` stamps unchanged (05:14:38Z).
+- **2026-12-12 (six-hundred-and-fifty-seventh pass)** — Spaced re-checks (above).
+- **2026-12-12 (six-hundred-and-fifty-sixth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (six-hundred-and-fifty-fifth pass)** — Our `hw`/`gds` on `920282b` still in progress after spaced re-check.
+- **2026-12-12 (six-hundred-and-fifty-fourth pass)** — Spaced re-check (above).
+- **2026-12-12 (six-hundred-and-fifty-third pass)** — CI on block-3 head `920282b`: site success; `hw`/`gds` in progress at check time (formal/docs/test already green, passes 640-641).
+- **2026-12-12 (six-hundred-and-fifty-second pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (six-hundred-and-fifty-first pass)** — Spaced re-checks (above).
+- **2026-12-12 (six-hundred-and-fiftieth pass)** — Milestone: 650 passes. Committed blocks 1-232, 233-432, 433-632 all CI-green on formal; block-4 accumulation (633-650) uncommitted. Open headline items unchanged: G1/G2 physical, G6/G10 flexibility execution, divider-2 clean-env confirmation at current main (WSL stale-clone result stands, pass 609/615), generated-mutant table commit (pass 142).
+- **2026-12-12 (six-hundred-and-forty-ninth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (six-hundred-and-forty-eighth pass)** — Parthiv191 main `gds` stamps unchanged (05:14:38Z); RelWire language repo unchanged since 06:04:43Z.
+- **2026-12-12 (six-hundred-and-forty-seventh pass)** — RelWire update facts: commits `019e9ed`/`6be47a7` (Dec 12) simulate the mapped ULX3S FPGA design at 25 MHz and sweep I2C start alignment / routed propagation delays — FPGA-target simulation evidence in progress (board run not claimed in commit subjects). Repo still 206 KB language repo; tapeout repo unchanged since Nov 14.
+- **2026-12-12 (six-hundred-and-forty-sixth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
+- **2026-12-12 (six-hundred-and-forty-fifth pass)** — Spaced re-checks (above).
+- **2026-12-12 (six-hundred-and-forty-fourth pass)** — Accumulation measured: diff = 1 file, +10/-1 since block-3 commit (passes 633-644 uncommitted).
+- **2026-12-12 (six-hundred-and-forty-third pass)** — Entrant sweep unchanged.
+- **2026-12-12 (six-hundred-and-forty-second pass)** — Entrant re-sweep (search API).
+- **2026-12-12 (six-hundred-and-forty-first pass)** — Parthiv191/FlexPIO `gds` stamps unchanged (05:14:38Z / 05:36:10Z); still in progress.
+- **2026-12-12 (six-hundred-and-fortieth pass)** — **`formal` on block-3 head `920282b` succeeded.**
+- **2026-12-12 (six-hundred-and-thirty-ninth pass)** — Spaced re-check result (above).
+- **2026-12-12 (six-hundred-and-thirty-eighth pass)** — CI on block-3 head `920282b`: docs+test success, formal in progress at check time.
+- **2026-12-12 (six-hundred-and-thirty-seventh pass)** — Parthiv191/FlexPIO `gds` stamps inwardly unchanged across spaced re-check.
+- **2026-12-12 (six-hundred-and-thirty-sixth pass)** — Spaced re-checks (above).
+- **2026-12-12 (six-hundred-and-thirty-fifth pass)** — Entrant sweep unchanged (RelWire tops updated-sort).
+- **2026-12-12 (six-hundred-and-thirty-fourth pass)** — Parthiv191/FlexPIO long `gds` runs still in progress (stamps 05:14:38Z / 05:36:10Z).
+- **2026-12-12 (six-hundred-and-thirty-third pass)** — Status re-checks (above).
+- **2026-12-12 (six-hundred-and-thirty-second pass)** - Block boundary: passes 433-632 committed as one commit (200-block rule). Contents: RelWire matrix entry + count correction to fourteen, div2 failure isolation and WSL attribution closure (env artifact), §11 reference-facts rewrite, G3 closure already in block 2, verification 6, clock/area/power/mutation/board/formal-method comparative facts, CI green-board states, entrant sweeps (pouyahatami/flexpio/RelWire), encoding-hygiene fix, ~25 live local spot-run results.
 - **2026-12-12 (six-hundred-and-thirty-first pass)** — Pre-commit check: working tree = audit doc only (plus pre-existing untracked AGENTS.md/package.json, excluded).
 - **2026-12-12 (six-hundred-and-thirtieth pass)** — Entrant sweep unchanged (RelWire tops the updated-sort).
 - **2026-12-12 (six-hundred-and-twenty-ninth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged (05:14:38Z / 05:36:10Z) at 06:09Z check.

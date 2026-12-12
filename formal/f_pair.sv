@@ -1,5 +1,5 @@
 // F1a (e) reset and (b) non-interference, engine level: two copies of the engine in one design.
-//   F_RESET (reset.sby): every input identical. After the first clear, all flops and all outputs are equal in
+//   F_RESET (reset.sby): every input identical. One clk after any clear, all flops and the pin outputs are equal in
 //     both copies although the power-up states were independent and arbitrary: a flop that clear does not
 //     define would differ. The clear may come at any clk and lasts 1 clk (the engine's `clear` is the already
 //     synchronized chip reset; the 2-flop reset sync and the 3-clk budget belong to the chip level).
@@ -88,13 +88,28 @@ module f_pair (
             .ovf_flag(ovf_b), .dm_req(dmr_b), .dm_we(dmwe_b), .dm_addr(dma_b), .dm_wdata(dmw_b),
             .dm_gnt(gnt_b), .dm_rdata(rd_b), .dm_rvalid(rv_b));
 
+  logic p_clear_q = 1'b0;     // the previous clk was a clear
+  always_ff @(posedge clk) p_clear_q <= clear;
+
+`ifdef F_RESET
+  // E1: one clk after a clear every flop (and so every output) is the same in both copies, whatever the power-up or
+  // previous state was. This is a 1-step property (no history), proven by 1-induction, hence unbounded.
+  always_comb begin
+    if (p_clear_q) begin
+      assert (`F_STATE_EQ(a, b));
+      assert (`F_FIFO_WORDS_EQ(a, b, u_txf, 0) && `F_FIFO_WORDS_EQ(a, b, u_txf, 1));
+      assert (`F_FIFO_WORDS_EQ(a, b, u_rxf, 0) && `F_FIFO_WORDS_EQ(a, b, u_rxf, 1));
+      assert (po_a == po_b && oe_a == oe_b && co_a == co_b && ce_a == ce_b && ia_a == ia_b);
+    end
+  end
+`else
   always_comb begin
     if (seen_clear_q) begin
-      // state: reset defined every flop (F_RESET), and the other engine/IRQ traffic changed none (F_NI)
-      assert (`F_STATE_EQ(a, b));
       // strengthening: FIFO pointer/count consistency (also proven alone in f_fifo.sv, C1/C2) so that the live-slot
       // words are exactly the slots a push writes next
       assert (`F_FIFO_PTR_OK(a, u_txf) && `F_FIFO_PTR_OK(b, u_txf) && `F_FIFO_PTR_OK(a, u_rxf) && `F_FIFO_PTR_OK(b, u_rxf));
+      // state: the other engine/IRQ traffic changed none (F_NI)
+      assert (`F_STATE_EQ(a, b));
       assert (`F_FIFO_WORDS_EQ(a, b, u_txf, 0) && `F_FIFO_WORDS_EQ(a, b, u_txf, 1));
       assert (`F_FIFO_WORDS_EQ(a, b, u_rxf, 0) && `F_FIFO_WORDS_EQ(a, b, u_rxf, 1));
       // observable: the pins (engine view and chip view), the PC trace, and every other output
@@ -109,5 +124,6 @@ module f_pair (
       assert (dmr_a == dmr_b && dmwe_a == dmwe_b && dma_a == dma_b && dmw_a == dmw_b);
     end
   end
+`endif
   always_comb cover (seen_clear_q && run_a && po_a != '0);
 endmodule

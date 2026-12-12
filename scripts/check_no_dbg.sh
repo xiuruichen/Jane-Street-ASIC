@@ -10,14 +10,17 @@ SRC="rtl/isa_pkg.sv $(ls rtl/*.sv | grep -v isa_pkg | tr "\n" " ") rtl/stubs/*.s
 TMP=${TMPDIR:-/tmp}/check_no_dbg.$$
 mkdir -p "$TMP"
 run() {  # $1 = tag, $2 = extra read_verilog flags
-  yosys -q -p "read_verilog -sv $2 $SRC; hierarchy -check -top polyglot_top; synth -flatten -top polyglot_top; opt_clean -purge; tee -q -o $TMP/$1.stat stat; write_verilog -noattr $TMP/$1.v"
+  yosys -q -p "read_verilog -sv $2 $SRC; hierarchy -check -top polyglot_top; synth -flatten -noabc -top polyglot_top; opt_clean -purge; tee -q -o $TMP/$1.stat stat; write_verilog -noattr $TMP/$1.v"
 }
 run plain ""
 run sim "-DPOLYGLOT_SIM"
-# The netlists must be the same design. yosys orders and names gates differently when an unrelated
-# constant input changes how it walks the graph, so compare the per-type cell counts (same logic, same count)
-# instead of the text; any surviving debug logic changes a count. The dbg-name scan below still runs.
-if ! diff "$TMP/plain.stat" "$TMP/sim.stat" >"$TMP/netlist.diff"; then
+# The netlists must be the same design. The compare runs BEFORE technology mapping (`synth -noabc`: word-level cells
+# after full optimization and constant folding): abc reorders its structural hash when an unrelated constant input
+# changes the graph walk and then differs by a few gates between two logically identical designs (seen with the live
+# host_if logic, +11 of 16k cells), so a post-abc count is noise once real logic reaches the pins. Any surviving
+# debug logic still changes a word-level cell count. Wire counts are ignored (they follow instance naming: the sim
+# build keeps the generate block g_imem[e].u_imem, synthesis the explicit imem0/imem1). The dbg-name scan below still runs.
+if ! diff <(grep -v " wire" "$TMP/plain.stat") <(grep -v " wire" "$TMP/sim.stat") >"$TMP/netlist.diff"; then
   echo "FAIL: the debug back door changes the synthesized cell counts:" >&2
   head -20 "$TMP/netlist.diff" >&2
   exit 1

@@ -30,3 +30,19 @@
 
 // FIFO bookkeeping is consistent: count in range, write pointer = read pointer + count (mod DEPTH, DEPTH = 2)
 `define F_FIFO_PTR_OK(a, f) ( (a.f.count_q <= 2'd2) && (1'(a.f.wr_q - a.f.rd_q) == a.f.count_q[0]) )
+
+// Congruence of the combinational leaf modules: equal inputs give equal outputs. This holds for any combinational
+// module (it is a function of its inputs), so assuming it restricts nothing; it hands the solver the lemma that it
+// would otherwise have to derive by bit-blasting two identical shifters/adders (the cause of the F1a timeout).
+// The leaf modules are checked to hold no state by `select -assert-none` in the sby script.
+`define F_CONGR(a, b) ( \
+    (!(a.u_shift.v == b.u_shift.v && a.u_shift.fill == b.u_shift.fill && a.u_shift.amt == b.u_shift.amt && \
+       a.u_shift.rev_in == b.u_shift.rev_in && a.u_shift.rev_out == b.u_shift.rev_out) || \
+       (a.u_shift.y == b.u_shift.y && a.u_shift.lo == b.u_shift.lo)) && \
+    (!(a.u_rot.pins == b.u_rot.pins && a.u_rot.base == b.u_rot.base) || (a.u_rot.y == b.u_rot.y)) && \
+    (!(a.u_alu_add.a == b.u_alu_add.a && a.u_alu_add.b == b.u_alu_add.b && a.u_alu_add.cin == b.u_alu_add.cin) || \
+       (a.u_alu_add.sum == b.u_alu_add.sum)) && \
+    (!(a.u_wr.val == b.u_wr.val && a.u_wr.base == b.u_wr.base && a.u_wr.n == b.u_wr.n) || \
+       (a.u_wr.bits == b.u_wr.bits && a.u_wr.mask == b.u_wr.mask)) && \
+    (!(a.u_side.val == b.u_side.val && a.u_side.base == b.u_side.base && a.u_side.n == b.u_side.n) || \
+       (a.u_side.bits == b.u_side.bits && a.u_side.mask == b.u_side.mask)) )

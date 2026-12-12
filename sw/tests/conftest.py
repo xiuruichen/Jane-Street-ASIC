@@ -60,7 +60,7 @@ from pathlib import Path
 _REQUIRE = os.environ.get("POLYGLOT_REQUIRE_ORACLES") == "1"
 _WEIGHTS = Path(__file__).with_name("shard_weights.json")
 _DECODERS = ["dali", "dmx512", "i2c", "i2s", "ir_nec", "ir_rc5", "lin", "max7219", "mdio", "midi",
-             "modbus", "nrf24l01", "onewire_link", "counter", "parallel", "ps2", "pwm", "rgb_led_ws281x",
+             "modbus", "nrf24l01", "onewire_link", "am230x", "can", "counter", "eeprom93xx", "microwire", "nes_gamepad", "parallel", "ps2", "pwm", "rgb_led_ws281x",
              "sdcard_spi", "spi", "spiflash", "stepper_motor", "tlc5620", "uart", "usb_packet",
              "usb_request", "usb_signalling", "wiegand"]
 _MODULES = ["scapy.all", "usb_protocol", "crccheck", "crcmod"]

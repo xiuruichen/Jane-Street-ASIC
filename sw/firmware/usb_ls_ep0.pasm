@@ -1,4 +1,4 @@
-; Instructions : 243 (of 256)
+; Instructions : 242 (of 256)
 ; Engines/pins : 1 engine. D- = P0, D+ = P1.
 ; Timing       : 1.5 Mbit/s low speed at 60 MHz (40 clks per bit), NRZI with stuffing.
 ; Oracle       : USB host stimulus, exact response interval, sigrok-cli usb_signalling and usb_packet (test_fw_usb_ls.py).
@@ -11,11 +11,13 @@
 ; TX: one header 0x80 | (DATAx_PID << 8) | (byte_count << 16), followed by
 ; one word per payload byte. Queue the entire response before the IN token.
 ; No queued response produces NAK; 0x1e80 sends STALL. ACK_IRQ is set when
-; the bus host acknowledges an IN data packet. Address defaults to 0; while the bus is
+; the bus host acknowledges an IN data packet; SENT_IRQ is set after each data packet is sent. Address defaults to 0; while the bus is
 ; idle, the SPI host may write MATCHV with SETR after a completed SET_ADDRESS.
 .define USB_ADDR 0
 .define RESET_IRQ 0
 .define ACK_IRQ 1
+.define SENT_IRQ 4
+.define FAST_DIV 1             ; system-clock-rate divider (1; 2 is the minimum-divider fallback)
 .define DM 0
 .define BIT_TICKS 40
 .define SETUP 0x2d80
@@ -32,7 +34,7 @@
 }
 
 .macro arm_rx bank
-    setr div, 1
+    setr div, FAST_DIV
     cfg crc_ctl bank=\bank
     crc reset
     cfg coder_rx mode=nrzi idle diff stuff=6 en
@@ -84,7 +86,7 @@
 ; Switch to system-clock ticks once SE0 has stopped the receiver. OSR, X
 ; and Y are left untouched by the length and CRC checks.
 .macro stop_rx
-    setr div, 1
+    setr div, FAST_DIV
     crc disable
     jmp stuff_err bad_fast
     cfg coder_rx mode=nrzi idle diff stuff=6
@@ -117,7 +119,6 @@
 .macro start_reply
     wait 1 pin 0
     setr div, BIT_TICKS
-    nop [1]
     cfg coder_tx mode=nrzi idle diff stuff=6 en
 .endm
 
@@ -126,7 +127,7 @@
 \@drain:
     jmp !ltx_empty \@drain
     cfg line_force en p
-    setr div, 1                  ; after one J slot, rearm RX at system-clock speed
+    setr div, FAST_DIV                  ; after one J slot, rearm RX at system-clock speed
     cfg coder_tx mode=nrzi idle diff stuff=6
     cfg line_force 0
 .endm
@@ -242,6 +243,7 @@ in_crc:
     crc disable
     set x, 1                    ; only this path awaits an ACK from the bus host
     end_reply
+    irq set SENT_IRQ            ; tell the SPI host this DATA packet went out (ACK_IRQ follows if acknowledged)
     jmp listen_armed
 
 send_nak:
@@ -265,7 +267,7 @@ short_token:
     jmp listen
 
 bad_packet:
-    setr div, 1
+    setr div, FAST_DIV
 bad_fast:
     crc disable
     cfg coder_rx mode=nrzi idle diff stuff=6

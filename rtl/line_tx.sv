@@ -248,4 +248,18 @@ module line_tx (
   assign st_second     = second_q;
   assign st_stuff      = sp_q;
   wire unused_ok = &{1'b0, cfg_a[3:2]};  // mode bits 3:2 are reserved
+  // Port contract the engine must keep: a push must fit the 32-bit TX buffer (cnt_q + push_n <= 32). Simulation and
+  // formal only (POLYGLOT_SIM / FORMAL); absent from the synthesized design. scripts/mutgen/classified.json relies on it.
+`ifdef FORMAL
+`define LINE_TX_CHECKS
+`endif
+`ifdef POLYGLOT_SIM
+`define LINE_TX_CHECKS
+`endif
+`ifdef LINE_TX_CHECKS
+  always @(posedge clk) begin
+    if (!clear && !rebuild && push_en) assert ({1'b0, cnt_q} + {1'b0, push_n} <= 7'd32);
+  end
+`undef LINE_TX_CHECKS
+`endif
 endmodule

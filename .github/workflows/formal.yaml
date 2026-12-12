@@ -34,3 +34,6 @@ jobs:
         run: python3 formal/mutate.py
       - name: dmem_rings room1/room2 equivalence (N=2, N=3)
         run: cd formal && sby -f -d work/dmem_room_n2 dmem_room.sby n2 && sby -f -d work/dmem_room_n3 dmem_room.sby n3
+      - name: CRC width contract on the RTL (host_eng_regs never holds a width outside 1..32) and planted-bug kills
+        timeout-minutes: 5
+        run: cd formal && sby -f -d work/crc_width crc_width.sby && bash crc_width_bug.sh

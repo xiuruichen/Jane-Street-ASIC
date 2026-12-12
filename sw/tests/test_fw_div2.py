@@ -7,6 +7,7 @@ fetch, ISA divider minimum 2 clks).
   and the whole firmware suite is run under it (``test_whole_suite_under_div_min_2``, slow).
   KNOWN_FAIL lists the tests that cannot meet their spec timing at divider 2 (the impact list).
 """
+import importlib.util
 import re
 import subprocess
 import sys
@@ -67,7 +68,8 @@ def test_whole_suite_under_div_min_2():
     """Run every other test_fw_*.py with dividers clamped to 2 clks; only KNOWN_FAIL may fail."""
     here = Path(__file__).resolve().parent
     files = [str(f) for f in sorted(here.glob("test_fw_*.py")) if f.name != Path(__file__).name]
-    r = subprocess.run([sys.executable, "-m", "pytest", "-q", "--div-min=2", "-p", "no:cacheprovider",
+    par = ["-n", "4"] if importlib.util.find_spec("xdist") else []   # CI has pytest-xdist: 4 cores
+    r = subprocess.run([sys.executable, "-m", "pytest", "-q", "--div-min=2", "-p", "no:cacheprovider", *par,
                         "-rf", *files], capture_output=True, text=True)
     failed = re.findall(r"^FAILED (\S+)", r.stdout, re.M)
     unexpected = [f for f in failed if not any(f.startswith(k) for k in KNOWN_FAIL)]

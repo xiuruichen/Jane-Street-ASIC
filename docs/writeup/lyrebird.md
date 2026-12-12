@@ -27,7 +27,7 @@ A PIO program for a USB-style link spends most of its instructions on bit stuffi
 - **`WAIT ... timeout`**, **`MATCH`** (masked compare of the newest 16 received bits) and **`JTAB`** (jump table indexed by a bit field),
 - per-engine **DMEM rings** and **engine-to-engine chaining**, on a fixed TDM memory schedule so one engine's timing cannot depend on another's memory traffic.
 
-No block is named after a protocol. A program switches coder or CRC bank in the middle of a packet with one `CFG` instruction. The result, measured on the golden model: UART, SPI, I2C, 1-Wire, WS2812, low-speed USB endpoint zero, 10BASE-T transmit, CAN transmit, JTAG, SWD and more are all firmware, {{TODO-N 44 programs; src: ls sw/firmware/*.pasm | wc -l}}, and a 10BASE-T frame is a few `OUT LINE` loops instead of hand-timed Manchester.
+No block is named after a protocol. A program switches coder or CRC bank in the middle of a packet with one `CFG` instruction. The result, measured on the golden model: UART, SPI, I2C, 1-Wire, WS2812, low-speed USB endpoint zero, 10BASE-T transmit, CAN transmit, JTAG, SWD and more are all firmware, {{TODO-N 55 programs; src: ls sw/firmware/*.pasm | wc -l}}, and a 10BASE-T frame is a few `OUT LINE` loops instead of hand-timed Manchester.
 
 What exists today, stated plainly: a binding ISA spec, a cycle-accurate Python golden model, an assembler, the firmware and its tests, a growing SystemVerilog RTL checked clock-by-clock against the model, formal proofs on the real engine RTL, and floorplan studies that show what routes. What does not exist yet: the complete RTL, a real-engine GDS and gate-level runs of the firmware (section 9 lists every gap).
 
@@ -75,12 +75,12 @@ The same AI team wrote the model and is writing the RTL, so correctness cannot r
 
 | Layer | What it proves | State |
 |---|---|---|
-| Executable spec | The Python model is the ISA's normative text, tagged `model-v1.1` | done; {{TODO-N 800+ tests, CI green; src: cd sw && python -m pytest -q, README status table}} |
+| Executable spec | The Python model is the ISA's normative text, tagged `model-v1.1` | done; {{TODO-N 1,300+ tests: the non-slow suite passed 1,275 (1 skipped, 27 deselected) on 2026-12-12; src: cd sw && python -m pytest -q -m 'not slow', README status table}} |
 | Property tests | Hypothesis properties on model, assembler, CRC, divider, coder, including a non-interference property | {{TODO-N 29 properties, all pass; src: sw/tests/test_prop_*.py}} |
 | Independent oracles | sigrok decoders (uart, spi, i2c, rgb_led_ws281x, usb), `crcmod`, Scapy, in-repo decoders | per program; see section 6 |
 | Lockstep co-simulation | Every state element of the RTL equals `Chip.snapshot()` every clock, on random programs, random power-up state and mid-run host writes; mismatches shrink to a minimal pasm program | done for implemented operations ([`test/lockstep/`](../../test/lockstep)); a ratchet makes the not-yet-compared key list shrink only |
 | Mutation testing | Planted RTL bugs must be killed by the lockstep suite | {{TODO-N 15 of 15 killed; src: docs/verification/mutations.md}}; scaling to generated mutants is planned |
-| Formal (SymbiYosys) | Unbounded proofs on the real engine RTL for any program: every instruction retires on exactly the (1 + delay)-th divider tick, a stall consumes no delay and holds the PC, reset makes all state independent of power-up values, engine-level non-interference | {{TODO-N 10 of 10 planted bugs caught by the proofs; src: docs/verification/formal.md}}; FIFO/ring invariants and a chip-level non-interference miter are next |
+| Formal (SymbiYosys) | Unbounded proofs on the real engine RTL for any program: every instruction retires on exactly the (1 + delay)-th divider tick, a stall consumes no delay and holds the PC, reset makes all state independent of power-up values, engine-level non-interference | {{TODO-N 29 of 29 planted bugs caught by the proofs, verified locally at 7c293ac; src: docs/verification/formal.md formal/mutate.py}}; FIFO/ring invariants and a chip-level non-interference miter are next |
 | Gate-level simulation | The same tests and protocol decodes on the synthesized netlist | stub only so far; the engine suite is planned |
 
 Two points a reader should weigh.
@@ -116,7 +116,7 @@ Independence from the model is the weakest point for any AI-written project, so 
 
 ## 6. Protocols and demo traces
 
-Only firmware that exists and passes its test is listed in the repository's matrix ([`docs/protocols.md`](../protocols.md)), with the oracle used for each. All runs are on the cycle-accurate chip model at 60 MHz, loaded and started through the SPI host path, **not on silicon or RTL yet**. {{TODO-N 44 programs, 945 tests; src: README.md status table, sw/firmware/}}
+Only firmware that exists and passes its test is listed in the repository's matrix ([`docs/protocols.md`](../protocols.md)), with the oracle used for each. All runs are on the cycle-accurate chip model at 60 MHz, loaded and started through the SPI host path, **not on silicon or RTL yet**. {{TODO-N 55 programs, 1,275 tests passed in the non-slow suite on 2026-12-12; src: README.md status table, sw/firmware/}}
 
 | Protocol | Firmware | Independent check |
 |---|---|---|
@@ -139,7 +139,7 @@ Only firmware that exists and passes its test is listed in the repository's matr
 
 The competition asks whether the chip can be reprogrammed for protocols it was not designed for. Our evidence has two parts.
 
-*Already true:* the 44 programs above ran on one fixed ISA and one set of generic peripherals, and several were written by contributors other than the architects (USB endpoint zero, Ethernet, CAN, I2C target, PS/2, JTAG, SWD). When a protocol needed something new we looked for a generic mechanism (the line force) rather than a protocol-named block.
+*Already true:* the 55 programs above ran on one fixed ISA and one set of generic peripherals, and several were written by contributors other than the architects (USB endpoint zero, Ethernet, CAN, I2C target, PS/2, JTAG, SWD). When a protocol needed something new we looked for a generic mechanism (the line force) rather than a protocol-named block.
 
 *To be done after the RTL freeze (Jan 12):* **outsiders choose protocols** we have not seen. We commit their choice with a timestamp and the GDS hash, implement each as firmware on the frozen design, check it with an independent oracle, and publish the programs, including any that fail or need an ISA feature we lack. A failure reported honestly is evidence about flexibility too. {{TODO-N number of post-freeze protocols and their results; src: docs/writeup/post-freeze.md (to be created at freeze)}}
 

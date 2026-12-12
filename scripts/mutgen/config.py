@@ -14,7 +14,8 @@ Stage kinds:
 from __future__ import annotations
 
 CODER_TESTS = ["test/lockstep/test_crc_lockstep.py", "test/lockstep/test_crc_vectors.py",
-               "test/lockstep/test_coder_lockstep.py", "test/lockstep/test_coder_vectors.py"]
+               "test/lockstep/test_coder_lockstep.py", "test/lockstep/test_coder_vectors.py",
+               "test/lockstep/test_coder_gaps.py"]
 CHIP_TESTS = ["test/lockstep/test_jmp_lockstep.py", "test/lockstep/test_r3_lockstep.py",
               "test/lockstep/test_keys.py"]
 
@@ -38,7 +39,7 @@ MODULES = {
     "shifter": dict(file="rtl/shifter.sv", top="shifter", lint=["rtl/shifter.sv"], stages=["unit_shifter", "sby_timing"],
                     cap=400),
     "fetch": dict(file="rtl/fetch.sv", top="fetch", lint=["rtl/isa_pkg.sv", "rtl/fetch.sv"],
-                  stages=["sby_timing", "sby_reset", "sby_ni"], cap=400),
+                  stages=["chip", "sby_timing", "sby_reset", "sby_ni"], cap=400),
     # Engine: enable once R4 has committed (add "engine" to ENABLED). 640 lines, so cap the sample.
     "engine": dict(file="rtl/engine.sv", top="engine",
                    lint=["rtl/isa_pkg.sv", "rtl/fetch.sv", "rtl/divider.sv", "rtl/crc_core.sv", "rtl/crc_reg.sv",

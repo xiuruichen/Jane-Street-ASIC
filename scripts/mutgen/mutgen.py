@@ -263,31 +263,37 @@ def cmd_report(a) -> int:
     if base_fail:
         L += ["Stages dropped because they fail on the clean tree (their kills would be meaningless): " +
               ", ".join(f"{m}/{s}" for m, s in base_fail), ""]
-    L += ["| module | sites | unique | invalid (lint) | valid (with oracle) | killed | timeout-kill | survived | classified equivalent | "
-          "classified gap | unclassified | kill rate |", "|" + "---|" * 12]
+    L += ["| module | sites | unique | invalid (lint) | valid (with oracle) | killed | timeout-kill | survived | equivalent (unconditional) | "
+          "equivalent (enforced contract) | equivalent (contract pending) | classified gap | unclassified | raw kill rate | adjusted kill rate |", "|" + "---|" * 15]
     tot = Counter()
+    un_by_mod: dict[str, int] = {}
     for m, info in plan["modules"].items():
         c = per[m]
         surv = [r for r in recs if r["module"] == m and r["status"] == "survived"]
-        eq = sum(1 for r in surv if cls.get(r["id"], {}).get("class") == "equivalent")
+        def n_cls(k, st=None):
+            return sum(1 for r in surv if cls.get(r["id"], {}).get("class") == k and (st is None or cls[r["id"]].get("contract_status") == st))
+        eq_u, eq_c, eq_p = n_cls("equivalent"), n_cls("equivalent_under_contract", "enforced"), n_cls("equivalent_under_contract", "pending")
+        eq = eq_u + eq_c + eq_p
         gap = sum(1 for r in surv if cls.get(r["id"], {}).get("class") == "gap")
         un = len(surv) - eq - gap
+        un_by_mod[m] = un
         tk = sum(1 for r in recs if r["module"] == m and r["status"] == "killed" and "timeout" in r.get("detail", ""))
         inv = c["invalid"]
         noo = c["no_oracle"]
         valid = info["valid"] - inv - noo
         rate = (c["killed"] / valid * 100) if valid else 0
+        adj_m = (c["killed"] / (valid - eq) * 100) if valid - eq else 0
         L.append(f"| {m} | {info['sites']} | {info['unique']} | {info['invalid'] + inv} | {valid} | {c['killed']} | "
-                 f"{tk} | {c['survived']} | {eq} | {gap} | {un} | {rate:.1f}%{' (no oracle: %d)' % noo if noo else ''} |")
+                 f"{tk} | {c['survived']} | {eq_u} | {eq_c} | {eq_p} | {gap} | {un} | {rate:.1f}%{' (no oracle: %d)' % noo if noo else ''} | {adj_m:.1f}% |")
         for k, v in (("sites", info["sites"]), ("unique", info["unique"]), ("invalid", info["invalid"] + inv),
                      ("valid", valid), ("killed", c["killed"]), ("tk", tk), ("survived", c["survived"]),
-                     ("eq", eq), ("gap", gap), ("un", un)):
+                     ("eq", eq), ("eq_u", eq_u), ("eq_c", eq_c), ("eq_p", eq_p), ("gap", gap), ("un", un)):
             tot[k] += v
     rate = tot["killed"] / tot["valid"] * 100 if tot["valid"] else 0
     adj = tot["killed"] / (tot["valid"] - tot["eq"]) * 100 if tot["valid"] - tot["eq"] else 0
     L += [f"| **total** | {tot['sites']} | {tot['unique']} | {tot['invalid']} | {tot['valid']} | {tot['killed']} | "
-          f"{tot['tk']} | {tot['survived']} | {tot['eq']} | {tot['gap']} | {tot['un']} | **{rate:.1f}%** |", ""]
-    L += [f"Raw kill rate {rate:.1f}% ({tot['killed']}/{tot['valid']}); excluding classified equivalents {adj:.1f}%. "
+          f"{tot['tk']} | {tot['survived']} | {tot['eq_u']} | {tot['eq_c']} | {tot['eq_p']} | {tot['gap']} | {tot['un']} | **{rate:.1f}%** | **{adj:.1f}%** |", ""]
+    L += [f"Raw kill rate {rate:.1f}% ({tot['killed']}/{tot['valid']}); excluding all classified equivalents {adj:.1f}% (equivalents stay in the raw denominator). Contract-pending equivalents: {tot['eq_p']}. "
           f"Mutants not run (shard died or timed out): {len(missing)}.", ""]
     L += ["## Kill rate by operator", "", "| operator | killed | survived |", "|---|---|---|"]
     byop = defaultdict(Counter)
@@ -308,7 +314,15 @@ def cmd_report(a) -> int:
     Path(a.out_md).write_text("\n".join(L) + "\n")
     Path(a.out_md).with_suffix(".json").write_text(json.dumps(dict(total=dict(tot), per_module={k: dict(v) for k, v in per.items()}, missing=len(missing)), indent=1))
     print("\n".join(L[:30]))
-    unclassified = tot["un"]
+    # Gate: every survivor must be a proven equivalent (classified.json) in every gated module; a survivor that is
+    # unclassified, a classified "gap", or a mutant that was not run fails the campaign. Raw and equivalent-adjusted
+    # rates are both printed above; the adjusted rate over the gated modules must be 100%.
+    skip = set(filter(None, (a.gate_skip or "").split(",")))
+    bad = {m: n for m, n in un_by_mod.items() if n and m not in skip}
+    gaps = sum(1 for r in recs if r["status"] == "survived" and cls.get(r["id"], {}).get("class") == "gap" and r["module"] not in skip)
+    if a.gate and (bad or gaps):
+        print(f"MUTATION GATE FAILED: unclassified survivors {bad}, classified gaps {gaps}", file=sys.stderr)
+        return 1
     return 1 if missing else 0
 
 
@@ -331,6 +345,8 @@ def main() -> int:
     q.add_argument("--plan", required=True)
     q.add_argument("--results", required=True)
     q.add_argument("--out-md", required=True)
+    q.add_argument("--gate", action="store_true", help="exit 1 on any unclassified survivor (see cmd_report)")
+    q.add_argument("--gate-skip", default="", help="comma list of modules not gated yet")
     a = ap.parse_args()
     return {"plan": cmd_plan, "run": cmd_run, "report": cmd_report}[a.cmd](a)
 

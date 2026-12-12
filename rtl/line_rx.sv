@@ -207,4 +207,18 @@ module line_rx (
   assign st_first       = first_q;
   assign st_hunting     = hunt_q;
   wire unused_ok = &{1'b0, cfg_a[3:2]};  // mode bits 3:2 are reserved
+  // Port contract the engine must keep (docs/isa.md IN LINE): never pop more bits than the buffer holds. Simulation and
+  // formal only (POLYGLOT_SIM / FORMAL); absent from the synthesized design. scripts/mutgen/classified.json relies on it.
+`ifdef FORMAL
+`define LINE_RX_CHECKS
+`endif
+`ifdef POLYGLOT_SIM
+`define LINE_RX_CHECKS
+`endif
+`ifdef LINE_RX_CHECKS
+  always @(posedge clk) begin
+    if (!clear && !rebuild && pop_en) assert (pop_n <= cnt_q);
+  end
+`undef LINE_RX_CHECKS
+`endif
 endmodule

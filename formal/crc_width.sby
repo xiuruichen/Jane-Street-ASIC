@@ -1,0 +1,15 @@
+[options]
+mode prove
+
+[engines]
+abc pdr
+
+[script]
+plugin -i slang
+read_slang --top f_crc_width isa_pkg.sv host_eng_regs.sv f_crc_width.sv
+prep -top f_crc_width
+
+[files]
+../rtl/isa_pkg.sv
+../rtl/host_eng_regs.sv
+f_crc_width.sv

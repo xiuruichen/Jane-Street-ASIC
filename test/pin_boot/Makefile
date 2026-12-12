@@ -6,7 +6,7 @@ CELLS := $(PDK_ROOT)/ihp-sg13cmos5l/libs.ref/sg13cmos5l_stdcell/verilog
 .PHONY: mapped
 mapped: $(BUILD)/mapped.v
 	PYTHONPATH=sw $(PYTHON) test/pin_boot/boot.py --vectors $(BUILD)/vectors.hex
-	iverilog -g2012 -s mapped -o $(BUILD)/mapped.vvp $(CELLS)/sg13cmos5l_udp.v $(CELLS)/sg13cmos5l_stdcell.v test/sram_model/*.v $< test/pin_boot/mapped.sv
+	iverilog -g2012 -s mapped -o $(BUILD)/mapped.vvp $(CELLS)/sg13cmos5l_udp.v $(CELLS)/sg13cmos5l_stdcell.v test/sram_model/*.v rtl/sim/RM_IHPSG13_1P_512x32_c2_bm_bist.sv $< test/pin_boot/mapped.sv
 	vvp $(BUILD)/mapped.vvp +vectors=$(BUILD)/vectors.hex
 	sha256sum $< $(BUILD)/vectors.hex
 

@@ -17,6 +17,9 @@
 , output logic [15:0] e0_div_int
 , output logic [7:0] e0_div_frac
 , output logic e0_step_pend
+, output logic e0_exec_valid
+, output logic [31:0] e0_exec_word
+, output logic e0_inj_started
 , output logic [31:0] e0_x
 , output logic [31:0] e0_y
 , output logic [31:0] e0_isr
@@ -48,6 +51,9 @@
 , output logic [15:0] e1_div_int
 , output logic [7:0] e1_div_frac
 , output logic e1_step_pend
+, output logic e1_exec_valid
+, output logic [31:0] e1_exec_word
+, output logic e1_inj_started
 , output logic [31:0] e1_x
 , output logic [31:0] e1_y
 , output logic [31:0] e1_isr

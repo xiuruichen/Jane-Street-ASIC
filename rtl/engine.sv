@@ -141,6 +141,10 @@ module engine #(
 
   // ---- state ----------------------------------------------------------------------------------------
   logic          running_q, step_pend_q, stalled_q, illegal_q;
+  // host EXEC injection (model Engine.inject): the word waits in exec_word_q until a tick that executes an
+  // instruction; `inj_started_q` marks that it has already run once (a stalling word is retried)
+  logic          exec_q, inj_started_q, exec_done, exec_acc, stalled_e;
+  logic [31:0]   exec_word_q;
   logic [DW-1:0] delay_left_q;
   logic [31:0]   x_q, y_q, isr_q, osr_q, x_n, y_n;
   logic [5:0]    isr_cnt_q, osr_cnt_q;
@@ -268,10 +272,13 @@ module engine #(
 
   // ---- tick, stall, side-set ---------------------------------------------------------------------------
   logic go, execute, stall_now, adv, side_apply;
-  assign go      = running_q ? tick : step_pend_q;
+  assign go      = running_q ? tick : (step_pend_q || exec_q);   // a halted engine ticks every clk for a pending EXEC
   assign execute = go && (delay_left_q == '0);
   assign adv     = execute && !stall_now;
-  assign side_apply = execute && (side_count_q != 5'd0) && !stalled_q;
+  // the first execution of an injected word starts with `stalled` cleared (the interrupted instruction restarts later)
+  assign stalled_e  = stalled_q && !(exec_q && !inj_started_q);
+  assign side_apply = execute && (side_count_q != 5'd0) && !stalled_e;
+  assign exec_done  = adv && exec_q;
 
   // ---- implemented-ops boundary (fix round 1) ----------------------------------------------------------
   // A legal op, JMP condition or WAIT source that this RTL does not implement yet acts as a NOP. In simulation
@@ -361,7 +368,7 @@ module engine #(
   assign out_stall  = is_out && pull_now && txf_empty;
   assign push_stall = is_pp && !pp_pull && !pp_skip && pp_block && rxf_full;
   assign pull_stall = is_pp && pp_pull && !pp_skip && pp_block && txf_empty;
-  assign irq_stall  = is_irq && q_wait && (!stalled_q || irq_in[q_idx]);   // first tick sets the flag, then waits
+  assign irq_stall  = is_irq && q_wait && (!stalled_e || irq_in[q_idx]);   // first tick sets the flag, then waits
   assign stall_now  = wait_stall || in_stall || out_stall || push_stall || pull_stall || irq_stall;
 
   // ---- data path: shifter (JTAB, MOV REV, MOV src PINS), MOV, ALU --------------------------------------
@@ -598,7 +605,7 @@ module engine #(
       end else begin
         if (go) begin
           if (delay_left_q != '0)  delay_left_q <= delay_left_q - DW'(1);
-          else if (!stall_now)     delay_left_q <= i_delay;
+          else if (!stall_now)     delay_left_q <= exec_q ? '0 : i_delay;   // an injected word's delay is ignored
         end
         if (execute) stalled_q <= stall_now;
         if (!running_q) step_pend_q <= 1'b0;   // a pending step is consumed only while halted
@@ -700,6 +707,26 @@ module engine #(
     end
   end
 
+  // EXEC pending state. A second EXEC is refused only if the first is still pending after this clk's tick
+  // (`exec_pending`, what the host sees); the host op lands after the tick, a restart in the same clk clears it
+  // (Chip._apply_host: EXEC queue first, then ctrl). The word storage has no reset: `exec_q` gates it.
+  assign exec_pending = exec_q && !exec_done;
+  assign exec_acc     = host_exec_valid && !exec_pending;
+  always_ff @(posedge clk) begin
+    if (clear || host_restart) begin
+      exec_q         <= 1'b0;
+      inj_started_q  <= 1'b0;
+    end else begin
+      if (execute && exec_q) inj_started_q <= 1'b1;
+      if (exec_done) begin
+        exec_q        <= 1'b0;
+        inj_started_q <= 1'b0;
+      end
+      if (exec_acc) exec_q <= 1'b1;
+    end
+    if (exec_acc) exec_word_q <= host_exec_word;
+  end
+
   logic pc_load;
   logic [AW-1:0] pc_load_val;
   assign pc_load = jmp_taken || is_jtab || (is_mov && m_dst == isa_pkg::MOVREG_PC) || wait_alt ||
@@ -713,9 +740,10 @@ module engine #(
   end
 
   fetch u_fetch (
-      .clk(clk), .clear(clear), .run(running_q), .restart(host_restart), .advance(adv),
+      .clk(clk), .clear(clear), .run(running_q), .restart(host_restart),
+      .advance(adv && (!exec_q || pc_load)),   // an injected word moves pc only when it jumps (no wrap, no +1)
       .pc_load(pc_load), .pc_load_val(pc_load_val), .wrap_en(wrap_en_q), .wrap_bottom(wrap_bottom_q),
-      .wrap_top(wrap_top_q), .exec_valid(1'b0), .exec_word('0), .imem_q(imem_q),
+      .wrap_top(wrap_top_q), .exec_valid(exec_q), .exec_word(exec_word_q), .imem_q(imem_q),
       .imem_addr(imem_addr), .pc(f_pc), .instr(f_instr));
 
   divider u_div (
@@ -753,7 +781,7 @@ module engine #(
   logic [7:0] irq_oh;
   assign irq_idx = is_irq ? q_idx : w_idx[2:0];
   assign irq_oh  = 8'd1 << irq_idx;
-  assign irq_set = (execute && is_irq && !q_clr && (!q_wait || !stalled_q)) ? irq_oh : 8'h00;
+  assign irq_set = (execute && is_irq && !q_clr && (!q_wait || !stalled_e)) ? irq_oh : 8'h00;
   assign irq_clr = (execute && ((is_irq && q_clr) || (is_wait && w_irq && w_pol && w_met))) ? irq_oh : 8'h00;
 
   assign cfg_rdata     = '0;
@@ -761,13 +789,12 @@ module engine #(
   assign host_rx_empty = rxf_empty;
   assign host_tx_full  = txf_full;
   assign running       = running_q;
-  assign exec_pending  = 1'b0;
   assign ovf_flag      = ovf_q;
   assign dm_req        = 1'b0;
   assign dm_we         = 1'b0;
   assign dm_addr       = '0;
   assign dm_wdata      = '0;
-  wire unused_ok = &{1'b0, host_exec_valid, host_exec_word, dm_gnt, dm_rdata, dm_rvalid, div_acc,
+  wire unused_ok = &{1'b0, dm_gnt, dm_rdata, dm_rvalid, div_acc,
                      crc_a, crc_a_res, crc_a_cfg, crc_b, crc_b_res, crc_b_cfg, crc_a_ok,
                      crc_b_ok, txf_count, rxf_count, illegal_q, w_alt, sh_lo[31:8], unimpl_now,
                      irq_set_q, irq_clr_q, rot_dbl};

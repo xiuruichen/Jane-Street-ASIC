@@ -20,6 +20,8 @@ module chip #(
     input  logic [N_ENGINES-1:0]       dbg_restart,
     input  logic [N_ENGINES-1:0]       dbg_tx_push,    // host TX FIFO push (one word per engine per clk)
     input  logic [N_ENGINES*32-1:0]    dbg_tx_din,
+    input  logic [N_ENGINES-1:0]       dbg_exec_valid, // host EXEC injection (one word per engine per clk)
+    input  logic [N_ENGINES*32-1:0]    dbg_exec_word,
     input  logic [N_ENGINES-1:0]       dbg_rx_pop,     // host RX FIFO pop
     input  logic                       dbg_cfg_we,
     input  logic [1:0]                 dbg_cfg_eng,
@@ -49,6 +51,8 @@ module chip #(
   logic         h_cfg_we;
   logic [N-1:0] h_tx_push, h_rx_pop;
   logic [N*32-1:0] h_tx_din;
+  logic [N-1:0]   h_exec_valid;
+  logic [N*32-1:0] h_exec_word;
   logic [1:0]   h_cfg_eng;
   logic [7:0]   h_cfg_addr;
   logic [31:0]  h_cfg_wdata;
@@ -56,10 +60,12 @@ module chip #(
 `ifdef POLYGLOT_SIM
   assign {h_run, h_halt, h_step, h_restart} = {dbg_run, dbg_halt, dbg_step, dbg_restart};
   assign {h_tx_push, h_tx_din, h_rx_pop} = {dbg_tx_push, dbg_tx_din, dbg_rx_pop};
+  assign {h_exec_valid, h_exec_word} = {dbg_exec_valid, dbg_exec_word};
   assign {h_cfg_we, h_cfg_eng, h_cfg_addr, h_cfg_wdata} = {dbg_cfg_we, dbg_cfg_eng, dbg_cfg_addr, dbg_cfg_wdata};
 `else
   assign {h_run, h_halt, h_step, h_restart} = '0;
   assign {h_tx_push, h_tx_din, h_rx_pop} = '0;
+  assign {h_exec_valid, h_exec_word} = '0;
   assign {h_cfg_we, h_cfg_eng, h_cfg_addr, h_cfg_wdata} = '0;
 `endif
 
@@ -105,8 +111,8 @@ module chip #(
         .cfg_wdata(h_cfg_we ? h_cfg_wdata : cfg_wdata),
         .cfg_rdata(e_cfg_rdata[e*32+:32]), .cfg_err(e_cfg_err[e]), .host_run(h_run[e]),
         .host_halt(h_halt[e]), .host_step(h_step[e]), .host_restart(h_restart[e]),
-        .host_exec_valid(1'b0),
-        .host_exec_word('0), .host_tx_push(h_tx_push[e]), .host_tx_din(h_tx_din[e*32+:32]),
+        .host_exec_valid(h_exec_valid[e]),
+        .host_exec_word(h_exec_word[e*32+:32]), .host_tx_push(h_tx_push[e]), .host_tx_din(h_tx_din[e*32+:32]),
         .host_rx_pop(h_rx_pop[e]),
         .host_rx_dout(e_rx_dout[e*32+:32]), .host_rx_empty(e_rx_empty[e]), .host_tx_full(e_tx_full[e]), .running(e_running[e]),
         .exec_pending(e_exec_pending[e]), .ovf_flag(e_ovf[e]), .dm_req(dm_req_e[e]),
@@ -153,7 +159,7 @@ module chip #(
   // only until the ERR_FLAGS W1C register arrives (R6).
   always_ff @(posedge clk) begin
     if (clear)             wr_err_q <= 1'b0;
-    else if (|e_cfg_err)   wr_err_q <= 1'b1;
+    else if (|e_cfg_err || |(h_exec_valid & e_exec_pending)) wr_err_q <= 1'b1;
   end
   assign uo_out    = {miso, 1'b0, uo_pins, 3'b000};
   wire unused_ok = &{1'b0, eng_out, eng_oe, wr_err_q, ui_in_s[4:0], irq_out_mask, e_ovf, op_valid, op_cmd, op_eng, op_addr,

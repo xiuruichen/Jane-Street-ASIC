@@ -70,6 +70,7 @@ class Stimulus:
     events: tuple = ()                                # (clk, run, halt, step, restart) masks
     cfg_events: tuple = ()                            # (clk, engine, register name, value): one write per clk
     fifo_events: tuple = ()                           # (clk, engine, "push"|"pop", word): host TX push / RX pop
+    exec_events: tuple = ()                           # (clk, engine, word): host EXEC injection (one per engine per clk)
     pin_seed: int = 0                                 # seeds the random ui_in[4:0] / uio_in per clk
     pin_mode: int = 0                                 # 0: every input pin random each clk; 1: slow (each bit flips
                                                       # with probability 1/8 per clk: waits last, edges are rare);
@@ -153,6 +154,7 @@ class _Clk:
     ctrl: tuple = (0, 0, 0, 0)          # run, halt, step, restart masks
     cfg: tuple | None = None            # (engine, offset, value)
     fifo: tuple = ()                    # (op, engine, word) host FIFO ops
+    exec_: tuple = ()                   # (engine, word) host EXEC injections
     phase: str = "run"
 
 
@@ -197,6 +199,16 @@ def _fifo_events(stim: Stimulus, cycles: int) -> dict[int, list]:
         if 0 <= clk < cycles and (clk, eng, op) not in seen:  # one push and one pop per engine per clk
             seen.add((clk, eng, op))
             out.setdefault(clk, []).append((op, eng, word & 0xFFFFFFFF))
+    return out
+
+
+def _exec_events(stim: Stimulus, cycles: int) -> dict[int, list]:
+    out: dict[int, list] = {}
+    seen = set()
+    for clk, eng, word in stim.exec_events:
+        if 0 <= clk < cycles and (clk, eng) not in seen:  # one EXEC per engine per clk
+            seen.add((clk, eng))
+            out.setdefault(clk, []).append((eng, word & 0xFFFFFFFF))
     return out
 
 
@@ -266,13 +278,14 @@ def _run(proc: Vproc, programs, configs, stim: Stimulus, cycles: int, n: int, se
     # ---- the clk schedule: one config write per clk, then the compared clks
     sched = [_Clk(cfg=w, phase="setup") for w in writes]
     ev, cev, fev = _ctrl_events(stim, cycles), _cfg_events(stim, cycles), _fifo_events(stim, cycles)
+    xev = _exec_events(stim, cycles)
     rng = random.Random(stim.pin_seed)
     bits = 0
     for k in range(cycles):
         bits = _pin_bits(rng, stim, k, bits)
         ui = IDLE_UI | (bits & 31) if stim.pins else IDLE_UI
         sched.append(_Clk(ui=ui, uio=(bits >> 5) & 255 if stim.pins else 0, ctrl=ev.get(k, (0, 0, 0, 0)),
-                          cfg=cev.get(k), fifo=tuple(fev.get(k, ()))))
+                          cfg=cev.get(k), fifo=tuple(fev.get(k, ())), exec_=tuple(xev.get(k, ()))))
 
     hist: deque = deque(maxlen=8)
     RUNS += 1
@@ -287,6 +300,8 @@ def _run(proc: Vproc, programs, configs, stim: Stimulus, cycles: int, n: int, se
                 cmds.append("C %d %d %d\n" % c.cfg)
             for op, eng, word in c.fifo:
                 cmds.append(f"T {eng} {word}\n" if op == "push" else f"U {eng}\n")
+            for eng, word in c.exec_:
+                cmds.append(f"E {eng} {word}\n")
             cmds.append("S 1\n")
         proc.send("".join(cmds))
         dumps = [proc.read_dump() for _ in part]  # always drain the whole chunk: the pipe stays in sync
@@ -297,6 +312,8 @@ def _run(proc: Vproc, programs, configs, stim: Stimulus, cycles: int, n: int, se
                 model.host_reg_write((c.cfg[0] + 1) << 8 | c.cfg[1], c.cfg[2])
             for op, eng, word in c.fifo:
                 model.push_tx(eng, word) if op == "push" else model.pop_rx(eng)
+            for eng, word in c.exec_:
+                model.exec(eng, word)
             uo, uio, oe = model.step(c.ui, c.uio)
             while model.host_read_result() is not None:  # the RTL has no host read path yet: keep rq_room true
                 pass

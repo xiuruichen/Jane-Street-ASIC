@@ -44,6 +44,7 @@ module fetch (
   end
 
   assign pc    = pc_q;
-  assign instr = imem_q;
-  wire unused_ok = &{1'b0, run, exec_valid, exec_word};
+  // an EXEC word replaces imem[pc] while it is pending; the engine holds `advance` low unless it jumps
+  assign instr = exec_valid ? exec_word : imem_q;
+  wire unused_ok = &{1'b0, run};
 endmodule

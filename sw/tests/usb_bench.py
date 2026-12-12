@@ -31,6 +31,7 @@ class Wire(Bench):
         self.ext_uio = J
         self._sched = None          # (start, symbols, period)
         self.last_host_j = 0
+        self.host_windows: list[tuple[int, int]] = []   # (start, end) of every host-driven burst
         self._se0_until = 0
         self.add_net("usb_dm", lambda b: b.ext_uio & 1)
         self.add_net("usb_dp", lambda b: b.ext_uio >> 1 & 1)
@@ -65,6 +66,7 @@ class Wire(Bench):
         start = self.now + 4
         self._sched = (start, wave, period)
         self.last_host_j = start + int((len(wave) - 1) * period)
+        self.host_windows.append((start, int(start + len(wave) * period)))
         self.run(int(len(wave) * period) + 8)
         self._sched = None
 

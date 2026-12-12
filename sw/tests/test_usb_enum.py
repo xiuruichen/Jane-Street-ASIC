@@ -138,6 +138,89 @@ def verify_wire(r):
                    margin_bits=margin / BIT)
 
 
+def verify_protocol(r, dev_addr=5):
+    """Replay the whole bus trace as a USB protocol checker, independent of the firmware.
+
+    Checks: only the addressed device answers (addr 0 until SET_ADDRESS, then 5); a device answer
+    is only given to a good token / SETUP data; DATA0/DATA1 toggle sequencing per endpoint
+    (SETUP ACKed -> EP0 restarts at DATA1; ACKed data flips; un-ACKed data is retransmitted
+    unchanged); NAK/STALL never change the toggle.
+    """
+    w, host = r["w"], r["host"]
+
+    def is_dev(p):
+        return not any(a - 6 <= p.t_start < b for a, b in w.host_windows)
+
+    pk = [p for p in w.packets(0) if p.data]
+    seq = [("dev" if is_dev(p) else "host", p) for p in pk]
+    assert any(k == "dev" for k, _ in seq) and any(k == "host" for k, _ in seq)
+    expect: dict[int, str] = {}                  # ep -> next device DATA pid
+    last: dict[int, tuple] = {}                  # ep -> (pid, payload) of un-ACKed device data
+    addr_seen = False
+    tok = None                                   # last valid token (pid, addr, ep)
+    n_dev_data = n_acked = n_retx = 0
+    for i, (kind, p) in enumerate(seq):
+        d = p.data
+        if kind == "host":
+            if p.data in host.injected or check_packet(p):
+                tok = None
+                continue
+            if p.pid in ("IN", "OUT", "SETUP"):
+                v = int.from_bytes(d[1:], "little")
+                tok = (p.pid, v & 0x7F, v >> 7 & 0xF)
+                if tok[1] == dev_addr:
+                    addr_seen = True
+            continue
+        # device packet
+        assert tok is not None, f"device packet {p.pid} at {p.t_start} with no valid token"
+        prev = seq[i - 1][1]
+        pid = p.pid
+        if pid in ("ACK", "NAK", "STALL"):
+            assert seq[i - 1][0] == "host" and tok is not None
+            t = tok
+            if t[0] == "IN":                     # NAK/STALL answer an IN; ACK never does
+                assert pid in ("NAK", "STALL"), (pid, p.t_start)
+                assert prev.pid == "IN" and t[1] == (0 if not addr_seen else dev_addr)
+                tok = None
+                continue
+            assert prev.pid in ("DATA0", "DATA1"), (pid, p.t_start)
+            assert prev.data not in host.injected and not check_packet(prev), "answered a damaged packet"
+            assert t[0] in ("SETUP", "OUT")
+            assert t[1] == (0 if not addr_seen else dev_addr), f"device answered address {t[1]}"
+            if t[0] == "SETUP":
+                assert t[2] == 0 and prev.pid == "DATA0"
+                assert pid == "ACK", "SETUP must always be ACKed"
+                expect[0] = "DATA1"
+                last.pop(0, None)
+            tok = None
+            continue
+        # DATA from device in answer to IN
+        assert pid in ("DATA0", "DATA1") and tok and tok[0] == "IN", (pid, p.t_start)
+        _, a, ep = tok
+        assert a == (0 if not addr_seen else dev_addr), f"device answered address {a} (addr_seen={addr_seen})"
+        n_dev_data += 1
+        payload = d[1:-2]
+        if ep in last:                           # previous data never ACKed: must be resent identically
+            assert (pid, payload) == last[ep], ("retransmit differs", ep, pid, payload.hex(), last[ep])
+            n_retx += 1
+        else:
+            assert pid == expect.setdefault(ep, "DATA0"), f"ep{ep} toggle {pid} want {expect[ep]} at {p.t_start}"
+        nxt = seq[i + 1] if i + 1 < len(seq) else None
+        acked = (nxt and nxt[0] == "host" and nxt[1].pid == "ACK" and nxt[1].data not in host.injected
+                 and not check_packet(nxt[1]))
+        if acked:
+            n_acked += 1
+            expect[ep] = "DATA0" if pid == "DATA1" else "DATA1"
+            last.pop(ep, None)
+        else:
+            last[ep] = (pid, payload)
+            expect[ep] = pid
+        tok = None
+    # NAKs must also be answers to IN tokens only
+    assert n_dev_data > 20 and n_acked > 10, (n_dev_data, n_acked)
+    r["proto"] = dict(dev_data=n_dev_data, acked=n_acked, retx=n_retx)
+
+
 def sigrok_full(vcd: Path, downsample: int = 8) -> list[str]:
     import subprocess
     dec = ("usb_signalling:dm=usb_dm:dp=usb_dp:signalling=low-speed,"
@@ -184,7 +267,8 @@ def test_enumeration_nominal(enum_nominal):
     r = enum_nominal
     verify_enum(r)
     verify_wire(r)
-    print("turnaround", r["ta"])
+    verify_protocol(r)
+    print("turnaround", r["ta"], r["proto"])
 
 
 @pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
@@ -216,6 +300,7 @@ def test_host_clock_tolerance_1p5_percent(ppm):
     r = run_enum(ppm=ppm, polls=1)
     verify_enum(r)
     verify_wire(r)
+    verify_protocol(r)
 
 
 @pytest.mark.slow
@@ -224,6 +309,7 @@ def test_enumeration_with_random_faults():
     r = run_enum(seed=11, faults=f, defer=0.35, polls=2)
     verify_enum(r)
     verify_wire(r)
+    verify_protocol(r)
     s = r["host"].stats
     assert s["naks"] > 0 and s["retries"] > 0 and s["dropped_acks"] > 0, s
     assert r["ctl"].stats["requeued"] > 0, r["ctl"].stats
@@ -259,6 +345,7 @@ def test_full_scale_reset_10ms():
     r = run_enum(reset_clks=600_000, recovery=600_000, addr_recovery=120_000, polls=1)
     verify_enum(r)
     verify_wire(r)
+    verify_protocol(r)
     assert r["ctl"].stats["resets"] >= 1
 
 
@@ -268,4 +355,5 @@ def test_enumeration_divider_at_least_2():
     r = run_enum(polls=1, fast_div=2)
     verify_enum(r)
     verify_wire(r)
+    verify_protocol(r)
     print("turnaround at div>=2", r["ta"])

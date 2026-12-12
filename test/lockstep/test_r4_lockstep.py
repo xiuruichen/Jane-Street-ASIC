@@ -340,6 +340,21 @@ def test_irq_wait_completes_when_the_other_engine_clears_the_flag():
          [setx(3), setx(3), setx(3), I(Op.IRQ, clr=1, wait=0, idx=2), jmp(Cond.ALWAYS, 4)])
 
 
+@pytest.mark.parametrize("preset", [0, 1])
+def test_irq_set_and_clear_of_one_flag_in_the_same_clk_clear_wins(preset):
+    # engine 0 sets flag 2 while engine 1 clears it in the same clk (chip.py: (flags | sets) & ~clears); with the
+    # flag preset by engine 0 earlier the clear must still win, so the flag ends 0 either way
+    lead0 = [I(Op.IRQ, clr=0, wait=0, idx=2), setx(1), setx(1)] if preset else []
+    p0 = lead0 + [I(Op.IRQ, clr=0, wait=0, idx=2), jmp(Cond.ALWAYS, len(lead0) + 1)]
+    p1 = [setx(1)] * len(lead0) + [I(Op.IRQ, clr=1, wait=0, idx=2), jmp(Cond.ALWAYS, len(lead0) + 1)]
+    run_lockstep([words(p0), words(p1)], [EngineConfig(), EngineConfig()], Stimulus(run=3, pins=False, rand_seed=4), 40)
+    chip = Chip([EngineConfig(), EngineConfig()], [words(p0), words(p1)], n_engines=2)
+    chip.ctrl(run=3)
+    for _ in range(40):
+        chip.step(0, 0)
+    assert chip.irq_flags == 0, f"model flags {chip.irq_flags:#x}: clear must win over a same-clk set"
+
+
 @pytest.mark.parametrize("pol", [1, 0])
 def test_wait_irq_polarity_and_auto_clear(pol):
     # engine 1 raises flag 1 repeatedly; engine 0 waits for it: WAIT 1 IRQ consumes (clears) it, WAIT 0 does not

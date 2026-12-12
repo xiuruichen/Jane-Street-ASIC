@@ -62,7 +62,7 @@ MUTATIONS = [
       [("isa_pkg::COND_X_DEC:     cond_t = x_q != '0;", "isa_pkg::COND_X_DEC:     cond_t = (x_q - 32'd1) != '0;")]),
     M("side-set on a stalled instruction", "side-set decided on the stall of this tick instead of the first tick",
       "rtl/engine.sv",
-      [("(side_count_q != 5'd0) && !stalled_q;", "(side_count_q != 5'd0) && !stall_now;")]),
+      [("(side_count_q != 5'd0) && !stalled_e;", "(side_count_q != 5'd0) && !stall_now;")]),
     M("JTAB width mask", "width 0 (= 8 bits) masks to 7 bits", "rtl/engine.sv",
       [("assign jt_mask = (t_w == 3'd0) ? 8'hFF :", "assign jt_mask = (t_w == 3'd0) ? 8'h7F :")]),
     M("JTAB base wrap", "base + index becomes base OR index (no carry into the wrap)", "rtl/engine.sv",

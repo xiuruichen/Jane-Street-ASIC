@@ -1,6 +1,6 @@
 # Competitive audit and positioning (living document)
 
-Status: **living**. First snapshot 2026-12-11 (local) / 2026-12-12 (UTC), commit `48494bf`.
+Status: **living**. First snapshot 2026-12-11 (local) / 2026-12-12 (UTC), commit `48494bf`; current snapshot `171c88f`.
 Owner: principal engineer (Codex). Audience: the PM and every agent working on the entry.
 Purpose: keep an evidence-based answer to three questions current at all times.
 
@@ -34,7 +34,7 @@ This document is deliberately blunt. It exists so that no judge has to discover 
 
 | Item | Value | Evidence |
 |---|---|---|
-| `origin/main` | `48494bf` | `git log --oneline -1` |
+| `origin/main` | `171c88f` | `git log --oneline -1` |
 | Tracked files | 350 | `git ls-files` |
 | Python tests collected | **1303** | `pytest --collect-only -q` in `sw/` |
 | Python suite (not slow) | **1275 passed, 1 skipped, 27 deselected**, 775 s | local WSL run, 2026-12-12 |
@@ -47,6 +47,8 @@ This document is deliberately blunt. It exists so that no judge has to discover 
 | Real-engine GDS | **None yet.** `v0-safe` due Dec 19 | `README.md` Status table |
 | CI at `7c293ac` | `gds` green 22m14s, `hw` green 24m39s, `test`/`docs`/`host`/`coder`/`site` green; `formal` and `r4verify` **red** (harness drift) | Actions |
 | CI at `48494bf` | `formal` **green** (2m41s) after the fixes; `test`, `docs`, `host`, `coder`, `site` green; `gds`/`hw` in progress at audit time; `r4verify` is manual-dispatch | Actions run 48919379438 |
+| CI at `171c88f` | `formal` **green** (2m2s); `test`, `docs`, `host`, `coder`, `site` green; `hw`/`gds` pending behind the concurrent `dual-wire` branch runs at audit time | Actions run 48920270303 |
+| `r4verify` retarget check | Dispatched as run **48919814741** after the mutant fix; `lockstep-ci`, `mutants-all`, `mutants-random` were still running at audit time | Actions |
 
 **Correction made during this audit (2026-12-12):**
 
@@ -75,6 +77,19 @@ Submission must contain: RTL, tests, passing GDS and precheck, architecture and 
 
 **Implication.** The ranking is decided by what is *visible*: README, docs, GDS, CI badges, and an executed post-freeze result. Work that lives only in an agent's session does not count.
 
+### Direct phrases from the official post (re-read 2026-12-11)
+
+These settle several positioning arguments, so they are quoted rather than paraphrased:
+
+- **Fewer protocols can win:** "A design with fewer protocols but a strong architecture and verification approach can definitely be competitive."
+- **Hardware protocol machinery is explicitly rewarded:** "For USB and Ethernet, the more of the protocol work (line coding, CRC, clock recovery) your chip does itself, the better." This is the strongest official support for Lyrebird's coder, CRC and edge-resync divider. The field also has such blocks, so the claim must be about *orthogonal, per-engine configuration and measured results*, not existence.
+- **Area use is a tiebreaker:** "each winner takes up a full 8x4 slot, so we'll favor designs that make the most of the area." A small but complete design is weaker than a full slot doing real work.
+- **No clock target:** "There's no target. Pick one that closes timing after place-and-route." 60 MHz on the demo board is confirmed. I/O tops out around 66 MHz with about 10 ns pad round trip.
+- **Concurrency is a plus, not required:** running protocols concurrently and supporting both controller and target roles help.
+- **AI tools are expected:** "Yes. Please describe how you used them in your write-up." The disclosure is mandatory prose, not a footnote.
+
+The submission form is still "to be published closer to the deadline" (as of this read); the sign-up form is not the submission. Watch the post for the final link.
+
 ---
 
 ## 3. Evidence ledger: what a judge can verify today
@@ -86,7 +101,7 @@ Submission must contain: RTL, tests, passing GDS and precheck, architecture and 
 - Lockstep Verilator-vs-Python model with Hypothesis shrinking (`test/lockstep/`), in CI (`hw`, `host`, `coder`, `r4verify`).
 - 55 firmware programs with independent oracles (sigrok decoders, Scapy, `crcmod`, peer models) — **on the chip model**.
 - TT flow with IHP SRAM macros green in CI (`gds` workflow); 4-macro stub hardens and passes precheck and GL.
-- Floorplan spikes: 2 engines + 3 macros route clean at 17.2 ns; 4 engine-sized blocks + 5 macros route clean but miss slow-corner setup by 1.48 ns at 20 ns.
+- Floorplan spikes: 2 engines + 3 macros route clean at 17.2 ns; 4 engine-sized blocks + 5 macros route clean but miss slow-corner setup by 1.48 ns at 20 ns. The FP4 hybrid (three real `engine.sv` instances at a realistic size, 3 IMEM + 1 DMEM, 16.67 ns) routes DRT 0 / LVS clean but has slow-corner setup **-1.734 ns**; N=2 is the only closed engine count. The named recovery path is slow-corner resizing plus a prefix adder for the JTAB add, with the A_DOUT pipeline as the fallback.
 - Browser playground running the repo's own model and assembler in Pyodide; live site green.
 
 ### B-grade (documented, test-backed, not re-run here)
@@ -98,8 +113,8 @@ Submission must contain: RTL, tests, passing GDS and precheck, architecture and 
 
 ### C-grade (claims without an artefact)
 
-- "53 programs" (there are 55 `.pasm` files; the protocol matrix has 18 rows, and the count is stale in both directions).
-- Test-count claims in `README.md` are inconsistent: **800+**, **945**, and **623** appear in different sections.
+- "53 programs" (there are 55 `.pasm` files; the protocol matrix has 18 rows). Fixed 2026-12-12.
+- Test-count claims in `README.md` were inconsistent: **800+**, **945**, and **623** appeared in different sections. Fixed 2026-12-12 to one dated number.
 - `pasm --timing` was called "planned" in the Status table and "implemented and checked" two rows later (fixed 2026-12-12).
 - README "What is different" implies the line coder, CRC and clock recovery are unique; the field has equivalent hardware (wirelingo Line Unit + CRC tap, Nuntius encoding table + bit timer, nathan clock recovery + symbol generator). The formal contract is the defensible differentiator.
 
@@ -266,4 +281,4 @@ Open intelligence questions:
 
 ## 10. Changelog
 
-- **2026-12-12** — First snapshot at `48494bf`. Fixed the formal port, the formal non-interference holes and the stale mutation anchor (`a60315d`, `48494bf`); formal suite 6/6 and 29/29 planted bugs verified locally. Corrected the README test counts, protocol count, risk count, `pasm --timing` status and the stale Dec 11-18 schedule row. Re-read wirelingo (2026-12-06), Nuntius (2026-12-01) and nathanhumphrey (2026-12-11) at source level: corrected the competitor matrix, withdrew three "unique" claims that the field also has, and reframed the first-place case around the RTL-level formal contract plus one-command replay. Added the required AI-tools disclosure (`docs/process/ai-tools.md`), fixed the "RTL is next" line and retitled `docs/isa.md` to v1.2 to match its contents.
+- **2026-12-12** — First snapshot at `48494bf`. Fixed the formal port, the formal non-interference holes and the stale mutation anchor (`a60315d`, `48494bf`); formal suite 6/6 and 29/29 planted bugs verified locally. Corrected the README test counts, protocol count, risk count, `pasm --timing` status and the stale Dec 11-18 schedule row. Re-read wirelingo (2026-12-06), Nuntius (2026-12-01) and nathanhumphrey (2026-12-11) at source level: corrected the competitor matrix, withdrew three "unique" claims that the field also has, and reframed the first-place case around the RTL-level formal contract plus one-command replay. Added the required AI-tools disclosure (`docs/process/ai-tools.md`), fixed the "RTL is next" line and retitled `docs/isa.md` to v1.2 to match its contents. Re-read the official competition post and quoted its explicit statements: fewer protocols with a strong architecture can win, hardware line coding/CRC/clock recovery is rewarded, and area use is a tiebreaker.

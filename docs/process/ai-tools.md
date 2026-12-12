@@ -14,9 +14,10 @@ correctness risk we had to design around.
 | OpenCode | DeepSeek V4.1 Flash | Independent audit and research sessions: CI triage, repository consistency checks, competitor research and the living competitive audit in `docs/research/competitive-audit.md`. |
 | Human | — | The project manager. Scope, schedule, money, accounts, hardware decisions and the final call on every ruling. No HDL, FPGA or ASIC-flow background; technical calls are made by the agents and stated plainly. |
 
-All agents ran with shell, file and CI access. No agent had access to secrets
-beyond the repository's own CI token. Every change went through the public
-repository and its CI; nothing was fabricated locally and pushed as a result.
+All agents ran with shell, file and CI access on the machines the PM provided.
+No secrets are stored in the repository, and every committed change is visible
+in the public history. Results quoted in the documentation carry a CI run ID, a
+command or a file path; where a number is local-only, it says so.
 
 ## What the AI wrote
 

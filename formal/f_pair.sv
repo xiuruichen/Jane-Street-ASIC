@@ -66,6 +66,7 @@ module f_pair (
   logic [isa_pkg::ISA_IMEM_AW-1:0] ia_a, ia_b;
   logic [31:0] cr_a, cr_b, rxd_a, rxd_b, dmw_a, dmw_b;
   logic        err_a, err_b, rxe_a, rxe_b, txf_a, txf_b, run_a, run_b, ep_a, ep_b, ovf_a, ovf_b;
+  logic        room_a, room_b;
   logic        dmr_a, dmr_b, dmwe_a, dmwe_b;
   logic [8:0]  dma_a, dma_b;
 
@@ -75,7 +76,7 @@ module f_pair (
             .host_run(host_run), .host_halt(host_halt), .host_step(host_step), .host_restart(host_restart),
             .host_exec_valid(host_exec_valid), .host_exec_word(host_exec_word), .host_tx_push(host_tx_push),
             .host_tx_din(host_tx_din), .host_rx_pop(host_rx_pop), .host_rx_dout(rxd_a),
-            .host_rx_empty(rxe_a), .host_tx_full(txf_a), .running(run_a), .exec_pending(ep_a),
+            .host_rx_empty(rxe_a), .host_tx_full(txf_a), .host_tx_room(room_a), .running(run_a), .exec_pending(ep_a),
             .ovf_flag(ovf_a), .dm_req(dmr_a), .dm_we(dmwe_a), .dm_addr(dma_a), .dm_wdata(dmw_a),
             .dm_gnt(gnt_a), .dm_rdata(rd_a), .dm_rvalid(rv_a));
   engine b (.clk(clk), .clear(clear), .pins_in(pins_in), .pins_out(po_b), .pins_oe(oe_b), .chip_out(co_b),
@@ -84,7 +85,7 @@ module f_pair (
             .host_run(host_run), .host_halt(host_halt), .host_step(host_step), .host_restart(host_restart),
             .host_exec_valid(host_exec_valid), .host_exec_word(host_exec_word), .host_tx_push(host_tx_push),
             .host_tx_din(host_tx_din), .host_rx_pop(host_rx_pop), .host_rx_dout(rxd_b),
-            .host_rx_empty(rxe_b), .host_tx_full(txf_b), .running(run_b), .exec_pending(ep_b),
+            .host_rx_empty(rxe_b), .host_tx_full(txf_b), .host_tx_room(room_b), .running(run_b), .exec_pending(ep_b),
             .ovf_flag(ovf_b), .dm_req(dmr_b), .dm_we(dmwe_b), .dm_addr(dma_b), .dm_wdata(dmw_b),
             .dm_gnt(gnt_b), .dm_rdata(rd_b), .dm_rvalid(rv_b));
 
@@ -111,6 +112,8 @@ module f_pair (
       assert (`F_FIFO_PTR_OK(a, u_txf) && `F_FIFO_PTR_OK(b, u_txf) && `F_FIFO_PTR_OK(a, u_rxf) && `F_FIFO_PTR_OK(b, u_rxf));
       // state: the other engine/IRQ traffic changed none (F_NI)
       assert (`F_STATE_EQ(a, b));
+      // Carry the input restriction through the pending EXEC queue.
+      if (a.exec_q) assert (!reads_irq(a.exec_word_q));
       assert (`F_FIFO_WORDS_EQ(a, b, u_txf, 0) && `F_FIFO_WORDS_EQ(a, b, u_txf, 1));
       assert (`F_FIFO_WORDS_EQ(a, b, u_rxf, 0) && `F_FIFO_WORDS_EQ(a, b, u_rxf, 1));
       // observable: the pins (engine view and chip view), the PC trace, and every other output
@@ -121,6 +124,8 @@ module f_pair (
       assert (ia_a == ia_b);
       assert (is_a == is_b && ic_a == ic_b);
       assert (cr_a == cr_b && err_a == err_b && (rxe_a || rxd_a == rxd_b) && rxe_a == rxe_b && txf_a == txf_b);
+      // A full FIFO can still accept a push if this cycle also pops.
+      assert (room_a == room_b);
       assert (run_a == run_b && ep_a == ep_b && ovf_a == ovf_b);
       assert (dmr_a == dmr_b && dmwe_a == dmwe_b && dma_a == dma_b && dmw_a == dmw_b);
     end

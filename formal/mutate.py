@@ -9,10 +9,12 @@ ROOT = Path(__file__).resolve().parents[1]
 E, F, FI = "rtl/engine.sv", "rtl/fetch.sv", "rtl/fifo.sv"
 MUTANTS = [
     # name, sby file, file, old, new
-    ("T-stall-consumes-delay", "timing", E, "else if (!stall_now)     delay_left_q <= i_delay;",
-     "else delay_left_q <= i_delay;"),
-    ("T-delay-off-by-one", "timing", E, "else if (!stall_now)     delay_left_q <= i_delay;",
-     "else if (!stall_now)     delay_left_q <= i_delay + DW'(1);"),
+    ("T-stall-consumes-delay", "timing", E, "else if (!stall_now)     delay_left_q <=",
+     "else delay_left_q <="),
+    ("T-delay-off-by-one", "timing", E, "delay_left_q <= exec_q ? '0 : i_delay;",
+     "delay_left_q <= exec_q ? '0 : i_delay + DW'(1);"),
+    ("T-injected-delay", "timing", E, "delay_left_q <= exec_q ? '0 : i_delay;", "delay_left_q <= i_delay;"),
+    ("C-ack-loses-to-overflow", "fifo", E, "if (flags_w1c && cfg_wdata[4])", "if (flags_w1c && cfg_wdata[4] && !ovf_set)"),
     ("T-delay-decrement-2", "timing", E, "delay_left_q <= delay_left_q - DW'(1);",
      "delay_left_q <= (delay_left_q > DW'(1)) ? delay_left_q - DW'(2) : '0;"),
     ("T-stall-moves-pc", "timing", E, "assign adv     = execute && !stall_now;", "assign adv     = execute;"),
@@ -24,8 +26,8 @@ MUTANTS = [
      "isa_pkg::COND_NOT_X:     cond_t = (x_q == '0) ^ irq_in[0];"),
     ("N-dmem-data-leaks-into-pins", "ni", E, "assign wr_val  = is_set ? s_imm : is_out ? out_val[15:0] : mov_val[15:0];",
      "assign wr_val  = (is_set ? s_imm : is_out ? out_val[15:0] : mov_val[15:0]) ^ dm_rdata[15:0];"),
-    ("N-irq-leaks-into-delay", "ni", E, "else if (!stall_now)     delay_left_q <= i_delay;",
-     "else if (!stall_now)     delay_left_q <= irq_in[0] ? DW'(0) : i_delay;"),
+    ("N-irq-leaks-into-delay", "ni", E, "delay_left_q <= exec_q ? '0 : i_delay;",
+     "delay_left_q <= (exec_q || irq_in[0]) ? '0 : i_delay;"),
     # F1 (c) FIFO invariants and the engine's FIFO rules
     ("C-fifo-overflow", "fifo", FI, "assign push_ok = push && (!full || pop_ok);", "assign push_ok = push;"),
     ("C-fifo-underflow", "fifo", FI, "assign pop_ok  = pop && (!empty || push);", "assign pop_ok  = pop;"),

@@ -93,6 +93,9 @@ module f_eng_fifo_chk (
     input logic        host_rx_pop,
     input logic        host_tx_push,
     input logic        ovf_set,
+    input logic        cfg_we,
+    input logic [31:0] cfg_wdata,
+    input logic [$bits(isa_pkg::REG_E_FLAGS_OFF)-1:0] cfg_addr,
     input logic        ovf_q,
     input logic        is_pp,
     input logic        pp_pull,
@@ -114,7 +117,11 @@ module f_eng_fifo_chk (
     p_word_q       <= txf_dout;
   end
   logic p_ovf_q = 1'b0;
-  always_ff @(posedge clk) p_ovf_q <= !clear && ovf_q;
+  logic p_ack_q = 1'b0;
+  always_ff @(posedge clk) begin
+    p_ovf_q <= !clear && ovf_q;
+    p_ack_q <= !clear && cfg_we && cfg_addr == isa_pkg::REG_E_FLAGS_OFF && cfg_wdata[4];
+  end
 
   always_comb begin
     if (valid_q && !clear) begin
@@ -123,8 +130,8 @@ module f_eng_fifo_chk (
       if (tx_pop && txf_empty) assert (host_tx_push);
       // C5 `overflow` is set by a non-blocking PUSH on a full RX FIFO (the word is dropped: no engine push) and is sticky
       if (ovf_set) assert (!rx_push);
-      if (p_ovf_set_q) assert (ovf_q);
-      if (p_ovf_q) assert (ovf_q);
+      // Host W1C follows the engine tick, including simultaneous overflow.
+      assert (ovf_q == ((p_ovf_q || p_ovf_set_q) && !p_ack_q));
       // C6 non-blocking PULL on an empty TX FIFO: OSR gets X, count 0, no pop; otherwise the FIFO word
       if (p_pull_q) assert (osr_cnt_q == '0);
       if (p_pull_empty_q) assert (osr_q == p_x_q);
@@ -134,6 +141,7 @@ module f_eng_fifo_chk (
   end
   always_comb begin
     cover (valid_q && !clear && ovf_set);
+    cover (valid_q && !clear && p_ack_q && p_ovf_set_q);
     cover (valid_q && !clear && adv && is_pp && pp_pull && !pp_skip && txf_empty);
     cover (valid_q && !clear && adv && is_pp && pp_pull && !pp_skip && !txf_empty);
   end

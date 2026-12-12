@@ -5,6 +5,8 @@
 // FIFO storage has no reset (only pointers and count do): its WORDS are compared only for the live slots, see
 // `F_FIFO_WORDS_EQ` (the slots outside [rd, rd+count) are never observed).
 `define F_STATE_EQ(a, b) ( \
+    (a.exec_q == b.exec_q) && (a.inj_started_q == b.inj_started_q) && \
+    (!a.exec_q || a.exec_word_q == b.exec_word_q) && \
     (a.running_q == b.running_q) && (a.step_pend_q == b.step_pend_q) && (a.stalled_q == b.stalled_q) && \
     (a.illegal_q == b.illegal_q) && (a.delay_left_q == b.delay_left_q) && \
     (a.x_q == b.x_q) && (a.y_q == b.y_q) && (a.isr_q == b.isr_q) && (a.osr_q == b.osr_q) && \

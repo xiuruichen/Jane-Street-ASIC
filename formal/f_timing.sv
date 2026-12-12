@@ -14,6 +14,7 @@ module f_timing_chk (
     input logic                              execute,
     input logic                              stall_now,
     input logic                              adv,
+    input logic                              exec_q,
     input logic [isa_pkg::ISA_DELAY_W-1:0]   delay_left_q,
     input logic [isa_pkg::ISA_DELAY_W-1:0]   i_delay,
     input logic [isa_pkg::ISA_IMEM_AW-1:0]   f_pc
@@ -40,7 +41,7 @@ module f_timing_chk (
     end else begin
       if (go && adv) begin
         ticks_q <= '0;
-        d_exp_q <= i_delay;
+        d_exp_q <= exec_q ? '0 : i_delay; // ISA inject(word): ignore encoded delay
       end else if (go && !execute) begin
         ticks_q <= ticks_q + DW'(1);
       end
@@ -71,7 +72,8 @@ module f_timing_chk (
   // vacuity: the proof must be able to see a stall, a non-trivial delay and a stall that ends
   always_comb begin
     cover (valid_q && !clear && go && execute && stall_now);
-    cover (valid_q && !clear && go && adv && i_delay == '1);
+    cover (valid_q && !clear && go && adv && !exec_q && i_delay == '1);
+    cover (valid_q && !clear && !host_restart && go && adv && exec_q && i_delay == '1);
     cover (valid_q && !clear && p_stall_q && go && adv && i_delay != '0);
     cover (valid_q && !clear && go && delay_left_q == DW'(3));
   end

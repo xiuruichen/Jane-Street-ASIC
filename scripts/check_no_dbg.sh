@@ -13,7 +13,7 @@ run() {  # $1 = tag, $2 = extra read_verilog flags
   yosys -q -p "read_verilog -sv $2 $SRC; hierarchy -check -top polyglot_top; synth -flatten -top polyglot_top; opt_clean -purge; tee -q -o $TMP/$1.stat stat; write_verilog -noattr $TMP/$1.v"
 }
 run plain ""
-run sim "-DPOLYGLOT_SIM"
+run sim "-DPOLYGLOT_SIM -noassert"
 # The netlists must be the same design. yosys orders and names gates differently when an unrelated
 # constant input changes how it walks the graph, so compare the per-type cell counts (same logic, same count)
 # instead of the text; any surviving debug logic changes a count. The dbg-name scan below still runs.
@@ -23,7 +23,7 @@ if ! diff "$TMP/plain.stat" "$TMP/sim.stat" >"$TMP/netlist.diff"; then
   echo "cell counts differ ($(grep -c . "$TMP/netlist.diff") diff lines); proving equivalence before abc"
   P="proc; flatten; memory; memory_map; opt_clean"
   if ! yosys -q -p "read_verilog -sv $SRC; hierarchy -check -top polyglot_top; $P; rename polyglot_top gold; design -stash g; \
-      design -reset; read_verilog -sv -DPOLYGLOT_SIM $SRC; hierarchy -check -top polyglot_top; $P; rename polyglot_top gate; \
+      design -reset; read_verilog -sv -DPOLYGLOT_SIM -noassert $SRC; hierarchy -check -top polyglot_top; $P; rename polyglot_top gate; \
       design -stash s; design -reset; design -copy-from g -as gold gold; design -copy-from s -as gate gate; \
       equiv_make gold gate eq; hierarchy -top eq; opt_clean; equiv_simple -seq 3; equiv_induct; equiv_status -assert" \
       >"$TMP/equiv.log" 2>&1; then

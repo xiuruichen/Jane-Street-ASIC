@@ -11,8 +11,10 @@
  },
  {
   "id": "crc_core:const_inc:00621aebbc",
-  "class": "equivalent",
-  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/polyglot/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does."
+  "class": "equivalent_under_contract",
+  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/polyglot/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does. CONTRACT crc_width_1_32: CRC width and w_ld are in 1..32. Enforced and proven on the RTL: formal/crc_width.sby (host_eng_regs never stores or loads a width outside 1..32 from reset on; unbounded PDR) with planted-bug kills in formal/crc_width_bug.sh.",
+  "contract": "crc_width_1_32",
+  "contract_status": "enforced"
  },
  {
   "id": "crc_core:const_inc:984607778f",
@@ -51,8 +53,10 @@
  },
  {
   "id": "crc_core:use0:d647b93d99",
-  "class": "equivalent",
-  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/polyglot/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does."
+  "class": "equivalent_under_contract",
+  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/polyglot/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does. CONTRACT crc_width_1_32: CRC width and w_ld are in 1..32. Enforced and proven on the RTL: formal/crc_width.sby (host_eng_regs never stores or loads a width outside 1..32 from reset on; unbounded PDR) with planted-bug kills in formal/crc_width_bug.sh.",
+  "contract": "crc_width_1_32",
+  "contract_status": "enforced"
  },
  {
   "id": "crc_core:use0:f9bd60acf2",
@@ -66,8 +70,10 @@
  },
  {
   "id": "line_rx:const_inc:4b0774bd48",
-  "class": "equivalent",
-  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator)."
+  "class": "equivalent_under_contract",
+  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator). CONTRACT dont_care_outputs: dec_bit is meaningful only with dec_valid, and rx_buf/ltx_buf bits at or above the count are don't care (rtl header comments). Consumers (CRC tap, IN LINE, OUT LINE) are not wired to the coder yet, so nothing checks that they honour it.",
+  "contract": "dont_care_outputs",
+  "contract_status": "pending"
  },
  {
   "id": "line_rx:const_inc:606daa7bbf",
@@ -76,13 +82,17 @@
  },
  {
   "id": "line_rx:const_inc:78a36e51c6",
-  "class": "equivalent",
-  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator)."
+  "class": "equivalent_under_contract",
+  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator). CONTRACT coder_cfg_store: line_rx `en` is low in the clk of a rebuild and stays low after clear/rebuild until a CODER_RX write with ev_rst (en rise). Holds in test/lockstep/coder/cfg_store.sv (the harness store); the real store behind the engine is not wired/proven yet.",
+  "contract": "coder_cfg_store",
+  "contract_status": "pending"
  },
  {
   "id": "line_rx:const_inc:88f34b6c4a",
-  "class": "equivalent",
-  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator)."
+  "class": "equivalent_under_contract",
+  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator). CONTRACT dont_care_outputs: dec_bit is meaningful only with dec_valid, and rx_buf/ltx_buf bits at or above the count are don't care (rtl header comments). Consumers (CRC tap, IN LINE, OUT LINE) are not wired to the coder yet, so nothing checks that they honour it.",
+  "contract": "dont_care_outputs",
+  "contract_status": "pending"
  },
  {
   "id": "line_rx:const_inc:96d0282e59",
@@ -96,8 +106,10 @@
  },
  {
   "id": "line_rx:const_inc:bb25a8d100",
-  "class": "equivalent",
-  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator)."
+  "class": "equivalent_under_contract",
+  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator). CONTRACT coder_cfg_store: line_rx `en` is low in the clk of a rebuild and stays low after clear/rebuild until a CODER_RX write with ev_rst (en rise). Holds in test/lockstep/coder/cfg_store.sv (the harness store); the real store behind the engine is not wired/proven yet.",
+  "contract": "coder_cfg_store",
+  "contract_status": "pending"
  },
  {
   "id": "line_rx:const_inc:ccf44687a8",
@@ -106,18 +118,24 @@
  },
  {
   "id": "line_rx:const_inc:f75f4b1e79",
-  "class": "equivalent",
-  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator)."
+  "class": "equivalent_under_contract",
+  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator). CONTRACT dont_care_outputs: dec_bit is meaningful only with dec_valid, and rx_buf/ltx_buf bits at or above the count are don't care (rtl header comments). Consumers (CRC tap, IN LINE, OUT LINE) are not wired to the coder yet, so nothing checks that they honour it.",
+  "contract": "dont_care_outputs",
+  "contract_status": "pending"
  },
  {
   "id": "line_rx:drop:08754116e9",
-  "class": "equivalent",
-  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator)."
+  "class": "equivalent_under_contract",
+  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator). CONTRACT port_operand_limits: pop_n <= rx_cnt and cnt + push_n <= 32 (plus the don't-care outputs). Now asserted at the ports (line_rx.sv / line_tx.sv, POLYGLOT_SIM and FORMAL only); the engine that must keep it is not wired to the coder yet.",
+  "contract": "port_operand_limits",
+  "contract_status": "pending"
  },
  {
   "id": "line_rx:drop:842ddce916",
-  "class": "equivalent",
-  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator)."
+  "class": "equivalent_under_contract",
+  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator). CONTRACT coder_cfg_store: line_rx `en` is low in the clk of a rebuild and stays low after clear/rebuild until a CODER_RX write with ev_rst (en rise). Holds in test/lockstep/coder/cfg_store.sv (the harness store); the real store behind the engine is not wired/proven yet.",
+  "contract": "coder_cfg_store",
+  "contract_status": "pending"
  },
  {
   "id": "line_rx:drop:91b31f9c92",
@@ -126,8 +144,10 @@
  },
  {
   "id": "line_rx:drop:f73d8c1a92",
-  "class": "equivalent",
-  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator)."
+  "class": "equivalent_under_contract",
+  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator). CONTRACT dont_care_outputs: dec_bit is meaningful only with dec_valid, and rx_buf/ltx_buf bits at or above the count are don't care (rtl header comments). Consumers (CRC tap, IN LINE, OUT LINE) are not wired to the coder yet, so nothing checks that they honour it.",
+  "contract": "dont_care_outputs",
+  "contract_status": "pending"
  },
  {
   "id": "line_rx:stuck0:5ff0bf204a",
@@ -136,8 +156,10 @@
  },
  {
   "id": "line_rx:use0:47fc0f832e",
-  "class": "equivalent",
-  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator)."
+  "class": "equivalent_under_contract",
+  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator). CONTRACT coder_cfg_store: line_rx `en` is low in the clk of a rebuild and stays low after clear/rebuild until a CODER_RX write with ev_rst (en rise). Holds in test/lockstep/coder/cfg_store.sv (the harness store); the real store behind the engine is not wired/proven yet.",
+  "contract": "coder_cfg_store",
+  "contract_status": "pending"
  },
  {
   "id": "line_tx:const_dec:0f877e5a27",
@@ -151,8 +173,10 @@
  },
  {
   "id": "line_tx:const_inc:5bdd725fcf",
-  "class": "equivalent",
-  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator)."
+  "class": "equivalent_under_contract",
+  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator). CONTRACT dont_care_outputs: dec_bit is meaningful only with dec_valid, and rx_buf/ltx_buf bits at or above the count are don't care (rtl header comments). Consumers (CRC tap, IN LINE, OUT LINE) are not wired to the coder yet, so nothing checks that they honour it.",
+  "contract": "dont_care_outputs",
+  "contract_status": "pending"
  },
  {
   "id": "line_tx:const_inc:61fe60a1c4",
@@ -166,8 +190,10 @@
  },
  {
   "id": "line_tx:const_inc:a462f03db4",
-  "class": "equivalent",
-  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator)."
+  "class": "equivalent_under_contract",
+  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator). CONTRACT port_operand_limits: pop_n <= rx_cnt and cnt + push_n <= 32 (plus the don't-care outputs). Now asserted at the ports (line_rx.sv / line_tx.sv, POLYGLOT_SIM and FORMAL only); the engine that must keep it is not wired to the coder yet.",
+  "contract": "port_operand_limits",
+  "contract_status": "pending"
  },
  {
   "id": "line_tx:const_inc:db2e27c810",
@@ -201,8 +227,10 @@
  },
  {
   "id": "line_tx:drop:836572b463",
-  "class": "equivalent",
-  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator)."
+  "class": "equivalent_under_contract",
+  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator). CONTRACT dont_care_outputs: dec_bit is meaningful only with dec_valid, and rx_buf/ltx_buf bits at or above the count are don't care (rtl header comments). Consumers (CRC tap, IN LINE, OUT LINE) are not wired to the coder yet, so nothing checks that they honour it.",
+  "contract": "dont_care_outputs",
+  "contract_status": "pending"
  },
  {
   "id": "line_tx:drop:898f145168",

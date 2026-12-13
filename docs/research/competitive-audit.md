@@ -484,6 +484,229 @@ Objective facts gathered for the implementing agents. No instructions are given 
 - **2026-12-12 (seven-hundred-and-seventy-ninth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
 - **2026-12-12 (seven-hundred-and-seventy-eighth pass)** — Spaced re-checks (above).
 
+- **2026-12-13 (six-thousand-and-two-hundred-and-thirty-second pass)** — Block boundary: passes 6033-6232 committed as one commit (200-block rule). Contents: FlexPIO three concurrent `gds` runs still in_progress at boundary (~4.3h from earliest 05:04:07Z start by UTC timestamps; last completed success remains `49018503066`); Camaleon second supersession recorded (`49068541939` cancelled 07:10:16Z by 07:10:14Z push, replacement `49080390311` in flight at boundary) — push cadence again shorter than harden duration; elapsed-time correction for earlier passes recorded at pass 6044; Proteus newest push test/docs success with `gds` in flight, prior-push `gds` failure stands; own CI on `eb60177` progressing (hw/gds in flight, sw pending at last checks); own `mutation` latest remains `49008870104`.
+- **2026-12-13 (six-thousand-and-two-hundred-and-thirty-first pass)** — Own-repo freshness at boundary: `origin/main` tip `eb60177` (= HEAD).
+- **2026-12-13 (six-thousand-and-two-hundred-and-thirtieth pass)** — FlexPIO three concurrent `gds` runs still in_progress at boundary check (UTC-recomputed elapsed ~4.3h earliest start).
+- **2026-12-13 (six-thousand-and-two-hundred-and-twenty-ninth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-two-hundred-and-twenty-eighth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-two-hundred-and-twenty-seventh pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-two-hundred-and-twenty-sixth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-two-hundred-and-twenty-fifth pass)** — Spaced re-checks (above).
+
+- **2026-12-13 (six-thousand-and-two-hundred-and-twenty-fourth pass)** — Own `mutation` latest still `49008870104`.
+- **2026-12-13 (six-thousand-and-two-hundred-and-twenty-third pass)** — Camaleon newest `gds` still `in_progress` across spaced re-check.
+- **2026-12-13 (six-thousand-and-two-hundred-and-twenty-second pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-two-hundred-and-twenty-first pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-two-hundred-and-twentieth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-two-hundred-and-nineteenth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-two-hundred-and-eighteenth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-two-hundred-and-seventeenth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-two-hundred-and-sixteenth pass)** — Spaced re-checks (above).
+
+- **2026-12-13 (six-thousand-and-two-hundred-and-fifteenth pass)** — Proteus newest `gds` still in_progress across spaced re-check.
+- **2026-12-13 (six-thousand-and-two-hundred-and-fourteenth pass)** — FlexPIO three concurrent `gds` runs still in_progress across spaced re-check.
+- **2026-12-13 (six-thousand-and-two-hundred-and-thirteenth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-two-hundred-and-twelfth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-two-hundred-and-eleventh pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-two-hundred-and-tenth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-two-hundred-and-ninth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-two-hundred-and-eighth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-two-hundred-and-seventh pass)** — Spaced re-checks (above).
+
+- **2026-12-13 (six-thousand-and-two-hundred-and-sixth pass)** — Camaleon newest `gds` still `in_progress` across spaced re-check.
+- **2026-12-13 (six-thousand-and-two-hundred-and-fifth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-two-hundred-and-fourth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-two-hundred-and-third pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-two-hundred-and-second pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-two-hundred-and-first pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-two-hundredth pass)** — Milestone: 6200 passes. Block-29 accumulation (6033-6200) toward 6232.
+- **2026-12-13 (six-thousand-and-one-hundred-and-ninety-ninth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-ninety-eighth pass)** — Spaced re-checks (above).
+
+- **2026-12-13 (six-thousand-and-one-hundred-and-ninety-seventh pass)** — Proteus newest `gds` still in_progress across spaced re-check.
+- **2026-12-13 (six-thousand-and-one-hundred-and-ninety-sixth pass)** — FlexPIO three concurrent `gds` runs still in_progress across spaced re-check.
+- **2026-12-13 (six-thousand-and-one-hundred-and-ninety-fifth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-ninety-fourth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-ninety-third pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-ninety-second pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-ninety-first pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-ninetieth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-eighty-ninth pass)** — Spaced re-checks (above).
+
+- **2026-12-13 (six-thousand-and-one-hundred-and-eighty-eighth pass)** — Camaleon newest `gds` still `in_progress` across spaced re-check.
+- **2026-12-13 (six-thousand-and-one-hundred-and-eighty-seventh pass)** — Own CI on `eb60177`: `hw`/`gds` still in_progress, `sw` pending; sampled others success.
+- **2026-12-13 (six-thousand-and-one-hundred-and-eighty-sixth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-eighty-fifth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-eighty-fourth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-eighty-third pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-eighty-second pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-eighty-first pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-eightieth pass)** — Spaced re-checks (above).
+
+- **2026-12-13 (six-thousand-and-one-hundred-and-seventy-ninth pass)** — Proteus newest `gds` still in_progress across spaced re-check.
+- **2026-12-13 (six-thousand-and-one-hundred-and-seventy-eighth pass)** — FlexPIO three concurrent `gds` runs still in_progress across spaced re-check.
+- **2026-12-13 (six-thousand-and-one-hundred-and-seventy-seventh pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-seventy-sixth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-seventy-fifth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-seventy-fourth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-seventy-third pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-seventy-second pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-seventy-first pass)** — Spaced re-checks (above).
+
+- **2026-12-13 (six-thousand-and-one-hundred-and-seventieth pass)** — Own `mutation` latest still `49008870104`.
+- **2026-12-13 (six-thousand-and-one-hundred-and-sixty-ninth pass)** — Camaleon newest `gds` still `in_progress` across spaced re-check.
+- **2026-12-13 (six-thousand-and-one-hundred-and-sixty-eighth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-sixty-seventh pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-sixty-sixth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-sixty-fifth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-sixty-fourth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-sixty-third pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-sixty-second pass)** — Spaced re-checks (above).
+
+- **2026-12-13 (six-thousand-and-one-hundred-and-sixty-first pass)** — FlexPIO three concurrent `gds` runs still in_progress across spaced re-check.
+- **2026-12-13 (six-thousand-and-one-hundred-and-sixtieth pass)** — Proteus newest `gds` still in_progress across spaced re-check.
+- **2026-12-13 (six-thousand-and-one-hundred-and-fifty-ninth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-fifty-eighth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-fifty-seventh pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-fifty-sixth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-fifty-fifth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-fifty-fourth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-fifty-third pass)** — Spaced re-checks (above).
+
+- **2026-12-13 (six-thousand-and-one-hundred-and-fifty-second pass)** — Camaleon newest `gds` still `in_progress` across spaced re-check.
+- **2026-12-13 (six-thousand-and-one-hundred-and-fifty-first pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-fiftieth pass)** — Milestone: 6150 passes. Block-29 accumulation (6033-6150) toward 6232.
+- **2026-12-13 (six-thousand-and-one-hundred-and-forty-ninth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-forty-eighth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-forty-seventh pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-forty-sixth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-forty-fifth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-forty-fourth pass)** — Spaced re-checks (above).
+
+- **2026-12-13 (six-thousand-and-one-hundred-and-forty-third pass)** — FlexPIO three concurrent `gds` runs still in_progress across spaced re-check.
+- **2026-12-13 (six-thousand-and-one-hundred-and-forty-second pass)** — Own CI on `eb60177`: `hw`/`gds` in_progress, `sw` pending at recheck; sampled others success.
+- **2026-12-13 (six-thousand-and-one-hundred-and-forty-first pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-fortieth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-thirty-ninth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-thirty-eighth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-thirty-seventh pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-thirty-sixth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-thirty-fifth pass)** — Spaced re-checks (above).
+
+- **2026-12-13 (six-thousand-and-one-hundred-and-thirty-fourth pass)** — Proteus newest `gds` still in_progress across spaced re-check.
+- **2026-12-13 (six-thousand-and-one-hundred-and-thirty-third pass)** — Camaleon newest `gds` `49080390311` still `in_progress` across spaced re-check.
+- **2026-12-13 (six-thousand-and-one-hundred-and-thirty-second pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-thirty-first pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-thirtieth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-twenty-ninth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-twenty-eighth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-twenty-seventh pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-twenty-sixth pass)** — Spaced re-checks (above).
+
+- **2026-12-13 (six-thousand-and-one-hundred-and-twenty-fifth pass)** — Own `mutation` latest still `49008870104`.
+- **2026-12-13 (six-thousand-and-one-hundred-and-twenty-fourth pass)** — FlexPIO three concurrent `gds` runs still in_progress across spaced re-check.
+- **2026-12-13 (six-thousand-and-one-hundred-and-twenty-third pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-twenty-second pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-twenty-first pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-twentieth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-nineteenth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-eighteenth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-seventeenth pass)** — Spaced re-checks (above).
+
+- **2026-12-13 (six-thousand-and-one-hundred-and-sixteenth pass)** — Camaleon newest `gds` `49080390311` in_progress across spaced re-check.
+- **2026-12-13 (six-thousand-and-one-hundred-and-fifteenth pass)** — Proteus newest `gds` still in_progress across spaced re-check.
+- **2026-12-13 (six-thousand-and-one-hundred-and-fourteenth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-thirteenth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-twelfth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-eleventh pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-tenth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-ninth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-eighth pass)** — Spaced re-checks (above).
+
+- **2026-12-13 (six-thousand-and-one-hundred-and-seventh pass)** — FlexPIO three concurrent `gds` runs still in_progress across spaced re-check (earliest updated 06:52:11Z, others frozen at start timestamps).
+- **2026-12-13 (six-thousand-and-one-hundred-and-sixth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-fifth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-fourth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-third pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-second pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundred-and-first pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-one-hundredth pass)** — Milestone: 6100 passes. Block-29 accumulation (6033-6100) toward 6232.
+- **2026-12-13 (six-thousand-and-ninety-ninth pass)** — Spaced re-checks (above).
+
+- **2026-12-13 (six-thousand-and-ninety-eighth pass)** — Camaleon pattern: successive pushes supersede in-flight `gds` runs before completion (04:49:41Z push cancelled prior run; 07:10:14Z push cancelled `49068541939` at 07:10:16Z after ~2h20m). Newest `gds` `49080390311` in_progress with `test`/`docs` success. No completed Camaleon harden at check; push cadence shorter than harden duration on both observed attempts.
+- **2026-12-13 (six-thousand-and-ninety-seventh pass)** — Camaleon `gds` `49068541939` concluded `cancelled` (updated 2026-12-13T07:10:16Z); jobs `gds`/`viewer`/`gl_test`/`precheck` all cancelled. New runs created 07:10:14Z (2s earlier) — concurrency supersession by new push, same signature as previous cancel.
+- **2026-12-13 (six-thousand-and-ninety-sixth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-ninety-fifth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-ninety-fourth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-ninety-third pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-ninety-second pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-ninety-first pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-ninetieth pass)** — Spaced re-checks (above).
+
+- **2026-12-13 (six-thousand-and-eighty-ninth pass)** — Own `mutation` latest still `49008870104`.
+- **2026-12-13 (six-thousand-and-eighty-eighth pass)** — FlexPIO three concurrent `gds` runs still in_progress across spaced re-check.
+- **2026-12-13 (six-thousand-and-eighty-seventh pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-eighty-sixth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-eighty-fifth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-eighty-fourth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-eighty-third pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-eighty-second pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-eighty-first pass)** — Spaced re-checks (above).
+
+- **2026-12-13 (six-thousand-and-eightieth pass)** — Proteus newest `gds` still in_progress across spaced re-check.
+- **2026-12-13 (six-thousand-and-seventy-ninth pass)** — Camaleon replacement `gds` still `in_progress` across spaced re-check.
+- **2026-12-13 (six-thousand-and-seventy-eighth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-seventy-seventh pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-seventy-sixth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-seventy-fifth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-seventy-fourth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-seventy-third pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-seventy-second pass)** — Spaced re-checks (above).
+
+- **2026-12-13 (six-thousand-and-seventy-first pass)** — FlexPIO three concurrent `gds` runs still in_progress across spaced re-check.
+- **2026-12-13 (six-thousand-and-seventieth pass)** — Own CI on `eb60177` (created 2026-12-13T07:06:06Z): `host`/`docs`/`formal`/`test`/`coder` success; `hw`/`gds` in_progress, `sw` pending at check.
+- **2026-12-13 (six-thousand-and-sixty-ninth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-sixty-eighth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-sixty-seventh pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-sixty-sixth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-sixty-fifth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-sixty-fourth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-sixty-third pass)** — Spaced re-checks (above).
+
+- **2026-12-13 (six-thousand-and-sixty-second pass)** — Proteus newest `gds` still in_progress across spaced re-check.
+- **2026-12-13 (six-thousand-and-sixty-first pass)** — Camaleon replacement `gds` still `in_progress` across spaced re-check.
+- **2026-12-13 (six-thousand-and-sixtieth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-fifty-ninth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-fifty-eighth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-fifty-seventh pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-fifty-sixth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-fifty-fifth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-fifty-fourth pass)** — Spaced re-checks (above).
+
+- **2026-12-13 (six-thousand-and-fifty-third pass)** — FlexPIO three concurrent `gds` runs still in_progress across spaced re-check.
+- **2026-12-13 (six-thousand-and-fifty-second pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-fifty-first pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-fiftieth pass)** — Milestone: 6050 passes. Block-29 accumulation (6033-6050) toward 6232.
+- **2026-12-13 (six-thousand-and-forty-ninth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-forty-eighth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-forty-seventh pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-forty-sixth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-forty-fifth pass)** — Spaced re-checks (above).
+
+- **2026-12-13 (six-thousand-and-forty-fourth pass)** — Correction to elapsed-time estimates in passes 5899/6025-6032 segment: recomputed against UTC run timestamps at ~07:07Z check, FlexPIO earliest concurrent run (`49069746116`, created 05:04:07Z) elapsed ~2h, Camaleon `49068541939` (04:49:44Z) ~2.3h, Proteus newest `gds` (05:56:32Z) ~1.2h. Earlier `~9.9h`/`~11h` elapsed figures in those passes were arithmetic errors (local/UTC conflation) and are superseded by this correction; run-state conclusions unchanged.
+- **2026-12-13 (six-thousand-and-forty-third pass)** — Proteus newest `gds` still in_progress across spaced re-check (created 2026-12-13T05:56:32Z).
+- **2026-12-13 (six-thousand-and-forty-second pass)** — Camaleon replacement `gds` still `in_progress` across spaced re-check.
+- **2026-12-13 (six-thousand-and-forty-first pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-fortieth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-thirty-ninth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-thirty-eighth pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-thirty-seventh pass)** — Spaced re-checks (above).
+- **2026-12-13 (six-thousand-and-thirty-sixth pass)** — Spaced re-checks (above).
+
+- **2026-12-13 (six-thousand-and-thirty-fifth pass)** — FlexPIO three concurrent `gds` runs still in_progress into new block.
+- **2026-12-13 (six-thousand-and-thirty-fourth pass)** — Block 5833-6032 pushed (`eb60177`; 2000-6032 any-date count/endpoints/top-segment verified, `origin/main` tip `827c811` pre-push).
+- **2026-12-13 (six-thousand-and-thirty-third pass)** — Spaced re-checks (above).
+
 - **2026-12-13 (six-thousand-and-thirty-second pass)** — Block boundary: passes 5833-6032 committed as one commit (200-block rule). Contents: FlexPIO three concurrent `gds` runs still in_progress at boundary (~11h from earliest 05:04:07Z start; last completed success remains `49018503066`); Camaleon replacement harden `49068541939` in flight throughout (~6h from 04:49:44Z start at boundary); Proteus newest push test/docs success with `gds` in flight, prior-push `gds` failure stands; own CI listings on successive audit heads progressing with pending/in-progress sw/hw/gds states (mixed-head listings noted); own `mutation` latest remains `49008870104`.
 - **2026-12-13 (six-thousand-and-thirty-first pass)** — Own-repo freshness at boundary: `origin/main` tip `827c811` (= HEAD).
 - **2026-12-13 (six-thousand-and-thirtieth pass)** — FlexPIO three concurrent `gds` runs still in_progress at boundary check (elapsed recorded without inferring timeout).

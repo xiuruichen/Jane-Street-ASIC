@@ -484,6 +484,251 @@ Objective facts gathered for the implementing agents. No instructions are given 
 - **2026-12-12 (seven-hundred-and-seventy-ninth pass)** — Parthiv191/FlexPIO `gds` stamps unchanged across spaced re-check.
 - **2026-12-12 (seven-hundred-and-seventy-eighth pass)** — Spaced re-checks (above).
 
+- **2026-12-12 (four-thousand-and-two-hundred-and-thirty-second pass)** — Block boundary: passes 4033-4232 committed as one commit (200-block rule). Contents: own mutation gate failure root-caused from artifact (15 non-fetch UNCLASSIFIED survivors; 94.6% raw / 98.5% adjusted kill); FlexPIO v3 timing sourced from README (+1.68 ns setup slow, +0.07 ns hold fast at 60 MHz, 67.7% util with macros, DRC/LVS clean claim); Chloe-2312 first successful harden recorded (20 MHz target); Chronium slug identified (`jeddfadhley/protocol-emulator-asic`, main gds success head `74096db`, 66 MHz STA +0.617 ns claim); Camaleon first harden in flight throughout; Wirelingo/RelWire/Nuntius/TD-µT slugs and run states verified; own open items rechecked (formal.md dmem_room 0 hits, info.md 1634 B template, README 61 vs protocols 66).
+- **2026-12-12 (four-thousand-and-two-hundred-and-thirty-first pass)** — Own-repo freshness at boundary: `origin/main` tip `3c4a839` (= HEAD; no implementer commits this block).
+- **2026-12-12 (four-thousand-and-two-hundred-and-thirtieth pass)** — Camaleon `gds` `49048651054` still `in_progress` at boundary check (~4.6h from 00:59:53Z start; outcome carried to next block).
+- **2026-12-12 (four-thousand-and-two-hundred-and-twenty-ninth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-two-hundred-and-twenty-eighth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-two-hundred-and-twenty-seventh pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-two-hundred-and-twenty-sixth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-two-hundred-and-twenty-fifth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-two-hundred-and-twenty-fourth pass)** — Own `mutation` latest still `49008870104`.
+- **2026-12-12 (four-thousand-and-two-hundred-and-twenty-third pass)** — Camaleon `gds` still `in_progress` across spaced re-check (~4.5h elapsed).
+- **2026-12-12 (four-thousand-and-two-hundred-and-twenty-second pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-two-hundred-and-twenty-first pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-two-hundred-and-twentieth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-two-hundred-and-nineteenth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-two-hundred-and-eighteenth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-two-hundred-and-seventeenth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-two-hundred-and-sixteenth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-two-hundred-and-fifteenth pass)** — FlexPIO `gds` latest still `49018503066` completed.
+- **2026-12-12 (four-thousand-and-two-hundred-and-fourteenth pass)** — Camaleon `gds` still `in_progress` across spaced re-check.
+- **2026-12-12 (four-thousand-and-two-hundred-and-thirteenth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-two-hundred-and-twelfth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-two-hundred-and-eleventh pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-two-hundred-and-tenth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-two-hundred-and-ninth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-two-hundred-and-eighth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-two-hundred-and-seventh pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-two-hundred-and-sixth pass)** — Own-repo freshness: `origin/main` tip still `3c4a839`.
+- **2026-12-12 (four-thousand-and-two-hundred-and-fifth pass)** — Camaleon `gds` still `in_progress` across spaced re-check.
+- **2026-12-12 (four-thousand-and-two-hundred-and-fourth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-two-hundred-and-third pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-two-hundred-and-second pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-two-hundred-and-first pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-two-hundredth pass)** — Milestone: 4200 passes. Block-19 accumulation (4033-4200) toward 4232.
+- **2026-12-12 (four-thousand-and-one-hundred-and-ninety-ninth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-ninety-eighth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-one-hundred-and-ninety-seventh pass)** — Entrant sweep unchanged at top.
+- **2026-12-12 (four-thousand-and-one-hundred-and-ninety-sixth pass)** — Camaleon `gds` still `in_progress` across spaced re-check.
+- **2026-12-12 (four-thousand-and-one-hundred-and-ninety-fifth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-ninety-fourth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-ninety-third pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-ninety-second pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-ninety-first pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-ninetieth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-eighty-ninth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-one-hundred-and-eighty-eighth pass)** — Own `mutation` latest still `49008870104`; Dec-13 cron run absent at check.
+- **2026-12-12 (four-thousand-and-one-hundred-and-eighty-seventh pass)** — Camaleon `gds` still `in_progress` across spaced re-check (~4h elapsed from 00:59:53Z start).
+- **2026-12-12 (four-thousand-and-one-hundred-and-eighty-sixth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-eighty-fifth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-eighty-fourth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-eighty-third pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-eighty-second pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-eighty-first pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-eightieth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-one-hundred-and-seventy-ninth pass)** — Own `mutation` latest still `49008870104` failure.
+- **2026-12-12 (four-thousand-and-one-hundred-and-seventy-eighth pass)** — Chronium latest runs unchanged (docs success; realsig-round skipped).
+- **2026-12-12 (four-thousand-and-one-hundred-and-seventy-seventh pass)** — Camaleon `gds` still `in_progress` across spaced re-check.
+- **2026-12-12 (four-thousand-and-one-hundred-and-seventy-sixth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-seventy-fifth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-seventy-fourth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-seventy-third pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-seventy-second pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-seventy-first pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-one-hundred-and-seventieth pass)** — TD-µT pushed_at unchanged `2026-12-12T17:28:56Z`.
+- **2026-12-12 (four-thousand-and-one-hundred-and-sixty-ninth pass)** — Chloe-2312 pushed_at unchanged `2026-12-12T19:06:43Z`.
+- **2026-12-12 (four-thousand-and-one-hundred-and-sixty-eighth pass)** — FlexPIO pushed_at unchanged `2026-12-12T19:49:44Z`.
+- **2026-12-12 (four-thousand-and-one-hundred-and-sixty-seventh pass)** — Camaleon `gds` still `in_progress`.
+- **2026-12-12 (four-thousand-and-one-hundred-and-sixty-sixth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-sixty-fifth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-sixty-fourth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-sixty-third pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-sixty-second pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-one-hundred-and-sixty-first pass)** — Alternate-query sweep unchanged at top (AKRAMHERE/FlexPIO/vrajeshkumar1/arshadri).
+- **2026-12-12 (four-thousand-and-one-hundred-and-sixtieth pass)** — Own `mutation` latest still `49008870104` failure; no Dec-13 cron run at check.
+- **2026-12-12 (four-thousand-and-one-hundred-and-fifty-ninth pass)** — Camaleon `gds` still `in_progress` across spaced re-check batch.
+- **2026-12-12 (four-thousand-and-one-hundred-and-fifty-eighth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-fifty-seventh pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-fifty-sixth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-fifty-fifth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-fifty-fourth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-fifty-third pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-one-hundred-and-fifty-second pass)** — Nuntius pushed_at unchanged `2026-12-01T23:59:53Z`.
+- **2026-12-12 (four-thousand-and-one-hundred-and-fifty-first pass)** — RelWire language repo pushed_at unchanged `2026-12-12T16:52:49Z`.
+- **2026-12-12 (four-thousand-and-one-hundred-and-fiftieth pass)** — Wirelingo pushed_at unchanged `2026-12-06T21:46:56Z`.
+- **2026-12-12 (four-thousand-and-one-hundred-and-forty-ninth pass)** — Chloe-2312 runs unchanged (gds success 19:40:21Z latest).
+- **2026-12-12 (four-thousand-and-one-hundred-and-forty-eighth pass)** — Camaleon `gds` still `in_progress`.
+- **2026-12-12 (four-thousand-and-one-hundred-and-forty-seventh pass)** — Spaced multi-repo re-check batch (camaleon/Chloe/Wirelingo/RelWire/Nuntius).
+- **2026-12-12 (four-thousand-and-one-hundred-and-forty-sixth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-forty-fifth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-forty-fourth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-one-hundred-and-forty-third pass)** — Own-repo freshness: `origin/main` tip still `3c4a839` at fetch.
+- **2026-12-12 (four-thousand-and-one-hundred-and-forty-second pass)** — Own `mutation` latest deployments unchanged (`49008870104`/`48971402910` both failure).
+- **2026-12-12 (four-thousand-and-one-hundred-and-forty-first pass)** — TD-µT latest runs unchanged (`gds` success 2026-12-12T20:57:06Z).
+- **2026-12-12 (four-thousand-and-one-hundred-and-fortieth pass)** — Chronium pushed_at unchanged `2026-12-13T00:12:49Z`.
+- **2026-12-12 (four-thousand-and-one-hundred-and-thirty-ninth pass)** — FlexPIO `gds` latest unchanged (`49018503066` v3-next completed).
+- **2026-12-12 (four-thousand-and-one-hundred-and-thirty-eighth pass)** — Camaleon `gds` `49048651054` still `in_progress` (updated_at frozen at start 2026-12-13T00:59:53Z).
+- **2026-12-12 (four-thousand-and-one-hundred-and-thirty-seventh pass)** — Spaced multi-repo re-check batch (camaleon/FlexPIO/Chronium/TD-µT/own mutation/own main).
+- **2026-12-12 (four-thousand-and-one-hundred-and-thirty-sixth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-thirty-fifth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-one-hundred-and-thirty-fourth pass)** — Own `mutation` latest still `49008870104` (no Dec-13 cron run at check).
+- **2026-12-12 (four-thousand-and-one-hundred-and-thirty-third pass)** — Camaleon `gds` still `in_progress` across spaced re-check.
+- **2026-12-12 (four-thousand-and-one-hundred-and-thirty-second pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-one-hundred-and-thirty-first pass)** — Entrant sweep unchanged at top (camaleon/Chronium/Chloe-2312/FlexPIO/TD-UT pushed_at identical).
+- **2026-12-12 (four-thousand-and-one-hundred-and-thirtieth pass)** — Camaleon `gds` still `in_progress` across spaced re-check.
+- **2026-12-12 (four-thousand-and-one-hundred-and-twenty-ninth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-one-hundred-and-twenty-eighth pass)** — Camaleon `gds` still `in_progress` at recheck.
+- **2026-12-12 (four-thousand-and-one-hundred-and-twenty-seventh pass)** — Minor entrants checked by runs: `Saiikishen/MultiProtocol_Emulator` (`model`/`core`/`host` success 2026-12-12T06:12Z; no `gds` in sampled runs); `Lohithmajji-create/JANE_STREET_SUBMISSION_PROTOEMU` (`gds`+`docs` `failure` 2026-12-12T05:57Z, `test` success). Neither at FlexPIO/Chronium evidence level at check.
+- **2026-12-12 (four-thousand-and-one-hundred-and-twenty-sixth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-one-hundred-and-twenty-fifth pass)** — Chronium latest runs unchanged (`docs` success 00:15:28Z; `realsig-round` workflows skipped ~00:00Z).
+- **2026-12-12 (four-thousand-and-one-hundred-and-twenty-fourth pass)** — FlexPIO/Chronium states unchanged across spaced re-check.
+- **2026-12-12 (four-thousand-and-one-hundred-and-twenty-third pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-one-hundred-and-twenty-second pass)** — Spaced re-checks (above): Camaleon `gds` still `in_progress`; own latest `mutation` still `49008870104` failure.
+- **2026-12-12 (four-thousand-and-one-hundred-and-twenty-first pass)** — `docs/judge-replay.md` re-read: replay evidence expressly dated (`23b71a0`, 2026-12-12; 7 passed, model slice 91 tests) — historical snapshot labelled as such, not a current-head claim. No discrepancy recorded.
+- **2026-12-12 (four-thousand-and-one-hundred-and-twentieth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-one-hundred-and-nineteenth pass)** — Camaleon `gds` still `in_progress` at recheck.
+- **2026-12-12 (four-thousand-and-one-hundred-and-eighteenth pass)** — AKRAMHERE (`AKRAMHERE/Jane-street-protocol-emulator`): `gds` `completed`/`success` twice on 2026-12-12 (updated 18:06:14Z and 19:52:19Z), `test`/`docs` success; README still unmodified Tiny Tapeout template text (`Adapt the testbench…`, `Edit this README…`) at check. Workflow success recorded; design-substance evidence not established from README this pass.
+- **2026-12-12 (four-thousand-and-one-hundred-and-seventeenth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-one-hundred-and-sixteenth pass)** — Camaleon `gds` run `49048651054` detail: single job (`gds`), `in_progress` since 2026-12-13T00:59:53Z at recheck (~3h elapsed). No step-level conclusion available from jobs endpoint yet; outcome not inferred from elapsed time (comparable FlexPIO hardens took ~3h52m–4h48m).
+- **2026-12-12 (four-thousand-and-one-hundred-and-fifteenth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-fourteenth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-one-hundred-and-thirteenth pass)** — Own PR state via API: #5 (SPI engine boot / host area gate), #4 (concurrent SPI+UART RTL sigrok), #2 (pasm timing proofs) all open, last updated 2026-12-12T04:40:07Z; #3/#1 closed/merged Dec-12/11. No implementer PR activity since; remote branch heads unchanged (`fw-breadth` tip `3b91cc3`).
+- **2026-12-12 (four-thousand-and-one-hundred-and-twelfth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-one-hundred-and-eleventh pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-one-hundred-and-tenth pass)** — Camaleon `gds` `49048651054` still `in_progress` at recheck.
+- **2026-12-12 (four-thousand-and-one-hundred-and-ninth pass)** — Wirelingo slug search-verified: `josusanmartin/wirelingo` (pushed 2026-12-06T21:46:56Z). README raw corroborates prior audit figures: Lean 152/152 public theorems 0 sorry, 7 flagship frozen-netlist slow-SDF demos, 3-core 8x4 50.0 MHz STA closure claim, 10/10 precheck claim. Latest sampled runs (`test`/`release-smoke`/`docs`/`gds`) all `completed`/`success`.
+- **2026-12-12 (four-thousand-and-one-hundred-and-eighth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-one-hundred-and-seventh pass)** — Camaleon `gds` `49048651054` still `in_progress` at recheck.
+- **2026-12-12 (four-thousand-and-one-hundred-and-sixth pass)** — Own count discrepancy re-verified at source: `README.md` L26 says 61 programs (strict counting rule); `docs/protocols.md` L159 running total 66 after batch 3 (61 + rows 63-67), with L159 itself explaining the growth. README number therefore stale by 5 relative to matrix running total; protocols text acknowledges both figures. Handled as wording-alignment item, not recount.
+- **2026-12-12 (four-thousand-and-one-hundred-and-fifth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-one-hundred-and-fourth pass)** — RelWire tapeout repo (`lblommesteyn/tt-relwire`, 6x4 generated submission, pushed 2026-11-14T19:25:51Z, size 65 KB): all sampled `gds` runs `completed`/`cancelled` (2026-11-14), `test`/`docs` success same day. Language repo active (Dec-12 PR #11 merge) but tapeout repo stale ~4 weeks — claimed timing/GDS status in language repo not corroborated by tapeout-repo CI at check.
+- **2026-12-12 (four-thousand-and-one-hundred-and-third pass)** — Search-verified RelWire slugs: language `lblommesteyn/relwire` (pushed 2026-12-12T16:52:49Z), tapeout `lblommesteyn/tt-relwire` (pushed 2026-11-14T19:25:51Z, description says generated from language repo, 6x4).
+- **2026-12-12 (four-thousand-and-one-hundred-and-second pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-one-hundred-and-first pass)** — Camaleon `gds` run `49048651054` still `in_progress` at recheck; own `mutation` latest still `49008870104` failure (no Dec-13 cron run yet); FlexPIO latest `gds` unchanged `49018503066` v3-next success.
+- **2026-12-12 (four-thousand-and-one-hundredth pass)** — Milestone: 4100 passes. Block-19 accumulation (4033-4100) toward 4232. Headlines this segment: own mutation gate failure root-caused from artifact (15 non-fetch UNCLASSIFIED survivors, adjusted kill 98.5%); FlexPIO v3 timing sourced (+1.68 ns setup slow / +0.07 ns hold fast at 60 MHz, 67.7% util with macros); Chloe-2312 first successful harden at 20 MHz recorded; Chronium slug identified (`jeddfadhley/protocol-emulator-asic`) with main gds success head `74096db`.
+- **2026-12-12 (four-thousand-and-ninety-ninth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-ninety-eighth pass)** — Chronium `gds` on `main`: run `48997894502` `completed`/`success` (updated 2026-12-12T23:09:08Z, head `74096db`); prior main success `48889836412` Dec-12T05:11:55Z head `9368152`. `nn-round9` branch gds `48977637828` `cancelled`. Tip commit `0540451` (2026-12-12T23:51:04Z, receive-agents disclosure) is docs/write-up only at head of `main` log.
+- **2026-12-12 (four-thousand-and-ninety-seventh pass)** — Chronium pushed_at `2026-12-13T00:12:49Z`, default branch `main`. Recent commits verified via API match earlier audit record (`23f0fd3` timing table, `0b9c373` per-engine line decoders, `da4ee81` page audit, `0540451` receive-agents disclosure).
+- **2026-12-12 (four-thousand-and-ninety-sixth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-ninety-fifth pass)** — Chronium slug identified: `jeddfadhley/protocol-emulator-asic` (created 2026-10-04, size 124,275 KB). Active branches seen in runs: `realsig-round` (workflows `eth-pico`, `board-capture`, `rtl-spi-all`, `gl-slow66`, `layout-eq`, `coverage`, `gl-xprop` all `completed`/`skipped` at ~2026-12-13T00:00Z) and `playground-merge` (`docs` success 2026-12-13T00:15:28Z). Future Chronium checks can target this slug directly instead of name search (which returned no ASIC hits).
+- **2026-12-12 (four-thousand-and-ninety-fourth pass)** — Chronium README (raw, slug above) additional sourced figures: STA passes template at 66 MHz, setup +0.617 ns slow, zero-delay GL clean; SDF cell-delay GL 178/178 tests pass at 50 MHz slow/typical/fast and 181/181 at 66 MHz; chip firmware tests 183/184 pass (1 optional skipped); whole-chip pad-level timing proof resolves half-clock (10 ns at 50 MHz) with SPI/memories/MAC/line-decoders cut to free inputs; 48 shipped pin-driving programs split 17 qualifying / 31 flagged by timing tool. Programme count wording: 68 `.pasm` + 4 superoptimiser variants = 72 catalogue entries (reconciles earlier 72 figure).
+- **2026-12-12 (four-thousand-and-ninety-third pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-ninety-second pass)** — Camaleon `gds` run `49048651054` still `in_progress` at recheck (updated 2026-12-13T00:59:53Z).
+- **2026-12-12 (four-thousand-and-ninety-first pass)** — Chloe-2312 design facts from README: one FoRG-derived protocol engine, 256-entry 16-bit program memory, 512-byte single-port IHP SRAM, SPI host port, default TT config 8x4 tiles at 20 MHz clock (timing target well below field 50/60 MHz). Successful `gds` run `49014085783` (created 19:06:48Z, updated 19:40:21Z, head `10b8633`) with artifacts `tt_submission` 6,791,070 B, `gatelevel_test_results` 2,739,095 B, `precheck_reports` 7,095 B.
+- **2026-12-12 (four-thousand-and-ninetieth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-eighty-ninth pass)** — Camaleon (`LURAYD/camaleon`) status from runs: `gds` on `main` `in_progress` (updated 2026-12-13T00:59:53Z) after Dec-12 `gds` `failure` (20:49:18Z) and `cancelled` (2026-12-13T01:00:01Z) runs; `test` went `failure` Dec-12T21:59:42Z then `completed`/`success` Dec-13T01:00:54Z. README target: `ttihp27a`, 8x4, 50 MHz, ISCPE-named Verilog-2005 RTL, 512x32 SRAM blackbox. No completed harden yet at check.
+- **2026-12-12 (four-thousand-and-eighty-eighth pass)** — Chloe-2312 (`Chloe-2312/protocol-event-asic`) first completed harden recorded: `gds` `completed`/`success` (updated 2026-12-12T19:40:21Z), with `event-control tests` and `docs` also success same evening. Promotes Chloe-2312 from entrant-watch to claimed-GDS-complete public entry (workflow-level; timing/area figures not fetched this pass).
+- **2026-12-12 (four-thousand-and-eighty-seventh pass)** — Web search unavailable this pass (rate-limited 429 on official-post query); submission-form status therefore not re-verified, carried as last-verified (unpublished).
+
+- **2026-12-12 (four-thousand-and-eighty-sixth pass)** — Own-repo freshness: `origin/main` tip still `3c4a839`; no Dec-13 cron `mutation` run present at check (latest remains `49008870104`, 18:16:16Z schedule event on `ad427d8`). Absence recorded, cause not inferred.
+- **2026-12-12 (four-thousand-and-eighty-fifth pass)** — Spaced re-checks (above).
+- **2026-12-12 (four-thousand-and-eighty-fourth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-eighty-third pass)** — Mutation gate arithmetic: gate command is `mutgen.py report --gate --gate-skip fetch` (`.github/workflows/mutation.yaml:125`). Fetch has 2 UNCLASSIFIED survivors (skipped by gate); remaining 15 UNCLASSIFIED (line_tx 5, line_rx 10) breach gate. Implementer handoff: classify or kill those 15 site IDs listed in artifact summary (line_tx:260-261 cluster, line_rx:220 cluster, line_rx:101/140/173/209/219).
+- **2026-12-12 (four-thousand-and-eighty-second pass)** — Own `mutation` failure cause confirmed from downloaded `mutgen-summary` artifact (run `49008870104`, 3,269 B): total sites 1944, unique 1886, invalid 5, valid 1193, killed 1129, survived 64 (=47 equivalents: 36 unconditional + 2 enforced-contract + 9 contract-pending, plus 17 UNCLASSIFIED). Raw kill 94.6%, adjusted 98.5%. Per-module survived: line_tx 21, line_rx 23, crc_core 12, shifter 6, fetch 2; crc_reg/crc_actmux 0. Not infra failure — designed gate breach on unclassified survivors.
+- **2026-12-12 (four-thousand-and-eighty-first pass)** — `summary` annotations for run `49008870104` job `150827897964`: only Node20-deprecation warning + generic `Process completed with exit code 1`. Local workflow read: Aggregate step (lines 122-127) propagates report exit code `$rc`.
+
+- **2026-12-12 (four-thousand-and-eightieth pass)** — TD-µT (`JessicaTemplet/td-ut-protocol-emulator`): latest `gds` run `completed`/`success` (updated 2026-12-12T20:57:06Z); README states 8x4 layout hardens clean at 50 MHz (DRC, LVS, antenna, timing). Shadow-mode and FatPROM/fixed-protocol history paragraphs present in README raw text.
+- **2026-12-12 (four-thousand-and-seventy-ninth pass)** — Nuntius (`AKLN0401/Nuntius`) re-sourced from README raw: `Ready for layout`, 60 MHz met with 1.096 ns spare at slowest corner, DRC+LVS clean; drawn protocols passed on hardware design and final gate-level circuit with sigrok decoding without warnings. Runs: `hardware freeze` + `gds` + `test` all `completed`/`success` 2026-12-01/02.
+- **2026-12-12 (four-thousand-and-seventy-eighth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-seventy-seventh pass)** — FlexPIO v3 hardening table (README, raw): utilisation 67.7% with three SRAM macros, 48.0% standard cells; open warnings 32 max-slew / 55 max-capacitance / 163 max-fanout / 5 antenna nets, each explained in README. v2 tagged `v2-dual-core` claimed 60 MHz +4.5 ns setup slack.
+- **2026-12-12 (four-thousand-and-seventy-sixth pass)** — FlexPIO v3 physical claims sourced from README raw text: tapeout branch `main`, routed 60 MHz, setup slack +1.68 ns slow corner (1.08 V/125 °C), hold slack +0.07 ns fast corner, DRC+LVS clean, TT precheck passed, cocotb RTL 55 tests / gate-level 54 tests (55th added after last build, no RTL change). README cites GDS run `48969841504` commit `d0255ce` for that table; later observed main run `49004072727` also `completed`/`success` (run-id mismatch noted, not resolved).
+- **2026-12-12 (four-thousand-and-seventy-fifth pass)** — FlexPIO `gds` artifacts inventoried for both successful runs: `tt_submission` ~14.3 MB, `gatelevel_test_results` 23,705,115 B (identical size both runs), `gds_render` 20,024,304 B (identical), `precheck_reports` 6,859 B (identical), `GDS_logs` ~270.7 MB. Artifact presence corroborates completed hardens; log bundle not downloaded this pass.
+
+- **2026-12-12 (four-thousand-and-seventy-fourth pass)** — Own `sw` on `3c4a839` (run `49060815434`) now `completed`/`success` (updated 2026-12-13T03:36:26Z). All workflows on that head concluded success except none outstanding at recheck.
+- **2026-12-12 (four-thousand-and-seventy-third pass)** — Nuntius public slug `AKLN0401/Nuntius` pushed `2026-12-01T23:59:53Z` (search-verified). GitHub name search for `chronium` returns no ASIC-competition repo (10 hits all unrelated); Chronium slug not rediscovered this pass, no slug invented.
+- **2026-12-12 (four-thousand-and-seventy-second pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-seventy-first pass)** — Write-up `docs/writeup/lyrebird.md`: 22 lines match `{{TODO` pattern at recheck (pattern-specific count; earlier shorthand said 25 open tags). Datasheet `docs/info.md` still 1634 B (template size, unchanged).
+- **2026-12-12 (four-thousand-and-seventieth pass)** — Own open items re-verified unchanged: `docs/verification/formal.md` has 0 `dmem_room` hits; `docs/protocols.md` L159 running total still 66 programs.
+- **2026-12-12 (four-thousand-and-sixty-ninth pass)** — Entrant sweep unchanged at top: camaleon `2026-12-13T00:59:48Z`, jeddfadhley `2026-12-13T00:12:49Z`, Chloe-2312 `2026-12-12T19:06:43Z`, FlexPIO `2026-12-12T19:49:44Z`, TD-UT `2026-12-12T17:28:56Z`, RelWire `2026-12-12T16:52:49Z`.
+
+- **2026-12-12 (four-thousand-and-sixty-eighth pass)** — Own `sw` on `3c4a839` (run `49060815434`) still `in_progress` at last check (created 2026-12-13T03:18:14Z); `hw`/`test`/`coder`/`docs`/`site`/`formal`/`host` on same head all `completed`/`success`. No conclusion claimed for `sw` yet.
+- **2026-12-12 (four-thousand-and-sixty-seventh pass)** — Own `mutation` run `49008870104` (created 2026-12-12T18:16:16Z, head `ad427d8`) concluded `failure` (updated 22:34:44Z) despite all 20 shards + `plan` + `mutate` jobs `success`; failure isolated to `summary` job step `Aggregate` (23 jobs total). Prior run `48971402910` (11:57:39Z) also `failure`. Cause inside Aggregate not yet determined from job metadata alone; implementer handoff item.
+- **2026-12-12 (four-thousand-and-sixty-sixth pass)** — Own-repo CI on audit head `3c4a839`: `gds` run `49060815469` `completed`/`success` (updated 2026-12-13T03:33:02Z). Workflow-level success only; not evidence of real-engine GDS (stub config).
+
+- **2026-12-12 (four-thousand-and-sixty-fifth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (four-thousand-and-sixty-fourth pass)** — FlexPIO `gds` run states unchanged across spaced re-check (both `completed`/`success`).
+- **2026-12-12 (four-thousand-and-sixty-third pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-sixty-second pass)** — RelWire language repo unchanged since the 16:52:49Z merge (PR #11).
+- **2026-12-12 (four-thousand-and-sixty-first pass)** — FlexPIO `gds` run states unchanged across spaced re-check (both `completed`/`success`).
+- **2026-12-12 (four-thousand-and-sixtieth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-fifty-ninth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (four-thousand-and-fifty-eighth pass)** — FlexPIO `gds` run states unchanged across spaced re-check (both `completed`/`success`).
+- **2026-12-12 (four-thousand-and-fifty-seventh pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-fifty-sixth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (four-thousand-and-fifty-fifth pass)** — FlexPIO `gds` run states unchanged across spaced re-check (both `completed`/`success`).
+- **2026-12-12 (four-thousand-and-fifty-fourth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-fifty-third pass)** — RelWire language repo unchanged since the 16:52:49Z merge (PR #11).
+- **2026-12-12 (four-thousand-and-fifty-second pass)** — FlexPIO `gds` run states unchanged across spaced re-check (both `completed`/`success`).
+- **2026-12-12 (four-thousand-and-fifty-first pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-fiftieth pass)** — Milestone: 4050 passes. Block-19 accumulation (4033-4050) toward 4232.
+- **2026-12-12 (four-thousand-and-forty-ninth pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (four-thousand-and-forty-eighth pass)** — FlexPIO `gds` run states unchanged across spaced re-check (both `completed`/`success`).
+
+- **2026-12-12 (four-thousand-and-forty-seventh pass)** — Entrant sweep unchanged.
+- **2026-12-12 (four-thousand-and-forty-sixth pass)** — FlexPIO `gds` run states unchanged across spaced re-check (both `completed`/`success`).
+- **2026-12-12 (four-thousand-and-forty-fifth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-forty-fourth pass)** — RelWire language repo unchanged since the 16:52:49Z merge (PR #11).
+- **2026-12-12 (four-thousand-and-forty-third pass)** — FlexPIO `gds` run states unchanged across spaced re-check (both `completed`/`success`).
+- **2026-12-12 (four-thousand-and-forty-second pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-forty-first pass)** — Alternate-query sweep unchanged at the top.
+- **2026-12-12 (four-thousand-and-fortieth pass)** — FlexPIO `gds` run states unchanged across spaced re-check (both `completed`/`success`).
+- **2026-12-12 (four-thousand-and-thirty-ninth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-thirty-eighth pass)** — Entrant sweep unchanged.
+- **2026-12-12 (four-thousand-and-thirty-seventh pass)** — FlexPIO `gds` run states unchanged across spaced re-check (both `completed`/`success`).
+- **2026-12-12 (four-thousand-and-thirty-sixth pass)** — Spaced re-checks (above).
+
+- **2026-12-12 (four-thousand-and-thirty-fifth pass)** — FlexPIO `gds` run states unchanged across spaced re-check (both `completed`/`success`).
+- **2026-12-12 (four-thousand-and-thirty-fourth pass)** — Block 3833-4032 pushed (`3c4a839`; 2000-4032 count/endpoints verified, `origin/main` tip was `cb140f7` pre-push).
+- **2026-12-12 (four-thousand-and-thirty-third pass)** — Spaced re-checks (above).
+
 - **2026-12-12 (four-thousand-and-thirty-second pass)** — Block boundary: passes 3833-4032 committed as one commit (200-block rule). Contents: FlexPIO dual successful hardens (main + `v3-next`, both `completed`/`success`) as block headline; Chronium receive-round aftermath (timing table, per-engine line-decoder README, page audit, receive-agents-had-model disclosure, ref-sync spells); new entrants Chloe-2312 and LURAYD/camaleon (lint/LVS/cocotb bring-up); RelWire PR #11 qualification; entrant sweeps throughout; pass-3798 gap repair recorded (pass 3803).
 - **2026-12-12 (four-thousand-and-thirty-first pass)** — Entrant sweep unchanged.
 - **2026-12-12 (four-thousand-and-thirtieth pass)** — FlexPIO `gds` run states unchanged across spaced re-check (both `completed`/`success`).

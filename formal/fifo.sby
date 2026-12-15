@@ -14,7 +14,7 @@ cover: smtbmc yices
 
 [script]
 plugin -i slang
-read_slang --top f_top -DFORMAL isa_pkg.sv fetch.sv divider.sv crc_core.sv crc_reg.sv crc_actmux.sv line_cfg.sv line_tx.sv line_rx.sv fifo.sv fifo_tx2.sv ks_adder.sv rot16.sv pin_spread.sv shifter.sv engine.sv f_fifo.sv f_top.sv
+read_slang --top f_top -DFORMAL isa_pkg.sv fetch.sv divider.sv crc_core.sv crc_reg.sv crc_actmux.sv line_cfg.sv line_tx.sv line_rx.sv fifo.sv fifo_tx2.sv alu_add.sv rot16.sv pin_spread.sv shifter.sv engine.sv f_fifo.sv f_top.sv
 prep -top f_top
 
 [files]
@@ -29,7 +29,7 @@ prep -top f_top
 ../rtl/line_rx.sv
 ../rtl/fifo.sv
 ../rtl/fifo_tx2.sv
-../rtl/ks_adder.sv
+../rtl/alu_add.sv
 ../rtl/rot16.sv
 ../rtl/pin_spread.sv
 ../rtl/shifter.sv

@@ -535,7 +535,7 @@ module engine #(
   assign alu_sub = i_op == isa_pkg::OP_SUB;
   assign alu_a   = a_dst_y ? y_q : x_q;
   assign alu_b   = a_use_reg ? (a_dst_y ? x_q : y_q) : {16'h0000, a_imm};
-  assign alu_sum = alu_a + (alu_sub ? ~alu_b : alu_b) + 32'(alu_sub);
+  alu_add #(.W(32)) u_alu_add (.a(alu_a), .b(alu_sub ? ~alu_b : alu_b), .cin(alu_sub), .sum(alu_sum));
   always_comb begin
     case (i_op)
       isa_pkg::OP_AND: alu_r = alu_a & alu_b;

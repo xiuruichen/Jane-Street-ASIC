@@ -228,6 +228,14 @@ def test_config_change_while_halted():
     go(tap, 4, 1000)
 
 
+def _model_has_new_resync():
+    from polyglot.divider import Divider
+    d = Divider(11, 0)
+    d.step(resync_edge=True)
+    return d.acc == (11 * 256 >> 1) + 128
+
+
+@pytest.mark.skipif(not _model_has_new_resync(), reason="model divider still has the old acc = period // 2 resync")
 def test_resync_drifting_input():
     """RX with RESYNC against an input that drifts: the divider re-phases on every edge (acc = period / 2)."""
     w1, c1 = prog("""

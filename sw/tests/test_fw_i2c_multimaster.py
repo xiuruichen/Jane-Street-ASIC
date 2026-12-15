@@ -8,6 +8,7 @@ import pytest
 from fw_helpers import Bench, build, fw_source
 from fw_models import I2cTarget
 from polyglot.asm import assemble
+from test_fw_i2c import SPEC, measure
 from polyglot.trace import have_sigrok, sigrok, write_vcd
 
 START, WRITE, RACK, RNACK, STOP, RSTART = 0, 1, 2, 3, 4, 5
@@ -285,6 +286,69 @@ def test_sigrok_decodes_the_resolved_bus(tmp_path, this_wins):
     got = [(a, v) for a, v in (x.split(": ") if ": " in x else (x, "") for _, x in out) if a not in ("Write", "Read")]
     want = [("Start", ""), ("Address write", "50"), ("Data write", "12" if this_wins else "77"), ("Stop", "")]
     assert got == want, got
+
+
+# ---- spec timing at the real 60 MHz clock (UM10204 Table 10, standard mode), from the resolved bus ----------
+def assert_um10204(rec, check_buf=True, only_min_high_low=False):
+    m = measure(rec)
+    tlow, thigh, su_sta, hd_sta, su_sto, buf, su_dat, hd_dat = SPEC[100_000]
+    assert m["low"] >= tlow and m["high"] >= thigh, m
+    if only_min_high_low:
+        return m
+    for k, lim in (("su_sta", su_sta), ("hd_sta", hd_sta), ("su_sto", su_sto), ("su_dat", su_dat), ("hd_dat", hd_dat)):
+        assert m.get(k, lim) >= lim, (k, m)           # a quantity the trace does not contain is not checked
+    assert m["hd_sta"] >= hd_sta and m["su_sto"] >= su_sto and m["su_dat"] >= su_dat, m
+    if check_buf:
+        assert m["buf"] >= buf, m
+    return m
+
+
+def test_timing_single_master_write_meets_um10204():
+    t = I2cTarget(0x50)
+    b, _ = make([t])
+    resp = feed(b, [cmd(START), cmd(WRITE, 0xA0), cmd(WRITE, 0x12), cmd(STOP),
+                    cmd(START), cmd(WRITE, 0xA0), cmd(WRITE, 0x34), cmd(STOP)], 40000, 4)
+    assert resp == [0, 0, 0, 0] and t.rx == [0x12, 0x34]
+    m = assert_um10204(b.rec)
+    assert m["buf"] >= 4700, m              # tBUF between the STOP and the next START
+
+
+def test_timing_when_this_master_wins_arbitration_meets_um10204():
+    t = I2cTarget(0x50)
+    peer = PeerMaster([0xA2, 0x77], thigh=THIGH + 20, tlow=TLOW + 20)
+    b, _ = make([t, I2cTarget(0x51)], peer)
+    resp = feed(b, [cmd(START), cmd(WRITE, 0xA0), cmd(WRITE, 0x12), cmd(STOP)], 24000, 2)
+    assert resp == [0, 0]
+    assert_um10204(b.rec, check_buf=False)
+
+
+def test_timing_retry_after_the_peers_stop_waits_tbuf():
+    """The bus-free check holds off the START for QUIET ticks of a quiet SCL: tBUF (4.7 us = 282 clks) is met and the
+    peer's STOP is not the last thing on the bus before our START."""
+    t = I2cTarget(0x50)
+    peer = PeerMaster([0xA0, 0x55])
+    b, _ = make([t], peer)
+    peer.start_at = b.host.cycle + 2000
+    b.run(2000 + THIGH + TLOW + 200)
+    assert feed(b, [cmd(START), cmd(WRITE, 0xA0), cmd(STOP)], 1200, 2) == [BUSY, LOST_ANS]
+    b.run(30000)
+    assert peer.finished
+    stop_clk = peer.log[-1][1]
+    assert feed(b, [cmd(START), cmd(WRITE, 0xA0), cmd(WRITE, 0x66), cmd(STOP)], 22000, 2) == [0, 0]
+    starts = [c for c, v in b.rec.changes["sda"] if v == 0 and b.rec.level_at("scl", c) and c > stop_clk]
+    assert starts and (starts[0] - stop_clk) * NS_PER_CLK >= 4700, (starts[:1], stop_clk)
+    assert_um10204(b.rec, check_buf=False, only_min_high_low=True)
+
+
+def test_timing_with_a_slow_peer_only_stretches_high_and_low():
+    t = I2cTarget(0x50)
+    peer = PeerMaster([0xA0], tlow=50 * TICK)
+    b, _ = make([t], peer)
+    assert feed(b, [cmd(START), cmd(WRITE, 0xA0), cmd(STOP)], 26000, 1) == [0]
+    assert_um10204(b.rec, only_min_high_low=True)
+
+
+NS_PER_CLK = 1e9 / 60e6
 
 
 # ---- planted faults: the oracle must flag each ------------------------------------------------

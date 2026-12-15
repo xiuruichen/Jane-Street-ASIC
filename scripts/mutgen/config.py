@@ -86,7 +86,7 @@ MODULES = {
                        stages=["dmem", "sby_dmem2", "sby_dmem3"], prove_params=[{"N": 2}, {"N": 3}]),
 }
 # Gate-clean modules only (every survivor classified). The configured modules below are run on demand
-# (workflow_dispatch input ) and added here once their survivors are killed or classified.
+# (workflow_dispatch input "modules") and added here once their survivors are killed or classified.
 ENABLED = ["crc_core", "crc_reg", "crc_actmux", "line_tx", "line_rx", "shifter", "fetch"]
 
 # crc_bank.sv is deliberately absent: it is a tied-off legacy shell (every output constant), so any mutant of it is

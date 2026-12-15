@@ -5,7 +5,7 @@
 // With run low the accumulator holds (a halted engine does not step the divider). `acc_clr` (host restart)
 // zeroes the accumulator and wins over a tick in the same clk. The sum is 25 bits wide: acc can reach
 // period-1 = 2^24-2 and the addend is 256.
-// R2 scope: no resync (`resync_edge` is ignored until the line coder lands in Phase 3).
+// `resync_edge` (RESYNC, see engine.sv) sets acc to (period >> 1) + 128 (0 when period <= 256) and suppresses the tick of that clk.
 module divider (
     input  logic        clk,
     input  logic        clear,
@@ -25,13 +25,14 @@ module divider (
   assign sum    = {1'b0, acc_q} + 25'd256;
   assign hit    = sum >= period;
   assign rest   = sum - period;
-  assign tick   = run && hit;
+  assign tick   = run && hit && !resync_edge;
 
   always_ff @(posedge clk) begin
-    if (clear || acc_clr)  acc_q <= '0;
-    else if (run)          acc_q <= hit ? rest[23:0] : sum[23:0];
+    if (clear || acc_clr)         acc_q <= '0;
+    else if (run && resync_edge)  acc_q <= (period > 25'd256) ? (period[24:1] + 24'd128) : 24'd0;   // ruling: centre of the bit, 0 at period 256
+    else if (run)                 acc_q <= hit ? rest[23:0] : sum[23:0];
   end
 
   assign acc = acc_q;
-  wire unused_ok = &{1'b0, resync_edge, rest[24], sum[24]};
+  wire unused_ok = &{1'b0, rest[24], sum[24]};
 endmodule

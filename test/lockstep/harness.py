@@ -338,6 +338,8 @@ def _run(proc: Vproc, programs, configs, stim: Stimulus, cycles: int, n: int, se
 
 
 _FIFO_D = re.compile(r"e\d_[tr]x_fifo_d\d$")
+_LINE_V = re.compile(r"e\d_l[tr]x_buf_v$")
+_ONES = re.compile(r"e\d_[tr]x_state_1$")
 
 
 def _diff(rtl: dict, model: dict, impl: dict, limits: dict) -> list[str]:
@@ -364,7 +366,12 @@ def _diff(rtl: dict, model: dict, impl: dict, limits: dict) -> list[str]:
         if not 0 <= m < limits[k]:
             raise RuntimeError(f"implemented key {k}: model value {m} does not fit the {limits[k].bit_length() - 1}"
                                f"-bit debug signal (widen it in gen_hw.DBG_*)")
-        if rtl[k] != m:
+        r = rtl[k]
+        if _LINE_V.match(k):  # line buffer content: only the bits the model holds are compared
+            r &= (1 << model[k[:-1] + "n"]) - 1
+        elif _ONES.match(k):  # the RTL run counter saturates at 16 (identical behaviour, see line_tx.sv)
+            m = min(m, 16)
+        if r != m:
             bad.append(k)
     return bad
 

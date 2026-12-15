@@ -122,6 +122,12 @@ module chip #(
       .eng_out(eng_cout), .eng_oe(eng_coe), .ui_in_pins(ui_in[4:0]), .uio_in(uio_in),
       .pin_in(pin_in_raw), .fb(pin_fb), .uio_out(uio_out), .uio_oe(uio_oe), .uo_pins(uo_pins));
 
+  // per-engine host config (host_eng_regs owns it; the engine keeps only its runtime state)
+  logic [N*8-1:0]  hc_a_ctl, hc_b_ctl;
+  logic [N*32-1:0] hc_a_poly, hc_a_init, hc_a_xor, hc_a_res, hc_b_poly, hc_b_init, hc_b_xor, hc_b_res;
+  logic [N*11-1:0] hc_ctx, hc_crx;
+  logic [N*5-1:0]  hc_rs;
+  logic [N-1:0]    hc_a_chg, hc_b_chg, hc_ctx_chg, hc_crx_chg, hs_ctx, hs_crx, hs_rs, hs_crcctl, hs_crcinit, hs_crcbank;
   for (genvar e = 0; e < N; e++) begin : g_eng
     engine #(.FIFO_DEPTH(FIFO_DEPTH)) u_engine (
         .clk(clk), .clear(clear), .pins_in(pin_in_s | pin_fb), .pins_out(eng_out[e*16+:16]),
@@ -143,7 +149,14 @@ module chip #(
         .host_rx_dout(e_rx_dout[e*32+:32]), .host_rx_empty(e_rx_empty[e]), .host_tx_full(e_tx_full[e]), .host_tx_room(e_host_room[e]), .tx_room1(e_tx_room[e]), .tx_room2(e_tx_room2[e]), .running(e_running[e]),
         .exec_pending(e_exec_pending[e]), .ovf_flag(e_ovf[e]), .dm_req(dm_req_e[e]),
         .dm_we(dm_we_e[e]), .dm_addr(dm_addr_e[e*9+:9]), .dm_wdata(dm_wdata_e[e*32+:32]),
-        .dm_gnt(dm_gnt_e[e]), .dm_rdata(dm_rdata_e[e*32+:32]), .dm_rvalid(dm_rvalid_e[e]));
+        .dm_gnt(dm_gnt_e[e]), .dm_rdata(dm_rdata_e[e*32+:32]), .dm_rvalid(dm_rvalid_e[e]),
+        .crc_a_ctl(hc_a_ctl[e*8+:8]), .crc_a_poly(hc_a_poly[e*32+:32]), .crc_a_init(hc_a_init[e*32+:32]),
+        .crc_a_xorout(hc_a_xor[e*32+:32]), .crc_a_residue(hc_a_res[e*32+:32]), .crc_b_ctl(hc_b_ctl[e*8+:8]),
+        .crc_b_poly(hc_b_poly[e*32+:32]), .crc_b_init(hc_b_init[e*32+:32]), .crc_b_xorout(hc_b_xor[e*32+:32]),
+        .crc_b_residue(hc_b_res[e*32+:32]), .coder_tx_cfg(hc_ctx[e*11+:11]), .coder_rx_cfg(hc_crx[e*11+:11]),
+        .resync_cfg(hc_rs[e*5+:5]), .crc_a_changed(hc_a_chg[e]), .crc_b_changed(hc_b_chg[e]),
+        .line_changed(hc_ctx_chg[e] | hc_crx_chg[e]), .st_ctx(hs_ctx[e]), .st_crx(hs_crx[e]), .st_rs(hs_rs[e]),
+        .st_crc_ctl(hs_crcctl[e]), .st_crc_init(hs_crcinit[e]), .st_crc_bank(hs_crcbank[e]));
   end
 
   // Direct FIFO path until DMEM queues are integrated. Report unsupported requests.
@@ -205,10 +218,13 @@ module chip #(
       .hq_valid, .hq_kind, .hq_eng, .hq_addr, .hq_wdata, .commit_valid, .commit_eng, .rx_dest,
       .rd_data(result_data), .rd_valid(result_valid), .rd_ok(result_ok), .rd_req, .ring_ro('0),
       .host_ovf_set((spi_push | h_tx_push) & ~e_host_room), .hostq_ovf_set(hq_valid && !hq_kind[1]),
-      .crc_a_ctl(), .crc_a_poly(), .crc_a_init(), .crc_a_xorout(), .crc_a_residue(),
-      .crc_b_ctl(), .crc_b_poly(), .crc_b_init(), .crc_b_xorout(), .crc_b_residue(),
-      .coder_tx_cfg(), .coder_rx_cfg(), .resync_cfg(), .crc_a_changed(), .crc_b_changed(),
-      .coder_tx_changed(), .coder_rx_changed(), .eng_ovf(e_ovf),
+      .crc_a_ctl(hc_a_ctl), .crc_a_poly(hc_a_poly), .crc_a_init(hc_a_init), .crc_a_xorout(hc_a_xor),
+      .crc_a_residue(hc_a_res), .crc_b_ctl(hc_b_ctl), .crc_b_poly(hc_b_poly), .crc_b_init(hc_b_init),
+      .crc_b_xorout(hc_b_xor), .crc_b_residue(hc_b_res),
+      .coder_tx_cfg(hc_ctx), .coder_rx_cfg(hc_crx), .resync_cfg(hc_rs), .crc_a_changed(hc_a_chg),
+      .crc_b_changed(hc_b_chg), .coder_tx_changed(hc_ctx_chg), .coder_rx_changed(hc_crx_chg),
+      .st_ctx(hs_ctx), .st_crx(hs_crx), .st_rs(hs_rs), .st_crc_ctl(hs_crcctl), .st_crc_init(hs_crcinit),
+      .st_crc_bank(hs_crcbank), .eng_ovf(e_ovf),
       .eng_cfg_we(e_cfg_we), .eng_cfg_addr(cfg_addr),
       .eng_cfg_wdata(cfg_wdata), .eng_cfg_rdata(e_cfg_rdata), .eng_cfg_err(e_cfg_err),
       .eng_running(e_running), .eng_exec_pending(e_exec_pending), .irq_flags(irq_flags),
@@ -241,4 +257,5 @@ module chip #(
   assign uo_out    = {miso, irq_out, uo_pins, 3'b000};
   wire unused_ok = &{1'b0, eng_out, eng_oe, wr_err_q, ui_in_s[4:0], irq_out_mask, host_rdata, host_rvalid,
                      hq_addr[15:1], e_tx_full, host_ovf_q};
+  wire unused_room2 = &{1'b0, e_tx_room2};   // consumed by the DMEM ring landing (not integrated yet)
 endmodule

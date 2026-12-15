@@ -29,12 +29,14 @@ MUTANTS = [
     ("N-irq-leaks-into-delay", "ni", E, "delay_left_q <= exec_q ? '0 : i_delay;",
      "delay_left_q <= (exec_q || irq_in[0]) ? '0 : i_delay;"),
     # F1 (c) FIFO invariants and the engine's FIFO rules
-    ("C-fifo-overflow", "fifo", FI, "assign push_ok = push && (!full || pop_ok);", "assign push_ok = push;"),
+    # (RX FIFO `fifo.sv` push-into-full is not reachable: the engine gates it, C4; the TX FIFO is fifo_tx2 now)
+    ("C-fifo-overflow", "fifo", FT, "assign b_ok    = push_b && room_b;", "assign b_ok    = push_b;"),
     ("C-fifo-underflow", "fifo", FI, "assign pop_ok  = pop && (!empty || push);", "assign pop_ok  = pop;"),
     ("C-fifo-wrong-head", "fifo", FI, "assign dout    = mem[rd_q];", "assign dout    = mem[wr_q];"),
     ("C-fifo-count-no-decrement", "fifo", FI, "else if (pop_ok && !push_ok) count_q <= count_q - CW'(1);",
      "else if (pop_ok && !push_ok) count_q <= count_q;"),
     # two-writer TX FIFO (docs/isa.md "Per-clk service order": chain/ring landing first, then the host push, both land)
+    ("C-tx2-overflow-a", "fifo", FT, "assign a_ok    = push_a && room_a;", "assign a_ok    = push_a;"),
     ("C-tx2-b-ignores-a", "fifo", FT, "assign room_b  = a_ok ? room_a2 : room_a;", "assign room_b  = room_a;"),
     ("C-tx2-b-overwrites-a", "fifo", FT, "mem[a_ok ? wr_q + PW'(1) : wr_q] <= din_b;", "mem[wr_q] <= din_b;"),
     ("C-tx2-one-wr-step", "fifo", FT, "wr_q    <= wr_q + PW'(a_ok) + PW'(b_ok);", "wr_q    <= wr_q + PW'(a_ok | b_ok);"),

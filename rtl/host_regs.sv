@@ -53,6 +53,12 @@ module host_regs #(
     output logic [N-1:0]    crc_b_changed,
     output logic [N-1:0]    coder_tx_changed,
     output logic [N-1:0]    coder_rx_changed,
+    output logic [N-1:0]    st_ctx,
+    output logic [N-1:0]    st_crx,
+    output logic [N-1:0]    st_rs,
+    output logic [N-1:0]    st_crc_ctl,
+    output logic [N-1:0]    st_crc_init,
+    output logic [N-1:0]    st_crc_bank,
     // global state
     input  logic [7:0]      irq_flags,
     output logic [7:0]      irq_flags_clr,
@@ -92,7 +98,9 @@ module host_regs #(
         .crc_b_residue(crc_b_residue[e*32+:32]), .coder_tx_cfg(coder_tx_cfg[e*11+:11]), .coder_rx_cfg(coder_rx_cfg[e*11+:11]),
         .resync_cfg(resync_cfg[e*5+:5]), .crc_a_changed(crc_a_changed[e]), .crc_b_changed(crc_b_changed[e]),
         .rx_dest(rx_dest[e*4+:4]),
-        .coder_tx_changed(coder_tx_changed[e]), .coder_rx_changed(coder_rx_changed[e]));
+        .coder_tx_changed(coder_tx_changed[e]), .coder_rx_changed(coder_rx_changed[e]),
+        .st_ctx(st_ctx[e]), .st_crx(st_crx[e]), .st_rs(st_rs[e]), .st_crc_ctl(st_crc_ctl[e]),
+        .st_crc_init(st_crc_init[e]), .st_crc_bank(st_crc_bank[e]));
   end
 
   // ---- global block -----------------------------------------------------------------------------------------

@@ -50,7 +50,14 @@ module host_eng_regs #(
     output logic        crc_a_changed,
     output logic        crc_b_changed,
     output logic        coder_tx_changed,
-    output logic        coder_rx_changed
+    output logic        coder_rx_changed,
+    // accepted store-here writes (the engine snoops the shared write data to build the post-write config of a rebuild)
+    output logic        st_ctx,
+    output logic        st_crx,
+    output logic        st_rs,
+    output logic        st_crc_ctl,
+    output logic        st_crc_init,
+    output logic        st_crc_bank
 );
   localparam logic [7:0] O_FIFO = isa_pkg::REG_E_FIFO_OFF, O_RESYNC = isa_pkg::REG_E_RESYNC_OFF,
                          O_CTX = isa_pkg::REG_E_CODER_TX_OFF, O_CRX = isa_pkg::REG_E_CODER_RX_OFF,
@@ -172,6 +179,12 @@ module host_eng_regs #(
   assign crc_b_changed    = sw & is_crc & crc_bank & crc_diff;
   assign coder_tx_changed = sw & line_diff;
   assign coder_rx_changed = sw & line_diff;
+  assign st_ctx      = sw & (off == O_CTX);
+  assign st_crx      = sw & (off == O_CRX);
+  assign st_rs       = sw & (off == O_RESYNC);
+  assign st_crc_ctl  = sw & is_crc & (crc_f == 3'd0);
+  assign st_crc_init = sw & is_crc & (crc_f == 3'd2);
+  assign st_crc_bank = crc_bank;
 
   // ---- local readback mux on off ---------------------------------------------------------------------------
   always_comb begin

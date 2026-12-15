@@ -79,6 +79,12 @@ module host_if #(
     output logic [N-1:0]    crc_b_changed,
     output logic [N-1:0]    coder_tx_changed,
     output logic [N-1:0]    coder_rx_changed,
+    output logic [N-1:0]    st_ctx,
+    output logic [N-1:0]    st_crx,
+    output logic [N-1:0]    st_rs,
+    output logic [N-1:0]    st_crc_ctl,
+    output logic [N-1:0]    st_crc_init,
+    output logic [N-1:0]    st_crc_bank,
     // chip flags
     input  logic [7:0]      irq_flags,
     output logic [7:0]      irq_flags_clr,
@@ -118,7 +124,9 @@ module host_if #(
       .crc_b_xorout(crc_b_xorout), .crc_b_residue(crc_b_residue), .coder_tx_cfg(coder_tx_cfg),
       .coder_rx_cfg(coder_rx_cfg), .resync_cfg(resync_cfg), .crc_a_changed(crc_a_changed),
       .rx_dest(rx_dest),
-      .crc_b_changed(crc_b_changed), .coder_tx_changed(coder_tx_changed), .coder_rx_changed(coder_rx_changed));
+      .crc_b_changed(crc_b_changed), .coder_tx_changed(coder_tx_changed), .coder_rx_changed(coder_rx_changed),
+      .st_ctx(st_ctx), .st_crx(st_crx), .st_rs(st_rs), .st_crc_ctl(st_crc_ctl), .st_crc_init(st_crc_init),
+      .st_crc_bank(st_crc_bank));
 
   assign commit_eng = op_eng;
 

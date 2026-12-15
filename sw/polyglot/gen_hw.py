@@ -200,7 +200,18 @@ DBG_ENGINE = {"pc": 8, "delay_left": 5, "acc": 24, "pins_out": 16, "pins_oe": 16
               # R4: FIFO fill counts (3 bits: depth 4 counts to 4) and the two head words of each FIFO (compared
               # only while that many words are held, see `FIFO_CONTENT`), sticky overflow flag
               "tx_fifo_n": 3, "rx_fifo_n": 3, "tx_fifo_d0": 32, "tx_fifo_d1": 32, "rx_fifo_d0": 32,
-              "rx_fifo_d1": 32, "flags_overflow": 1}
+              "rx_fifo_d1": 32, "flags_overflow": 1,
+              # R7: line coder, CRC and edge sampling
+              "ltx_cnt": 6, "lrx_cnt": 6, "crc_reg_a": 32, "crc_reg_b": 32, "flags_line_ovf": 1,
+              "flags_line_unf": 1, "flags_stuff_err": 1, "flags_line_err": 1, "crc_en": 1, "crc_bank": 1,
+              "coder_tx_imm": 11, "coder_rx_imm": 11, "resync_imm": 5, "line_tx_en": 1, "force_imm": 4,
+              "line_rx_en": 1, "ltx_buf_n": 6, "lrx_buf_n": 6, "ltx_buf_v": 32, "lrx_buf_v": 32, "tx_sent": 1,
+              "line_out_0": 1, "line_out_1": 1, "force_pending": 1, "force_active": 1, "prev_in": 1,
+              "rs_prev": 1, "tx_state_0": 1, "tx_state_1": 5, "tx_state_2": 1, "tx_state_3": 1,
+              "tx_state_4": 1, "rx_state_0": 1, "rx_state_1": 5, "rx_state_2": 1, "rx_state_3": 1,
+              "rx_state_4": 1, "rx_state_5": 1}
+LINE_CONTENT = {"ltx_buf", "lrx_buf"}  # flatten also emits <name>_v: the buffer bits, oldest at bit 0
+LINE_ONES_CLAMP = 16                   # the RTL run counters saturate (the model's grow without bound)
 FIFO_CONTENT = {"tx_fifo", "rx_fifo"}  # flatten also emits <name>_d0/_d1: the oldest two words
 # chip outputs after each clk (not snapshot keys; the harness takes them from Chip.uo_out etc.)
 DBG_OUT = {"out_uo": 8, "out_uio": 8, "out_uio_oe": 8, "out_rd0": 32, "out_rd1": 32}   # rd: engine cfg_rdata readback (R4 hook b)
@@ -212,15 +223,21 @@ DBG_SIMONLY = {"unimpl": 1}
 IMPL_OPS = (isa.Op.JMP, isa.Op.WAIT, isa.Op.MOV, isa.Op.SET, isa.Op.SETR, isa.Op.JTAB,
             isa.Op.ADD, isa.Op.SUB, isa.Op.AND, isa.Op.OR, isa.Op.XOR,
             # R4
-            isa.Op.IN, isa.Op.OUT, isa.Op.PUSHPULL, isa.Op.IRQ)
+            isa.Op.IN, isa.Op.OUT, isa.Op.PUSHPULL, isa.Op.IRQ,
+            # R7: CFG and CRC
+            isa.Op.CFG, isa.Op.CRC)
 IMPL_CONDS = (isa.Cond.ALWAYS, isa.Cond.NOT_X, isa.Cond.X_DEC, isa.Cond.NOT_Y, isa.Cond.Y_DEC, isa.Cond.X_NE_Y,
               isa.Cond.PIN, isa.Cond.NOT_PIN, isa.Cond.MATCH, isa.Cond.NOT_MATCH, isa.Cond.TMR_Z,
-              isa.Cond.OSRE, isa.Cond.ISRF)  # R4: OSRE, ISRF
-IMPL_WAIT_SRCS = (isa.WaitSrc.PIN, isa.WaitSrc.GPIO, isa.WaitSrc.IRQ)
+              isa.Cond.OSRE, isa.Cond.ISRF,  # R4: OSRE, ISRF
+              # R7: CRC and line conds
+              isa.Cond.CRC_OK, isa.Cond.NOT_CRC_OK, isa.Cond.RX_BOTH_LOW, isa.Cond.STUFF_ERR, isa.Cond.IRQ_SET,
+              isa.Cond.LTX_EMPTY, isa.Cond.LRX_AVAIL, isa.Cond.NOT_LTX_EMPTY)
+IMPL_WAIT_SRCS = (isa.WaitSrc.PIN, isa.WaitSrc.GPIO, isa.WaitSrc.IRQ, isa.WaitSrc.EDGE)
 # R4 IN sources / OUT destinations (LINE and CRC arrive with the coder and CRC in Phase 3)
-IMPL_IN_SRCS = (isa.InSrc.PINS, isa.InSrc.X, isa.InSrc.Y, isa.InSrc.NULL, isa.InSrc.ISR, isa.InSrc.OSR)
+IMPL_IN_SRCS = (isa.InSrc.PINS, isa.InSrc.X, isa.InSrc.Y, isa.InSrc.NULL, isa.InSrc.ISR, isa.InSrc.OSR,
+                isa.InSrc.LINE, isa.InSrc.CRC)
 IMPL_OUT_DSTS = (isa.OutDst.PINS, isa.OutDst.X, isa.OutDst.Y, isa.OutDst.NULL, isa.OutDst.PINDIRS,
-                 isa.OutDst.PC, isa.OutDst.ISR)
+                 isa.OutDst.PC, isa.OutDst.ISR, isa.OutDst.LINE)
 
 
 def dbg_simonly(n: int = DBG_N) -> dict[str, int]:
@@ -231,6 +248,8 @@ def _flat(prefix: str, key: str, v, out: dict) -> None:
     name = f"{prefix}{key}"
     if key in _VARIABLE:
         out[f"{name}_n"] = len(v)
+        if key in LINE_CONTENT:
+            out[f"{name}_v"] = sum(int(b) << i for i, b in enumerate(v))
         if key in FIFO_CONTENT:
             for i, w in enumerate(list(v)[:2]):
                 out[f"{name}_d{i}"] = int(w)

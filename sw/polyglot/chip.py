@@ -146,7 +146,7 @@ class Chip:
         due = self._q_cfg_next
         self._q_cfg_next = [c for c in self._q_cfg if c[0] == "reg"]
         for cfg in due + [c for c in self._q_cfg if c[0] != "reg"]:
-            if cfg[0] == "reg":     # register write (SPI WRITE_REG): rules in regmap
+            if cfg[0] in ("reg", "regnow"):     # register write (SPI WRITE_REG): rules in regmap
                 self.regmap.write(cfg[1], cfg[2])
             elif self.engines[cfg[1]].running:  # config only while halted
                 self.wr_err = True
@@ -258,6 +258,11 @@ class Chip:
             raise AssertionError("two register writes under 2 clks apart (docs/host.md Register write commit)")
         self._regw_cycle = self.cycle
         self._q_cfg.append(("reg", addr, val))
+
+    def host_reg_write_direct(self, addr: int, val: int) -> None:
+        """Register write on the engines' cfg bus itself (the lockstep debug write port, which bypasses the host
+        register commit stage): applied at the end of this clk, no 2-clk spacing rule."""
+        self._q_cfg.append(("regnow", addr, val))
 
     def host_peek(self, engine: int, off: int) -> None:
         self._q_fifo.append(("peek", engine, off))

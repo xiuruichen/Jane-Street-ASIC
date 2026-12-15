@@ -125,6 +125,12 @@
   "FP_PDN_MULTILAYER": 0,
   "MAGIC_DEF_LABELS": 0,
   "MAGIC_WRITE_LEF_PINONLY": 1,
+  "//slow": "Run 49543666042: resizer saw only typ (+4.4 ns) while slow was -3.14 ns. Size and repair at the slow corner; extra slew/cap margin for the 1785 slow slew violations.",
+  "DEFAULT_CORNER": "nom_slow_1p08V_125C",
+  "DESIGN_REPAIR_MAX_SLEW_PCT": 30,
+  "DESIGN_REPAIR_MAX_CAP_PCT": 30,
+  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 20,
+  "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 20,
   "SYNTH_STRATEGY": "AREA 0",
   "MAX_TRANSITION_CONSTRAINT": 0.75,
   "//v0": "Real chip (docs/v0-flow.md): v0-safe recipe from origin/v0-safe-flow (FP3/FP4: 2 IMEM + 1 DMEM bay floorplan, Metal2 min layer, GRT 0.15, post-GRT repair, AREA 0). Macros are the explicit instances core.imem0, core.imem1, core.dmem of rtl/polyglot_chip.sv."

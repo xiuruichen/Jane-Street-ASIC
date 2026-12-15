@@ -93,7 +93,9 @@ module polyglot_chip #(
     $error("polyglot_chip needs N_ENGINES >= 2 (imem0 and imem1 are explicit)");
   end
 
-  RM_IHPSG13_1P_512x32_c2_bm_bist dmem (
+  // keep: dmem_tdm is still a stub (ram_en tied 0, ram_q unused), so yosys would otherwise delete the macro and
+  // OpenROAD.CheckMacroInstances fails with "No macro instance core.dmem found" (same fix idea as origin/v0-safe-flow a6bfa6c).
+  (* keep *) RM_IHPSG13_1P_512x32_c2_bm_bist dmem (
       .A_CLK(clk), .A_MEN(dmem_en & ~clear), .A_WEN(dmem_we), .A_REN(~dmem_we),
       .A_ADDR(dmem_addr), .A_DIN(dmem_wdata), .A_DLY(1'b1), .A_DOUT(dmem_q), .A_BM(32'hFFFFFFFF),
       .A_BIST_CLK(1'b0), .A_BIST_EN(1'b0), .A_BIST_MEN(1'b0), .A_BIST_WEN(1'b0), .A_BIST_REN(1'b0),

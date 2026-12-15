@@ -86,7 +86,7 @@ module f_pair (
   // (a host config write, which needs a halted engine and a whole SPI frame) never meets pending CRC bits
   // (they drain in at most 32 clks, a frame is longer)
   always_comb begin
-    assume (crc_a_ctl[5:0] >= 6'd1 && crc_a_ctl[5:0] <= 6'd32 && crc_b_ctl[5:0] >= 6'd1 && crc_b_ctl[5:0] <= 6'd32);
+    assume (crc_a_ctl[5:0] >= 6'd1 && crc_a_ctl[5:0] <= 6'd32 && crc_b_ctl[5:0] >= 6'd1 && crc_b_ctl[5:0] <= 6'd16);   // bank B is at most 16 bits wide
     assume (coder_tx_cfg[3:2] == 2'd0 && coder_rx_cfg[3:2] == 2'd0);
     assume (!line_changed || a.cp_cnt_q == 6'd0 && b.cp_cnt_q == 6'd0);
   end

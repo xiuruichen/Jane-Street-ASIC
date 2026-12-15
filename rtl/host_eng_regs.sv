@@ -70,7 +70,8 @@ module host_eng_regs #(
   logic [4:0]  resync_q;
   logic [8:0]  coder_tx_q, coder_rx_q;       // CFG imm bits {10:4, 1:0}: bits 3:2 must be 0
   logic [7:0]  crc_ctl_q [2];                // {refout, refin, 0, 0, width[5:0]} packed as {w[9:8], w[5:0]}
-  logic [31:0] crc_q [2][4];                 // POLY, INIT, XOROUT, RESIDUE (raw)
+  logic [31:0] cqa_q [4];                    // bank A POLY, INIT, XOROUT, RESIDUE (raw)
+  logic [15:0] cqb_q [4];                    // bank B: 16 bits (2026-12-15 ruling), the upper bits do not exist
   logic [9:0]  tx_base_q, tx_size_q, rx_base_q, rx_size_q;   // <= 512 (base + size <= 512)
   logic [3:0]  rx_dest_q;
 
@@ -110,7 +111,7 @@ module host_eng_regs #(
     valid = 1'b1;
     if (off == O_FIFO) valid = wdata[2:0] == 3'd2 || wdata[2:0] == 3'd4;
     else if (off == O_CTX || off == O_CRX) valid = wdata[31:11] == 21'd0 && wdata[3:2] == 2'd0;
-    else if (is_crc && crc_f == 3'd0) valid = w6 >= 6'd1 && w6 <= 6'd32;
+    else if (is_crc && crc_f == 3'd0) valid = w6 >= 6'd1 && w6 <= 6'd32 && (!crc_bank || w6 <= 6'd16);
     else if (off == O_TXB || off == O_RXB) valid = sum_base <= 17'd512;
     else if (off == O_TXS || off == O_RXS) valid = sum_size <= 17'd512;
     else if (off == O_DEST) valid = wdata[3:0] == 4'd15 || (wdata[3:0] < 4'(N) && wdata[3:0] != 4'(E));
@@ -124,8 +125,8 @@ module host_eng_regs #(
   always_ff @(posedge clk) begin
     if (clear) begin
       fifo4_q <= 1'b0; resync_q <= 5'd0; coder_tx_q <= 9'd0; coder_rx_q <= 9'd0;
-      crc_ctl_q[0] <= 8'h20; crc_ctl_q[1] <= 8'h20;
-      for (int b = 0; b < 2; b++) for (int f = 0; f < 4; f++) crc_q[b][f] <= 32'd0;
+      crc_ctl_q[0] <= 8'h20; crc_ctl_q[1] <= 8'h10;   // bank B is at most 16 bits wide (2026-12-15)
+      for (int f = 0; f < 4; f++) begin cqa_q[f] <= 32'd0; cqb_q[f] <= 16'd0; end
       tx_base_q <= 10'd0; tx_size_q <= 10'd0; rx_base_q <= 10'd0; rx_size_q <= 10'd0; rx_dest_q <= 4'hF;
     end else if (sw) begin
       if (off == O_FIFO)   fifo4_q <= wdata[2];
@@ -134,7 +135,8 @@ module host_eng_regs #(
       if (off == O_CRX)    coder_rx_q <= {wdata[10:4], wdata[1:0]};
       if (is_crc) begin
         if (crc_f == 3'd0) crc_ctl_q[crc_bank] <= {wdata[9:8], wdata[5:0]};
-        else               crc_q[crc_bank][crc_f[1:0] - 2'd1] <= wdata;
+        else if (crc_bank) cqb_q[crc_f[1:0] - 2'd1] <= wdata[15:0];
+        else               cqa_q[crc_f[1:0] - 2'd1] <= wdata;
       end
       if (off == O_TXB) tx_base_q <= wdata[9:0];
       if (off == O_TXS) tx_size_q <= wdata[9:0];
@@ -146,10 +148,10 @@ module host_eng_regs #(
 
   // ---- config outputs and change pulses (compared at write time, no shadow flops) ----------------------------
   assign crc_a_ctl = crc_ctl_q[0];   assign crc_b_ctl = crc_ctl_q[1];
-  assign crc_a_poly = crc_q[0][0];   assign crc_a_init = crc_q[0][1];
-  assign crc_a_xorout = crc_q[0][2]; assign crc_a_residue = crc_q[0][3];
-  assign crc_b_poly = crc_q[1][0];   assign crc_b_init = crc_q[1][1];
-  assign crc_b_xorout = crc_q[1][2]; assign crc_b_residue = crc_q[1][3];
+  assign crc_a_poly = cqa_q[0];   assign crc_a_init = cqa_q[1];
+  assign crc_a_xorout = cqa_q[2]; assign crc_a_residue = cqa_q[3];
+  assign crc_b_poly = {16'd0, cqb_q[0]};   assign crc_b_init = {16'd0, cqb_q[1]};
+  assign crc_b_xorout = {16'd0, cqb_q[2]}; assign crc_b_residue = {16'd0, cqb_q[3]};
   assign coder_tx_cfg = {coder_tx_q[8:2], 2'b00, coder_tx_q[1:0]};
   assign coder_rx_cfg = {coder_rx_q[8:2], 2'b00, coder_rx_q[1:0]};
   assign resync_cfg = resync_q;
@@ -167,7 +169,7 @@ module host_eng_regs #(
     wb    = crc_bank;
     n_ctl = {wdata[9:8], wdata[5:0]};
     m_old = wmask(crc_ctl_q[wb][5:0]);
-    f_old = crc_q[wb][crc_f[1:0] - 2'd1];
+    f_old = wb ? {16'd0, cqb_q[crc_f[1:0] - 2'd1]} : cqa_q[crc_f[1:0] - 2'd1];
     // CTL: any change of width/refin/refout is a change. POLY/INIT/XOROUT/RESIDUE: the width does not change, so only
     // the written field under the current mask can change the masked config (one compare instead of four).
     crc_diff = (crc_f == 3'd0) ? (n_ctl != crc_ctl_q[wb]) : (((wdata ^ f_old) & m_old) != 32'd0);
@@ -196,7 +198,7 @@ module host_eng_regs #(
     else if (off == O_CRX) rdata = {21'd0, coder_rx_q[8:2], 2'b00, coder_rx_q[1:0]};
     else if (is_crc) begin
       if (crc_f == 3'd0) rdata = {22'd0, crc_ctl_q[crc_bank][7:6], 2'b00, crc_ctl_q[crc_bank][5:0]};
-      else               rdata = crc_q[crc_bank][crc_f[1:0] - 2'd1];
+      else               rdata = crc_bank ? {16'd0, cqb_q[crc_f[1:0] - 2'd1]} : cqa_q[crc_f[1:0] - 2'd1];
     end
     else if (off == O_TXB) rdata = {22'd0, tx_base_q};
     else if (off == O_TXS) rdata = {22'd0, tx_size_q};

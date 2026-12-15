@@ -591,9 +591,9 @@ def test_default_crc_banks_inert():
     e = Engine(EngineConfig(), [])
     s = e.snapshot()
     assert s["crc_reg_a"] == 0 and s["crc_reg_b"] == 0
-    for b in (e.cfg.crc_a, e.cfg.crc_b):
+    for b, w in ((e.cfg.crc_a, 32), (e.cfg.crc_b, 16)):   # bank B is at most 16 bits wide (2026-12-15 ruling)
         assert (b.width, b.poly, b.init, b.xorout, b.residue, b.refin, b.refout) == \
-            (32, 0, 0, 0, 0, False, False)
+            (w, 0, 0, 0, 0, False, False)
     assert not e.crc.ok()  # raw 0 == residue 0, but an inert bank (poly 0) is never OK
 
 

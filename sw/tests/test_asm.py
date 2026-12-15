@@ -360,3 +360,9 @@ def test_jtab_window_beyond_isr():
     assemble("jtab 0, 29, 3")
     bad("jtab 0, 30, 3", 1, "lo+width = 33")
     bad("jtab 0, 25, 8", 1, "lo+width = 33")
+
+
+def test_crc_b_wider_than_16_is_rejected():
+    with pytest.raises(AsmError):
+        assemble(".config { crc_b=CRC32_ETH }\nnop\n")
+    assemble(".config { crc_a=CRC32_ETH crc_b=CRC16_USB }\nnop\n")

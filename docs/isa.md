@@ -243,6 +243,8 @@ There are no generic `Src`/`Dst` enums.
 
 ## Changelog / open questions
 
+- **2026-12-15 ruling (area): CRC bank B is at most 16 bits wide.** Bank B width is 1..16 (reset 16, inert default `INERT_CRC_B`); its `poly`, `init`, `xorout` and `residue` registers are 16 bits (host writes keep bits 15:0, readback shows the upper bits as 0). A host write of a bank B `CTL` width above 16 is invalid (`wr_err`, no change), `EngineConfig(crc_b=...)` with width above 16 raises `ValueError`, and `pasm` rejects a `crc_b=` preset wider than 16 (`CRC32_ETH`). Bank A is unchanged (1..32). Saving: about 13.6k um2 for N=2 (shared host registers 11.3k, engines 2.3k). Reason: `usb_ls_ep0` (CRC5 + CRC16) and `wiegand_rx` need two banks but nothing needs a second 32-bit bank.
+
 - **R3 (illegal flag, FIFO depth default 2).** Two model changes made with the first RTL engine core:
   - Illegal instruction: a reserved encoding no longer raises `IllegalInstruction` (the exception is removed). It sets the sticky per-engine flag `illegal` (new key in `flags`, new `FLAGS` register bit 5, W1C) and executes as `MOV Y,Y` carrying the word's own delay and side fields. Reason: hardware cannot raise an exception; the RTL needs one defined, cheap behaviour that the co-sim can check.
   - FIFO depth default 2 (R0 area ruling; DMEM rings provide buffering). Keep 4 supported (`fifo_depth=4`).

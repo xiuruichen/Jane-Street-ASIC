@@ -12,7 +12,7 @@ from collections import deque
 from dataclasses import dataclass, field
 
 from .coder import CoderConfig
-from .crc import INERT_CRC, Crc, CrcConfig
+from .crc import CRC_B_MAX_WIDTH, INERT_CRC, INERT_CRC_B, Crc, CrcConfig
 from .divider import Divider
 from .engine_line import LinePort
 from .engine_ops import (M32, MATCH_MASK, NPINS, TMR_MAX, EngineOps, _mask,
@@ -38,7 +38,7 @@ class EngineConfig:
     coder_tx: CoderConfig = field(default_factory=CoderConfig)  # P6b
     coder_rx: CoderConfig = field(default_factory=CoderConfig)  # P6b
     crc_a: CrcConfig = INERT_CRC  # inert: width 32, all-zero parameters
-    crc_b: CrcConfig = INERT_CRC
+    crc_b: CrcConfig = INERT_CRC_B  # bank B: width 1..16 (2026-12-15 ruling)
     autopush: bool = False
     autopull: bool = False
     push_thresh: int = 32
@@ -63,6 +63,8 @@ class EngineConfig:
         for n in ("wrap_bottom", "wrap_top"):
             if not 0 <= getattr(self, n) <= 255:
                 raise ValueError(f"{n} must be 0..255")
+        if not 1 <= self.crc_b.width <= CRC_B_MAX_WIDTH:
+            raise ValueError("crc_b width must be 1..16")
         for n in ("push_thresh", "pull_thresh"):
             if not 1 <= getattr(self, n) <= 32:
                 raise ValueError(f"{n} must be 1..32")

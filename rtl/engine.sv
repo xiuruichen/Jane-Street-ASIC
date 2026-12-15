@@ -590,7 +590,7 @@ module engine #(
 `else
   assign pins_out = 16'h0000;
   assign pins_oe  = 16'h0000;
-  wire unused_pins_dbg = &{1'b0, pins_pre, oe_pre};
+  wire unused_pins_dbg = &{1'b0, pins_pre, oe_pre, lm_cur, lv_cur};
 `endif
 
   // Chip-visible outputs. The model's Chip.step merges the pins BEFORE it applies the host ops of the clk, so a
@@ -983,19 +983,20 @@ module engine #(
   end
 
   // ---- CRC: two banks (registers here, parameters in host_eng_regs), one shared core, serial pending absorption ----
-  logic [31:0] crc_a_q, crc_b_q, crc_act, crc_poly_w, crc_init_w, crc_xor_w, crc_resid_w, crc_step_val, crc_ld_val;
+  logic [31:0] crc_a_q, crc_act, crc_poly_w, crc_init_w, crc_xor_w, crc_resid_w, crc_step_val, crc_ld_val;
+  logic [15:0] crc_b_q;   // bank B is at most 16 bits wide
   logic        crc_refout_w, host_ld, abs_v, rx_feed, crc_en_eff, tx_feed_crc, abs_bit, crc_stp, crc_ld_a, crc_ld_b;
   logic [5:0]  hw_w, cp_n;
   logic [31:0] hw_init;
   logic [4:0]  abs_idx;
   assign host_ld = crc_a_changed || crc_b_changed;
   assign hw_w    = st_crc_ctl ? cfg_wdata[5:0] : st_crc_bank ? crc_b_ctl[5:0] : crc_a_ctl[5:0];
-  assign hw_init = st_crc_init ? cfg_wdata : st_crc_bank ? crc_b_init : crc_a_init;
+  assign hw_init = st_crc_init ? cfg_wdata : st_crc_bank ? {16'd0, crc_b_init[15:0]} : crc_a_init;
   crc_actmux u_crc_act (
       .bank(crc_bank_q), .crc_a(crc_a_q), .crc_b(crc_b_q), .width_a(crc_a_ctl[5:0]), .width_b(crc_b_ctl[5:0]),
-      .refout_a(crc_a_ctl[7]), .refout_b(crc_b_ctl[7]), .poly_a(crc_a_poly), .poly_b(crc_b_poly),
-      .init_a(crc_a_init), .init_b(crc_b_init), .xorout_a(crc_a_xorout), .xorout_b(crc_b_xorout),
-      .residue_a(crc_a_residue), .residue_b(crc_b_residue), .crc(crc_act), .poly(crc_poly_w), .init(crc_init_w),
+      .refout_a(crc_a_ctl[7]), .refout_b(crc_b_ctl[7]), .poly_a(crc_a_poly), .poly_b(crc_b_poly[15:0]),
+      .init_a(crc_a_init), .init_b(crc_b_init[15:0]), .xorout_a(crc_a_xorout), .xorout_b(crc_b_xorout[15:0]),
+      .residue_a(crc_a_residue), .residue_b(crc_b_residue[15:0]), .crc(crc_act), .poly(crc_poly_w), .init(crc_init_w),
       .xorout(crc_xor_w), .residue(crc_resid_w), .width(crc_width_w), .refout(crc_refout_w));
   assign crc_refin_w = crc_bank_q ? crc_b_ctl[6] : crc_a_ctl[6];
 
@@ -1020,8 +1021,8 @@ module engine #(
   assign crc_ld_b = crc_b_changed || (crc_rst_now && crc_bank_q && !host_ld);
   crc_reg u_crc_ra (.clk(clk), .clear(clear), .ld(crc_ld_a), .ld_val(crc_ld_val), .st(crc_stp && !crc_bank_q),
                     .st_val(crc_step_val), .crc(crc_a_q));
-  crc_reg u_crc_rb (.clk(clk), .clear(clear), .ld(crc_ld_b), .ld_val(crc_ld_val), .st(crc_stp && crc_bank_q),
-                    .st_val(crc_step_val), .crc(crc_b_q));
+  crc_reg #(.W(16)) u_crc_rb (.clk(clk), .clear(clear), .ld(crc_ld_b), .ld_val(crc_ld_val[15:0]), .st(crc_stp && crc_bank_q),
+                    .st_val(crc_step_val[15:0]), .crc(crc_b_q));
   assign cp_n = cp_cnt_q - 6'(abs_v) + (tx_feed_crc ? n6 : 6'd0);
   always_ff @(posedge clk) begin
     if (clear) begin
@@ -1059,12 +1060,12 @@ module engine #(
   end
   logic [31:0] dbg_crc_a, dbg_crc_b;
   assign dbg_crc_a = (!crc_bank_q && abs_v) ? dbg_adv : crc_a_q;
-  assign dbg_crc_b = (crc_bank_q && abs_v) ? dbg_adv : crc_b_q;
+  assign dbg_crc_b = (crc_bank_q && abs_v) ? dbg_adv : {16'd0, crc_b_q};
 `endif
   wire unused_line = &{1'b0, lc_tx_q[9:0], lc_rs_q[4], lc_force_q[2:0], ltx_force_pend, ltx_force_act, ltx_sent, ltx_st_level, ltx_st_ones, ltx_st_slot,
                        ltx_st_second, ltx_st_stuff, ltx_rel_unused, rx_prev, rx_ones, rx_st_slot, rx_first, rx_hunt, lc_tx_cfg_nr,
                        lc_tx_en_nr, lc_rx_q, lc_rs_cfg, crc_resid_w, crc_a_residue[0],
-                       crc_b_residue[0], crc_a_ctl[5:0], crc_b_ctl[5:0], ltx_force_act};
+                       crc_b_residue[31:16], crc_b_poly[31:16], crc_b_init[31:16], crc_b_xorout[31:16], crc_b_ctl[7:6], crc_b_residue[0], crc_a_ctl[5:0], crc_b_ctl[5:0], ltx_force_act};
 
   // FIFO ops of the instruction (it completes when `adv`; a blocked one stalls instead). RX: IN autopush pushes the
   // shifted ISR, PUSH the ISR as it is. TX: autopull (OUT) and PULL pop. Host ops (back door in sim) act on the

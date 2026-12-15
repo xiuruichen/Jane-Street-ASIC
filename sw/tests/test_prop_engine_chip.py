@@ -8,7 +8,7 @@ from hypothesis import strategies as st
 
 from polyglot.chip import Chip
 from polyglot.coder import CoderConfig, Enc
-from polyglot.crc import CRC5_USB, CRC16_USB, INERT_CRC
+from polyglot.crc import CRC5_USB, CRC16_USB, INERT_CRC, INERT_CRC_B
 from polyglot.engine import Engine, EngineConfig
 from polyglot.isa import IMEM_DEPTH, Instr, Op, WaitSrc, Cond, encode
 
@@ -56,7 +56,7 @@ def engine_cfgs(draw, *, pin_lo=0, pin_hi=16):
         jmp_pin=draw(st.integers(0, 15)),
         coder_tx=draw(coder_cfgs()), coder_rx=draw(coder_cfgs()),
         crc_a=draw(st.sampled_from([INERT_CRC, CRC16_USB, CRC5_USB])),
-        crc_b=draw(st.sampled_from([INERT_CRC, CRC16_USB, CRC5_USB])),
+        crc_b=draw(st.sampled_from([INERT_CRC_B, CRC16_USB, CRC5_USB])),
         autopush=draw(st.booleans()), autopull=draw(st.booleans()),
         push_thresh=draw(st.integers(1, 32)), pull_thresh=draw(st.integers(1, 32)),
         in_shift_right=draw(st.booleans()), out_shift_right=draw(st.booleans()),

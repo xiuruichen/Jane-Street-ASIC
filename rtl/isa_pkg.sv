@@ -334,7 +334,7 @@ package isa_pkg;
   localparam logic [31:0] REG_E_CRC_A_RESIDUE_RST = 32'd0;
   localparam logic [7:0] REG_E_CRC_B_CTL_OFF = 8'h3C;
   localparam logic [1:0] REG_E_CRC_B_CTL_ACC = 2'd0;
-  localparam logic [31:0] REG_E_CRC_B_CTL_RST = 32'h00000020;
+  localparam logic [31:0] REG_E_CRC_B_CTL_RST = 32'h00000010;
   localparam logic [7:0] REG_E_CRC_B_POLY_OFF = 8'h40;
   localparam logic [1:0] REG_E_CRC_B_POLY_ACC = 2'd0;
   localparam logic [31:0] REG_E_CRC_B_POLY_RST = 32'd0;

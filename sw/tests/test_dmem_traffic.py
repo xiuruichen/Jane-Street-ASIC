@@ -102,16 +102,24 @@ def test_tdm_slot_timing_independent_of_other_engines(n):
 
 @NS
 def test_high_rate_rx_ring_throughput_one_word_per_n_plus_1(n):
-    """Engine produces a word every 2 ticks (4 clks at the divider minimum; faster than the slot rate for N >= 3):
+    """Engine produces a word every 2 clks (N = 2) or 4 clks (N >= 3), faster than the N+1 slot rate:
     ring fills at exactly 1 word per N+1 clks, rx_fifo backpressures the engine."""
     if n == 2:
-        pytest.skip("pipelined fetch: one word per 2 ticks is 4 clks, slower than the N+1 = 3 clk slot rate")
-    prog = []
-    for _ in range(100):
-        prog += [I(Op.ADD, dst=0, use_reg=0, imm=1), I(Op.IN, src=InSrc.X, count=0)]
-    prog.append(jmp(Cond.ALWAYS, 0))
-    cfgs = [EngineConfig(autopush=True, push_thresh=32, fifo_depth=4)] + [EngineConfig() for _ in range(n - 1)]
+        # ADD + IN is one word per 4 clks at the divider minimum, slower than the 3-clk slot rate. One IN per tick
+        # (hardware wrap, 2 clks per word) of a constant X keeps the engine faster than the slot, so the ring
+        # still throttles it.
+        prog = [I(Op.IN, src=InSrc.X, count=0)]
+        cfg0 = EngineConfig(autopush=True, push_thresh=32, fifo_depth=4, wrap_bottom=0, wrap_top=0, wrap_en=True)
+    else:
+        prog = []
+        for _ in range(100):
+            prog += [I(Op.ADD, dst=0, use_reg=0, imm=1), I(Op.IN, src=InSrc.X, count=0)]
+        prog.append(jmp(Cond.ALWAYS, 0))
+        cfg0 = EngineConfig(autopush=True, push_thresh=32, fifo_depth=4)
+    cfgs = [cfg0] + [EngineConfig() for _ in range(n - 1)]
     c = Chip(cfgs, [prog] + [[]] * (n - 1), n_engines=n)
+    if n == 2:
+        c.engines[0].x = 0x5A5A
     c.set_ring(0, "rx", 0, 100)
     c.step()
     c.ctrl(run=1)
@@ -125,7 +133,8 @@ def test_high_rate_rx_ring_throughput_one_word_per_n_plus_1(n):
         e = c.engines[0]
         if e.stalled and len(e.rx_fifo) == 4:
             stalled_with_full_fifo += 1
-    assert [w[1] for _, w in writes] == list(range(1, 101))       # no loss, no reorder
+    expect = [0x5A5A] * 100 if n == 2 else list(range(1, 101))
+    assert [w[1] for _, w in writes] == expect                    # no loss, no reorder
     assert all(cyc % (n + 1) == 0 for cyc, _ in writes)           # engine 0's slot only
     deltas = {b[0] - a[0] for a, b in zip(writes[3:], writes[4:])}
     assert deltas == {n + 1}                                      # 1 word per N+1 clks

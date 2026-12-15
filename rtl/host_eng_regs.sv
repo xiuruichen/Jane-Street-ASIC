@@ -183,21 +183,33 @@ module host_eng_regs #(
   logic [31:0] m_old, f_old;
   logic        crc_diff, line_diff;
   always_comb begin
-    wb    = crc_bank_c;
-    n_ctl = {c_wdata[9:8], c_wdata[5:0]};
+    wb    = crc_bank;
+    n_ctl = {wdata[9:8], wdata[5:0]};
     m_old = wmask(crc_ctl_q[wb][5:0]);
-    f_old = crc_q[wb][crc_f_c[1:0] - 2'd1];
+    f_old = crc_q[wb][crc_f[1:0] - 2'd1];
     // CTL: any change of width/refin/refout is a change. POLY/INIT/XOROUT/RESIDUE: the width does not change, so only
     // the written field under the current mask can change the masked config (one compare instead of four).
-    crc_diff = (crc_f_c == 3'd0) ? (n_ctl != crc_ctl_q[wb]) : (((c_wdata ^ f_old) & m_old) != 32'd0);
-    line_diff = (c_off == O_CTX && {c_wdata[10:4], c_wdata[1:0]} != coder_tx_q) ||
-                (c_off == O_CRX && {c_wdata[10:4], c_wdata[1:0]} != coder_rx_q) ||
-                (c_off == O_RESYNC && c_wdata[4:0] != resync_q);
+    crc_diff = (crc_f == 3'd0) ? (n_ctl != crc_ctl_q[wb]) : (((wdata ^ f_old) & m_old) != 32'd0);
+    line_diff = (off == O_CTX && {wdata[10:4], wdata[1:0]} != coder_tx_q) ||
+                (off == O_CRX && {wdata[10:4], wdata[1:0]} != coder_rx_q) ||
+                (off == O_RESYNC && wdata[4:0] != resync_q);
   end
-  assign crc_a_changed    = sw_q & is_crc_c & ~crc_bank_c & crc_diff;
-  assign crc_b_changed    = sw_q & is_crc_c & crc_bank_c & crc_diff;
-  assign coder_tx_changed = sw_q & line_diff;
-  assign coder_rx_changed = sw_q & line_diff;
+  // the change flags are decided in the validation clk (the state they compare against cannot change in between:
+  // register writes are at least 2 clks apart, docs/host.md) and registered, so they pulse in the commit clk
+  logic crc_a_chg_q, crc_b_chg_q, line_chg_q;
+  always_ff @(posedge clk) begin
+    if (clear) begin
+      crc_a_chg_q <= 1'b0; crc_b_chg_q <= 1'b0; line_chg_q <= 1'b0;
+    end else begin
+      crc_a_chg_q <= sw_n & is_crc & ~crc_bank & crc_diff;
+      crc_b_chg_q <= sw_n & is_crc & crc_bank & crc_diff;
+      line_chg_q  <= sw_n & line_diff;
+    end
+  end
+  assign crc_a_changed    = crc_a_chg_q;
+  assign crc_b_changed    = crc_b_chg_q;
+  assign coder_tx_changed = line_chg_q;
+  assign coder_rx_changed = line_chg_q;
 
   // ---- local readback mux on off ---------------------------------------------------------------------------
   always_comb begin

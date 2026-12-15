@@ -34,12 +34,42 @@ def test_resync_sets_half_period():
     d = Divider(10, 0)
     for _ in range(3):
         d.step(False)
-    # resync replaces accumulate on its clk: no tick, acc = period//2
+    # resync replaces accumulate on its clk: no tick, acc = (period >> 1) + 128
+    # (hand: period = 2560, 2560 >> 1 = 1280, + 128 = 1408)
     assert d.step(True) is False
-    assert d.acc == 10 * 256 // 2
-    # needs ceil(5*256/256) = 5 more clks
+    assert d.acc == 1408
+    # hand: 1408 + 256k >= 2560 first holds at k = 5 (k = 4 gives 2432), ceil((10-1)/2) = 5
     t = [d.step(False) for _ in range(5)]
     assert t == [False] * 4 + [True]
+
+
+@pytest.mark.parametrize("p_clks, first_tick", [(2, 1), (3, 1), (4, 2), (5, 2), (6, 3), (7, 3), (10, 5), (11, 5)])
+def test_resync_tick_lands_ceil_p_minus_1_over_2_clks_after_the_edge(p_clks, first_tick):
+    """Hand: after the edge clk acc = 128*P + 128; each clk adds 256; the first tick is the first k with
+    128*P + 128 + 256*k >= 256*P, i.e. k >= (P-1)/2. P = 3 -> 1, P = 4 -> 2 (1.5 rounds up), P = 5 -> 2."""
+    d = Divider(p_clks, 0)
+    for _ in range(7):
+        d.step(False)
+    assert d.step(True) is False
+    t = [d.step(False) for _ in range(first_tick + 1)]
+    assert t == [False] * (first_tick - 1) + [True, False]
+
+
+def test_resync_period_at_most_256_clears_the_accumulator():
+    # period <= 256 acts as 256: acc = 0, so the next clk (acc = 256 >= 256) ticks, as every clk does
+    for ip, fr in [(0, 0), (0, 255), (1, 0)]:
+        d = Divider(ip, fr)
+        for _ in range(4):
+            d.step(False)
+        assert d.step(True) is False and d.acc == 0
+        assert d.step(False) is True
+
+
+def test_resync_period_just_above_256_keeps_acc_below_period():
+    # hand: period 257 -> (257 >> 1) + 128 = 128 + 128 = 256 < 257; the next clk reaches 512 >= 257 and ticks
+    d = Divider(1, 1)
+    assert d.step(True) is False and d.acc == 256
+    assert d.step(False) is True and d.acc == 512 - 257
 
 
 def test_resync_clk_never_ticks():

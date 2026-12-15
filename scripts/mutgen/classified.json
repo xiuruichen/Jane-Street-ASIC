@@ -384,13 +384,6 @@
   "reason": "rtl/line_tx.sv:168 `9` -> `10`: sby abc pdr (unbounded) proves equivalence of the mutant and the original at the coder level (line_cfg_store + the mutated module, side by side with identical inputs; scripts/mutgen/prove_miter.py), every compared output equal in every cycle after reset, with no assumption."
  },
  {
-  "id": "line_tx:const_inc:75aa241169-2",
-  "class": "equivalent_under_contract",
-  "reason": "rtl/line_tx.sv:175 `10` -> `11`: sby abc pdr (unbounded) proves equivalence of the mutant and the original at the coder level (line_cfg_store + the mutated module, side by side with identical inputs; scripts/mutgen/prove_miter.py), every compared output equal in every cycle after reset, under Verilator's semantics for the mutated construct (out-of-range bit select modelled as 1'b0, as Verilator reads it). CONTRACT simulator_semantics: pending, because the coder is not wired into the engine yet (nothing proves the consumers honour the port contract and the don't-cares) and a simulator-semantics proof does not hold for synthesized hardware (a dropped default infers a latch).",
-  "contract": "simulator_semantics",
-  "contract_status": "pending"
- },
- {
   "id": "line_tx:const_inc:a594e8b7b6",
   "class": "equivalent",
   "reason": "rtl/line_tx.sv:131 `'0` -> `'1`: the elaborated, flattened and cleaned netlists (yosys-slang `prep; flatten; opt_clean -purge`, `write_verilog -noattr`) are byte identical to the original's (scripts/mutgen/prove.py, defaults: netlist md5 gold=1b76057ae0b5515e91afba6a597728a3 mutant=1b76057ae0b5515e91afba6a597728a3)."
@@ -449,13 +442,6 @@
   "id": "line_rx:use1:52207eb96e",
   "class": "equivalent",
   "reason": "rtl/line_rx.sv:219 `clk` -> `1'b1`: the elaborated, flattened and cleaned netlists (yosys-slang `prep; flatten; opt_clean -purge`, `write_verilog -noattr`) are byte identical to the original's (scripts/mutgen/prove.py, defaults: netlist md5 gold=b34c6a693af4948e33efbf58cd4d4561 mutant=b34c6a693af4948e33efbf58cd4d4561)."
- },
- {
-  "id": "line_rx:drop:f4c55ecf6f",
-  "class": "equivalent_under_contract",
-  "reason": "rtl/line_rx.sv:68 `cle_a   = cle_q;` -> `;`: sby abc pdr (unbounded) proves equivalence of the mutant and the original at the coder level (line_cfg_store + the mutated module, side by side with identical inputs; scripts/mutgen/prove_miter.py), every compared output equal in every cycle after reset, under Verilator's semantics for the mutated construct (dropped combinational default modelled as a latch that holds the previous clk's final value, the simulator semantics; not synthesizable as written). CONTRACT simulator_semantics: pending, because the coder is not wired into the engine yet (nothing proves the consumers honour the port contract and the don't-cares) and a simulator-semantics proof does not hold for synthesized hardware (a dropped default infers a latch).",
-  "contract": "simulator_semantics",
-  "contract_status": "pending"
  },
  {
   "id": "line_rx:drop:c7da923afa",

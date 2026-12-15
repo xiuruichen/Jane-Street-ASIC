@@ -23,6 +23,7 @@ CHIP_FULL_TESTS = CHIP_TESTS + ["test/lockstep/test_r4_lockstep.py", "test/locks
 HOST_TESTS = ["test/lockstep/test_host_directed.py", "test/lockstep/test_host_random.py"]
 
 STAGES = {
+    "latch": dict(kind="latch"),   # first, cheapest: Verilator -Wall LATCH on the mutant (a dropped default is a hardware fault)
     "coder": dict(kind="pytest", build=["make", "-C", "test/lockstep/coder"], tests=CODER_TESTS, timeout=900),
     "chip": dict(kind="pytest", build=["make", "-C", "test/lockstep", "-j2"], tests=CHIP_TESTS, timeout=1500),
     "unit_shifter": dict(kind="unit", tb="tb_shifter", dut="shifter", timeout=300),
@@ -55,39 +56,43 @@ SBY3 = ["sby_timing", "sby_reset", "sby_ni"]
 HOST_DEPS = ["rtl/isa_pkg.sv", "rtl/sync2.sv", "rtl/host_spi.sv", "rtl/host_eng_regs.sv", "rtl/host_regs.sv",
              "rtl/host_if.sv"]
 MODULES = {
-    "crc_core": dict(file="rtl/crc_core.sv", top="crc_core", lint=["rtl/crc_core.sv"], stages=["coder"]),
-    "crc_reg": dict(file="rtl/crc_reg.sv", top="crc_reg", lint=["rtl/crc_reg.sv"], stages=["coder"]),
-    "crc_actmux": dict(file="rtl/crc_actmux.sv", top="crc_actmux", lint=["rtl/crc_actmux.sv"], stages=["coder"]),
-    "line_tx": dict(file="rtl/line_tx.sv", top="line_tx", lint=["rtl/line_tx.sv"], stages=["coder"]),
-    "line_rx": dict(file="rtl/line_rx.sv", top="line_rx", lint=["rtl/line_rx.sv"], stages=["coder"]),
-    "shifter": dict(file="rtl/shifter.sv", top="shifter", lint=["rtl/shifter.sv"], stages=["unit_shifter", "sby_timing"]),
+    "crc_core": dict(file="rtl/crc_core.sv", top="crc_core", lint=["rtl/crc_core.sv"], stages=["latch", "coder"]),
+    "crc_reg": dict(file="rtl/crc_reg.sv", top="crc_reg", lint=["rtl/crc_reg.sv"], stages=["latch", "coder"]),
+    "crc_actmux": dict(file="rtl/crc_actmux.sv", top="crc_actmux", lint=["rtl/crc_actmux.sv"], stages=["latch", "coder"]),
+    "line_tx": dict(file="rtl/line_tx.sv", top="line_tx", lint=["rtl/line_tx.sv"], stages=["latch", "coder"]),
+    "line_rx": dict(file="rtl/line_rx.sv", top="line_rx", lint=["rtl/line_rx.sv"], stages=["latch", "coder"]),
+    "shifter": dict(file="rtl/shifter.sv", top="shifter", lint=["rtl/shifter.sv"], stages=["latch", "unit_shifter", "sby_timing"]),
     "fetch": dict(file="rtl/fetch.sv", top="fetch", lint=["rtl/isa_pkg.sv", "rtl/fetch.sv"],
-                  stages=["chip", "sby_timing", "sby_reset", "sby_ni"]),
+                  stages=["latch", "chip", "sby_timing", "sby_reset", "sby_ni"]),
     # R4 engine and its leaves (the oracle is the whole-chip lockstep vs the Python Chip, FIFO depth 2 and 4)
     "engine": dict(file="rtl/engine.sv", top="engine", lint=ENGINE_DEPS + ["rtl/engine.sv"],
-                   stages=SBY3 + ["chip_d2", "chip_full"], prove_params=[{"FIFO_DEPTH": 2}, {"FIFO_DEPTH": 4}]),
-    "fifo": dict(file="rtl/fifo.sv", top="fifo", lint=["rtl/fifo.sv"], stages=["sby_fifo"] + SBY3 + ["chip_d2", "chip_full"],
+                   stages=["latch"] + SBY3 + ["chip_d2", "chip_full"], prove_params=[{"FIFO_DEPTH": 2}, {"FIFO_DEPTH": 4}]),
+    "fifo": dict(file="rtl/fifo.sv", top="fifo", lint=["rtl/fifo.sv"], stages=["latch", "sby_fifo"] + SBY3 + ["chip_d2", "chip_full"],
                  prove_params=[{"DEPTH": 2}, {"DEPTH": 4}]),
-    "divider": dict(file="rtl/divider.sv", top="divider", lint=["rtl/divider.sv"], stages=SBY3 + ["chip_d2", "chip_full"]),
-    "ks_adder": dict(file="rtl/ks_adder.sv", top="ks_adder", lint=["rtl/ks_adder.sv"], stages=SBY3 + ["chip_d2", "chip_full"]),
+    "divider": dict(file="rtl/divider.sv", top="divider", lint=["rtl/divider.sv"], stages=["latch"] + SBY3 + ["chip_d2", "chip_full"]),
+    "ks_adder": dict(file="rtl/ks_adder.sv", top="ks_adder", lint=["rtl/ks_adder.sv"], stages=["latch"] + SBY3 + ["chip_d2", "chip_full"]),
     "pin_spread": dict(file="rtl/pin_spread.sv", top="pin_spread", lint=["rtl/pin_spread.sv"],
-                       stages=SBY3 + ["chip_d2", "chip_full"]),
-    "rot16": dict(file="rtl/rot16.sv", top="rot16", lint=["rtl/rot16.sv"], stages=["unit_rot16"] + SBY3 + ["chip_d2", "chip_full"]),
-    "pinmux": dict(file="rtl/pinmux.sv", top="pinmux", lint=["rtl/pinmux.sv"], stages=["chip_d2", "chip_full"]),
+                       stages=["latch"] + SBY3 + ["chip_d2", "chip_full"]),
+    "rot16": dict(file="rtl/rot16.sv", top="rot16", lint=["rtl/rot16.sv"], stages=["latch", "unit_rot16"] + SBY3 + ["chip_d2", "chip_full"]),
+    "pinmux": dict(file="rtl/pinmux.sv", top="pinmux", lint=["rtl/pinmux.sv"], stages=["latch", "chip_d2", "chip_full"]),
     "spi_target": dict(file="rtl/spi_target.sv", top="spi_target",
                        lint=["rtl/isa_pkg.sv", "rtl/sync2.sv", "rtl/host_spi.sv", "rtl/host_eng_regs.sv",
-                             "rtl/host_regs.sv", "rtl/spi_target.sv"], stages=["chip_d2", "chip_full"]),
-    "host_if": dict(file="rtl/host_if.sv", top="host_if", lint=HOST_DEPS, stages=["host"],
+                             "rtl/host_regs.sv", "rtl/spi_target.sv"], stages=["latch", "chip_d2", "chip_full"]),
+    "host_if": dict(file="rtl/host_if.sv", top="host_if", lint=HOST_DEPS, stages=["latch", "host"],
                     prove_params=[{"N": 2}, {"N": 3}]),
     "host_eng_regs": dict(file="rtl/host_eng_regs.sv", top="host_eng_regs", lint=["rtl/isa_pkg.sv", "rtl/host_eng_regs.sv"],
-                          stages=["sby_crcw", "host", "chip_d2", "chip_full"],
+                          stages=["latch", "sby_crcw", "host", "chip_d2", "chip_full"],
                           prove_params=[{"N": 2, "E": 0}, {"N": 2, "E": 1}, {"N": 3, "E": 2}]),
     "dmem_rings": dict(file="rtl/dmem_rings.sv", top="dmem_rings", lint=["rtl/dmem_rings.sv"],
-                       stages=["dmem", "sby_dmem2", "sby_dmem3"], prove_params=[{"N": 2}, {"N": 3}]),
+                       stages=["latch", "dmem", "sby_dmem2", "sby_dmem3"], prove_params=[{"N": 2}, {"N": 3}]),
 }
 # Gate-clean modules only (every survivor classified). The configured modules below are run on demand
 # (workflow_dispatch input "modules") and added here once their survivors are killed or classified.
 ENABLED = ["crc_core", "crc_reg", "crc_actmux", "line_tx", "line_rx", "shifter", "fetch"]
+
+# Weekly full campaign (modules token "weekly"): the gated set plus each module once its survivors are classified.
+# engine, host_if, host_eng_regs wait for branch engine-coder (CRC/coder wiring), so they are not here yet.
+WEEKLY = list(ENABLED)
 
 # crc_bank.sv is deliberately absent: it is a tied-off legacy shell (every output constant), so any mutant of it is
 # trivially equivalent. The CRC logic lives in crc_core / crc_reg / crc_actmux, which the coder lockstep builds.

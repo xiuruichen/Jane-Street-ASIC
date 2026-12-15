@@ -12,6 +12,10 @@
 //                 The raw CRC parameters are 32 bits (read back as written), CTL keeps {refout, refin, width}.
 //   ring RO       TX/RX_RING_HEAD/TAIL and TX/RX_RING_COUNT: live pointers of the DMEM ring unit, `ring_ro`
 //                 (6 x 16 bit: tx head, tx tail, rx head, rx tail, tx count, rx count).
+// Two-stage write (docs/host.md "Register write commit"): clk k validates (`valid`, `is_store`, ...) from the
+// unregistered `off`/`wdata`; the strobes `sw`, `fwd_we` and `err` are registered, and clk k+1 commits from the
+// registered `c_off`/`c_wdata` (shared copies made in host_regs), so no path crosses the validation and the storage
+// update in one clk. The read mux stays combinational on `off`.
 // Anything else (reserved offset) is refused: wr_err, no forward. `err` covers a refused store-here write,
 // a write to a read-only or unmapped offset (the engine's own refusals come back through eng_cfg_err).
 module host_eng_regs #(
@@ -23,6 +27,8 @@ module host_eng_regs #(
     input  logic        we,          // a write to this engine's block (block decode already done)
     input  logic [7:0]  off,         // word-aligned offset
     input  logic [31:0] wdata,
+    input  logic [7:0]  c_off,       // `off` / `wdata` of the previous clk (commit stage)
+    input  logic [31:0] c_wdata,
     input  logic        running,
     input  logic [31:0] eng_rdata,
     input  logic [95:0] ring_ro,
@@ -109,10 +115,30 @@ module host_eng_regs #(
     else if (off == O_DEST) valid = wdata[3:0] == 4'd15 || (wdata[3:0] < 4'(N) && wdata[3:0] != 4'(E));
   end
 
-  logic sw;
-  assign sw     = we & is_store & ~running & valid;
-  assign fwd_we = we & is_owned_w;
-  assign err    = we & ~is_owned_w & (~is_store | running | ~valid);
+  logic sw_n, sw_q, fwd_q, err_q;
+  assign sw_n   = we & is_store & ~running & valid;
+  always_ff @(posedge clk) begin
+    if (clear) begin
+      sw_q <= 1'b0; fwd_q <= 1'b0; err_q <= 1'b0;
+    end else begin
+      sw_q  <= sw_n;
+      fwd_q <= we & is_owned_w;
+      err_q <= we & ~is_owned_w & (~is_store | running | ~valid);
+    end
+  end
+  assign fwd_we = fwd_q;
+  assign err    = err_q;
+
+  // commit-stage decode of the registered offset
+  logic       is_crc_c, crc_bank_c;
+  logic [3:0] crc_k_c;
+  logic [2:0] crc_f_c;
+  always_comb begin
+    is_crc_c   = c_off >= isa_pkg::REG_E_CRC_A_CTL_OFF && c_off <= isa_pkg::REG_E_CRC_B_RESIDUE_OFF;
+    crc_k_c    = 4'((c_off - isa_pkg::REG_E_CRC_A_CTL_OFF) >> 2);
+    crc_bank_c = crc_k_c >= 4'd5;
+    crc_f_c    = 3'(crc_bank_c ? crc_k_c - 4'd5 : crc_k_c);
+  end
 
   always_ff @(posedge clk) begin
     if (clear) begin
@@ -120,20 +146,20 @@ module host_eng_regs #(
       crc_ctl_q[0] <= 8'h20; crc_ctl_q[1] <= 8'h20;
       for (int b = 0; b < 2; b++) for (int f = 0; f < 4; f++) crc_q[b][f] <= 32'd0;
       tx_base_q <= 10'd0; tx_size_q <= 10'd0; rx_base_q <= 10'd0; rx_size_q <= 10'd0; rx_dest_q <= 4'hF;
-    end else if (sw) begin
-      if (off == O_FIFO)   fifo4_q <= wdata[2];
-      if (off == O_RESYNC) resync_q <= wdata[4:0];
-      if (off == O_CTX)    coder_tx_q <= {wdata[10:4], wdata[1:0]};
-      if (off == O_CRX)    coder_rx_q <= {wdata[10:4], wdata[1:0]};
-      if (is_crc) begin
-        if (crc_f == 3'd0) crc_ctl_q[crc_bank] <= {wdata[9:8], wdata[5:0]};
-        else               crc_q[crc_bank][crc_f[1:0] - 2'd1] <= wdata;
+    end else if (sw_q) begin
+      if (c_off == O_FIFO)   fifo4_q <= c_wdata[2];
+      if (c_off == O_RESYNC) resync_q <= c_wdata[4:0];
+      if (c_off == O_CTX)    coder_tx_q <= {c_wdata[10:4], c_wdata[1:0]};
+      if (c_off == O_CRX)    coder_rx_q <= {c_wdata[10:4], c_wdata[1:0]};
+      if (is_crc_c) begin
+        if (crc_f_c == 3'd0) crc_ctl_q[crc_bank_c] <= {c_wdata[9:8], c_wdata[5:0]};
+        else                 crc_q[crc_bank_c][crc_f_c[1:0] - 2'd1] <= c_wdata;
       end
-      if (off == O_TXB) tx_base_q <= wdata[9:0];
-      if (off == O_TXS) tx_size_q <= wdata[9:0];
-      if (off == O_RXB) rx_base_q <= wdata[9:0];
-      if (off == O_RXS) rx_size_q <= wdata[9:0];
-      if (off == O_DEST) rx_dest_q <= wdata[3:0];
+      if (c_off == O_TXB) tx_base_q <= c_wdata[9:0];
+      if (c_off == O_TXS) tx_size_q <= c_wdata[9:0];
+      if (c_off == O_RXB) rx_base_q <= c_wdata[9:0];
+      if (c_off == O_RXS) rx_size_q <= c_wdata[9:0];
+      if (c_off == O_DEST) rx_dest_q <= c_wdata[3:0];
     end
   end
 
@@ -168,10 +194,22 @@ module host_eng_regs #(
                 (off == O_CRX && {wdata[10:4], wdata[1:0]} != coder_rx_q) ||
                 (off == O_RESYNC && wdata[4:0] != resync_q);
   end
-  assign crc_a_changed    = sw & is_crc & ~crc_bank & crc_diff;
-  assign crc_b_changed    = sw & is_crc & crc_bank & crc_diff;
-  assign coder_tx_changed = sw & line_diff;
-  assign coder_rx_changed = sw & line_diff;
+  // the change flags are decided in the validation clk (the state they compare against cannot change in between:
+  // register writes are at least 2 clks apart, docs/host.md) and registered, so they pulse in the commit clk
+  logic crc_a_chg_q, crc_b_chg_q, line_chg_q;
+  always_ff @(posedge clk) begin
+    if (clear) begin
+      crc_a_chg_q <= 1'b0; crc_b_chg_q <= 1'b0; line_chg_q <= 1'b0;
+    end else begin
+      crc_a_chg_q <= sw_n & is_crc & ~crc_bank & crc_diff;
+      crc_b_chg_q <= sw_n & is_crc & crc_bank & crc_diff;
+      line_chg_q  <= sw_n & line_diff;
+    end
+  end
+  assign crc_a_changed    = crc_a_chg_q;
+  assign crc_b_changed    = crc_b_chg_q;
+  assign coder_tx_changed = line_chg_q;
+  assign coder_rx_changed = line_chg_q;
 
   // ---- local readback mux on off ---------------------------------------------------------------------------
   always_comb begin

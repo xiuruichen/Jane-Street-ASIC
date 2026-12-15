@@ -6,7 +6,9 @@
 // a write sets wr_err); addr[7:0] is the word-aligned offset. Readback structure (RTL contract, ruling): every
 // engine block has a local mux on the offset (`host_eng_regs`), this block does one (N+1):1 select on
 // addr[11:8]. `reg_rdata` is combinational in `reg_addr` (the SPI target reads at the latch edge).
-// Writes (`reg_we`) take effect at the end of the clk like every host op. Engine-owned registers are forwarded on
+// Writes (`reg_we`) commit one clk later than the op (docs/host.md "Register write commit"): clk k validates and
+// registers the strobe, offset and data, clk k+1 applies them (storage, engine forward, global effects, wr_err).
+// Engine-owned registers are forwarded on
 // the engines' shared local bus (eng_cfg_addr/wdata, one eng_cfg_we per engine); eng_cfg_addr always carries the
 // offset of reg_addr so the engines' local readback mux (eng_cfg_rdata) follows the read address too.
 //
@@ -70,6 +72,9 @@ module host_regs #(
   logic [N*32-1:0] e_rd;
   logic [N-1:0] e_err, e_fwd;
   logic g_err;
+  logic        g_we_q, bad_q, gerr_q;   // commit stage (clk k+1)
+  logic [7:0]  off_q;
+  logic [31:0] wdata_q;
 
   assign sel = reg_addr[11:8];
   assign off = {reg_addr[7:2], 2'b00};
@@ -77,13 +82,27 @@ module host_regs #(
   assign g_we = reg_we & blk_ok & (sel == 4'd0);
   assign e_hit = reg_we & blk_ok & (sel != 4'd0);
 
-  assign eng_cfg_addr  = off;
-  assign eng_cfg_wdata = reg_wdata;
+  always_ff @(posedge clk) begin
+    off_q   <= off;
+    wdata_q <= reg_wdata;
+    if (clear) begin
+      g_we_q <= 1'b0; bad_q <= 1'b0; gerr_q <= 1'b0;
+    end else begin
+      g_we_q <= g_we && (off == isa_pkg::REG_G_IRQ_FLAGS_OFF || off == isa_pkg::REG_G_IRQ_OUT_MASK_OFF ||
+                         off == isa_pkg::REG_G_ERR_FLAGS_OFF || off == isa_pkg::REG_G_CTRL_OFF);
+      bad_q  <= reg_we & ~blk_ok;
+      gerr_q <= g_err;
+    end
+  end
+
+  // the engines' local bus carries the committing write's offset during the commit clk, else the read offset
+  assign eng_cfg_addr  = (|e_fwd) ? off_q : off;
+  assign eng_cfg_wdata = wdata_q;
   assign eng_cfg_we    = e_fwd;
 
   for (genvar e = 0; e < N; e++) begin : g_e
     host_eng_regs #(.N(N), .E(e)) u_regs (
-        .clk(clk), .clear(clear), .we(e_hit && sel == 4'(e + 1)), .off(off), .wdata(reg_wdata),
+        .clk(clk), .clear(clear), .we(e_hit && sel == 4'(e + 1)), .off(off), .wdata(reg_wdata), .c_off(off_q), .c_wdata(wdata_q),
         .running(eng_running[e]), .eng_rdata(eng_cfg_rdata[e*32+:32]), .ring_ro(ring_ro[e*96+:96]),
         .rdata(e_rd[e*32+:32]), .fwd_we(e_fwd[e]), .err(e_err[e]),
         .crc_a_ctl(crc_a_ctl[e*8+:8]), .crc_a_poly(crc_a_poly[e*32+:32]), .crc_a_init(crc_a_init[e*32+:32]),
@@ -99,13 +118,13 @@ module host_regs #(
   logic [7:0] mask_q;
   always_ff @(posedge clk) begin
     if (clear) mask_q <= 8'd0;
-    else if (g_we && off == isa_pkg::REG_G_IRQ_OUT_MASK_OFF) mask_q <= reg_wdata[7:0];
+    else if (g_we_q && off_q == isa_pkg::REG_G_IRQ_OUT_MASK_OFF) mask_q <= wdata_q[7:0];
   end
   assign irq_out_mask = mask_q;
-  assign irq_flags_clr = (g_we && off == isa_pkg::REG_G_IRQ_FLAGS_OFF) ? reg_wdata[7:0] : 8'd0;
-  assign err_clr = (g_we && off == isa_pkg::REG_G_ERR_FLAGS_OFF) ? (reg_wdata & isa_pkg::REG_ERR_W1C) : 32'd0;
-  assign ctrl_we = g_we && off == isa_pkg::REG_G_CTRL_OFF;
-  assign ctrl_val = reg_wdata;
+  assign irq_flags_clr = (g_we_q && off_q == isa_pkg::REG_G_IRQ_FLAGS_OFF) ? wdata_q[7:0] : 8'd0;
+  assign err_clr = (g_we_q && off_q == isa_pkg::REG_G_ERR_FLAGS_OFF) ? (wdata_q & isa_pkg::REG_ERR_W1C) : 32'd0;
+  assign ctrl_we = g_we_q && off_q == isa_pkg::REG_G_CTRL_OFF;
+  assign ctrl_val = wdata_q;
   assign g_err = g_we && !(off == isa_pkg::REG_G_IRQ_FLAGS_OFF || off == isa_pkg::REG_G_IRQ_OUT_MASK_OFF ||
                            off == isa_pkg::REG_G_ERR_FLAGS_OFF || off == isa_pkg::REG_G_CTRL_OFF);
 
@@ -133,6 +152,6 @@ module host_regs #(
     end
   end
 
-  assign wr_err_set = (reg_we & ~blk_ok) | g_err | (|e_err) | (|eng_cfg_err);
+  assign wr_err_set = bad_q | gerr_q | (|e_err) | (|eng_cfg_err);
   wire unused_ok = &{1'b0, reg_addr[1:0]};
 endmodule

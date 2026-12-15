@@ -203,7 +203,7 @@ DBG_ENGINE = {"pc": 8, "delay_left": 5, "acc": 24, "pins_out": 16, "pins_oe": 16
               "rx_fifo_d1": 32, "flags_overflow": 1,
               # R7: line coder, CRC and edge sampling
               "ltx_cnt": 6, "lrx_cnt": 6, "crc_reg_a": 32, "crc_reg_b": 32, "flags_line_ovf": 1,
-              "flags_line_unf": 1, "flags_stuff_err": 1, "flags_line_err": 1, "crc_en": 1, "crc_bank": 1,
+              "flags_line_unf": 1, "flags_stuff_err": 1, "flags_line_err": 1, "crc_en": 1, "crc_bank": 1, "crc_pend": 6,
               "coder_tx_imm": 11, "coder_rx_imm": 11, "resync_imm": 5, "line_tx_en": 1, "force_imm": 4,
               "line_rx_en": 1, "ltx_buf_n": 6, "lrx_buf_n": 6, "ltx_buf_v": 32, "lrx_buf_v": 32, "tx_sent": 1,
               "line_out_0": 1, "line_out_1": 1, "force_pending": 1, "force_active": 1, "prev_in": 1,

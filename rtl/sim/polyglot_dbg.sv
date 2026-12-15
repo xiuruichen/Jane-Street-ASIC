@@ -144,6 +144,7 @@ module polyglot_dbg #(
   assign e0_flags_line_err = u_core.u_chip.g_eng[0].u_engine.line_err_w;
   assign e0_crc_en         = u_core.u_chip.g_eng[0].u_engine.crc_en_q;
   assign e0_crc_bank       = u_core.u_chip.g_eng[0].u_engine.crc_bank_q;
+  assign e0_crc_pend       = u_core.u_chip.g_eng[0].u_engine.cp_cnt_q;
   assign e0_coder_tx_imm   = u_core.u_chip.g_eng[0].u_engine.lc_tx_q;
   assign e0_coder_rx_imm   = u_core.u_chip.g_eng[0].u_engine.lc_rx_q;
   assign e0_resync_imm     = u_core.u_chip.g_eng[0].u_engine.lc_rs_q;
@@ -182,6 +183,7 @@ module polyglot_dbg #(
   assign e1_flags_line_err = u_core.u_chip.g_eng[1].u_engine.line_err_w;
   assign e1_crc_en         = u_core.u_chip.g_eng[1].u_engine.crc_en_q;
   assign e1_crc_bank       = u_core.u_chip.g_eng[1].u_engine.crc_bank_q;
+  assign e1_crc_pend       = u_core.u_chip.g_eng[1].u_engine.cp_cnt_q;
   assign e1_coder_tx_imm   = u_core.u_chip.g_eng[1].u_engine.lc_tx_q;
   assign e1_coder_rx_imm   = u_core.u_chip.g_eng[1].u_engine.lc_rx_q;
   assign e1_resync_imm     = u_core.u_chip.g_eng[1].u_engine.lc_rs_q;

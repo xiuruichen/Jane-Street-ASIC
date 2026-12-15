@@ -193,6 +193,50 @@ def test_rx_loopback_nrzi_crc():
     go(tap, 3, 1000)
 
 
+def test_bank_b_emit_room_and_lrx_avail():
+    """Bank B (CRC-16) active for TX; EMIT into a nearly full buffer (17 + 16 > 32 stalls until a bit leaves);
+    engine 1 polls cond LRX_AVAIL on the loopback and takes bits only when they have arrived. Bank A (CRC-32) must
+    stay untouched by bank B traffic."""
+    w0, c0 = prog("""
+        .config { out_base=14 out_count=1 set_base=14 set_count=1 div=40 }
+        set pins, 1
+        set pindirs, 1
+        cfg coder_tx mode=nrz idle en
+        cfg crc_ctl bank=1
+        crc reset
+        crc enable
+        pull block
+        out line, 17
+        crc disable
+        nop [31]
+        crc emit
+        cfg crc_ctl bank=0
+        pull block
+        out line, 16
+    end: jmp end
+    """, crc_a=CRC32_ETH, crc_b=CRC16_USB)
+    w1, c1 = prog("""
+        .config { in_base=14 div=12 }
+        cfg coder_rx mode=nrz idle en
+    w:  jmp lrx_avail take
+        jmp w
+    take: in line, 4
+        push block
+        jmp w
+    """)
+    tap, h = bench()
+    h.configure(0, c0)
+    h.configure(1, c1)
+    h.load_program(0, w0)
+    h.load_program(1, w1)
+    h.ctrl(run=3)
+    feed(h, tap, 0, [0x1A2B3C4D, 0x5566])
+    for _ in range(10):
+        h.rx_pop(1, 1) if len(tap.chip.engines[1].rx_fifo) else h.idle(300)
+    h.idle(3000)
+    go(tap, 8, 1000)
+
+
 def test_config_change_while_halted():
     """CRC and coder host config rewritten while the engine is halted (rebuild, reload of the CRC bank) between runs."""
     words, cfg = prog("""

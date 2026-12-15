@@ -52,6 +52,7 @@
 , output logic e0_flags_line_err
 , output logic e0_crc_en
 , output logic e0_crc_bank
+, output logic [5:0] e0_crc_pend
 , output logic [10:0] e0_coder_tx_imm
 , output logic [10:0] e0_coder_rx_imm
 , output logic [4:0] e0_resync_imm
@@ -124,6 +125,7 @@
 , output logic e1_flags_line_err
 , output logic e1_crc_en
 , output logic e1_crc_bank
+, output logic [5:0] e1_crc_pend
 , output logic [10:0] e1_coder_tx_imm
 , output logic [10:0] e1_coder_rx_imm
 , output logic [4:0] e1_resync_imm

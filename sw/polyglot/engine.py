@@ -105,6 +105,8 @@ class Engine(EngineOps):
         for crc in self._crcs:
             crc.reset()
         self.crc_en = False
+        self._pend: list[int] = []   # TX bits the CRC has not absorbed yet (docs/isa.md, serial CRC absorption)
+        self._pend0 = 0              # len(_pend) at the start of this clk: what the observer ops see
         self.line = LinePort(c.coder_tx.to_cfg(), c.coder_rx.to_cfg())
         self.flags = self.line.flags
         self.flags["overflow"] = False
@@ -131,6 +133,8 @@ class Engine(EngineOps):
         for k, (new, was) in enumerate(((cfg.crc_a, old.crc_a), (cfg.crc_b, old.crc_b))):
             if new != was:
                 self._crcs[k] = Crc(new)
+                if k == self.crc_bank:
+                    self._pend.clear()   # a host reload of the active bank drops the bits not yet absorbed
         if (cfg.coder_tx, cfg.coder_rx, cfg.resync) != (old.coder_tx, old.coder_rx, old.resync):
             flags = dict(self.line.flags)
             rs_prev, prev_in = self.line.rs_prev, self.line.prev_in
@@ -180,13 +184,29 @@ class Engine(EngineOps):
         lm = self._line_mask()
         return oe & ~lm if self.line.oe_released else oe | lm
 
+    def _crc_view(self, k: int) -> int:
+        """The bank register as if every pending bit were already absorbed (the RTL debug view)."""
+        if k != self.crc_bank or not self._pend:
+            return self._crcs[k].raw
+        c = Crc(self._crcs[k].cfg)
+        c.raw = self._crcs[k].raw
+        for b in self._pend:
+            c.feed_bit(b)
+        return c.raw
+
+    def _absorb(self) -> None:
+        """One pending bit per clk into the active bank, oldest first, every clk (also halted)."""
+        self._pend0 = len(self._pend)
+        if self._pend:
+            self.crc.feed_bit(self._pend.pop(0))
+
     def snapshot(self) -> dict:
         return dict(
             pc=self.pc, x=self.x, y=self.y, isr=self.isr, osr=self.osr,
             isr_cnt=self.isr_cnt, osr_cnt=self.osr_cnt, tmr=self.tmr,
             pins_out=self.pins_out, pins_oe=self.pins_oe, stalled=self.stalled,
             delay_left=self.delay_left, ltx_cnt=self.ltx_cnt, lrx_cnt=self.lrx_cnt,
-            crc_reg_a=self._crcs[0].raw, crc_reg_b=self._crcs[1].raw, acc=self.divider.acc,
+            crc_reg_a=self._crc_view(0), crc_reg_b=self._crc_view(1), crc_pend=len(self._pend), acc=self.divider.acc,
             tx_fifo=tuple(self.tx_fifo), rx_fifo=tuple(self.rx_fifo),
             flags=dict(self.flags),
             irq_set=self.irq_set, irq_clr=self.irq_clr,
@@ -228,6 +248,7 @@ class Engine(EngineOps):
 
     def step(self, pins_in: int, irq: int) -> None:
         self.irq_set = self.irq_clr = 0
+        self._absorb()
         if not self.running:
             self.line.rs_prev = pins_in >> self.cfg.in_base & 1  # tracked while halted
             # halted: only a host step or a pending EXEC ticks (no divider)
@@ -255,6 +276,8 @@ class Engine(EngineOps):
         b = ln.rx_tick(pins >> self.cfg.in_base & 1,
                        pins >> ((self.cfg.in_base + 1) % NPINS) & 1)
         if b is not None and self.crc_en:
+            if self._pend:
+                raise ValueError("RX bit decoded while TX bits are pending in the CRC (docs/isa.md, serial CRC absorption)")
             self.crc.feed_bit(b)
         ln.prev_in = pins >> self.cfg.in_base & 1
         if self.tmr and not self._tmr_written:

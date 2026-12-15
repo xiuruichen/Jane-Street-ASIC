@@ -131,7 +131,7 @@ def pytest_collection_modifyitems(config, items):
 def pytest_runtest_makereport(item, call):
     out = yield
     rep = out.get_result()
-    if _REQUIRE and rep.skipped:
+    if _REQUIRE and rep.skipped and not hasattr(rep, "wasxfail"):     # an xfail is a known limitation, not a skip
         reason = rep.longrepr[2] if isinstance(rep.longrepr, tuple) else str(rep.longrepr)
         allowed = item.config.getoption("--div-min") > 1 and "divider 1 not available" in reason
         if not allowed:
@@ -144,6 +144,9 @@ def pytest_runtest_logreport(report):
     e["seconds"] += report.duration
     if report.failed:
         e["outcome"] = "failed"
+    elif report.skipped and hasattr(report, "wasxfail") and e["outcome"] != "failed":
+        e["outcome"] = "xfailed"
+        e["reason"] = str(report.wasxfail)
     elif report.skipped and e["outcome"] != "failed":
         e["outcome"] = "skipped"
         lr = report.longrepr

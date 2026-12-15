@@ -38,7 +38,7 @@ def gate(a):
     extra = sorted(set(seen) - cset)
     bad += [f"collected but never ran: {m}" for m in missing]
     bad += [f"ran but was not collected: {m}" for m in extra]
-    res = {"passed": 0, "failed": 0, "skipped": 0}
+    res = {"passed": 0, "failed": 0, "skipped": 0, "xfailed": 0}
     skips = []
     for name, rep in shards:
         tot = sum(v["seconds"] for v in rep.values())
@@ -50,7 +50,7 @@ def gate(a):
             if v["outcome"] == "failed":
                 bad.append(f"failed: {nid}")
     print(f"mode={a.mode} collected={len(cset)} ran={len(seen)} "
-          f"passed={res['passed']} failed={res['failed']} skipped={res['skipped']}")
+          f"passed={res['passed']} failed={res['failed']} skipped={res['skipped']} xfailed={res['xfailed']}")
     print(f"remaining skips: {len(skips)}")
     for nid, why in skips:
         print(f"  SKIP {nid}: {why}")

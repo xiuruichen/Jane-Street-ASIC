@@ -432,8 +432,13 @@ module engine #(
                    (is_jmp && (j_cond == isa_pkg::COND_CRC_OK || j_cond == isa_pkg::COND_NOT_CRC_OK)) ||
                    (is_in && in_src == isa_pkg::INSRC_CRC) || (is_cfg && c_sel == isa_pkg::CFGSEL_CRC_CTL);
   assign obs_stall      = obs_hit && cp_cnt_q != 6'd0;
-  assign out_line_stall = is_out && out_dst == isa_pkg::OUTDST_LINE && ({1'b0, ltx_cnt_w} + {1'b0, n6} > 7'd32);
-  assign emit_stall     = is_emit && ({1'b0, ltx_cnt_w} + {1'b0, crc_width_w} > 7'd32);
+  // timing: the room left in the TX buffer comes from flops (early), only `n6` is late, so one comparator
+  logic [5:0] ltx_room;
+  logic       emit_over;
+  assign ltx_room       = 6'd32 - ltx_cnt_w;
+  assign emit_over      = crc_width_w > ltx_room;
+  assign out_line_stall = is_out && out_dst == isa_pkg::OUTDST_LINE && n6 > ltx_room;
+  assign emit_stall     = is_emit && emit_over;
   assign in_line_stall  = is_in && in_src == isa_pkg::INSRC_LINE && rx_cnt_w < n6;
   assign stall_now  = wait_stall || in_stall || out_stall || push_stall || pull_stall || irq_stall || obs_stall ||
                       out_line_stall || emit_stall || in_line_stall;
@@ -1010,7 +1015,7 @@ module engine #(
       front_q    <= 1'b0;
     end else begin
       crc_en_q <= crc_en_eff;
-      front_q  <= (ltx_cnt_w == 6'd0 && tx_push_en) ? tx_push_data[0] : ltx_buf_w[0];
+      front_q  <= (ltx_cnt_w == 6'd0) ? (tx_push_en && tx_push_data[0]) : ltx_buf_w[0];   // 0 when nothing is live
       if (cfg_crcctl_we) crc_bank_q <= c_imm[0];
       // a host reload of the active bank replaces the register: the bits not yet absorbed are gone with it
       cp_cnt_q <= (crc_bank_q ? crc_b_changed : crc_a_changed) ? 6'd0 : cp_n;

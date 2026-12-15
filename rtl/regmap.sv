@@ -39,6 +39,7 @@ module regmap #(
   logic [N*11-1:0] c11t, c11r;
   logic [N*5-1:0] c5;
   logic [N-1:0] chg [4];
+  logic [N-1:0] st [6];
   logic [N*4-1:0] unused_rx_dest;
   host_regs #(.N(N)) u_core (
       .rx_dest(unused_rx_dest),
@@ -52,7 +53,8 @@ module regmap #(
       .crc_a_residue(c32[3]), .crc_b_ctl(c8b), .crc_b_poly(c32[4]), .crc_b_init(c32[5]),
       .crc_b_xorout(c32[6]), .crc_b_residue(c32[7]), .coder_tx_cfg(c11t), .coder_rx_cfg(c11r),
       .resync_cfg(c5), .crc_a_changed(chg[0]), .crc_b_changed(chg[1]), .coder_tx_changed(chg[2]),
-      .coder_rx_changed(chg[3]));
+      .coder_rx_changed(chg[3]), .st_ctx(st[0]), .st_crx(st[1]), .st_rs(st[2]), .st_crc_ctl(st[3]), .st_crc_init(st[4]),
+      .st_crc_bank(st[5]));
   wire unused_ok = &{1'b0, err_clr, c8a, c8b, c32[0], c32[1], c32[2], c32[3], c32[4], c32[5], c32[6], c32[7],
-                     c11t, c11r, c5, chg[0], chg[1], chg[2], chg[3]};
+                     c11t, c11r, c5, chg[0], chg[1], chg[2], chg[3], st[0], st[1], st[2], st[3], st[4], st[5]};
 endmodule

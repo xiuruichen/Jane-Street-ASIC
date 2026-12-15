@@ -2,6 +2,8 @@
 // Used as the reset check (state after clear is independent of the power-up state) and as the strengthening
 // invariant of the non-interference miter. A flop missing here is caught by the induction step (it would feed a
 // listed flop or an output and break the equality), see docs/verification/formal.md.
+// The line buffers' bits at or above their count and `front_q` while nothing is pending are don't-care (only the live
+// bits are compared; the engine never reads the others).
 // FIFO storage has no reset (only pointers and count do): its WORDS are compared only for the live slots, see
 // `F_FIFO_WORDS_EQ` (the slots outside [rd, rd+count) are never observed).
 `define F_STATE_EQ(a, b) ( \
@@ -33,12 +35,12 @@
     (a.u_lcfg.tcfg_q == b.u_lcfg.tcfg_q) && (a.u_lcfg.rcfg_q == b.u_lcfg.rcfg_q) && (a.u_lcfg.rs_r == b.u_lcfg.rs_r) && \
     (a.u_lcfg.ten_r == b.u_lcfg.ten_r) && (a.u_lcfg.ren_r == b.u_lcfg.ren_r) && (a.u_lcfg.fen_r == b.u_lcfg.fen_r) && \
     (a.u_lcfg.fp_r == b.u_lcfg.fp_r) && (a.u_lcfg.fn_r == b.u_lcfg.fn_r) && (a.u_lcfg.frel_r == b.u_lcfg.frel_r) && \
-    (a.u_ltx.buf_q == b.u_ltx.buf_q) && (a.u_ltx.cnt_q == b.u_ltx.cnt_q) && (a.u_ltx.f_act_q == b.u_ltx.f_act_q) && \
+    (((a.u_ltx.buf_q ^ b.u_ltx.buf_q) & 32'((64'd1 << a.u_ltx.cnt_q) - 64'd1)) == 32'd0) && (a.u_ltx.cnt_q == b.u_ltx.cnt_q) && (a.u_ltx.f_act_q == b.u_ltx.f_act_q) && \
     (a.u_ltx.f_pend_q == b.u_ltx.f_pend_q) && (a.u_ltx.half_q == b.u_ltx.half_q) && (a.u_ltx.lvl_q == b.u_ltx.lvl_q) && \
     (a.u_ltx.ones_q == b.u_ltx.ones_q) && (a.u_ltx.out_n_q == b.u_ltx.out_n_q) && (a.u_ltx.out_p_q == b.u_ltx.out_p_q) && \
     (a.u_ltx.second_q == b.u_ltx.second_q) && (a.u_ltx.sent_q == b.u_ltx.sent_q) && (a.u_ltx.sp_q == b.u_ltx.sp_q) && \
     (a.u_ltx.unf_q == b.u_ltx.unf_q) && \
-    (a.u_lrx.bl_q == b.u_lrx.bl_q) && (a.u_lrx.buf_q == b.u_lrx.buf_q) && (a.u_lrx.cle_q == b.u_lrx.cle_q) && \
+    (a.u_lrx.bl_q == b.u_lrx.bl_q) && (((a.u_lrx.buf_q ^ b.u_lrx.buf_q) & 32'((64'd1 << a.u_lrx.cnt_q) - 64'd1)) == 32'd0) && (a.u_lrx.cle_q == b.u_lrx.cle_q) && \
     (a.u_lrx.cnt_q == b.u_lrx.cnt_q) && (a.u_lrx.cse_q == b.u_lrx.cse_q) && (a.u_lrx.f_le_q == b.u_lrx.f_le_q) && \
     (a.u_lrx.f_ovf_q == b.u_lrx.f_ovf_q) && (a.u_lrx.f_se_q == b.u_lrx.f_se_q) && (a.u_lrx.first_q == b.u_lrx.first_q) && \
     (a.u_lrx.hunt_q == b.u_lrx.hunt_q) && (a.u_lrx.ones_q == b.u_lrx.ones_q) && (a.u_lrx.prev_q == b.u_lrx.prev_q) && \

@@ -62,4 +62,13 @@ module f_top (
   logic [31:0] chain_head;
 
   engine dut (.*);
+  // host config inputs obey what host_eng_regs guarantees: CRC widths 1..32, coder bits 3:2 are zero, and a LINE rebuild
+  // (a host config write, which needs a halted engine and a whole SPI frame) never meets pending CRC bits
+  // (they drain in at most 32 clks, a frame is longer)
+  always_comb begin
+    assume (crc_a_ctl[5:0] >= 6'd1 && crc_a_ctl[5:0] <= 6'd32 && crc_b_ctl[5:0] >= 6'd1 && crc_b_ctl[5:0] <= 6'd32);
+    assume (coder_tx_cfg[3:2] == 2'd0 && coder_rx_cfg[3:2] == 2'd0);
+    assume (!line_changed || dut.cp_cnt_q == 6'd0);
+  end
+
 endmodule

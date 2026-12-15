@@ -535,7 +535,7 @@ module engine #(
   assign alu_sub = i_op == isa_pkg::OP_SUB;
   assign alu_a   = a_dst_y ? y_q : x_q;
   assign alu_b   = a_use_reg ? (a_dst_y ? x_q : y_q) : {16'h0000, a_imm};
-  ks_adder #(.W(32)) u_alu_add (.a(alu_a), .b(alu_sub ? ~alu_b : alu_b), .cin(alu_sub), .sum(alu_sum));
+  assign alu_sum = alu_a + (alu_sub ? ~alu_b : alu_b) + 32'(alu_sub);
   always_comb begin
     case (i_op)
       isa_pkg::OP_AND: alu_r = alu_a & alu_b;
@@ -582,8 +582,16 @@ module engine #(
   assign lv_cur   = line_val(ltx_en_q, line_diff_w, out_base_q, ltx_p_w, ltx_n_w);
   assign pins_pre = (out_q & ~smask) | (side_on_q ? side_pins_q : 16'h0000);
   assign oe_pre   = oe_q | (side_on_q ? smask : 16'h0000);
+  // `pins_out`/`pins_oe` are the debug view of the engine's own pins: only the simulation reads them, the chip routes
+  // `chip_out`/`chip_oe`. Tied off otherwise, so the area report does not count a second copy of the pin merge.
+`ifdef POLYGLOT_SIM
   assign pins_out = (pins_pre & ~lm_cur) | lv_cur;
   assign pins_oe  = ltx_rel_w ? (oe_pre & ~lm_cur) : (oe_pre | lm_cur);
+`else
+  assign pins_out = 16'h0000;
+  assign pins_oe  = 16'h0000;
+  wire unused_pins_dbg = &{1'b0, pins_pre, oe_pre};
+`endif
 
   // Chip-visible outputs. The model's Chip.step merges the pins BEFORE it applies the host ops of the clk, so a
   // host PIN_SIDE write that changes the side-set mask shows on the chip outputs one clk later than on the
@@ -601,8 +609,16 @@ module engine #(
   logic [3:0]  lsh_base_q;
   logic [15:0] c_lm, c_lv, c_pre, c_oe_pre;
   logic        c_rel;
-  assign c_lm     = hc_q ? line_mask(lsh_en_q, lsh_diff_q, lsh_base_q) : lm_cur;
-  assign c_lv     = hc_q ? line_val(lsh_en_q, lsh_diff_q, lsh_base_q, lsh_p_q, lsh_n_q) : lv_cur;
+  // select the six line inputs first, then decode once (not two decodes and a 16-bit mux)
+  logic       cs_en, cs_diff, cs_p, cs_n;
+  logic [3:0] cs_base;
+  assign cs_en    = hc_q ? lsh_en_q   : ltx_en_q;
+  assign cs_diff  = hc_q ? lsh_diff_q : line_diff_w;
+  assign cs_p     = hc_q ? lsh_p_q    : ltx_p_w;
+  assign cs_n     = hc_q ? lsh_n_q    : ltx_n_w;
+  assign cs_base  = hc_q ? lsh_base_q : out_base_q;
+  assign c_lm     = line_mask(cs_en, cs_diff, cs_base);
+  assign c_lv     = line_val(cs_en, cs_diff, cs_base, cs_p, cs_n);
   assign c_rel    = hc_q ? lsh_rel_q : ltx_rel_w;
   assign c_pre    = (out_q & ~smask_sh_q) | (side_on_q ? side_pins_q : 16'h0000);
   assign c_oe_pre = oe_q | (side_on_q ? smask_sh_q : 16'h0000);

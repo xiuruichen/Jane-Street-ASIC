@@ -64,6 +64,8 @@ class Chip:
         self._q_cfg: list[tuple] = []
         self.dmem = Dmem(self, self.dmem_words)
         self._ctrl = [0, 0, 0, 0]  # run, halt, step, restart (OR-accumulated)
+        self._q_cfg_next: list = []  # SPI register writes commit one clk after the op (docs/host.md)
+        self._regw_cycle = -2  # cycle of the last register write op (must be >= 2 clks apart)
         self.spi = SpiTarget(self)
         self._val, self._oe = self._merge()
 
@@ -140,8 +142,10 @@ class Chip:
             if e.running:
                 self.wr_err = True
             else:
-                e.imem[addr % IMEM_DEPTH] = word & 0xFFFFFFFF
-        for cfg in self._q_cfg:
+                e.write_imem(addr, word)
+        due = self._q_cfg_next
+        self._q_cfg_next = [c for c in self._q_cfg if c[0] == "reg"]
+        for cfg in due + [c for c in self._q_cfg if c[0] != "reg"]:
             if cfg[0] == "reg":     # register write (SPI WRITE_REG): rules in regmap
                 self.regmap.write(cfg[1], cfg[2])
             elif self.engines[cfg[1]].running:  # config only while halted
@@ -250,6 +254,9 @@ class Chip:
 
     # -- SPI host-bus ops (same queue and apply order as the helpers above) ----------
     def host_reg_write(self, addr: int, val: int) -> None:
+        if self.cycle - self._regw_cycle < 2:
+            raise AssertionError("two register writes under 2 clks apart (docs/host.md Register write commit)")
+        self._regw_cycle = self.cycle
         self._q_cfg.append(("reg", addr, val))
 
     def host_peek(self, engine: int, off: int) -> None:

@@ -2,7 +2,7 @@
 ; P0 SCK, P1 MOSI, P2 active-low CS. No return FIFO to drain.
 ; At 60 MHz, 4 clocks per bit = 15 MHz. Idle indefinitely between frames.
 ; .timing bit = 4*TICK clk
-.define TICK 1
+.define TICK 2
 .side_set 1
 .config {
     side_base=0 out_base=1 out_count=1 set_base=1 set_count=2

@@ -93,10 +93,12 @@ def test_engine_chain_loopback_integrity(n, ring):
 @NS
 def test_rx_ring_captures_1518_byte_frame(n):
     frame = [(31 * i + 7) & 0xFF for i in range(1518)] + [0, 0]  # padded to 380 words
-    cap = [I(Op.IN, src=InSrc.PINS, count=8), jmp(Cond.ALWAYS, 0)]
-    cfg = EngineConfig(in_base=0, autopush=True, push_thresh=32, fifo_depth=4)
+    cap = [I(Op.IN, src=InSrc.PINS, count=8)]  # hardware wrap: one IN per tick (2 clks, divider minimum)
+    cfg = EngineConfig(in_base=0, autopush=True, push_thresh=32, fifo_depth=4, wrap_bottom=0, wrap_top=0,
+                       wrap_en=True)
     cfgs = [cfg] + [EngineConfig() for _ in range(n - 1)]
     c = Chip(cfgs, [cap] + [[]] * (n - 1), n_engines=n)
+    c.engines[0].fw = 0  # preloaded program
     c.set_ring(0, "rx", 16, 380)
     c.step()
     # alignment: the engine's first IN samples the byte presented 2 clks before
@@ -120,10 +122,12 @@ def test_rx_ring_overflow_backpressure_no_corruption(n):
     """Ring full, nothing draining: data stays in rx_fifo, autopush IN stalls
     (blocking autopush never sets `overflow`), the ring is never overwritten."""
     stream = [(31 * i + 7) & 0xFF for i in range(1540)]
-    cap = [I(Op.IN, src=InSrc.PINS, count=8), jmp(Cond.ALWAYS, 0)]
-    cfg = EngineConfig(in_base=0, autopush=True, push_thresh=32, fifo_depth=4)
+    cap = [I(Op.IN, src=InSrc.PINS, count=8)]  # hardware wrap: one IN per tick (2 clks, divider minimum)
+    cfg = EngineConfig(in_base=0, autopush=True, push_thresh=32, fifo_depth=4, wrap_bottom=0, wrap_top=0,
+                       wrap_en=True)
     cfgs = [cfg] + [EngineConfig() for _ in range(n - 1)]
     c = Chip(cfgs, [cap] + [[]] * (n - 1), n_engines=n)
+    c.engines[0].fw = 0  # preloaded program
     c.set_ring(0, "rx", 16, 380)
     c.step()
     c.step(0, stream[0])

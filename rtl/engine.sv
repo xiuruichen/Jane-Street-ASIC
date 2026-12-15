@@ -44,6 +44,7 @@ module engine #(
     // IMEM read port
     output logic [isa_pkg::ISA_IMEM_AW-1:0]  imem_addr,
     input  logic [31:0]             imem_q,
+    input  logic                    imem_wr,        // host IMEM write to this engine (refetch, see fetch.sv)
     // local register bus
     input  logic                    cfg_we,
     input  logic [7:0]              cfg_addr,
@@ -276,8 +277,8 @@ module engine #(
   assign is_irq  = i_op == isa_pkg::OP_IRQ && !(q_clr && q_wait);
 
   // ---- tick, stall, side-set ---------------------------------------------------------------------------
-  logic go, execute, stall_now, adv, side_apply;
-  assign go      = running_q ? tick : (step_pend_q || exec_q);   // a halted engine ticks every clk for a pending EXEC
+  logic go, execute, stall_now, adv, side_apply, fetch_ok;
+  assign go      = running_q ? tick : ((step_pend_q || exec_q) && fetch_ok);   // halted: step/EXEC tick on every allowed clk
   assign execute = go && (delay_left_q == '0);
   assign adv     = execute && !stall_now;
   // the first execution of an injected word starts with `stalled` cleared (the interrupted instruction restarts later)
@@ -615,7 +616,7 @@ module engine #(
           else if (!stall_now)     delay_left_q <= exec_q ? '0 : i_delay;   // an injected word's delay is ignored
         end
         if (execute) stalled_q <= stall_now;
-        if (!running_q) step_pend_q <= 1'b0;   // a pending step is consumed only while halted
+        if (go && !running_q) step_pend_q <= 1'b0;   // a pending step is consumed by the halted tick
       end
       if (host_step && !running_n) step_pend_q <= 1'b1;
 
@@ -755,11 +756,12 @@ module engine #(
       .advance(adv && (!exec_q || pc_load)),   // an injected word moves pc only when it jumps (no wrap, no +1)
       .pc_load(pc_load), .pc_load_val(pc_load_val), .wrap_en(wrap_en_q), .wrap_bottom(wrap_bottom_q),
       .wrap_top(wrap_top_q), .exec_valid(exec_q), .exec_word(exec_word_q), .imem_q(imem_q),
+      .imem_wr(imem_wr), .go(go), .ok(fetch_ok),
       .imem_addr(imem_addr), .pc(f_pc), .instr(f_instr));
 
   divider u_div (
       .clk(clk), .clear(clear), .run(running_q), .acc_clr(host_restart | div_wr_chg),
-      .div_int(div_int_q), .div_frac(div_frac_q), .resync_edge(1'b0), .tick(tick), .acc(div_acc));
+      .div_int(div_int_q), .div_frac(div_frac_q), .resync_edge(1'b0), .allow(fetch_ok), .tick(tick), .acc(div_acc));
 
   crc_bank u_crc_a (
       .clk(clk), .clear(clear), .cfg_we(1'b0), .cfg_sel('0), .cfg_wdata('0), .step(1'b0),

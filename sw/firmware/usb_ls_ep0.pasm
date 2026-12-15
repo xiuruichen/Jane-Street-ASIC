@@ -73,15 +73,17 @@
     jmp rx_both_low bad_packet
 .endm
 
-; Hunt for the leading SE0 slot. Check every other bit so a two-slot EOP
-; cannot pass between checks. Bound the wait for a packet with no EOP.
-.macro eop done, ticks
-    setr tmr, \ticks
+; Hunt for the leading SE0 slot. Poll at least every second slot (a two-slot EOP
+; cannot pass between polls) and in two of every three slots, so the SE0 is seen
+; within about one bit time of its start: the handshake turnaround counts from the
+; end of the EOP. X bounds the hunt; the caller loads it, and on a found SE0 the
+; remaining count tells the paths apart (SETUP data: 32 to 63, status: 0 to 31).
+.macro eop done
 \@wait:
     jmp rx_both_low \done
-    jmp tmr_z bad_packet
     jmp rx_both_low \done
-    jmp \@wait
+    jmp x-- \@wait
+    jmp bad_packet
 .endm
 
 ; Switch to system-clock ticks once SE0 has stopped the receiver. OSR, X
@@ -109,13 +111,14 @@
 .endm
 
 ;
-; Token tail: exactly 8 bits must remain in the line buffer. Four bits per pass (3 instructions
-; executed per bit instead of 5) because this is the critical path to the follow-up DATA packet
-; at the divider-2 fallback. TMR counts the ticks of the two passes (2 * 8 + 2 = 18).
-.macro check_tail_token
+; Tail: exactly 8 bits (token) or 16 bits (DATA CRC) must remain in the line buffer. Four bits per
+; pass (2.5 instructions executed per bit instead of 4) because this is the critical path to the
+; follow-up DATA packet (token) and to the handshake (DATA CRC) at the divider-2 fallback. TMR
+; counts the ticks of the passes (10 per pass, minus 2: 18 for 8 bits, 38 for 16 bits).
+.macro check_tail_token tmrval
     stop_rx
     jmp !crc_ok bad_fast
-    setr tmr, 18
+    setr tmr, \tmrval
 \@next:
     jmp lrx_avail \@r0
     jmp bad_fast
@@ -188,7 +191,7 @@ listen_armed:
     jmp rx_both_low token_end
     jmp bad_packet
 token_end:
-    check_tail_token
+    check_tail_token 18
     jmp !match bad_fast
     mov y, osr
     set x, SETUP
@@ -213,40 +216,38 @@ follow_up:
     jmp rx_both_low bad_packet
     jmp !x status_data
     jmp rx_both_low bad_packet
-    mov x, isr
+    mov y, isr
     jmp rx_both_low bad_packet
-    set y, DATA0
+    set x, DATA0
     jmp rx_both_low bad_packet
     jmp x!=y bad_packet
-    jmp rx_both_low bad_packet
+    set x, 63                    ; EOP hunt bound, 32 to 63 marks the SETUP data stage
     chunk 1                      ; t=40: first two bytes
     chunk 6                      ; t=58: next two bytes
-    mov x, isr
+    mov osr, isr
     jmp rx_both_low bad_packet
     chunk 6                      ; t=78: next two bytes
     chunk 5                      ; t=94: last two bytes
     mov y, isr
-    eop setup_end, 26
-setup_end:
-    check_tail 16                ; only the 16 CRC bits remain in the line buffer
-    ; Keep X and Y until both words have been transferred to the RX ring.
-    mov isr, x
+    eop crc_tail
+crc_tail:
+    check_tail_token 38          ; the 16 CRC bits, and nothing after them
+    and x, 32
+    jmp !x send_ack              ; OUT status stage: nothing to deliver
+    mov isr, osr
     push noblock
     mov isr, y
     push noblock
-    jmp send_ack
-
-status_data:
-    mov osr, isr
-    eop status_end, 24
-status_end:
-    check_tail 16
-    mov y, osr
-    set x, DATA1
-    jmp x!=y bad_fast
 send_ack:
     set y, ACK
     jmp handshake
+
+status_data:
+    mov y, isr
+    set x, DATA1
+    jmp x!=y bad_packet
+    set x, 31                    ; EOP hunt bound, 0 to 31 marks the status stage
+    eop crc_tail
 
 send_in:
     set x, 0

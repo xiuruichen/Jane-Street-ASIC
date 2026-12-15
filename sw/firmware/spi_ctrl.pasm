@@ -14,7 +14,7 @@
 ;            SET PINS spans P1..P2, so one SET also parks MOSI low at idle.
 ; Config   : .define FRAME (1-32), CPOL, CPHA, LSB (bit order), HALF (ticks per
 ;            half SCK period, 2..32) and TICK (clks per tick, the divider).
-;            SCK = f_clk / (2 * HALF * TICK); the default is TICK 1 (clk/4 at HALF=2).
+;            SCK = f_clk / (2 * HALF * TICK); the default is TICK 2, the divider minimum (clk/8 at HALF=2).
 ;            If the pipelined-fetch clock fallback is taken (ISA divider minimum
 ;            2) build with TICK=2: clk/8 at HALF=2, clk/6 at HALF=1 (below).
 ;            HALF=1 is a fast mode for TICK >= 2: the bit loop is 3 instructions, so
@@ -38,7 +38,7 @@
 .define CPHA 0
 .define LSB 0
 .define HALF 2
-.define TICK 1
+.define TICK 2
 .define OUTD ((HALF - 1) - (HALF + 30) / 32)   ; max(HALF - 2, 0) for HALF 1..32
 .define SA (CPOL ^ CPHA)
 .define SB (1 - SA)

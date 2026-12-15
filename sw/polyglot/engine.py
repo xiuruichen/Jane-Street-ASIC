@@ -263,6 +263,15 @@ class Engine(EngineOps):
             self._tick(pins_in, irq & 0xFF)
         self._check_tick(ticked)
 
+    def step_tick(self, pins_in: int, irq: int, limit: int = 8) -> bool:
+        """Test helper: step clks (same inputs) until one tick has happened; True if it did within ``limit``
+        clks (a halted engine never ticks on its own). With the pipelined-fetch timing one tick takes 2 clks."""
+        for _ in range(limit):
+            self.step(pins_in, irq)
+            if self._last_tick:
+                return True
+        return False
+
     def _check_tick(self, ticked: bool) -> None:
         """Ticks never land on adjacent clks (pipelined fetch guard); the model raises if they would."""
         if ticked and self._last_tick:

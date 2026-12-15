@@ -38,6 +38,7 @@ class Rec(Engine):
 def run(prog, *, pins=0, until_pc=None, extra=2, max_clks=200_000, acc=None, feed=None, setup=None):
     """Step Rec clk by clk. Stop ``extra`` executions after ``until_pc`` first starts."""
     e = Rec(prog.config, prog.words)
+    e.fw = 0  # preloaded: no startup refetch block (a deferred tick would be caught up early)
     if acc is not None:
         e.divider.acc = acc % max(e.divider.period, 1)
     if setup:
@@ -88,8 +89,8 @@ def check_blocks(T: Timing, e: Rec) -> int:
 
 
 # ---------------------------------------------------------------- generators
-DIVS = st.one_of(st.tuples(st.integers(1, 9), st.just(0)),
-                 st.tuples(st.integers(1, 9), st.integers(1, 255)))
+DIVS = st.one_of(st.tuples(st.integers(2, 9), st.just(0)),
+                 st.tuples(st.integers(2, 9), st.integers(1, 255)))
 DEL = st.integers(0, 9)
 PLAIN = ["set x, {k}", "set y, {k}", "nop", "mov x, y", "mov y, ~x", "add x, {k}", "xor y, 5",
          "set pins, 1", "setr matchv, {k}", "in null, 3", "sub y, 1", "irq set 1", "crc reset"]

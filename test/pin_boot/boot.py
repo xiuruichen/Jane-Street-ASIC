@@ -103,7 +103,7 @@ for div in ((4,) if gates else (4, 8)):
                 edges.append((i, (bus >> 1) & 1))
             if not prev & 4 and bus & 4:
                 assert len(edges) == 8, edges
-                assert all(b[0]-a[0] == 4 for a, b in zip(edges, edges[1:]))
+                assert all(b[0]-a[0] == 8 for a, b in zip(edges, edges[1:]))  # TICK 2: clk/8 SCK
                 frames.append(sum(bit << (7-j) for j, (_, bit) in enumerate(edges)))
                 edges = []
             prev = bus

@@ -102,8 +102,10 @@ def test_tdm_slot_timing_independent_of_other_engines(n):
 
 @NS
 def test_high_rate_rx_ring_throughput_one_word_per_n_plus_1(n):
-    """Engine produces a word every 2 ticks at div=1 (faster than the slot rate):
+    """Engine produces a word every 2 ticks (4 clks at the divider minimum; faster than the slot rate for N >= 3):
     ring fills at exactly 1 word per N+1 clks, rx_fifo backpressures the engine."""
+    if n == 2:
+        pytest.skip("pipelined fetch: one word per 2 ticks is 4 clks, slower than the N+1 = 3 clk slot rate")
     prog = []
     for _ in range(100):
         prog += [I(Op.ADD, dst=0, use_reg=0, imm=1), I(Op.IN, src=InSrc.X, count=0)]

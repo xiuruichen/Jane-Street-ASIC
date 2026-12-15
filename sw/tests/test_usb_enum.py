@@ -269,8 +269,9 @@ def test_enumeration_nominal(enum_nominal):
     verify_wire(r)
     verify_protocol(r)
     print("turnaround", r["ta"], r["proto"])
-    # USB 2.0 7.1.18.1: device response within 7.5 bit times (300 clks). Measured max 182 clks.
-    assert r["ta"]["margin_bits"] >= 2.5, r["ta"]
+    # USB 2.0 7.1.18.1: device response within 7.5 bit times (300 clks). Measured max 262 clks with the
+    # pipelined-fetch divider minimum of 2 (it was 182 clks at divider 1): margin 38 clks = 0.95 bit.
+    assert r["ta"]["margin_bits"] >= 0.9, r["ta"]
     # device packets: EOP SE0 is exactly 2 bit times, bit period exactly 40 clks (verify_wire)
     assert {p.se0_clks for p in r["host"].dev_pkts} == {80}
 

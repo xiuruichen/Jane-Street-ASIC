@@ -24,10 +24,24 @@ def test_fractional_mean():
     assert abs(mean - (520 * 256 + 213) / 256) < 1e-3
 
 
-def test_zero_and_sub1_tick_every_clk():
-    for ip, fr in [(0, 0), (0, 255), (1, 0)]:
+def test_below_minimum_ticks_every_second_clk():
+    # pipelined fetch ruling: effective period is max(period, 512)
+    for ip, fr in [(0, 0), (0, 255), (1, 0), (1, 255)]:
         d = Divider(ip, fr)
-        assert all(ticks(d, 50)), (ip, fr)
+        assert d.period == 512
+        assert [i for i, x in enumerate(ticks(d, 20)) if x] == list(range(1, 20, 2)), (ip, fr)
+
+
+def test_allow_false_defers_the_tick_and_keeps_counting():
+    d = Divider(2, 0)
+    assert d.step() is False and d.acc == 256
+    assert d.step(allow=False) is False  # due but not allowed: acc keeps counting, no subtract
+    assert d.acc == 512
+    assert d.step() is True  # due on the next clk
+    assert d.acc == 768 - 512
+    # a deferred tick leaves acc = 256: the bare divider is due again on the next clk (the engine's guard blocks
+    # that clk and the tick lands on the one after; ticks are then 2 clks apart)
+    assert d.step() is True
 
 
 def test_resync_sets_half_period():

@@ -44,7 +44,7 @@ Errors are `AsmError(msg, line, col)`; the CLI prints `file: line N, col M: mess
 
 Keys are the `EngineConfig` field names: `div_int div_frac side_count in_base out_base out_count set_base set_count side_base jmp_pin autopush autopull push_thresh pull_thresh in_shift_right out_shift_right resync fifo_depth`. Booleans accept `true/false/yes/no/on/off/0/1`. Conveniences:
 
-- `div=<float>`: clks per tick, stored as 16.8 fixed point (16-bit integer part, 8-bit fraction), rounded: `div=520.83` gives `div_int=520 div_frac=212`. The period is `div_int*256 + div_frac`. A `div` below 1.0 is an error (the divider cannot tick faster than every clk).
+- `div=<float>`: clks per tick, stored as 16.8 fixed point (16-bit integer part, 8-bit fraction), rounded: `div=520.83` gives `div_int=520 div_frac=212`. The period is `div_int*256 + div_frac`. A `div` below 1.0 is an error (the divider cannot tick faster than every clk). A `div` below 2.0 assembles but the chip clamps it to 2 clks per tick (pipelined fetch); `--timing` warns and uses 2.
 - `baud=<int>` with `fclk=<int>` (default 60 000 000) and `ticks_per_bit=<int>` (default 1): `div = fclk / (baud * ticks_per_bit)`, computed in exact integer arithmetic and rounded half up. `baud=115200 fclk=60000000` gives 520 + 213/256; `baud=1000000 ticks_per_bit=2` gives 30. `div` and `baud` are mutually exclusive, and `ticks_per_bit` needs `baud`.
 - `crc_a=NAME`, `crc_b=NAME`: a preset from `polyglot.crc` (`CRC5_USB CRC16_USB CRC32_ETH CRC15_CAN CRC8_MAXIM INERT_CRC`).
 - Initial coder state: `coder_tx.enc=NRZI`, `coder_tx.stuff_len=6`, `coder_rx.diff=1` (fields `stuff_len enc manch_inv diff invert idle`; `enc` is `NRZ`, `NRZI` or `MANCH`).

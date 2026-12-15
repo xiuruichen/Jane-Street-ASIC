@@ -113,7 +113,7 @@ def _ticks(d: Divider, n: int) -> int:
     return sum(d.step() for _ in range(n))
 
 
-@given(st.integers(1, 65535), st.integers(0, 255), st.integers(1, 3000))
+@given(st.integers(2, 65535), st.integers(0, 255), st.integers(1, 3000))
 @settings(max_examples=scaled(200))
 def test_divider_tick_count_within_one(int_part, frac, n):
     d = Divider(int_part, frac)
@@ -121,14 +121,14 @@ def test_divider_tick_count_within_one(int_part, frac, n):
     assert abs(_ticks(d, n) - n * 256 / period) <= 1
 
 
-@given(st.integers(1, 65535), st.integers(0, 255), st.integers(1, 3000))
+@given(st.integers(2, 65535), st.integers(0, 255), st.integers(1, 3000))
 @settings(max_examples=scaled(200))
 def test_divider_tick_count_is_floor(int_part, frac, n):
     d = Divider(int_part, frac)
     assert _ticks(d, n) == n * 256 // (int_part * 256 + frac)
 
 
-@given(st.integers(1, 40), st.integers(0, 255))
+@given(st.integers(2, 40), st.integers(0, 255))
 @settings(max_examples=scaled(100))
 def test_divider_long_run_mean_exact(int_part, frac):
     period = int_part * 256 + frac
@@ -138,11 +138,11 @@ def test_divider_long_run_mean_exact(int_part, frac):
     assert d.acc == 0                    # back at the start state
 
 
-@given(st.integers(0, 0), st.integers(0, 255), st.integers(1, 500))
+@given(st.integers(0, 1), st.integers(0, 255), st.integers(1, 500))
 @settings(max_examples=scaled(50))
-def test_divider_period_below_256_ticks_every_clk(int_part, frac, n):
-    d = Divider(int_part, frac)
-    assert all(d.step() for _ in range(n))
+def test_divider_period_below_512_ticks_every_second_clk(int_part, frac, n):
+    d = Divider(int_part, frac)  # pipelined fetch: clamped to 2 clks per tick
+    assert [d.step() for _ in range(n)] == [i % 2 == 1 for i in range(n)]
 
 
 @given(st.integers(1, 20), st.integers(0, 255), st.integers(1, 20), st.integers(0, 255),

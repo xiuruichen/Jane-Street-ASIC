@@ -29,7 +29,10 @@ def toggler(delay=3):
 
 def mk(n, progs, cfgs=None, **kw):
     cfgs = cfgs or [EngineConfig(set_base=e, set_count=1, div_int=1) for e in range(n)]
-    return Chip(cfgs, progs, n_engines=n, **kw)
+    c = Chip(cfgs, progs, n_engines=n, **kw)
+    for e in c.engines:
+        e.fw = 0  # preloaded programs: the fetched word is valid from clk 0 (no startup refetch block)
+    return c
 
 
 # -- construction / reset ---------------------------------------------------
@@ -209,7 +212,7 @@ def test_oe_priority_lowest_engine_wins(n):
     c.ctrl(run=3)
     c.step()
     hist = []
-    for _ in range(14):
+    for _ in range(40):
         _, uio, oe = c.step()
         hist.append((uio & 1, oe & 1))
     assert (0, 1) in hist and (1, 1) in hist  # e0 wins, then e1 once e0 releases OE
@@ -237,8 +240,8 @@ def test_sync_latency_is_two_cycles():
             assert c.snapshot()["sync_ui"] == (1, 1)
         if uio & 1 and first is None:
             first = t
-    # WAIT sees the pin 2 steps later (t=2), the following SET runs at t=3
-    assert first == 3
+    # WAIT sees the pin 2 steps later (t=2); the next tick (2 clks, pipelined fetch) runs the SET, visible at t=5
+    assert first == 5
     assert k == c.snapshot()["cycle"] - 8
 
 
@@ -428,7 +431,8 @@ def test_crc_ok_cond_false_with_inert_banks(n):
     assert c.snapshot()["engines"][0]["x"] == 1  # not taken
     e = Engine(EngineConfig(), [jmp(Cond.NOT_CRC_OK, 3), set_(SetDst.X, 1), 0,
                                 set_(SetDst.X, 2)])
-    for _ in range(3):
+    e.fw = 0
+    for _ in range(6):
         e.step(0, 0)
     assert e.x == 2
 
@@ -454,7 +458,11 @@ def test_exec_and_ctrl_take_effect_on_same_next_clk(n):
     assert s[0]["x"] == 0 and s[1]["x"] == 0 and s[1]["pc"] == 0
     c.step()
     s = c.snapshot()["engines"]
-    assert s[0]["x"] == 9 and s[1]["x"] == 4
+    assert s[0]["x"] == 9 and s[1]["x"] == 0  # e1: run applied, its first tick follows after the divider
+    c.step()
+    c.step()
+    s = c.snapshot()["engines"]
+    assert s[1]["x"] == 4
 
 
 def test_host_op_order_imem_fifo_exec_ctrl():

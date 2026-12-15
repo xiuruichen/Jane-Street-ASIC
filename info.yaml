@@ -3,8 +3,8 @@ project:
   title:        "Polyglot"      # Project title
   author:       "xiuruichen"      # Your name
   discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
-  description:  "Protocol emulator ASIC; Hardcaml fetch-loop stub (timing and area proxy) around an IHP 256x32 SRAM macro"      # One line description of what your project does
-  language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
+  description:  "Dual programmable protocol engines with SPI loading, FIFO chaining and SRAM instruction memories"      # One line description of what your project does
+  language:     "SystemVerilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
   clock_hz:     60000000       # Clock frequency in Hz (or 0 if not applicable)
 
   # How many tiles your design occupies? A single tile is about 202x155 uM.
@@ -17,42 +17,68 @@ project:
   # Source files must be in ./src and you must list each source file separately, one per line.
   # Don't forget to also update `PROJECT_SOURCES` in test/Makefile.
   source_files:
-    - "tt_um_polyglot.v"
-    - "polyglot_core.v"
+    - "isa_pkg.sv"
+    - "chip.sv"
+    - "crc_actmux.sv"
+    - "crc_bank.sv"
+    - "crc_core.sv"
+    - "crc_reg.sv"
+    - "divider.sv"
+    - "dmem_rings.sv"
+    - "dmem_tdm.sv"
+    - "engine.sv"
+    - "fetch.sv"
+    - "fifo.sv"
+    - "host_eng_regs.sv"
+    - "host_if.sv"
+    - "host_regs.sv"
+    - "host_spi.sv"
+    - "ks_adder.sv"
+    - "line_rx.sv"
+    - "line_tx.sv"
+    - "pin_spread.sv"
+    - "pinmux.sv"
+    - "polyglot_chip.sv"
+    - "regmap.sv"
+    - "rot16.sv"
+    - "shifter.sv"
+    - "spi_target.sv"
+    - "sync2.sv"
     - "sram_bb.v"
+    - "tt_um_polyglot.v"
 
 # The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
 # This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).
 pinout:
   # Inputs
-  ui[0]: "uio output enable in run mode"
-  ui[1]: ""
-  ui[2]: ""
-  ui[3]: ""
-  ui[4]: ""
-  ui[5]: ""
-  ui[6]: "mode bit 0"
-  ui[7]: "mode bit 1 (00 run, 01 set addr, 10 shift byte, 11 write+inc)"
+  ui[0]: "P8"
+  ui[1]: "P9"
+  ui[2]: "P10"
+  ui[3]: "P11"
+  ui[4]: "P12"
+  ui[5]: "Host MOSI"
+  ui[6]: "Host CS_n"
+  ui[7]: "Host SCK"
 
   # Outputs
-  uo[0]: "pc bit 0"
-  uo[1]: "pc bit 1"
-  uo[2]: "pc bit 2"
-  uo[3]: "pc bit 3"
-  uo[4]: "pc bit 4"
-  uo[5]: "pc bit 5"
-  uo[6]: "pc bit 6"
-  uo[7]: "pc bit 7"
+  uo[0]: "Reserved (0)"
+  uo[1]: "Reserved (0)"
+  uo[2]: "Reserved (0)"
+  uo[3]: "P13"
+  uo[4]: "P14 (UART TX convention)"
+  uo[5]: "P15"
+  uo[6]: "IRQ"
+  uo[7]: "Host MISO"
 
   # Bidirectional pins
-  uio[0]: "load byte bit 0 / keep-alive XOR byte"
-  uio[1]: "load byte bit 1 / keep-alive XOR byte"
-  uio[2]: "load byte bit 2 / keep-alive XOR byte"
-  uio[3]: "load byte bit 3 / keep-alive XOR byte"
-  uio[4]: "load byte bit 4 / keep-alive XOR byte"
-  uio[5]: "load byte bit 5 / keep-alive XOR byte"
-  uio[6]: "load byte bit 6 / keep-alive XOR byte"
-  uio[7]: "load byte bit 7 / keep-alive XOR byte"
+  uio[0]: "P0"
+  uio[1]: "P1"
+  uio[2]: "P2"
+  uio[3]: "P3"
+  uio[4]: "P4"
+  uio[5]: "P5"
+  uio[6]: "P6"
+  uio[7]: "P7"
 
 # Do not change!
 yaml_version: 6

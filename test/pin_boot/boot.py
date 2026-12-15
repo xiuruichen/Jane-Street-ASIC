@@ -123,7 +123,7 @@ for div in ((4,) if gates else (4, 8)):
         got = tuple(data[3*i:3*i+3])
         assert got == expected, (i, got, expected)
     assert sum(bool(v & 16) for v in data[::3]) > 250
-    assert sum(bool(v & 1) for v in data[1:3*begin:3]) == 16
+    assert sum(bool(v & 1) for v in data[1:3*begin:3]) == 32  # SCK high 4 clks per bit at TICK 2
     decode_bridge(zip(data[3*origin::3], data[3*origin+1::3], data[3*origin+2::3]))
     print(f'Host idle: {len(payload)} UART bytes -> {len(payload)} SPI frames PASS')
     line = [bool(v & 16) for v in data[3*begin:3*end:3]]

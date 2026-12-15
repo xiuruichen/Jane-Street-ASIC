@@ -123,6 +123,8 @@ module f_pair (
       assert (`F_STATE_EQ(a, b));
       // Carry the input restriction through the pending EXEC queue.
       if (a.exec_q) assert (!reads_irq(a.exec_word_q));
+      // ... and through the registered fetch word: ir_q is the previous clk's imem_q, assumed IRQ-free above
+      assert (!reads_irq(a.u_fetch.ir_q) && !reads_irq(b.u_fetch.ir_q));
       assert (`F_FIFO_WORDS_EQ(a, b, u_txf, 0) && `F_FIFO_WORDS_EQ(a, b, u_txf, 1));
       assert (`F_FIFO_WORDS_EQ(a, b, u_rxf, 0) && `F_FIFO_WORDS_EQ(a, b, u_rxf, 1));
       // observable: the pins (engine view and chip view), the PC trace, and every other output

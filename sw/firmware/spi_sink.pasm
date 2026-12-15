@@ -1,7 +1,11 @@
 ; Write-only SPI mode 0: each chained RX byte becomes an MSB-first frame.
 ; P0 SCK, P1 MOSI, P2 active-low CS. No return FIFO to drain.
-; At 60 MHz, 4 clocks per bit = 15 MHz. Idle indefinitely between frames.
+; At 60 MHz, 8 clocks per bit = 7.5 MHz (TICK 2, the divider minimum). Idle indefinitely between frames.
 ; .timing bit = 4*TICK clk
+; Instructions : 10 (of 256)
+; Engines/pins : 1 engine. P0 SCK, P1 MOSI, P2 CS_n (all driven).
+; Timing       : 4 ticks per bit at TICK = 2: 7.5 Mbit/s at 60 MHz.
+; Oracle       : the SPI byte stream is decoded again from the pins in the SPI replay test (test_spi_e2e.py chain case).
 .define TICK 2
 .side_set 1
 .config {

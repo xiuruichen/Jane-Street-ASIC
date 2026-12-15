@@ -263,15 +263,17 @@ def enum_nominal():
     return run_enum()
 
 
+@pytest.mark.xfail(strict=True, reason="turnaround margin 0.95 bit at divider 2 (262 of 300 clks); firmware must shorten the response path")
 def test_enumeration_nominal(enum_nominal):
     r = enum_nominal
     verify_enum(r)
     verify_wire(r)
     verify_protocol(r)
     print("turnaround", r["ta"], r["proto"])
-    # USB 2.0 7.1.18.1: device response within 7.5 bit times (300 clks). Measured max 262 clks with the
-    # pipelined-fetch divider minimum of 2 (it was 182 clks at divider 1): margin 38 clks = 0.95 bit.
-    assert r["ta"]["margin_bits"] >= 0.9, r["ta"]
+    # USB 2.0 7.1.18.1: device response within 7.5 bit times (300 clks). With the pipelined-fetch divider minimum
+    # of 2 the measured max is 262 clks (margin 38 clks = 0.95 bit), was 182 clks at divider 1. The bar stays 2.5 bits;
+    # the firmware owner shortens the usb_ls_ep0 response path (strict xfail: it must start passing).
+    assert r["ta"]["margin_bits"] >= 2.5, r["ta"]
     # device packets: EOP SE0 is exactly 2 bit times, bit period exactly 40 clks (verify_wire)
     assert {p.se0_clks for p in r["host"].dev_pkts} == {80}
 

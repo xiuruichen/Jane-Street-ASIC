@@ -4,9 +4,12 @@ period = int_part*256 + frac (8.8 fixed point). Each clk: acc += 256; if
 acc >= period, tick and acc -= period. period < 256 acts as 256 (tick every
 clk). Reset state: acc = 0, so the first tick comes after ceil(period/256) clks.
 
-Resync: ``step(resync_edge=True)`` *replaces* the accumulate on that clk:
-acc = period//2, and that clk never ticks. The next tick then lands about
-half a period later (mid-bit).
+Resync: ``step(resync_edge=True)`` *replaces* the accumulate on that clk and
+that clk never ticks. The new accumulator is (period >> 1) + 128 if period > 256,
+else 0 (RESYNC centring ruling of 2026-12-12, docs/isa.md). For an integer period of P clks the next tick lands
+ceil((P-1)/2) clks after the edge clk, so the sample is centred in the bit for
+odd P too. The old rule, acc = period // 2, landed P//2 + 1 clks after the edge
+for odd P; for P = 3 that is 2 clks, the last clk of a 2-clk slot.
 
 ISA mapping: SETR DIV writes the 16-bit integer part (``set_int``). CFG
 DIV_FRAC imm[7:0] is the fraction (``set_frac``, 0..255). Setters do not touch ``acc``; if a
@@ -48,7 +51,7 @@ class Divider:
     def step(self, resync_edge: bool = False) -> bool:
         p = self.period
         if resync_edge:
-            self.acc = p // 2
+            self.acc = (p >> 1) + 128 if p > 256 else 0
             return False
         self.acc += 256
         if self.acc >= p:

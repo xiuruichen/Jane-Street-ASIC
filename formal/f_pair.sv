@@ -16,6 +16,7 @@ module f_pair (
     input logic [7:0]                       irq_in_a,
     input logic [7:0]                       irq_in_b,
     input logic [31:0]                      imem_q,
+    input logic                             imem_wr,
     input logic                             cfg_we,
     input logic [7:0]                       cfg_addr,
     input logic [31:0]                      cfg_wdata,
@@ -75,7 +76,7 @@ module f_pair (
   logic [8:0]  dma_a, dma_b;
 
   engine a (.clk(clk), .clear(clear), .pins_in(pins_in), .pins_out(po_a), .pins_oe(oe_a), .chip_out(co_a),
-            .chip_oe(ce_a), .irq_in(irq_a), .irq_set(is_a), .irq_clr(ic_a), .imem_addr(ia_a), .imem_q(imem_q),
+            .chip_oe(ce_a), .irq_in(irq_a), .irq_set(is_a), .irq_clr(ic_a), .imem_addr(ia_a), .imem_q(imem_q), .imem_wr(imem_wr),
             .cfg_we(cfg_we), .cfg_addr(cfg_addr), .cfg_wdata(cfg_wdata), .cfg_rdata(cr_a), .cfg_err(err_a),
             .host_run(host_run), .host_halt(host_halt), .host_step(host_step), .host_restart(host_restart),
             .host_exec_valid(host_exec_valid), .host_exec_word(host_exec_word), .host_tx_push(host_tx_push),
@@ -86,7 +87,7 @@ module f_pair (
             .ovf_flag(ovf_a), .dm_req(dmr_a), .dm_we(dmwe_a), .dm_addr(dma_a), .dm_wdata(dmw_a),
             .dm_gnt(gnt_a), .dm_rdata(rd_a), .dm_rvalid(rv_a));
   engine b (.clk(clk), .clear(clear), .pins_in(pins_in), .pins_out(po_b), .pins_oe(oe_b), .chip_out(co_b),
-            .chip_oe(ce_b), .irq_in(irq_b), .irq_set(is_b), .irq_clr(ic_b), .imem_addr(ia_b), .imem_q(imem_q),
+            .chip_oe(ce_b), .irq_in(irq_b), .irq_set(is_b), .irq_clr(ic_b), .imem_addr(ia_b), .imem_q(imem_q), .imem_wr(imem_wr),
             .cfg_we(cfg_we), .cfg_addr(cfg_addr), .cfg_wdata(cfg_wdata), .cfg_rdata(cr_b), .cfg_err(err_b),
             .host_run(host_run), .host_halt(host_halt), .host_step(host_step), .host_restart(host_restart),
             .host_exec_valid(host_exec_valid), .host_exec_word(host_exec_word), .host_tx_push(host_tx_push),

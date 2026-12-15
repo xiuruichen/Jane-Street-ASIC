@@ -41,7 +41,7 @@ module sta_top (
   engine #(.FIFO_DEPTH(2)) u_engine (
       .clk(clk), .clear(clear), .pins_in(pins_in), .pins_out(pins_out), .pins_oe(pins_oe),
       .chip_out(chip_out), .chip_oe(chip_oe), .irq_in(irq_in), .irq_set(irq_set), .irq_clr(irq_clr),
-      .imem_addr(imem_addr), .imem_q(imem_q), .cfg_we(cfg_we), .cfg_addr(cfg_addr), .cfg_wdata(cfg_wdata),
+      .imem_addr(imem_addr), .imem_q(imem_q), .imem_wr(1'b0), .cfg_we(cfg_we), .cfg_addr(cfg_addr), .cfg_wdata(cfg_wdata),
       .cfg_rdata(cfg_rdata), .cfg_err(cfg_err), .host_run(host_run), .host_halt(host_halt),
       .host_step(host_step), .host_restart(host_restart), .host_exec_valid(1'b0), .host_exec_word(32'd0),
       .host_tx_push(host_tx_push), .host_tx_din(host_tx_din), .host_rx_pop(host_rx_pop), .host_rx_dout(host_rx_dout),

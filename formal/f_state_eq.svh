@@ -22,7 +22,8 @@
     (a.out_count_q == b.out_count_q) && (a.set_count_q == b.set_count_q) && (a.side_count_q == b.side_count_q) && \
     (a.in_shr_q == b.in_shr_q) && (a.out_shr_q == b.out_shr_q) && (a.autopush_q == b.autopush_q) && \
     (a.autopull_q == b.autopull_q) && (a.push_thr_q == b.push_thr_q) && (a.pull_thr_q == b.pull_thr_q) && \
-    (a.u_fetch.pc_q == b.u_fetch.pc_q) && (a.u_div.acc_q == b.u_div.acc_q) && \
+    (a.u_fetch.pc_q == b.u_fetch.pc_q) && (a.u_fetch.ir_q == b.u_fetch.ir_q) && \
+    (a.u_fetch.blk_q == b.u_fetch.blk_q) && (a.u_fetch.go_q == b.u_fetch.go_q) && (a.u_div.acc_q == b.u_div.acc_q) && \
     (a.u_txf.rd_q == b.u_txf.rd_q) && (a.u_txf.wr_q == b.u_txf.wr_q) && (a.u_txf.count_q == b.u_txf.count_q) && \
     (a.u_rxf.rd_q == b.u_rxf.rd_q) && (a.u_rxf.wr_q == b.u_rxf.wr_q) && (a.u_rxf.count_q == b.u_rxf.count_q) )
 

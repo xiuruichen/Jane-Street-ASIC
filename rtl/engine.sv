@@ -1045,7 +1045,7 @@ module engine #(
   assign dbg_crc_a = (!crc_bank_q && abs_v) ? dbg_adv : crc_a_q;
   assign dbg_crc_b = (crc_bank_q && abs_v) ? dbg_adv : crc_b_q;
 `endif
-  wire unused_line = &{1'b0, ltx_force_pend, ltx_force_act, ltx_sent, ltx_st_level, ltx_st_ones, ltx_st_slot,
+  wire unused_line = &{1'b0, lc_tx_q[9:0], lc_rs_q[4], lc_force_q[2:0], ltx_force_pend, ltx_force_act, ltx_sent, ltx_st_level, ltx_st_ones, ltx_st_slot,
                        ltx_st_second, ltx_st_stuff, ltx_rel_unused, rx_prev, rx_ones, rx_st_slot, rx_first, rx_hunt, lc_tx_cfg_nr,
                        lc_tx_en_nr, lc_rx_q, lc_rs_cfg, crc_resid_w, crc_a_residue[0],
                        crc_b_residue[0], crc_a_ctl[5:0], crc_b_ctl[5:0], ltx_force_act};

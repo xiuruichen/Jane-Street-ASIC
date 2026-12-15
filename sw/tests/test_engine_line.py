@@ -369,8 +369,10 @@ def test_resync_conditions_and_effect():
         return e.divider.acc
 
     e = mk(1, True, False)
-    assert acc_after_edge(e) == 5 * 256 // 2
-    # the clk of the edge never ticks, tick comes 3 clks later
+    # hand: period = 5 * 256 = 1280; (1280 >> 1) + 128 = 768
+    assert acc_after_edge(e) == 768
+    # the clk of the edge never ticks; hand: 768 -> 1024 (no) -> 1280 >= 1280 (tick) -> 256 (no),
+    # i.e. the tick comes ceil((5-1)/2) = 2 clks later
     e = mk(1, True, False)
     e.step(0, 0)
     ticks = []
@@ -379,10 +381,10 @@ def test_resync_conditions_and_effect():
         a = e.divider.acc
         e.step(1, 0)
         ticks.append(e.divider.acc < a)
-    assert ticks == [False, False, True]
-    assert acc_after_edge(mk(0, True, False)) != 640   # max_corr 0: disabled
-    assert acc_after_edge(mk(1, False, False)) != 640  # rx off
-    assert acc_after_edge(mk(1, True, True)) != 640    # tx on
+    assert ticks == [False, True, False]
+    assert acc_after_edge(mk(0, True, False)) != 768   # max_corr 0: disabled
+    assert acc_after_edge(mk(1, False, False)) != 768  # rx off
+    assert acc_after_edge(mk(1, True, True)) != 768    # tx on
 
 
 def test_crc_tap_tx_rx_and_emit_not_fed():

@@ -101,12 +101,48 @@ def prove(m: dict, method: str) -> tuple[str, str]:
             res = [fn(m, ps, d) for ps in sets]
             if all(ok for ok, _ in res):
                 return name, "; ".join(f"{ps or 'defaults'}: {t}" for ps, (_, t) in zip(sets, res))
+        if method in ("miter", "both") and m["module"] in ("line_tx", "line_rx"):
+            from prove_miter import prove_miter
+            lvl, det = prove_miter(m["module"], (ROOT / m["file"]).read_text(), mutated_text(m),
+                                   (m["start"], m["end"], m["repl"], m["orig"]))
+            if lvl != "unproven":
+                return "miter_" + lvl, det
+            return "unproven", det
         return "unproven", ""
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
 
 def stub(m: dict, verdict: str, detail: str) -> dict:
+    if verdict.startswith("miter_"):
+        lvl = verdict[6:]
+        sim = "latch" in detail or "out-of-range" in detail
+        base = (f"{m['file']}:{m['line']} `{m['orig'].strip()[:60]}` -> `{m['repl'].strip()[:40]}`: sby abc pdr (unbounded) "
+                "proves equivalence of the mutant and the original at the coder level (line_cfg_store + the mutated "
+                "module, side by side with identical inputs; scripts/mutgen/prove_miter.py), every compared output "
+                "equal in every cycle after reset")
+        contracts = []
+        if lvl in ("port", "dontcare"):
+            contracts.append("coder_port_contract")
+        if lvl == "dontcare":
+            contracts.append("dont_care_outputs")
+        if sim:
+            contracts.append("simulator_semantics")
+        if not contracts:
+            return dict(id=m["id"], **{"class": "equivalent"}, reason=base + ", with no assumption.")
+        why = []
+        if "coder_port_contract" in contracts:
+            why.append("the engine port contract (a TX push fits the 32-bit buffer, an RX pop_n <= rx_cnt)")
+        if "dont_care_outputs" in contracts:
+            why.append("the documented don't-cares (dec_bit only with dec_valid; buffer bits at or above the count)")
+        if sim:
+            why.append("Verilator's semantics for the mutated construct" + detail.split("passed at level", 1)[-1].split("'", 2)[-1])
+        return dict(id=m["id"], **{"class": "equivalent_under_contract"},
+                    reason=base + ", under " + "; ".join(why) + ". CONTRACT " + "+".join(contracts) +
+                    ": pending, because the coder is not wired into the engine yet (nothing proves the consumers honour the "
+                    "port contract and the don't-cares) and a simulator-semantics proof does not hold for synthesized hardware "
+                    "(a dropped default infers a latch).",
+                    contract="+".join(contracts), contract_status="pending")
     how = ("the elaborated, flattened and cleaned netlists (yosys-slang `prep; flatten; opt_clean -purge`, "
            "`write_verilog -noattr`) are byte identical to the original's" if verdict == "netlist" else
            "yosys equiv_make/equiv_simple/equiv_induct proves the mutant and the original equivalent")
@@ -121,7 +157,7 @@ def main() -> int:
     for n in ("check", "batch"):
         p = sub.add_parser(n)
         p.add_argument("--plan", required=True)
-        p.add_argument("--method", default="both", choices=["netlist", "equiv", "both"])
+        p.add_argument("--method", default="both", choices=["netlist", "equiv", "miter", "both"])
         if n == "check":
             p.add_argument("--id", required=True)
         else:
@@ -144,7 +180,7 @@ def main() -> int:
     stubs, left = [], []
     for i in surv:
         v, d = prove(byid[i], a.method)
-        print(i, v, flush=True)
+        print(i, v, d if v == "unproven" else "", flush=True)
         (stubs if v != "unproven" else left).append(stub(byid[i], v, d) if v != "unproven" else i)
     if a.out:
         Path(a.out).write_text(json.dumps(stubs, indent=1))

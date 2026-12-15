@@ -54,7 +54,8 @@ def lint_ok(module: str, mutated: str, tmp: Path) -> bool:
 
 
 def cmd_plan(a) -> int:
-    mods = a.modules.split(",") if a.modules else config.ENABLED
+    mods = ([m for t in a.modules.split(",") for m in (config.WEEKLY if t == "weekly" else [t])] if a.modules
+            else config.ENABLED)
     tmp = Path(tempfile.mkdtemp(prefix="mutgen_plan_"))
     plan = {"seed": a.seed, "modules": {}, "mutants": []}
     for m in mods:
@@ -115,10 +116,17 @@ def pytest_failed(r) -> bool:
     return bool(re.search(r"\b\d+ (failed|error)", r.stdout)) or "Interrupted" in r.stdout
 
 
-def run_stage(name: str, tmp: Path) -> tuple[str, str]:
+def run_stage(name: str, tmp: Path, mod: str | None = None) -> tuple[str, str]:
     """-> (verdict, detail) with verdict in killed | survived | invalid | timeout | inconclusive."""
     st = config.STAGES[name]
     k = st["kind"]
+    if k == "latch":
+        # a dropped combinational default infers a latch: real hardware fault, killed by lint (the mutated file is in place)
+        r = sh(["verilator", "--lint-only", "-Wall", "-Wno-fatal", "--top-module", config.MODULES[mod]["top"],
+                *config.MODULES[mod]["lint"]], 300)
+        if r.returncode == 124:
+            return "inconclusive", "latch lint timeout"
+        return ("killed", "latch") if re.search(r"%Warning-(LATCH|SELRANGE)", r.stdout + r.stderr) else ("survived", "")
     if k == "pytest":
         b = sh(st["build"], 1800)
         if b.returncode:
@@ -170,11 +178,11 @@ def run_stage(name: str, tmp: Path) -> tuple[str, str]:
 _STAGE_OK: dict[str, bool] = {}
 
 
-def run_stages(stages: list[str], tmp: Path) -> tuple[str, str, str]:
+def run_stages(stages: list[str], tmp: Path, mod: str | None = None) -> tuple[str, str, str]:
     """-> (verdict, stage, detail). Stops at the first kill/invalid. Inconclusive and timeout-free survivors go on."""
     note = ""
     for s in stages:
-        v, d = run_stage(s, tmp)
+        v, d = run_stage(s, tmp, mod)
         if v in ("killed", "invalid"):
             return v, s, d
         if v == "timeout":
@@ -205,12 +213,13 @@ def cmd_run(a) -> int:
     for mod in mods:
         good = []
         for st in config.MODULES[mod]["stages"]:
-            if st in _STAGE_OK:
-                ok = _STAGE_OK[st]
+            key = (st, mod) if config.STAGES[st]["kind"] == "latch" else st
+            if key in _STAGE_OK:
+                ok = _STAGE_OK[key]
             else:
-                v, _, d = run_stages([st], tmp)
+                v, _, d = run_stages([st], tmp, mod)
                 ok = v == "survived" and not d
-                _STAGE_OK[st] = ok
+                _STAGE_OK[key] = ok
             print(f"baseline {mod} stage {st}: {'ok' if ok else 'FAILED on the clean tree, dropped'}", flush=True)
             out.write(json.dumps(dict(id=f"baseline:{mod}:{st}", status="baseline_ok" if ok else "baseline_fail",
                                       module=mod, stage=st)) + "\n")
@@ -231,7 +240,7 @@ def cmd_run(a) -> int:
             continue
         try:
             path.write_text(orig[:m["start"]] + m["repl"] + orig[m["end"]:])
-            v, s, d = run_stages(stages_ok[m["module"]], tmp)
+            v, s, d = run_stages(stages_ok[m["module"]], tmp, m["module"])
         finally:
             path.write_text(orig)
         rec = dict(id=m["id"], module=m["module"], op=m["op"], line=m["line"], status=v, stage=s, detail=d,

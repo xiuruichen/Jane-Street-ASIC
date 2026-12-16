@@ -376,6 +376,44 @@ def test_resync_drifting_input():
     go(tap, 5, 1000)
 
 
+@pytest.mark.parametrize("slew", ["fast", "slow", "mixed"])
+def test_resync_p3_fast_and_slow_transmitter(slew):
+    """P = 3 clks per bit (div=3): the transmitter is slightly fast (every 4th bit 2 clks) or slightly slow (every 4th
+    bit 4 clks) or both; RESYNC (acc = 0 at period <= 256) must keep the sampler locked, edge by edge."""
+    w1, c1 = prog("""
+        .config { in_base=8 div=3 }
+        cfg resync 5
+        cfg coder_rx mode=nrz idle en
+    l:  in line, 8
+        push block
+        jmp l
+    """)
+    rnd = random.Random({"fast": 11, "slow": 12, "mixed": 13}[slew])
+    sched = []   # (bit, clks)
+    for n in range(1200):
+        per = 3
+        if slew in ("fast", "mixed") and n % 4 == 3:
+            per = 2
+        if slew == "slow" or (slew == "mixed" and n % 7 == 5):
+            per = 4 if n % 4 == 3 or slew == "mixed" else 3
+        sched.append((rnd.getrandbits(1), per))
+    line, t = [], 0
+    for b, per in sched:
+        line += [b] * per
+    def drive(k):
+        return (line[k] if k < len(line) else 0), 0
+
+    tap, h = bench(drive=drive)
+    h.configure(1, c1)
+    h.load_program(1, w1)
+    h.ctrl(run=2)
+    for _ in range(12):
+        h.idle(250)
+        if len(tap.chip.engines[1].rx_fifo):
+            h.rx_pop(1, 1)
+    go(tap, 5, 1000)
+
+
 def test_wait_edge_and_force():
     words, cfg = prog("""
         .config { in_base=8 out_base=14 out_count=1 set_base=14 set_count=1 div=3 }

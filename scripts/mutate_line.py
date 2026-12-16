@@ -25,6 +25,8 @@ E, D = "rtl/engine.sv", "rtl/divider.sv"
 MUTATIONS = [
     M("resync old formula", "RESYNC loads period/2 for every period (the pre-ruling rule, no 128 offset)", D,
       [("(period > 25'd256) ? (period[24:1] + 24'd128) : 24'd0", "period[24:1]")]),
+    M("resync half period at small periods", "P <= 256 loads period/2 instead of 0", D,
+      [("(period > 25'd256) ? (period[24:1] + 24'd128) : 24'd0", "(period > 25'd256) ? (period[24:1] + 24'd128) : period[24:1]")]),
     M("resync clk ticks", "the divider still ticks on a resync clk", D,
       [("assign tick   = run && hit && !resync_edge;", "assign tick   = run && hit;")]),
     M("CRC absorbs newest first", "pending bit index counts from the top of the buffer", E,

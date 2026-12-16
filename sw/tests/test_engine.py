@@ -40,7 +40,7 @@ def test_reset_defines_all_state():
         flags=dict(overflow=False, line_ovf=False, stuff_err=False,
                    line_err=False, line_unf=False, illegal=False),
         irq_set=0, irq_clr=0, matchv=0, matchm=0, crc_en=False, crc_bank=0,
-        side_on=False, side_pins=0, coder_tx_imm=0, coder_rx_imm=0,
+        side_on=False, side_pins=0, coder_tx_imm=0, coder_rx_imm=0, crc_pend=0,
         resync_imm=0, line_tx_en=False, force_imm=0, line_rx_en=False,
         exec_valid=0, exec_word=0, step_pend=0, inj_started=0, running=True, div_int=1, div_frac=0, ltx_buf=(), lrx_buf=(),
         tx_sent=False, line_out=(0, 0), force_pending=False, force_active=False, prev_in=0, rs_prev=0,

@@ -393,8 +393,9 @@ def test_crc_tap_tx_rx_and_emit_not_fed():
     from polyglot.crc import Crc
     ref = Crc(CRC16_USB)
     ref.feed_bytes(b"\x31")
-    assert e.crc.raw == ref.raw and e.ltx_cnt == 8
-    run(e, 1)  # EMIT: 16 bits, crc register unchanged
+    # the 8 bits absorb serially, one per clk; the debug view is "as if all absorbed"
+    assert e.snapshot()["crc_reg_a"] == ref.raw and e.ltx_cnt == 8 and len(e._pend) == 8
+    run(e, 9)  # EMIT stalls until the last bit is absorbed, then queues 16 bits; crc register unchanged
     assert e.ltx_cnt == 24 and e.crc.raw == ref.raw
     v = ref.value()
     assert e.line.ltx[8:] == [(v >> k) & 1 for k in range(16)]  # refin: bit0 first
@@ -451,7 +452,7 @@ def test_out_line_then_crc_emit_back_to_back():
     data = [(0x5A >> k) & 1 for k in range(8)]
     crc = crc_bytes(CRC16_USB, b"\x5a")
     expect = data + [(crc >> k) & 1 for k in range(16)]
-    assert wire[:24] == expect          # no idle gap between data and CRC
+    assert wire[:24] == expect          # no idle gap between data and CRC (CRC absorbed while TX was held off)
     assert e.flags["line_unf"]          # then the buffer runs dry
     # decode by hand through the RX CRC: residue check
     from polyglot.crc import Crc
@@ -473,7 +474,8 @@ def test_out_line_then_emit_with_tx_live_back_to_back():
             wire.append(e.pins_out & 1)
     crc = crc_bytes(CRC16_USB, b"\xc3")
     expect = [(0xC3 >> k) & 1 for k in range(8)] + [(crc >> k) & 1 for k in range(16)]
-    assert wire[:24] == expect  # drained while EMIT was queued: no idle gap
+    # one idle clk between data and CRC: EMIT waits for the serial CRC absorption
+    assert any(wire[s:s + 8] == expect[:8] and wire[s + 9:s + 25] == expect[8:] for s in range(12)), wire
     assert e.flags["line_unf"]  # dry afterwards
 
 

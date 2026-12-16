@@ -21,9 +21,9 @@ A PIO program for a USB-style link spends most of its instructions on bit stuffi
 - **`WAIT ... timeout`**, **`MATCH`** (masked compare of the newest 16 received bits) and **`JTAB`** (jump table indexed by a bit field),
 - per-engine **DMEM rings** and **engine-to-engine chaining**, on a fixed TDM memory schedule so one engine's timing cannot depend on another's memory traffic.
 
-No block is named after a protocol. A program switches coder or CRC bank in the middle of a packet with one `CFG` instruction. The result, measured on the golden model: UART, SPI, I2C, 1-Wire, WS2812, low-speed USB endpoint zero, 10BASE-T transmit, CAN transmit, JTAG, SWD and more are all firmware, 72 counted programs (76 `.pasm` files; the counting rule is in [`docs/protocols.md`](../protocols.md)), and a 10BASE-T frame is a few `OUT LINE` loops instead of hand-timed Manchester.
+No block is named after a protocol. A program switches coder or CRC bank in the middle of a packet with one `CFG` instruction. The result, measured on the golden model: UART, SPI, I2C, 1-Wire, WS2812, low-speed USB endpoint zero, 10BASE-T transmit, CAN transmit, JTAG, SWD and more are all firmware, 82 counted programs (87 `.pasm` files; the counting rule is in [`docs/protocols.md`](../protocols.md)), and a 10BASE-T frame is a few `OUT LINE` loops instead of hand-timed Manchester.
 
-What exists today, stated plainly: a binding ISA spec, a cycle-accurate Python golden model, an assembler, the firmware and its tests, a growing SystemVerilog RTL checked clock-by-clock against the model, formal proofs on the real engine RTL, and floorplan studies that show what routes. What does not exist yet: the complete RTL, a real-engine GDS that meets timing, and gate-level runs of the firmware. A real-chip harden has run and misses slow-corner setup by about 3 ns (section 5A). Section 9 lists every gap.
+What exists today, stated plainly: a binding ISA spec, a cycle-accurate Python golden model, an assembler, the firmware and its tests, a growing SystemVerilog RTL checked clock-by-clock against the model, formal proofs on the real engine RTL, and floorplan studies that show what routes. The real chip exists: tag `v0-safe` (Dec 16) is a 2-engine chip with the SPI host and SRAM macros. It closes 60 MHz at the slow corner (+1.154 ns), has DRT 0 and clean LVS, and passes the Tiny Tapeout precheck and gate-level test (CI run 49830924074; section 5A). What does not exist yet: the CRC and line coder inside the engine, and gate-level runs of the firmware. Section 9 lists every gap.
 
 ## 2. Architecture
 
@@ -69,13 +69,13 @@ The same AI team wrote the model and is writing the RTL, so correctness cannot r
 
 | Layer | What it proves | State |
 |---|---|---|
-| Executable spec | The Python model is the ISA's normative text, tagged `model-v1.1` | done; 1,576 tests collected, 1,572 pass, 0 fail, 0 skip, 4 strict xfails (CI run [49673529837](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49673529837), `d3e420a`) |
+| Executable spec | The Python model is the ISA's normative text, tagged `model-v1.1` | done; 1,903 tests collected, 1,808 passed, 0 failed, 91 skipped, 4 strict xfails (sw run [49830924054](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49830924054), `8955d69`, standard mode with `--div-min=2`). The 91 skips are the divider-1 tests; a port of them (47 twins plus 44 documented limits) is pending on a branch) |
 | Property tests | Hypothesis properties on model, assembler, CRC, divider, coder, including a non-interference property | 29 properties, all pass (commit `5186efc`, `sw/tests/test_prop_*.py`) |
 | Independent oracles | sigrok decoders (uart, spi, i2c, rgb_led_ws281x, usb), `crcmod`, Scapy, in-repo decoders | per program; see section 6 |
 | Lockstep co-simulation | Every state element of the RTL equals `Chip.snapshot()` every clock, on random programs, random power-up state and mid-run host writes; mismatches shrink to a minimal pasm program | done for implemented operations ([`test/lockstep/`](../../test/lockstep)); a ratchet makes the not-yet-compared key list shrink only |
 | Mutation testing | Planted RTL bugs must be killed by the lockstep suite | 15 of 15 hand-planted engine mutants killed; generated mutants on seven modules: 1,790 of 1,881 killed (95.2% raw), all 91 survivors classified (82 equivalent unconditionally, 1 under an enforced contract, 8 under contracts pending the engine wiring), 0 unclassified (CI run [49595971735](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49595971735), [`docs/verification/mutations.md`](../verification/mutations.md)). The engine, host logic, FIFOs and rings are not covered yet |
 | Formal (SymbiYosys) | Unbounded proofs on the real engine RTL for any program: every instruction retires on exactly the (1 + delay)-th divider tick, a stall consumes no delay and holds the PC, reset makes all state independent of power-up values, engine-level non-interference | 29 of 29 planted bugs caught by the proofs (local run at `7c293ac`, `python3 formal/mutate.py`; [`docs/verification/formal.md`](../verification/formal.md)); FIFO/ring invariants and a chip-level non-interference miter are next |
-| Gate-level simulation | The same tests and protocol decodes on the synthesized netlist | stub only so far; the engine suite is planned |
+| Gate-level simulation | The same tests and protocol decodes on the synthesized netlist | the TT gate-level test is green on `v0-safe` (run 49830924074); the firmware suite on the netlist is planned |
 
 Two points a reader should weigh.
 
@@ -102,7 +102,7 @@ Independence from the model is the weakest point for any AI-written project, so 
 
 **The adder that survives `AREA 0`.** The area-first synthesis strategy (`SYNTH_STRATEGY "AREA 0"`) is what makes four engines fit and route, but ABC turns a 32-bit adder into a ripple chain: a 20-stage o21ai/a21oi chain, a 4.17 ns slow-corner path (source: spike-results.md FP4 harden 7 "Adder check"). LibreLane has no prefix-adder option, so we wrote the adder as an explicit Kogge-Stone module and marked every prefix node `keep`; ABC then cannot restructure it, and the path became a 7-cell, 1.76 ns path (same source). This is cheap, it is reusable by anyone on the same flow, and it is the kind of detail that only shows up by looking at the paths.
 
-**Timing is thin and we know why.** The critical paths start at the SRAM output (clock-to-Q about 5.5 ns at the slow corner, source: spike-results.md FP3 "Clock and the slow-corner critical path"). They run through about 25 to 35 cells of instruction decode, the JTAB base-plus-index add and the next-PC mux, back to the SRAM address pin or the PC register. Wire delay is near zero (0.0 to 0.1 ns): the paths are cell-dominated, not wire-dominated. The two-engine skeleton closes at 60 MHz with +0.03 ns slow-corner slack at 16.67 ns (source: spike-results.md FP3). We call that marginal. It passes the flow check at 17.2 ns. The real chip does not close; section 5A has the data and the decision.
+**Timing is thin and we know why.** The critical paths start at the SRAM output (clock-to-Q about 5.5 ns at the slow corner, source: spike-results.md FP3 "Clock and the slow-corner critical path"). They run through about 25 to 35 cells of instruction decode, the JTAB base-plus-index add and the next-PC mux, back to the SRAM address pin or the PC register. Wire delay is near zero (0.0 to 0.1 ns): the paths are cell-dominated, not wire-dominated. The two-engine skeleton closes at 60 MHz with +0.03 ns slow-corner slack at 16.67 ns (source: spike-results.md FP3). We call that marginal. It passes the flow check at 17.2 ns. The real chip closed only after a pipelined fetch and three flow changes; section 5A has the data.
 
 **Engine count.** Decided from routing and timing, not hope: N = 2 is proven to route and is the baseline; N = 3 routed at realistic size in the H7 test harden and stays a stretch gated on slow-corner closure; N = 4 is out on area. Demos and firmware work on 2 engines.
 
@@ -112,21 +112,30 @@ Independence from the model is the weakest point for any AI-written project, so 
 
 Each decision below lists what we measured, where the number lives, and what is on `main`. Work on branches is marked as decided or in progress, not done. Run IDs are CI runs in the public repository, for example `https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49543666042`.
 
-### Pipelined fetch (decided Dec 15; not on main)
+### Pipelined fetch (decided Dec 15; on main and in `v0-safe`)
 
-**Status.** Decided. The spec text is on branch `fetch-pipe`, with the model and RTL in progress. `docs/isa.md` on `main` still describes the single-cycle fetch.
+**Status.** Done. The spec is in `docs/isa.md` ("Pipelined fetch", ISA v1.3), the model and RTL are merged, and `v0-safe` contains it. Timing closed with three more changes, below.
 
 **What we measured.**
 - H7, the N=3 test harden (on `main`, [`spike-results.md`](../research/spike-results.md) "FP4 harden 7"): DRT 0, LVS clean, slow-corner setup -1.734 ns. The real fetch path is -1.173 ns. Every top path starts at the SRAM output (clock-to-Q 5.4 to 5.5 ns), has 28 to 34 cells, and has 0.0 to 0.1 ns of wire delay.
-- First real-chip harden (2 engines, SPI host, no CRC or line coder), CI run 49543666042 on branch `v0-real` at `8bd9971`: slow-corner setup -3.137 ns, TNS -1,456 ns. Typical corner +4.41 ns, fast corner +8.66 ns. Hold clean. DRT 0, LVS clean, antenna 0. The failing paths start at the instruction SRAM: 5.37 ns clock-to-output, then about 35 gates. The run ended red at the setup check. Source for the three real-chip runs: each run's `59-openroad-stapostpnr` STA report.
+- First real-chip harden (2 engines, SPI host, no CRC or line coder), CI run 49543666042 on branch `v0-real` at `8bd9971`: slow-corner setup -3.137 ns, TNS -1,456 ns. Typical corner +4.41 ns, fast corner +8.66 ns. Hold clean. DRT 0, LVS clean, antenna 0. The failing paths start at the instruction SRAM: 5.37 ns clock-to-output, then about 35 gates. The run ended red at the setup check. Source for the three real-chip runs: the STA reports in each run's `GDS_logs` artifact.
 - Flow lever tried: let the resizer optimise at the slow corner and give slew and capacitance repair more margin. CI run 49557142055 at `ad17f46`: -3.007 ns, TNS -1,318 ns. The lever moved the result by 0.13 ns. It failed. Our reading is that the resizer's estimated wire parasitics are far more optimistic than the signoff extraction, so it sees little to repair. We have not proved that cause.
 - Path analysis of the fetch loop: 13.8 ns of logic after the 5.35 ns clock-to-output. The 16.67 ns period leaves no room for that.
 
 **Decision.** Register the instruction word coming out of the SRAM. This removes the 5 ns SRAM output from every path. The fallback was named in advance (`CLAUDE.md`, risk register) and the trigger was data, not preference.
 
-**What it costs.** At least 2 clks per tick. At 60 MHz that is 30 M instructions per second per engine at peak. The effective divider period is at least 2 clks. There is no tick on the clk right after a tick. Firmware cost, measured on `main`: with every divider clamped to 2 clks (`--div-min=2`), CI run 49673529837 shows 1,481 tests passed, 0 failed, 91 skipped and 4 strict xfails. The skips are the tests that need divider 1, which the mode removes by design. `KNOWN_FAIL` in `sw/tests/test_fw_div2.py` is empty. Registered-fetch edge cases are not modelled by this mode: it clamps the period only.
+**What it costs.** At least 2 clks per tick. At 60 MHz that is 30 M instructions per second per engine at peak. The effective divider period is at least 2 clks. There is no tick on the clk right after a tick. Firmware cost, measured on `main`: with every divider clamped to 2 clks (`--div-min=2`), CI run 49830924054 (standard mode, which now runs at `--div-min=2`) shows 1,808 tests passed, 0 failed, 91 skipped and 4 strict xfails. The skips are the tests that need divider 1, which the mode removes by design. `KNOWN_FAIL` in `sw/tests/test_fw_div2.py` is empty. Registered-fetch edge cases are not modelled by this mode: it clamps the period only.
 
-**Result so far.** CI run 49610252207 on `v0-real` at `1590875` (pipelined fetch): slow-corner setup -3.79 ns, TNS -408.6 ns (364 failing endpoints, was -1,318 ns). Typical +3.86 ns, fast +8.22 ns, DRT 0, LVS clean. The SRAM output path is no longer the worst. The worst path is now the instruction-mux select flop (`exec_q`) through high-fanout buffer chains and decode into the ISR. Pipelining was necessary and not sufficient. Next: duplicate that flop, then one more harden. Timing is not closed. We do not claim it.
+**Result.** CI run 49610252207 on `v0-real` at `1590875` (pipelined fetch alone): slow-corner setup -3.79 ns, TNS -408.6 ns, typical +3.86 ns, fast +8.22 ns. The SRAM path was gone from the top, but the worst path now started at the exec flag (`exec_q`), ran through about 8 ns of high-fanout buffers and decode, and ended in the ISR. Pipelining was necessary and not sufficient.
+
+**How it closed** (data in [`spike-results.md`](../research/spike-results.md); CI run 49711531320 at `1d69ca4` showed slow +1.434 ns, then 49725967241 and the tag run below):
+1. Resizer setup margin 5.0 ns. In the -3.79 ns run the resizer reported no setup violations. Its estimated parasitics were about 4.9 ns optimistic against signoff extraction (wires and buffers about 30 % slower after extraction). Raising `PL_RESIZER_SETUP_SLACK_MARGIN` and `GRT_RESIZER_SETUP_SLACK_MARGIN` from 0.5 to 5.0 ns makes it repair every path that has less than 5 ns of estimated slack. This also explains why the earlier slow-corner lever (run 49557142055) did little.
+2. Four kept copies of the exec flag (`sel_dup`, `keep_hierarchy`), so one flop no longer feeds the whole decode tree.
+3. `GRT_ADJUSTMENT` 0.14 instead of 0.15. Run 49711531320 had one KLayout Metal2 spacing violation (M2.b, a 0.045 um notch inside one routed net) that failed precheck. Re-routing with 0.14 removed it and moved slow setup from +1.434 to +1.154 ns.
+
+**Final.** Tag `v0-safe` (annotated, on `main` 8955d69), CI run [49830924074](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49830924074): gds, precheck and gl_test green. Setup worst slack at 16.67 ns: slow +1.154, typical +6.805, fast +10.069 ns, TNS 0 in every corner. Hold: +0.699 slow, +0.345 typical, +0.127 fast. DRT 0, LVS clean, 1.15125M um2, utilisation 45.8 %. We read the PSM-0069 power-grid message as the known flow warning: LVS passes and `ERROR_ON_PDN_VIOLATIONS` is false.
+
+**Margin and cost.** The slow-corner margin is +1.154 ns, above our +1.0 ns goal and not large. The cost is permanent: divider 1 no longer exists.
 
 ### Centred resync: the 2-clk-slot finding (on main)
 
@@ -166,7 +175,7 @@ Considered: 16-bit TX and RX line buffers, to save flops. Rejected because `OUT 
 
 ## 6. Protocols and demo traces
 
-Only firmware that exists and passes its test is listed in the repository's matrix ([`docs/protocols.md`](../protocols.md)), with the oracle used for each. All runs are on the cycle-accurate chip model at 60 MHz, loaded and started through the SPI host path, **not on silicon or RTL yet**. 72 counted programs on `main` (`docs/protocols.md`); 1,572 tests passed at `d3e420a` (CI run 49673529837, before the newest programs)
+Only firmware that exists and passes its test is listed in the repository's matrix ([`docs/protocols.md`](../protocols.md)), with the oracle used for each. All runs are on the cycle-accurate chip model at 60 MHz, loaded and started through the SPI host path, **not on silicon or RTL yet**. 82 counted programs on `main` (`docs/protocols.md`); 1,808 tests passed at `8955d69` (CI run 49830924054)
 
 | Protocol | Firmware | Independent check |
 |---|---|---|
@@ -178,7 +187,7 @@ Only firmware that exists and passes its test is listed in the repository's matr
 | Low-speed USB endpoint zero | `usb_ls_ep0.pasm` | sigrok `usb_signalling`, `usb_packet`, exact waveform comparison |
 | 10BASE-T transmit | `ethernet_tx.pasm` | scapy, tshark, `zlib.crc32` (below) |
 | 10BASE-T receive | `ethernet_rx.pasm` | scapy frames, FCS check; known hunting limitation (section 9) |
-| CAN, JTAG, SWD, PS/2, and the rest of the 72 | see matrix | per row |
+| CAN, JTAG, SWD, PS/2, and the rest of the 82 | see matrix | per row |
 
 **Demo 1, UART in the browser.** The playground runs the real model and assembler. Assemble `uart_tx_line.pasm`, run 95,000 clocks, and the decoder prints `Hello, Lyrebird!`; a VCD download decodes under sigrok with `sigrok-cli -i x.vcd -I vcd -P uart:rx=tx:baudrate=1920000` (115200 baud at one clock drawn as 1 ns). The README quick start does the same from the command line.
 
@@ -190,7 +199,7 @@ Only firmware that exists and passes its test is listed in the repository's matr
 
 The competition asks whether the chip can be reprogrammed for protocols it was not designed for. Our evidence has two parts.
 
-*Already true:* the 72 programs above ran on one fixed ISA and one set of generic peripherals, and several were written by contributors other than the architects (USB endpoint zero, Ethernet, CAN, I2C target, PS/2, JTAG, SWD). When a protocol needed something new we looked for a generic mechanism (the line force) rather than a protocol-named block.
+*Already true:* the 82 programs above ran on one fixed ISA and one set of generic peripherals, and several were written by contributors other than the architects (USB endpoint zero, Ethernet, CAN, I2C target, PS/2, JTAG, SWD). When a protocol needed something new we looked for a generic mechanism (the line force) rather than a protocol-named block.
 
 *To be done after the RTL freeze (Jan 12):* **outsiders choose protocols** we have not seen. We commit their choice with a timestamp and the GDS hash, implement each as firmware on the frozen design, check it with an independent oracle, and publish the programs, including any that fail or need an ISA feature we lack. A failure reported honestly is evidence about flexibility too. Nothing here is done yet; the results will go in `docs/writeup/post-freeze.md`, which does not exist yet.
 
@@ -209,16 +218,16 @@ Everything in the repository, code and documents, was written with AI assistance
 
 This section lists what is not true or not done, so that nobody has to find it.
 
-- **No signed-off real-engine GDS.** The only GDS on `main` is the one-macro stub, plus floorplan spikes with skeleton logic. The real-chip harden has run on a branch and fails slow-corner setup by 3.79 ns (section 5A). `v0-safe` is planned for Dec 19. It may sign off at a relaxed period.
-- **Pipelined fetch, CRC and line-coder wiring, serial CRC absorption and the 16-bit bank B are not on `main`.** Each is decided or in progress (section 5A). None is verified on the chip.
-- **The RTL on `main` is incomplete.** Fetch, divider, wrap, ALU, JTAB, timer, side-set, MOV, IN/OUT, FIFOs, WAIT and IRQ are in. The SPI host, line coder, CRC and DMEM rings exist as separate blocks and are not wired into the chip. Every protocol result is on the golden model.
+- **The real chip is minimal.** `v0-safe` has 2 engines, the SPI host and SRAM macros. The CRC bank in the engine is a tied-off shell and the line coder is not in the engine, so no protocol that needs them runs on the chip yet. Every protocol result is on the golden model. The timing margin is +1.154 ns at the slow corner.
+- **CRC and line-coder wiring, serial CRC absorption and the 16-bit bank B are not on `main`.** Each is decided or in progress (section 5A). The pipelined fetch is on `main` and in `v0-safe`.
+- **The RTL on `main` is incomplete.** Fetch, divider, wrap, ALU, JTAB, timer, side-set, MOV, IN/OUT, FIFOs, WAIT and IRQ are in. The line coder and CRC exist as separate blocks and are not wired into the engine.
 - **RESYNC is not in the RTL.** The centred rule is a spec, proven on the model only.
 - **Manchester hunting.** The RX coder aligns on the first non-idle slot. If the receive path loses an odd number of leading preamble bits, or the pair polarity is reversed, the frame is not received. Four strict xfails in `sw/tests/test_fw_ethernet_rx.py` pin this (three odd-loss cases, one reversed polarity). The hardware fix (the first edge after idle is a mid-bit edge) comes after the timing work. No firmware workaround exists.
 - **Odd-period UART slow side.** The centred rule shrinks the slow-transmitter margin by 0.5 to 2.0 points at odd periods. We accepted it (section 5A).
 - **Mutation testing covers seven modules**, not the engine, host logic, FIFOs or rings. 8 survivors are equivalent only under contracts that stay pending until the engine wiring.
 - **Formal is partial.** Timing, reset, FIFO and engine-level non-interference are unbounded proofs on the engine. The chip-level non-interference miter is not done. CRC state is not yet in the miters.
 - **No gate-level run of the firmware** beyond the stub.
-- **Timing at 60 MHz is not closed on the real chip.** The fallback costs protocol timing: 30 M instructions per second per engine at peak.
+- **Pipelined fetch cost.** Divider 1 is gone: at least 2 clks per tick, 30 M instructions per second per engine at peak. Timing at 60 MHz is closed on `v0-safe` with +1.154 ns of slow-corner margin. Putting the CRC and line coder into the engine will need a new harden, and that margin is thin.
 - **N = 3 is unproven in a full flow**; N = 2 is the claim.
 - **IR drop is not signed off** (section 5).
 - **Ethernet:** digital levels only (no analog template, no return loss), not tested against a real NIC. Receive has the hunting limit above. **USB:** low-speed endpoint zero with host-assisted control transfers; full-speed USB is not done.

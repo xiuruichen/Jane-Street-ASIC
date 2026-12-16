@@ -3,18 +3,27 @@ name: gds
 on:
   push:
     branches: [main, v0-real]
-    paths-ignore:
-      - "docs/*/**"
-      - "docs/env.md"
-      - "docs/ethernet.md"
-      - "docs/host.md"
-      - "docs/judge-replay.md"
-      - "docs/pasm.md"
-      - "docs/protocols.md"
-      - "docs/usb.md"
-      - "README.md"
-      - "CLAUDE.md"
-      - "AGENTS.md"
+    paths:
+      - "src/**"
+      - "rtl/**"
+      - "info.yaml"
+      - "docs/info.md"
+      - "test/*"
+      - "test/sram_model/**"
+      - "test/pin_boot/**"
+      - "scripts/sync_tt_src.sh"
+      - ".github/scripts/**"
+      - "*.tcl"
+      - "*.py"
+      - "LICENSE"
+      - "sw/polyglot/**"
+      - "sw/pyproject.toml"
+      - "sw/firmware/uart_tx.pasm"
+      - "sw/firmware/spi_ctrl.pasm"
+      - "sw/firmware/ws2812_tx.pasm"
+      - "sw/firmware/uart_rx.pasm"
+      - "sw/firmware/spi_sink.pasm"
+      - ".github/workflows/gds.yaml"
   workflow_dispatch:
 
 concurrency:

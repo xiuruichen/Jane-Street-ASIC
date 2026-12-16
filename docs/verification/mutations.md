@@ -32,3 +32,46 @@ Proof (`formal/dmem_room.sby`, tasks n2 and n3, k-induction, pass; invariants in
 - A read is issued only in the owner's slot, with `tx_size[e] != 0`, and is dropped by set_tx/set_rx/flush_tx of that engine. A landing read therefore has `rdp_e != slot` (it lands the clk after its own slot, N+1 >= 3 slots), so `room_e` never needs room2.
 - A landing read for engine j needs `tx_size[j] != 0` still (size changes only after a set_tx pulse, which cancels the read). Chain-to-FIFO needs `tx_size[dj] == 0`. So the landing and a chain push into one FIFO cannot coincide, so `room_d` never needs room2.
 - Assumed of the regmap: `tx_size[k]` changes only in the clk after a `set_tx[k]` pulse (or clear). Both mutants are equivalent under that contract. The RTL keeps the room2 terms (conservative, no change from the lockstep-verified version).
+
+## Generated mutation campaign (`scripts/mutgen`, CI workflow `mutation`)
+
+Numbers below come from CI run 49595971735 (workflow_dispatch on branch `mutation2` at dcbdac6, whose RTL, mutgen and
+workflow files are identical to main 5bf1b2e): gate on, 40 shards, every module exhaustive (no sampling). This section is
+maintained by hand: `scripts/mutate.py` rewrites the top of this file and does not know about it.
+
+A mutant is one text edit of one RTL file (operators: binop, redswap, notdrop, const_inc/dec/flip, stuck0/1, use0/1,
+cond_neg/true/false, tern_neg/swap, drop), kept only if Verilator lint accepts it. The oracle stages run cheapest first and
+stop at the first kill: a latch/select-range lint (Verilator `-Wall`, kills on LATCH or SELRANGE), then unit tests, SymbiYosys
+proofs, and the lockstep suites against the Python model. A survivor must be proven equivalent (`scripts/mutgen/classified.json`,
+proof tool `scripts/mutgen/prove.py`) or the gate fails. Equivalents stay in the raw denominator.
+
+| module | unique mutants | coverage | valid | killed | survived | equiv (unconditional) | equiv (enforced contract) | equiv (contract pending) | unclassified | raw kill rate | adjusted |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| crc_core | 152 | exhaustive | 150 | 141 | 9 | 8 | 1 | 0 | 0 | 94.0% | 100.0% |
+| crc_reg | 27 | exhaustive | 27 | 27 | 0 | 0 | 0 | 0 | 0 | 100.0% | 100.0% |
+| crc_actmux | 70 | exhaustive | 70 | 70 | 0 | 0 | 0 | 0 | 0 | 100.0% | 100.0% |
+| line_tx | 820 | exhaustive | 820 | 776 | 44 | 41 | 0 | 3 | 0 | 94.6% | 100.0% |
+| line_rx | 668 | exhaustive | 668 | 638 | 30 | 25 | 0 | 5 | 0 | 95.5% | 100.0% |
+| shifter | 76 | exhaustive | 75 | 69 | 6 | 6 | 0 | 0 | 0 | 92.0% | 100.0% |
+| fetch | 73 | exhaustive | 71 | 69 | 2 | 2 | 0 | 0 | 0 | 97.2% | 100.0% |
+| **total** | 1886 | | 1881 | 1790 | 91 | 82 | 1 | 8 | 0 | **95.2%** | **100.0%** |
+
+Raw kill rate 95.2% (1790/1881); excluding all classified equivalents 100.0% (equivalents stay in the raw denominator).
+Mutants not run: 0. 5 mutants were rejected by lint (invalid) and are not counted as valid.
+
+Equivalents by class, over the whole `classified.json` (107 entries, a superset of the survivors above):
+- unconditional `equivalent`: 95. Proofs are an identical elaborated netlist after `prep; flatten; opt_clean -purge`
+  (assertion-only code, lint sinks, dead logic), a yosys `equiv_induct`, or an unbounded `sby abc pdr` sequential miter
+  of original against mutant behind the real config store (`scripts/mutgen/prove_miter.py`) with no assumption.
+- `equivalent_under_contract`, enforced: 2 (contract `crc_width_1_32`, proven on the RTL by `formal/crc_width.sby`, with
+  planted-bug kills in `formal/crc_width_bug.sh`).
+- `equivalent_under_contract`, pending: 10. The contracts are `dont_care_outputs` (dec_bit only with dec_valid, buffer bits
+  at or above the count), `port_operand_limits` (a TX push fits the 32-bit buffer, an RX pop is at most rx_cnt) and their
+  combination. They are pending because the line coder is not wired into the engine yet, so nothing checks that the
+  consumers honour them. They become enforced or fail when the coder is wired (branch `engine-coder`).
+- A dropped combinational default (a latch) and an out-of-range bit select are not accepted as equivalent: they are real
+  hardware faults and are killed by the lint stage.
+
+Not yet in the campaign: engine, host_if, host_eng_regs (being reworked on branch `engine-coder`), chip.sv and
+polyglot_chip.sv (rewritten by open PR #5). The nightly run covers the 7 modules above; the weekly run covers
+`config.WEEKLY`.

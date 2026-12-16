@@ -237,6 +237,69 @@ def test_bank_b_emit_room_and_lrx_avail():
     go(tap, 8, 1000)
 
 
+@pytest.mark.parametrize("div", [1, 2, 5])
+def test_crc_observers_stall_while_bits_pend(div):
+    """Serial CRC absorption (docs/isa.md): CRC DISABLE, IN CRC, JMP CRC_OK and CRC EMIT right behind an OUT LINE wait
+    for the pending bits, at any tick period; the model counts the same stall clks, so this is exact."""
+    words, cfg = prog(f"""
+        .config {{ out_base=14 out_count=1 set_base=14 set_count=1 div={div} fifo_depth=4 }}
+        set pins, 1
+        set pindirs, 1
+        cfg coder_tx mode=nrz idle en
+        crc reset
+        crc enable
+        pull block
+        out line, 12
+        crc disable
+        in crc, 16
+        push block
+        crc reset
+        crc enable
+        pull block
+        out line, 9
+        jmp crc_ok bad
+        jmp !crc_ok ok
+    bad: irq set 1
+    ok: crc emit
+        pull block
+        out line, 18
+        crc emit
+    end: jmp end
+    """, crc_a=CRC16_USB)
+    tap, h = bench()
+    h.configure(0, cfg)
+    h.load_program(0, words)
+    h.ctrl(run=1)
+    feed(h, tap, 0, [0xABC, 0x1F3, 0x3FFFF])
+    for _ in range(3):
+        h.rx_pop(0, 1) if len(tap.chip.engines[0].rx_fifo) else h.idle(100)
+    h.idle(1500)
+    go(tap, 11 + div, 800)
+
+
+def test_tx_emit_waits_for_room():
+    """CRC EMIT into a buffer that is one bit short stalls one tick (17 live bits + 16 > 32)."""
+    words, cfg = prog("""
+        .config { out_base=14 out_count=1 set_base=14 set_count=1 div=3 fifo_depth=4 }
+        set pins, 1
+        set pindirs, 1
+        cfg coder_tx mode=nrz idle en
+        pull block
+        out line, 18
+        crc emit
+        pull block
+        out line, 16
+    end: jmp end
+    """, crc_a=CRC16_USB)
+    tap, h = bench()
+    h.configure(0, cfg)
+    h.load_program(0, words)
+    h.ctrl(run=1)
+    feed(h, tap, 0, [0x2AAAA, 0xFFFF])
+    h.idle(1500)
+    go(tap, 12, 800)
+
+
 def test_config_change_while_halted():
     """CRC and coder host config rewritten while the engine is halted (rebuild, reload of the CRC bank) between runs."""
     words, cfg = prog("""

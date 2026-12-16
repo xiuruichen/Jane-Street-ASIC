@@ -1,4 +1,4 @@
-; Instructions : 0 (of 256)
+; Instructions : 154 (of 256)
 ; Engines/pins : 1 engine. SCL = P0, SDA = P1 (open drain), SMBALERT# = P9 (input, active low).
 ; Timing       : 100 kHz (TLOW/THIGH 11/9 ticks of 30 clks), clock-low timeout 30 ms, UM10204 and SMBus minimums measured on the trace.
 ; Oracle       : Python I2C targets, a Python alert device with bitwise arbitration on the ARA byte, sigrok-cli i2c (test_fw_smbus_host.py).

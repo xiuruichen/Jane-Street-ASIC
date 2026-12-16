@@ -1,4 +1,4 @@
-; Instructions : 251 (of 256)
+; Instructions : 256 (of 256)
 ; Engines/pins : 1 engine. D- = P0, D+ = P1.
 ; Timing       : 1.5 Mbit/s low speed at 60 MHz (40 clks per bit), NRZI with stuffing.
 ; Oracle       : USB host stimulus, exact response interval, sigrok-cli usb_signalling and usb_packet (test_fw_usb_ls.py).
@@ -142,6 +142,53 @@
     jmp lrx_avail bad_fast
 .endm
 
+; 16 CRC bits and nothing after them, 8 bits per pass (2.25 instructions executed per bit).
+; The CRC unit stays enabled: the reply restarts it, and arm_rx resets it.
+.macro check_tail_crc
+    setr div, FAST_DIV
+    jmp stuff_err bad_fast
+    cfg coder_rx mode=nrzi idle diff stuff=6
+    jmp !crc_ok bad_fast
+    setr tmr, 34                 ; 18 ticks per pass, minus 2
+\@next:
+    jmp lrx_avail \@r0
+    jmp bad_fast
+\@r0:
+    in line, 1
+    jmp lrx_avail \@r1
+    jmp bad_fast
+\@r1:
+    in line, 1
+    jmp lrx_avail \@r2
+    jmp bad_fast
+\@r2:
+    in line, 1
+    jmp lrx_avail \@r3
+    jmp bad_fast
+\@r3:
+    in line, 1
+    jmp lrx_avail \@r4
+    jmp bad_fast
+\@r4:
+    in line, 1
+    jmp lrx_avail \@r5
+    jmp bad_fast
+\@r5:
+    in line, 1
+    jmp lrx_avail \@r6
+    jmp bad_fast
+\@r6:
+    in line, 1
+    jmp lrx_avail \@r7
+    jmp bad_fast
+\@r7:
+    in line, 1
+    jmp tmr_z \@end
+    jmp \@next
+\@end:
+    jmp lrx_avail bad_fast
+.endm
+
 .macro check_tail bits
     stop_rx
     jmp !crc_ok bad_fast
@@ -225,79 +272,14 @@ follow_up:
     chunk 1                      ; t=40: first two bytes
     chunk 6                      ; t=58: next two bytes
     mov osr, isr
-    jmp rx_both_low bad_packet
     chunk 6                      ; t=78: next two bytes
     chunk 5                      ; t=94: last two bytes
     mov y, isr
-    eop crc_tail
-crc_tail:
-    check_tail_token 38          ; the 16 CRC bits, and nothing after them
-    and x, 32
-    jmp !x send_ack              ; OUT status stage: nothing to deliver
-    mov isr, osr
-    push noblock
-    mov isr, y
-    push noblock
-send_ack:
-    set y, ACK
-    jmp handshake
-
-status_data:
-    mov y, isr
-    set x, DATA1
-    jmp x!=y bad_packet
-    set x, 31                    ; EOP hunt bound, 0 to 31 marks the status stage
-    eop crc_tail
-
-send_in:
-    set x, 0
-    pull noblock
-    mov x, osr
-    jmp !x send_nak
-    set y, STALL
-    jmp x!=y send_data
-    jmp handshake
-send_data:
-    out line, 16                 ; SYNC and DATA PID
-    out x, 16                    ; payload byte count
-    cfg crc_ctl bank=b
-    crc reset
-    crc enable
-    start_reply
-    jmp !x in_crc
-in_byte:
-    pull block
-    out line, 8
-    sub x, 1
-    jmp !x in_crc
-    jmp in_byte
-in_crc:
-    crc emit
-    crc disable
-    set x, 1                    ; only this path awaits an ACK from the bus host
-    end_reply
-    irq set SENT_IRQ            ; tell the SPI host this DATA packet went out (ACK_IRQ follows if acknowledged)
-    jmp listen_armed
-
-send_nak:
-    set y, NAK
-handshake:
-    mov osr, y
-    out line, 16
-    start_reply
-    end_reply
-    jmp listen
-
-short_token:
-    stop_rx
-    jmp !x bad_fast
-    check_count 8
-    in null, 16
-    mov x, isr
-    set y, ACK
-    jmp x!=y bad_fast
-    irq set ACK_IRQ
-    jmp listen
+; EOP hunt (shared with the status stage). Exhaustion falls into bad_packet.
+hunt:
+    jmp rx_both_low crc_tail
+    jmp rx_both_low crc_tail
+    jmp x-- hunt
 
 bad_packet:
     setr div, FAST_DIV
@@ -317,4 +299,86 @@ bus_reset:
     setr matchv, USB_ADDR
     irq set RESET_IRQ            ; tell the SPI host to discard endpoint state
     wait 1 pin 0
+    jmp listen
+
+status_data:
+    mov y, isr
+    set x, DATA1
+    jmp x!=y bad_packet
+    set x, 31                    ; EOP hunt bound, 0 to 31 marks the status stage
+    jmp hunt
+
+; The 16 CRC bits, and nothing after them. This is the critical path to the
+; handshake: everything that can wait until the reply is on the wire does.
+crc_tail:
+    check_tail_crc
+    and x, 32
+    jmp !x status_ack            ; OUT status stage: nothing to deliver
+    mov isr, osr                 ; SETUP: the first word waits in ISR, the second in Y
+    set x, ACK                   ; X stays nonzero: the reply window delivers the words
+    mov osr, x
+ack_go:
+    out line, 16
+    start_reply
+    crc disable                  ; the CRC tail left it running; the next token must start with it off
+    jmp !x reply_end
+    push noblock                 ; delivered while the ACK is on the wire
+    mov isr, y
+    push noblock
+    set x, 0
+reply_end:
+    end_reply
+    jmp !x listen
+    irq set SENT_IRQ            ; tell the SPI host this DATA packet went out (ACK_IRQ follows if acknowledged)
+    jmp listen_armed
+
+status_ack:
+    set y, ACK
+    mov osr, y
+    jmp ack_go
+
+send_in:
+    set x, 0
+    pull noblock
+    mov x, osr
+    jmp !x send_nak
+    set y, STALL
+    jmp x!=y send_data
+    set x, 0
+    jmp handshake
+send_data:
+    out line, 16                 ; SYNC and DATA PID
+    out x, 16                    ; payload byte count
+    cfg crc_ctl bank=b
+    crc reset
+    crc enable
+    start_reply
+    jmp !x in_crc
+in_byte:
+    pull block
+    out line, 8
+    sub x, 1
+    jmp !x in_crc
+    jmp in_byte
+in_crc:
+    crc emit
+    crc disable
+    set x, 1                    ; only this path awaits an ACK from the bus host
+    jmp reply_end
+
+send_nak:
+    set y, NAK
+handshake:
+    mov osr, y
+    jmp ack_go
+
+short_token:
+    stop_rx
+    jmp !x bad_fast
+    check_count 8
+    in null, 16
+    mov x, isr
+    set y, ACK
+    jmp x!=y bad_fast
+    irq set ACK_IRQ
     jmp listen

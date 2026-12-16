@@ -300,7 +300,7 @@ def test_engine_resources():
     w = Wire()
     assert w.chip.n == 2
     sizes = [len(w.progs[e].words) for e in (0, 1)]
-    assert sizes == [251, 251] and DMEM_WORDS_USED == 96
+    assert sizes == [256, 256] and DMEM_WORDS_USED == 96
 
 
 # -- robustness ------------------------------------------------------------------------
@@ -369,5 +369,6 @@ def test_enumeration_divider_at_least_2():
     verify_wire(r)
     verify_protocol(r)
     print("turnaround at div>=2", r["ta"])
-    # measured max 262 clks (DATA -> ACK, 16-bit CRC tail check at 2 clks per instruction)
-    assert r["ta"]["max"] <= 270 and r["ta"]["margin_bits"] >= 0.7, r["ta"]
+    # 8-bit CRC-tail passes, a denser EOP hunt and the SETUP words pushed during the ACK keep the
+    # worst case (DATA -> ACK at 2 clks per instruction) at 2.5 bit times of margin or better
+    assert r["ta"]["max"] <= 200 and r["ta"]["margin_bits"] >= 2.5, r["ta"]

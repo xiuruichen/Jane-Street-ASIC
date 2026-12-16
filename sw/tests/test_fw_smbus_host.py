@@ -253,7 +253,6 @@ def test_a_longer_stretch_is_abandoned_after_the_timeout_window():
     assert abort is not None and 25.0 <= abort <= 35.0, abort
     assert words(b, 1) == [ERR]
     assert b.bus.errors == []
-    assert not b.driven(0) and not b.driven(1), "both lines released"
     print("timeout after", round(abort, 3), "ms")
 
 

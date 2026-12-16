@@ -1,5 +1,5 @@
 // Mirrors: the host side of sw/polyglot/chip.py `_apply_host` (SPI DRD / DWR / PEEK / PUSH / commit ops, FIFO mode and
-// ring mode) and sw/polyglot/dmem.py (`hostq` depth 4, result queue `rq` depth 4, `rq_room`, `enqueue`).
+// ring mode) and sw/polyglot/dmem.py (`hostq` depth 2, result queue `rq` depth 2, `rq_room`, `enqueue`).
 // Ring-mode requests (and every DMEM read/write) wait in `hostq` and are served in the host slot by dmem_rings, one per
 // host slot. FIFO-mode ops act on the engine FIFOs at once (the chip layer applies `fifo_push` / `fifo_pop`).
 // The result queue holds (word, ok) pairs: a host read landing from dmem_rings (`res_*`, pushed first) and a FIFO-mode
@@ -103,12 +103,12 @@ module host_dmem #(
     end
   end
 
-  // ---- hostq (depth 4) -----------------------------------------------------------------------------------------
-  logic [HQ_W-1:0] hq_mem [4];
-  logic [1:0]      hq_rd_q, hq_wr_q;
+  // ---- hostq (depth 2) -----------------------------------------------------------------------------------------
+  logic [HQ_W-1:0] hq_mem [2];
+  logic [0:0]      hq_rd_q, hq_wr_q;
   logic [2:0]      hq_cnt_q;
   logic            hq_full_eff, enq_ok;
-  assign hq_full_eff = (hq_cnt_q == 3'd4) && !host_ack;
+  assign hq_full_eff = (hq_cnt_q == 3'd2) && !host_ack;
   assign enq_ok      = enq_v && !hq_full_eff;
   logic [HQ_W-1:0] hq_head;
   assign hq_head   = hq_mem[hq_rd_q];
@@ -122,24 +122,24 @@ module host_dmem #(
     end else begin
       if (enq_ok) begin
         hq_mem[hq_wr_q] <= {enq_kind, enq_e, enq_a, enq_w};
-        hq_wr_q <= hq_wr_q + 2'd1;
+        hq_wr_q <= hq_wr_q + 1'd1;
       end
-      if (host_ack) hq_rd_q <= hq_rd_q + 2'd1;
+      if (host_ack) hq_rd_q <= hq_rd_q + 1'd1;
       hq_cnt_q <= hq_cnt_q + 3'(enq_ok) - 3'(host_ack);
     end
   end
 
-  // ---- result queue (depth 4) ----------------------------------------------------------------------------------
-  logic [32:0] rq_mem [4];
-  logic [1:0]  rq_rd_q, rq_wr_q;
+  // ---- result queue (depth 2) ----------------------------------------------------------------------------------
+  logic [32:0] rq_mem [2];
+  logic [0:0]  rq_rd_q, rq_wr_q;
   logic [2:0]  rq_cnt_q;
   logic [2:0]  rq_base;      // count after this clk's SPI pop and landing
   logic        room_apply;   // the model's rq_room() at apply time
   logic        p2_v, p2_ok;
   logic [31:0] p2_w;
   assign rq_base      = rq_cnt_q - 3'(rd_req && rq_cnt_q != 3'd0) + 3'(res_valid);
-  assign host_rq_room = (rq_cnt_q - 3'(rd_req && rq_cnt_q != 3'd0) + 3'(res_valid)) < 3'd4;
-  assign room_apply   = (rq_base + 3'(hp_next)) < 3'd4;
+  assign host_rq_room = (rq_cnt_q - 3'(rd_req && rq_cnt_q != 3'd0) + 3'(res_valid)) < 3'd2;
+  assign room_apply   = (rq_base + 3'(hp_next)) < 3'd2;
   assign rd_valid     = rq_cnt_q != 3'd0;
   assign rd_data      = rq_mem[rq_rd_q][31:0];
   assign rd_ok        = rd_valid ? rq_mem[rq_rd_q][32] : 1'b1;
@@ -192,10 +192,10 @@ module host_dmem #(
     end
   end
 
-  logic [1:0] rq_wr_a, rq_wr_b;
+  logic [0:0] rq_wr_a, rq_wr_b;
   always_comb begin
-    rq_wr_a = rq_wr_q + 2'(res_valid);
-    rq_wr_b = rq_wr_a + 2'(p2_v);
+    rq_wr_a = rq_wr_q + 1'(res_valid);
+    rq_wr_b = rq_wr_a + 1'(p2_v);
   end
   always_ff @(posedge clk) begin
     if (clear) begin
@@ -204,7 +204,7 @@ module host_dmem #(
       if (res_valid)  rq_mem[rq_wr_q] <= {res_ok, res_word};
       if (p2_v)      rq_mem[rq_wr_a] <= {p2_ok, p2_w};
       rq_wr_q <= rq_wr_b;
-      if (rd_req && rq_cnt_q != 3'd0) rq_rd_q <= rq_rd_q + 2'd1;
+      if (rd_req && rq_cnt_q != 3'd0) rq_rd_q <= rq_rd_q + 1'd1;
       rq_cnt_q <= rq_cnt_q - 3'(rd_req && rq_cnt_q != 3'd0) + 3'(res_valid) + 3'(p2_v);
     end
   end

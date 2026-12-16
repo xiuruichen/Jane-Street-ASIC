@@ -43,7 +43,7 @@ def test_host_ring_push_one_word_per_host_slot(n):
     c = setup(n)
     c.set_ring(0, "tx", 100, 16)
     c.step()
-    for w in (11, 22, 33):
+    for w in (11, 22):                  # the global request queue holds 2
         c.push_tx(0, w)
     writes = []
     for _ in range(4 * (n + 1)):
@@ -53,10 +53,10 @@ def test_host_ring_push_one_word_per_host_slot(n):
         if wr:
             writes.append((cyc, wr))
     # DMEM writes by the host only when slot == n; one word per host slot
-    assert [w for _, w in writes] == [(100, 11), (101, 22), (102, 33)]
+    assert [w for _, w in writes] == [(100, 11), (101, 22)]
     assert all(cyc % (n + 1) == n for cyc, _ in writes)
-    assert c.dmem_dump()[100:103] == [11, 22, 33]
-    assert c.snapshot()["rings"][0][0] == (100, 16, 3, 3, 0)  # drained to tx_fifo
+    assert c.dmem_dump()[100:102] == [11, 22]
+    assert c.snapshot()["rings"][0][0] == (100, 16, 2, 2, 0)  # drained to tx_fifo
 
 
 def test_slot_counter_in_snapshot():
@@ -74,12 +74,10 @@ def test_host_ring_push_overflow_and_pop_underflow(n):
     c.set_ring(0, "tx", 0, 2)
     c.set_ring(0, "rx", 8, 2)
     c.step()
-    for w in (1, 2, 3):
-        c.push_tx(0, w)
-    run(c, 3 * (n + 1))
-    for w in (4, 5):
-        c.push_tx(0, w)
-    run(c, 3 * (n + 1))
+    for ws in ((1, 2), (3, 4), (5,)):    # the global request queue holds 2 per burst
+        for w in ws:
+            c.push_tx(0, w)
+        run(c, 3 * (n + 1))
     s = c.snapshot()
     assert s["host_ovf"][0] and s["rings"][0][0] == (0, 2, 0, 0, 2)
     assert s["engines"][0]["tx_fifo"] == (1, 2)
@@ -94,11 +92,11 @@ def test_hostq_depth_visible_and_bounded():
     c = setup(2)
     c.set_ring(0, "tx", 0, 64)
     c.step()
-    for w in range(6):
+    for w in range(4):
         c.push_tx(0, w)
-    c.step()                       # 6 requests applied: 4 queue, 2 dropped
+    c.step()                       # 4 requests applied: 2 queue, 2 dropped
     s = c.snapshot()
-    assert len(s["hostq"]) == 4 and s["host_ovf"][0]
+    assert len(s["hostq"]) == 2 and s["host_ovf"][0]
     assert s["hostq"][0] == ("push", 0, 0)
 
 
@@ -108,10 +106,13 @@ def test_tx_read_latency_and_room_counts_inflight(n):
     c = setup(n, depth=2)
     c.set_ring(0, "tx", 0, 8)
     c.step()
-    for w in (5, 6, 7, 8):
+    for w in (5, 6):
         c.push_tx(0, w)
     reads = []
-    for _ in range(12 * (n + 1)):
+    for i in range(12 * (n + 1)):
+        if i == 3 * (n + 1):            # the request queue holds 2: the next pair goes in once it drained
+            for w in (7, 8):
+                c.push_tx(0, w)
         before = c.snapshot()["cycle"]
         c.step()
         s = c.snapshot()
@@ -307,11 +308,11 @@ def test_hostq_overfill_with_pops_sets_hostq_ovf_not_host_unf():
     c = setup(2)
     c.set_ring(0, "rx", 0, 8)
     c.step()
-    for _ in range(6):
+    for _ in range(4):
         c.pop_rx(0)
-    c.step()                                  # 4 queued, 2 dropped (global queue)
+    c.step()                                  # 2 queued, 2 dropped (global queue)
     s = c.snapshot()
-    assert s["hostq_ovf"] and len(s["hostq"]) == 4 and not any(s["host_unf"])
+    assert s["hostq_ovf"] and len(s["hostq"]) == 2 and not any(s["host_unf"])
     assert not setup(2).snapshot()["hostq_ovf"]
 
 
@@ -323,35 +324,35 @@ def test_result_queue_full_stalls_host_slot_without_loss():
     run(c, 15)
     c.engines[0].rx_fifo.extend([5, 6])
     run(c, 9)
-    for _ in range(4):
+    for _ in range(2):
         c.pop_rx(0)
     run(c, 15)
-    assert c.snapshot()["host_rq"] == (1, 2, 3, 4)
+    assert c.snapshot()["host_rq"] == (1, 2)
     c.pop_rx(0)
     c.pop_rx(0)
     run(c, 30)
     s = c.snapshot()
-    assert s["host_rq"] == (1, 2, 3, 4) and len(s["hostq"]) == 2   # waiting, not lost
+    assert s["host_rq"] == (1, 2) and len(s["hostq"]) == 2   # waiting, not lost
     assert not s["hostq_ovf"] and not any(s["host_unf"])
     assert c.host_read_result() == 1
     run(c, 12)
-    assert c.snapshot()["host_rq"] == (2, 3, 4, 5)
-    assert [c.host_read_result() for _ in range(4)] == [2, 3, 4, 5]
+    assert c.snapshot()["host_rq"] == (2, 3)
+    assert [c.host_read_result() for _ in range(2)] == [2, 3]
     run(c, 12)
-    assert c.host_read_result() == 6 and c.host_read_result() is None
+    assert c.host_read_result() == 4 and c.host_read_result() is None
 
 
 def test_fifo_mode_pop_with_full_result_queue_keeps_word():
     c = setup(2, depth=4)
-    c.engines[0].rx_fifo.extend([1, 2, 3, 4])
-    for _ in range(4):
+    c.engines[0].rx_fifo.extend([1, 2])
+    for _ in range(2):
         c.pop_rx(0)
     c.step()
     c.engines[1].rx_fifo.append(99)
     c.pop_rx(1)
     c.step()
     s = c.snapshot()
-    assert s["host_rq"] == (1, 2, 3, 4) and s["hostq_ovf"]
+    assert s["host_rq"] == (1, 2) and s["hostq_ovf"]
     assert s["engines"][1]["rx_fifo"] == (99,)
 
 

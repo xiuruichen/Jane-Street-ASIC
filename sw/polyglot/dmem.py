@@ -18,8 +18,8 @@ from collections import deque
 from dataclasses import dataclass
 
 DMEM_WORDS = 512
-HOSTQ_DEPTH = 4     # global host request queue
-HOSTRQ_DEPTH = 4    # global host read-result queue
+HOSTQ_DEPTH = 2     # global host request queue
+HOSTRQ_DEPTH = 2    # global host read-result queue
 RX_DEST_NORMAL = 0xF
 M32 = 0xFFFFFFFF
 

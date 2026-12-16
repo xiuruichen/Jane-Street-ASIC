@@ -122,6 +122,8 @@ module f_pair (
       // state: the other engine/IRQ traffic changed none (F_NI)
       assert (`F_STATE_EQ(a, b));
       // Carry the input restriction through the pending EXEC queue.
+      // the copies of exec_q behind the instruction mux equal it (else a byte mix of two IRQ-free words could read IRQ)
+      assert (a.exec_sel_q == {4{a.exec_q}} && b.exec_sel_q == {4{b.exec_q}});
       if (a.exec_q) assert (!reads_irq(a.exec_word_q));
       // ... and through the registered fetch word: ir_q is the previous clk's imem_q, assumed IRQ-free above
       assert (!reads_irq(a.u_fetch.ir_q) && !reads_irq(b.u_fetch.ir_q));

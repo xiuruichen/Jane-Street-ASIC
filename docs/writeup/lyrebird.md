@@ -1,16 +1,10 @@
 # Lyrebird: protocols as firmware, with the protocol machinery in the engine
 
 <!--
-DRAFT W1 (first full draft, 2026-12-11). Status: skeleton with real content, numbers not frozen.
-
-NUMBER TAGS. Every figure that can change before the Jan 12 RTL freeze is followed by a tag
-  {{TODO-N src: <file or command the number comes from>}}
-List them all with:   grep -o '{{TODO-N[^}]*}}' docs/writeup/lyrebird.md
-At freeze, re-derive each value from its source, update the text, and delete the tag. A number with
-no tag is a definition or a fact from the ISA (for example 17 opcodes), not a measurement.
-
-Architecture figure: python docs/writeup/build_diagram.py  ->  docs/writeup/img/architecture.svg
-Target length: 8-12 pages. Honest-misses section is mandatory; do not trim it.
+Truth pass 2026-12-16 (main 0d0f2c0). Rule: a claim is stated as done only if it is on main and in CI or a test.
+Work on branches (fetch-pipe, engine-coder, v0-real) is described as decided or in progress.
+Numbers cite a CI run, a commit or a test. Architecture figure: python docs/writeup/build_diagram.py
+Target length: 8-12 pages. The known-limitations section is mandatory; do not trim it.
 -->
 
 Entry to the Jane Street protocol-emulator ASIC competition. IHP SG13 CMOS5L through Tiny Tapeout, 8x4 tiles, 60 MHz. Website and playground: https://xiuruichen.github.io/Jane-Street-ASIC/. Repository: https://github.com/xiuruichen/Jane-Street-ASIC.
@@ -27,9 +21,9 @@ A PIO program for a USB-style link spends most of its instructions on bit stuffi
 - **`WAIT ... timeout`**, **`MATCH`** (masked compare of the newest 16 received bits) and **`JTAB`** (jump table indexed by a bit field),
 - per-engine **DMEM rings** and **engine-to-engine chaining**, on a fixed TDM memory schedule so one engine's timing cannot depend on another's memory traffic.
 
-No block is named after a protocol. A program switches coder or CRC bank in the middle of a packet with one `CFG` instruction. The result, measured on the golden model: UART, SPI, I2C, 1-Wire, WS2812, low-speed USB endpoint zero, 10BASE-T transmit, CAN transmit, JTAG, SWD and more are all firmware, {{TODO-N 55 programs; src: ls sw/firmware/*.pasm | wc -l}}, and a 10BASE-T frame is a few `OUT LINE` loops instead of hand-timed Manchester.
+No block is named after a protocol. A program switches coder or CRC bank in the middle of a packet with one `CFG` instruction. The result, measured on the golden model: UART, SPI, I2C, 1-Wire, WS2812, low-speed USB endpoint zero, 10BASE-T transmit, CAN transmit, JTAG, SWD and more are all firmware, 66 counted programs (69 `.pasm` files; the counting rule is in [`docs/protocols.md`](../protocols.md)), and a 10BASE-T frame is a few `OUT LINE` loops instead of hand-timed Manchester.
 
-What exists today, stated plainly: a binding ISA spec, a cycle-accurate Python golden model, an assembler, the firmware and its tests, a growing SystemVerilog RTL checked clock-by-clock against the model, formal proofs on the real engine RTL, and floorplan studies that show what routes. What does not exist yet: the complete RTL, a real-engine GDS and gate-level runs of the firmware (section 9 lists every gap).
+What exists today, stated plainly: a binding ISA spec, a cycle-accurate Python golden model, an assembler, the firmware and its tests, a growing SystemVerilog RTL checked clock-by-clock against the model, formal proofs on the real engine RTL, and floorplan studies that show what routes. What does not exist yet: the complete RTL, a real-engine GDS that meets timing, and gate-level runs of the firmware. A real-chip harden has run and misses slow-corner setup by about 3 ns (section 5A). Section 9 lists every gap.
 
 ## 2. Architecture
 
@@ -41,13 +35,13 @@ What exists today, stated plainly: a binding ISA spec, a cycle-accurate Python g
 
 **Line port.** `OUT LINE` / `IN LINE` move bits through the TX/RX coder; the CRC taps the same stream. This removes per-bit instruction counting for NRZI, Manchester and stuffed protocols.
 
-**Memory.** Each engine owns a 256x32 IMEM SRAM macro. One 512x32 DMEM macro is shared by a fixed TDM schedule (`slot = cycle mod (N+1)`); the host gets slot N. A host-configurable ring per engine and direction gives {{TODO-N 20 Mwords/s per engine at N=2, 60 MHz; src: docs/isa.md DMEM section}}.
+**Memory.** Each engine owns a 256x32 IMEM SRAM macro. One 512x32 DMEM macro is shared by a fixed TDM schedule (`slot = cycle mod (N+1)`); the host gets slot N. A host-configurable ring per engine and direction gives 20 Mwords/s per engine at N=2, 60 MHz (source: the DMEM section of [`docs/isa.md`](../isa.md)).
 
 **Host.** An SPI target (mode 0) with a register map loads IMEM, configures engines, starts them with a simultaneous mask, single-steps, pushes TX data and pops RX data ([`docs/host.md`](../host.md)).
 
 **Pins.** A fixed map, no crossbar in v1: P0-P7 bidirectional, P8-P12 inputs, P13-P15 outputs. UART RX is P11 and TX is P14, matching the Tiny Tapeout convention.
 
-**Engine count and clock.** Baseline N = 2 at 60 MHz, with one instruction per clock per engine. The reasoning is in section 5. {{TODO-N engine count N=2 baseline, N=3 stretch; src: README.md Architecture section, docs/research/spike-results.md FP4}}
+**Engine count and clock.** Baseline N = 2 at 60 MHz. On `main` the fetch is single-cycle (one instruction per clock). A pipelined fetch is decided and in progress: it needs at least 2 clks per tick, so the peak is 30 M instructions per second per engine. The reasoning is in sections 5 and 5A.
 
 ## 3. The ISA story: why "PIO++"
 
@@ -75,12 +69,12 @@ The same AI team wrote the model and is writing the RTL, so correctness cannot r
 
 | Layer | What it proves | State |
 |---|---|---|
-| Executable spec | The Python model is the ISA's normative text, tagged `model-v1.1` | done; {{TODO-N 1,300+ tests: the non-slow suite passed 1,275 (1 skipped, 27 deselected) on 2026-12-12; src: cd sw && python -m pytest -q -m 'not slow', README status table}} |
-| Property tests | Hypothesis properties on model, assembler, CRC, divider, coder, including a non-interference property | {{TODO-N 29 properties, all pass; src: sw/tests/test_prop_*.py}} |
+| Executable spec | The Python model is the ISA's normative text, tagged `model-v1.1` | done; 1,576 tests collected, 1,572 pass, 0 fail, 0 skip, 4 strict xfails (CI run [49673529837](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49673529837), `d3e420a`) |
+| Property tests | Hypothesis properties on model, assembler, CRC, divider, coder, including a non-interference property | 29 properties, all pass (commit `5186efc`, `sw/tests/test_prop_*.py`) |
 | Independent oracles | sigrok decoders (uart, spi, i2c, rgb_led_ws281x, usb), `crcmod`, Scapy, in-repo decoders | per program; see section 6 |
 | Lockstep co-simulation | Every state element of the RTL equals `Chip.snapshot()` every clock, on random programs, random power-up state and mid-run host writes; mismatches shrink to a minimal pasm program | done for implemented operations ([`test/lockstep/`](../../test/lockstep)); a ratchet makes the not-yet-compared key list shrink only |
-| Mutation testing | Planted RTL bugs must be killed by the lockstep suite | {{TODO-N 15 of 15 killed; src: docs/verification/mutations.md}}; scaling to generated mutants is planned |
-| Formal (SymbiYosys) | Unbounded proofs on the real engine RTL for any program: every instruction retires on exactly the (1 + delay)-th divider tick, a stall consumes no delay and holds the PC, reset makes all state independent of power-up values, engine-level non-interference | {{TODO-N 29 of 29 planted bugs caught by the proofs, verified locally at 7c293ac; src: docs/verification/formal.md formal/mutate.py}}; FIFO/ring invariants and a chip-level non-interference miter are next |
+| Mutation testing | Planted RTL bugs must be killed by the lockstep suite | 15 of 15 hand-planted engine mutants killed; generated mutants on seven modules: 1,790 of 1,881 killed (95.2% raw), all 91 survivors classified (82 equivalent unconditionally, 1 under an enforced contract, 8 under contracts pending the engine wiring), 0 unclassified (CI run [49595971735](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49595971735), [`docs/verification/mutations.md`](../verification/mutations.md)). The engine, host logic, FIFOs and rings are not covered yet |
+| Formal (SymbiYosys) | Unbounded proofs on the real engine RTL for any program: every instruction retires on exactly the (1 + delay)-th divider tick, a stall consumes no delay and holds the PC, reset makes all state independent of power-up values, engine-level non-interference | 29 of 29 planted bugs caught by the proofs (local run at `7c293ac`, `python3 formal/mutate.py`; [`docs/verification/formal.md`](../verification/formal.md)); FIFO/ring invariants and a chip-level non-interference miter are next |
 | Gate-level simulation | The same tests and protocol decodes on the synthesized netlist | stub only so far; the engine suite is planned |
 
 Two points a reader should weigh.
@@ -97,26 +91,82 @@ Independence from the model is the weakest point for any AI-written project, so 
 
 | Spike | Design | Result |
 |---|---|---|
-| A3-A4 | one stub engine plus one SRAM macro | harden, precheck, gate-level green; engine area measured at {{TODO-N 121k um2 per skeleton engine at synthesis; src: docs/research/spike-results.md A4}}; at most 3 macro columns on the PDN stripe grid |
-| FP | 3 skeleton engines, 4 macros | placement density as predicted ({{TODO-N 63% of free area; src: spike-results.md FP}}), but global routing failed |
-| FP2 | same, more floorplans | Metal3 at {{TODO-N 95-100% of derated capacity; src: spike-results.md FP2}} in all three; {{TODO-N 83k-139k DRT violations after pass 0; src: spike-results.md FP2}}. Tiny logic with the same macros closes, so macros and power grid are not the cause |
+| A3-A4 | one stub engine plus one SRAM macro | harden, precheck, gate-level green; engine area measured at 121k um2 per skeleton engine at synthesis (source: docs/research/spike-results.md A4); at most 3 macro columns on the PDN stripe grid |
+| FP | 3 skeleton engines, 4 macros | placement density as predicted (63% of free area (source: spike-results.md FP)), but global routing failed |
+| FP2 | same, more floorplans | Metal3 at 95-100% of derated capacity (source: spike-results.md FP2) in all three; 83k-139k DRT violations after pass 0 (source: spike-results.md FP2). Tiny logic with the same macros closes, so macros and power grid are not the cause |
 | R0 | lean-engine study | one shared right-only funnel shifter instead of per-register shifters, FIFO depth 2 |
-| FP3 | 2 lean engines, bay floorplan, GRT adjustment 0.15 | {{TODO-N 1,941 DRC errors to 0, LVS clean; src: spike-results.md FP3 table H1 vs H3}}; official `gds` and precheck CI green at 17.2 ns |
+| FP3 | 2 lean engines, bay floorplan, GRT adjustment 0.15 | 1,941 DRC errors to 0, LVS clean (source: spike-results.md FP3 table H1 vs H3); official `gds` and precheck CI green at 17.2 ns |
 | FP3 H2 | Metal1 as a routing layer | DRT closes, **LVS fails** (a clock-to-supply short): not used |
-| FP3 H6 / FP4 H7 | 4 scaled engines, then 3 real-sized engines | route clean ({{TODO-N DRT 0, LVS clean for H7 at N=3; src: spike-results.md FP4 harden 7}}), blocked only by slow-corner setup |
+| FP3 H6 / FP4 H7 | 4 scaled engines, then 3 real-sized engines | route clean (DRT 0, LVS clean at N=3 for H7; source: spike-results.md FP4 harden 7). H7 fails slow-corner setup: -1.734 ns (-1.173 ns on the real fetch path) |
 | H8 (planned) | hybrid N=3 with slow-corner repair | expected slack range in spike-results.md "Proposed H8"; not run at the time of writing |
 
-**The adder that survives `AREA 0`.** The area-first synthesis strategy (`SYNTH_STRATEGY "AREA 0"`) is what makes four engines fit and route, but ABC turns a 32-bit adder into a ripple chain: a 20-stage o21ai/a21oi chain at {{TODO-N 4.17 ns slow-corner path; src: spike-results.md FP4 harden 7 "Adder check"}}. LibreLane has no prefix-adder option, so we wrote the adder as an explicit Kogge-Stone module and marked every prefix node `keep`; ABC then cannot restructure it, and the path became a 7-cell, {{TODO-N 1.76 ns; src: same}} path. This is cheap, it is reusable by anyone on the same flow, and it is the kind of detail that only shows up by looking at the paths.
+**The adder that survives `AREA 0`.** The area-first synthesis strategy (`SYNTH_STRATEGY "AREA 0"`) is what makes four engines fit and route, but ABC turns a 32-bit adder into a ripple chain: a 20-stage o21ai/a21oi chain, a 4.17 ns slow-corner path (source: spike-results.md FP4 harden 7 "Adder check"). LibreLane has no prefix-adder option, so we wrote the adder as an explicit Kogge-Stone module and marked every prefix node `keep`; ABC then cannot restructure it, and the path became a 7-cell, 1.76 ns path (same source). This is cheap, it is reusable by anyone on the same flow, and it is the kind of detail that only shows up by looking at the paths.
 
-**Timing is thin and we know why.** The critical paths are not the fetch loop. They start at the SRAM output (clock-to-Q about {{TODO-N 5.5 ns slow corner; src: spike-results.md FP3 "Clock and the slow-corner critical path"}}) and run through about 25 gates of instruction decode, a JTAB base-plus-index add and the next-PC mux into the engine state, with wire delay near zero: the paths are cell-dominated, not wire-dominated. Fixes in order of cost: slow-corner post-route repair, a fast 8-bit adder for JTAB, and, if those fall short, a register on the SRAM output with a minimum divider of 2, which costs re-deriving some protocol timings. The skeleton closes at 60 MHz with {{TODO-N +0.03 ns slow-corner slack at 16.67 ns; src: spike-results.md FP3}}, which we call marginal, and passes the flow check at 17.2 ns.
+**Timing is thin and we know why.** The critical paths start at the SRAM output (clock-to-Q about 5.5 ns at the slow corner, source: spike-results.md FP3 "Clock and the slow-corner critical path"). They run through about 25 to 35 cells of instruction decode, the JTAB base-plus-index add and the next-PC mux, back to the SRAM address pin or the PC register. Wire delay is near zero (0.0 to 0.1 ns): the paths are cell-dominated, not wire-dominated. The two-engine skeleton closes at 60 MHz with +0.03 ns slow-corner slack at 16.67 ns (source: spike-results.md FP3). We call that marginal. It passes the flow check at 17.2 ns. The real chip does not close; section 5A has the data and the decision.
 
 **Engine count.** Decided from routing and timing, not hope: N = 2 is proven to route and is the baseline; N = 3 routed at realistic size in the H7 test harden and stays a stretch gated on slow-corner closure; N = 4 is out on area. Demos and firmware work on 2 engines.
 
 **Power and IR drop.** The static IR-drop report is off on purpose: with it on, the power-grid check fails (PSM-0043 then PSM-0069) on our design and, identically, on the unmodified upstream Tiny Tapeout SRAM example on the CI LibreLane version (3.1.0rc1), while both pass on 3.1.0.dev4. We treat it as a flow-version issue, keep LVS plus precheck as the gate, and say plainly this is weak evidence, not signoff. The question for the community is drafted in [`docs/research/ir-drop-question.md`](../research/ir-drop-question.md) and has not been posted.
 
+## 5A. Decisions made on data
+
+Each decision below lists what we measured, where the number lives, and what is on `main`. Work on branches is marked as decided or in progress, not done. Run IDs are CI runs in the public repository, for example `https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49543666042`.
+
+### Pipelined fetch (decided Dec 15; not on main)
+
+**Status.** Decided. The spec text is on branch `fetch-pipe`, with the model and RTL in progress. `docs/isa.md` on `main` still describes the single-cycle fetch.
+
+**What we measured.**
+- H7, the N=3 test harden (on `main`, [`spike-results.md`](../research/spike-results.md) "FP4 harden 7"): DRT 0, LVS clean, slow-corner setup -1.734 ns. The real fetch path is -1.173 ns. Every top path starts at the SRAM output (clock-to-Q 5.4 to 5.5 ns), has 28 to 34 cells, and has 0.0 to 0.1 ns of wire delay.
+- First real-chip harden (2 engines, SPI host, no CRC or line coder), CI run 49543666042 on branch `v0-real` at `8bd9971`: slow-corner setup -3.137 ns, TNS -1,456 ns. Typical corner +4.41 ns, fast corner +8.66 ns. Hold clean. DRT 0, LVS clean, antenna 0. The failing paths start at the instruction SRAM: 5.37 ns clock-to-output, then about 35 gates. The run ended red at the setup check.
+- Flow lever tried: let the resizer optimise at the slow corner and give slew and capacitance repair more margin. CI run 49557142055 at `ad17f46`: -3.007 ns, TNS -1,318 ns. The lever moved the result by 0.13 ns. It failed. Our reading is that the resizer's estimated wire parasitics are far more optimistic than the signoff extraction, so it sees little to repair. We have not proved that cause.
+- Path analysis of the fetch loop: 13.8 ns of logic after the 5.35 ns clock-to-output. The 16.67 ns period leaves no room for that.
+
+**Decision.** Register the instruction word coming out of the SRAM. This removes the 5 ns SRAM output from every path. The fallback was named in advance (`CLAUDE.md`, risk register) and the trigger was data, not preference.
+
+**What it costs.** At least 2 clks per tick. At 60 MHz that is 30 M instructions per second per engine at peak. The effective divider period is at least 2 clks. There is no tick on the clk right after a tick. Firmware cost, measured on `main`: with every divider clamped to 2 clks (`--div-min=2`), CI run 49673529837 shows 1,481 tests passed, 0 failed, 91 skipped and 4 strict xfails. The skips are the tests that need divider 1, which the mode removes by design. `KNOWN_FAIL` in `sw/tests/test_fw_div2.py` is empty. Registered-fetch edge cases are not modelled by this mode: it clamps the period only.
+
+**Result so far.** CI run 49610252207 on `v0-real` at `1590875` (pipelined fetch): slow-corner setup -3.79 ns, TNS -408.6 ns (364 failing endpoints, was -1,318 ns). Typical +3.86 ns. The SRAM output path is no longer the worst. The worst path is now the instruction-mux select flop (`exec_q`) through high-fanout buffer chains and decode into the ISR. Pipelining was necessary and not sufficient. Next: duplicate that flop, then one more harden. Timing is not closed. We do not claim it.
+
+### Centred resync: the 2-clk-slot finding (on main)
+
+**Finding.** At 60 MHz a 10BASE-T half-bit is 3 clks. The old resync rule (`acc = period // 2` on an edge) ticked 2 clks after the edge. A transmitter that is fast by only 100 ppm then produces 2-clk slots. The next edge fell on the tick clk. A resync clk never ticks, so that slot was lost and the pairing slipped. The frame failed.
+
+**Ruling and evidence.** New rule: `acc = (period >> 1) + 128` for `period > 256` (commit `5063645`, `docs/isa.md` "RESYNC centring ruling"). The sample now sits in the middle of 2-, 3- and 4-clk slots. Measured on the model with both rules, scanning outwards until the first failure ([`docs/protocols.md`](../protocols.md), "RESYNC rule change, measured bands"; tests in `sw/tests/test_fw_ethernet_rx.py`, including `test_old_resync_rule_would_lose_the_fast_frame`):
+
+| User | Old band | New band |
+|---|---|---|
+| `ethernet_rx`, period 3 | -50 ppm to +150,000 ppm (-100 ppm fails) | -150,000 ppm to +150,000 ppm |
+| `uart_rx_line`, period 5 | -2.0 % to +7.5 % | -5.0 % to +5.5 % |
+| `uart_rx_line`, period 7 | -3.5 % to +7.0 % | -5.0 % to +5.5 % |
+| `uart_rx_line`, period 15 | -4.5 % to +6.0 % | -5.0 % to +5.5 % |
+| even periods, USB, CAN, bridge, `ethernet_rx` at DIV 5 and 7 | unchanged | unchanged |
+
+Sign: a positive value is a slow transmitter. The measure of a band is its worse side, and that improves at every period. The slow side shrinks by 0.5 to 2.0 points at odd periods. We accepted that. The specified +-4 % of `uart_rx_line` now holds at every period; before, it did not hold at period 5 or 7. We also checked, by counting resync calls at run time, which programs use RESYNC: `uart_rx_line`, the UART-I2C bridge, `usb_ls_ep0`, `ethernet_rx` and the CAN reference. Four others never call it. The RTL has no resync yet, so this rule is a spec that the RTL must implement.
+
+### Serial CRC absorption (decided; on branch, not on main)
+
+**Status.** Decided. The CRC absorbs 1 bit per clk. If an RX bit arrives while a TX CRC absorption is pending, the model raises. The rule text, the pending flag (`crc_pend`) and the model change are on branch `engine-coder`; the tests were not finished when this was written.
+
+**Evidence.** The first version with CRC and line coder inside the engine (`e8b1e4d`, local synthesis) was too large and too slow: engine 143,175 um2 against a 130k limit, and logic-only slack 0.059 ns (0.918 ns to the PC address) against a floor of 3.0 ns. CI on that commit was red. The slow path was the instruction output through decode and stall terms into the output queue. Serial absorption is one of the area and path cuts that followed. We have not recorded the saving of this cut alone, so we do not quote one. The engine reached 136,210 um2 at `b869e01` after all cuts, still over the limit; a full-chip harden decides the limit.
+
+### Bank B limited to 16 bits (decided; on branch, not on main)
+
+**Status.** Decided, implemented on `engine-coder` at `b869e01`. The host write fails above width 16 and the assembler rejects it. `docs/isa.md` on `main` does not say this yet.
+
+**Evidence.** Rule set beforehand: take the cut only if it saves at least 8k um2 in total. The branch measured a saving of 13.6k um2 (lane report, not yet in a file on `main`). USB needs both banks (see the next item), and neither of its CRCs is wider than 16 bits, so the cut costs no firmware.
+
+### One CRC bank rejected
+
+Considered: a single bank, to save area. Rejected on firmware evidence. `usb_ls_ep0` runs CRC5 in bank A and CRC16 in bank B within one packet, and `wiegand` uses bank B. One bank cannot hold both configurations at once. A shared CRC register that loses bits on a bank switch was already a finding of an earlier judge review (section 3), so we did not go back to it.
+
+### 16-bit line buffers rejected
+
+Considered: 16-bit TX and RX line buffers, to save flops. Rejected because `OUT LINE` takes up to 32 bits in one instruction, and a 16-bit buffer would change what that instruction does. We did not record a saving for this cut.
+
 ## 6. Protocols and demo traces
 
-Only firmware that exists and passes its test is listed in the repository's matrix ([`docs/protocols.md`](../protocols.md)), with the oracle used for each. All runs are on the cycle-accurate chip model at 60 MHz, loaded and started through the SPI host path, **not on silicon or RTL yet**. {{TODO-N 55 programs, 1,275 tests passed in the non-slow suite on 2026-12-12; src: README.md status table, sw/firmware/}}
+Only firmware that exists and passes its test is listed in the repository's matrix ([`docs/protocols.md`](../protocols.md)), with the oracle used for each. All runs are on the cycle-accurate chip model at 60 MHz, loaded and started through the SPI host path, **not on silicon or RTL yet**. 66 counted programs, 1,572 tests passed (CI run 49673529837)
 
 | Protocol | Firmware | Independent check |
 |---|---|---|
@@ -127,11 +177,12 @@ Only firmware that exists and passes its test is listed in the repository's matr
 | WS2812 | `ws2812_tx.pasm` (4 instructions) | sigrok `rgb_led_ws281x`, datasheet timing |
 | Low-speed USB endpoint zero | `usb_ls_ep0.pasm` | sigrok `usb_signalling`, `usb_packet`, exact waveform comparison |
 | 10BASE-T transmit | `ethernet_tx.pasm` | scapy, tshark, `zlib.crc32` (below) |
-| CAN, JTAG, SWD, PS/2, and about 30 more | see matrix | per row |
+| 10BASE-T receive | `ethernet_rx.pasm` | scapy frames, FCS check; known hunting limitation (section 9) |
+| CAN, JTAG, SWD, PS/2, and the rest of the 66 | see matrix | per row |
 
 **Demo 1, UART in the browser.** The playground runs the real model and assembler. Assemble `uart_tx_line.pasm`, run 95,000 clocks, and the decoder prints `Hello, Lyrebird!`; a VCD download decodes under sigrok with `sigrok-cli -i x.vcd -I vcd -P uart:rx=tx:baudrate=1920000` (115200 baud at one clock drawn as 1 ns). The README quick start does the same from the command line.
 
-**Demo 2, a 10BASE-T frame, proven with decoders we did not write** ([`docs/ethernet.md`](../ethernet.md), sample capture [`docs/ethernet/lyrebird-udp.pcap`](../ethernet/lyrebird-udp.pcap)). The firmware sends a UDP/IPv4 frame with payload `Hello from Lyrebird`; Manchester coding at 10 Mb/s and the FCS come from the coder and the on-chip CRC32 bank. The test decodes the *line trace* edge by edge, requires every transition on the 50 ns grid, checks the FCS against `zlib.crc32`, recomputes the IP and UDP checksums by hand, writes a pcap that scapy and tshark parse with checksums verified, and asserts timing from the trace: 100 ns bit cell, {{TODO-N TP_IDL 350 ns; src: docs/ethernet.md}} end-of-frame idle, 96-bit interframe gap, normal link pulses {{TODO-N 16.001 ms apart, 100 ns wide; src: sw/tests/test_eth_e1.py}}. Two honesty notes live in the doc: the first version had zero TP_IDL margin and was lengthened, and the standard's idle waveform is a voltage-time template that a digital model cannot check.
+**Demo 2, a 10BASE-T frame, proven with decoders we did not write** ([`docs/ethernet.md`](../ethernet.md), sample capture [`docs/ethernet/lyrebird-udp.pcap`](../ethernet/lyrebird-udp.pcap)). The firmware sends a UDP/IPv4 frame with payload `Hello from Lyrebird`; Manchester coding at 10 Mb/s and the FCS come from the coder and the on-chip CRC32 bank. The test decodes the *line trace* edge by edge, requires every transition on the 50 ns grid, checks the FCS against `zlib.crc32`, recomputes the IP and UDP checksums by hand, writes a pcap that scapy and tshark parse with checksums verified, and asserts timing from the trace: 100 ns bit cell, TP_IDL 350 ns (source: docs/ethernet.md) end-of-frame idle, 96-bit interframe gap, normal link pulses 16.001 ms apart, 100 ns wide (source: sw/tests/test_eth_e1.py). Two honesty notes live in the doc: the first version had zero TP_IDL margin and was lengthened, and the standard's idle waveform is a voltage-time template that a digital model cannot check.
 
 **Demo 3, WS2812 and SPI in the playground**, each with its own decoder overlay (WS2812 from `polyglot.refdec`, SPI from the playground glue because `refdec` has none).
 
@@ -139,9 +190,9 @@ Only firmware that exists and passes its test is listed in the repository's matr
 
 The competition asks whether the chip can be reprogrammed for protocols it was not designed for. Our evidence has two parts.
 
-*Already true:* the 55 programs above ran on one fixed ISA and one set of generic peripherals, and several were written by contributors other than the architects (USB endpoint zero, Ethernet, CAN, I2C target, PS/2, JTAG, SWD). When a protocol needed something new we looked for a generic mechanism (the line force) rather than a protocol-named block.
+*Already true:* the 66 programs above ran on one fixed ISA and one set of generic peripherals, and several were written by contributors other than the architects (USB endpoint zero, Ethernet, CAN, I2C target, PS/2, JTAG, SWD). When a protocol needed something new we looked for a generic mechanism (the line force) rather than a protocol-named block.
 
-*To be done after the RTL freeze (Jan 12):* **outsiders choose protocols** we have not seen. We commit their choice with a timestamp and the GDS hash, implement each as firmware on the frozen design, check it with an independent oracle, and publish the programs, including any that fail or need an ISA feature we lack. A failure reported honestly is evidence about flexibility too. {{TODO-N number of post-freeze protocols and their results; src: docs/writeup/post-freeze.md (to be created at freeze)}}
+*To be done after the RTL freeze (Jan 12):* **outsiders choose protocols** we have not seen. We commit their choice with a timestamp and the GDS hash, implement each as firmware on the frozen design, check it with an independent oracle, and publish the programs, including any that fail or need an ISA feature we lack. A failure reported honestly is evidence about flexibility too. Nothing here is done yet; the results will go in `docs/writeup/post-freeze.md`, which does not exist yet.
 
 ## 8. How this was built: AI tools
 
@@ -149,26 +200,31 @@ Everything in the repository, code and documents, was written with AI assistance
 
 - **Roles.** Claude Opus plans, advises and acts as an independent judge. Claude Sonnet implements and reviews. One agent works a task at a time by default; parallel agents run only for independent spikes, and never two hardens at once.
 - **Per-task loop.** Implement, one short review, fix findings, commit, push. Reviews found real problems (for example the P7b review found three important issues) and every finding was addressed.
-- **Judge reviews.** At each milestone an Opus reviewer scores the repo as a competition judge would, against the published criteria. {{TODO-N 4 reviews; scores and the actions taken; src: docs/process/judge-log.md}} The scores were low on verification at first (3 of 10), which pulled the lockstep harness and formal work forward; that history is in the log, unedited.
+- **Judge reviews.** At each milestone an Opus reviewer scores the repo as a competition judge would, against the published criteria. Four reviews so far; scores and actions are in [`docs/process/judge-log.md`](../process/judge-log.md). The scores were low on verification at first (3 of 10), which pulled the lockstep harness and formal work forward; that history is in the log, unedited.
 - **Risk register** with trigger dates and named fallbacks: [`docs/process/risk-register.md`](../process/risk-register.md).
 - **The risk we take seriously** is that the same AI wrote both the model and the RTL. Hence the oracles, the formal proofs over all programs, and the outsider challenge.
 - **Tools.** Claude Code, Verilator, Yosys, SymbiYosys, OpenROAD via LibreLane, sigrok, Scapy, tshark, Hypothesis, Pyodide (for the playground).
 
-## 9. Limits and honest misses
+## 9. Known limitations
 
-This section is a list of things that are not true or not done, written so that nobody has to find them.
+This section lists what is not true or not done, so that nobody has to find it.
 
-- **No real-engine GDS yet.** The only GDS in CI is a one-macro stub and floorplan spikes with skeleton logic. The first real-engine GDS (`v0-safe`) is planned for Dec 19. {{TODO-N status of v0-safe; src: README.md Status table, GDS row}}
-- **The RTL is incomplete.** Fetch, divider, wrap, ALU, JTAB, timer, side-set and MOV are in; IN/OUT/FIFOs/WAIT, the SPI host, the line coder, the CRC and DMEM are in progress. {{TODO-N list of finished RTL ops; src: README.md Status table, RTL row}} Every protocol result in this document is on the golden model.
-- **Gate-level runs of the firmware do not exist** beyond the stub. They depend on the remaining RTL.
-- **Formal is partial.** The timing, reset and engine-level non-interference proofs are unbounded; FIFO/ring invariants and the chip-level non-interference miter are not done.
-- **Timing at 60 MHz is marginal** on the skeleton and the real decode path has not been closed (section 5). The fallback changes protocol timing tables.
+- **No signed-off real-engine GDS.** The only GDS on `main` is the one-macro stub, plus floorplan spikes with skeleton logic. The real-chip harden has run on a branch and fails slow-corner setup by 3.79 ns (section 5A). `v0-safe` is planned for Dec 19. It may sign off at a relaxed period.
+- **Pipelined fetch, CRC and line-coder wiring, serial CRC absorption and the 16-bit bank B are not on `main`.** Each is decided or in progress (section 5A). None is verified on the chip.
+- **The RTL on `main` is incomplete.** Fetch, divider, wrap, ALU, JTAB, timer, side-set, MOV, IN/OUT, FIFOs, WAIT and IRQ are in. The SPI host, line coder, CRC and DMEM rings exist as separate blocks and are not wired into the chip. Every protocol result is on the golden model.
+- **RESYNC is not in the RTL.** The centred rule is a spec, proven on the model only.
+- **Manchester hunting.** The RX coder aligns on the first non-idle slot. If the receive path loses an odd number of leading preamble bits, or the pair polarity is reversed, the frame is not received. Four strict xfails in `sw/tests/test_fw_ethernet_rx.py` pin this (three odd-loss cases, one reversed polarity). The hardware fix (the first edge after idle is a mid-bit edge) comes after the timing work. No firmware workaround exists.
+- **Odd-period UART slow side.** The centred rule shrinks the slow-transmitter margin by 0.5 to 2.0 points at odd periods. We accepted it (section 5A).
+- **Mutation testing covers seven modules**, not the engine, host logic, FIFOs or rings. 8 survivors are equivalent only under contracts that stay pending until the engine wiring.
+- **Formal is partial.** Timing, reset, FIFO and engine-level non-interference are unbounded proofs on the engine. The chip-level non-interference miter is not done. CRC state is not yet in the miters.
+- **No gate-level run of the firmware** beyond the stub.
+- **Timing at 60 MHz is not closed on the real chip.** The fallback costs protocol timing: 30 M instructions per second per engine at peak.
 - **N = 3 is unproven in a full flow**; N = 2 is the claim.
 - **IR drop is not signed off** (section 5).
-- **Ethernet:** transmit only, digital levels only (no analog template, no return loss), not tested against a real NIC. USB: low-speed endpoint zero, host-assisted control transfers; full-speed USB and 10BASE-T receive are not done.
+- **Ethernet:** digital levels only (no analog template, no return loss), not tested against a real NIC. Receive has the hunting limit above. **USB:** low-speed endpoint zero with host-assisted control transfers; full-speed USB is not done.
 - **The comparison with the TI PRU** contains cells marked "to verify".
-- **No hardware.** An FPGA bench is planned, not built; demos are simulation. If the bench exists by the deadline it will be added with its captures, not described in advance.
-- **Numbers drift.** Counts of tests, programs and mutations change daily; each is tagged in this draft for refresh at freeze.
+- **No hardware.** An FPGA bench is optional and not built. Demos are simulation. If the bench exists by the deadline it will be added with its captures.
+- **Numbers drift.** Each number in this document cites a CI run or a commit. Re-read the run before trusting a number that is older than a week.
 
 ## 10. Where to look
 

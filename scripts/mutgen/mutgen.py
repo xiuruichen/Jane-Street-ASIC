@@ -149,7 +149,8 @@ def run_stage(name: str, tmp: Path, mod: str | None = None) -> tuple[str, str]:
         out = tmp / st["tb"]
         shutil.rmtree(out, ignore_errors=True)
         b = sh(["verilator", "--binary", "--timing", "-Wno-fatal", "-Wno-lint", "-Wno-style", "--top-module",
-                st["tb"], "--Mdir", str(out), "-j", "2", f"rtl/{st['dut']}.sv", f"test/unit/{st['tb']}.sv"], 600)
+                st["tb"], "--Mdir", str(out), "-j", "2", *st.get("rtl", [f"rtl/{st['dut']}.sv"]),
+                f"{st.get('dir', 'test/unit')}/{st['tb']}.sv"], 600)
         if b.returncode:
             return "invalid", "unit build failed: " + (b.stdout + b.stderr)[-300:]
         r = sh([str(out / f"V{st['tb']}")], st["timeout"])

@@ -161,3 +161,100 @@ def prove_miter(module: str, gold: str, mutant: str, site: tuple | None = None, 
         return "unproven", f"all variants failed (last: {last})"
     finally:
         shutil.rmtree(d, ignore_errors=True)
+
+
+# ---------------------------------------------------------------------------------------------- generic miter
+def _ports(src: str, module: str):
+    """[(dir, width_text, name)] from the ANSI header of `module`."""
+    m = re.search(rf"module\s+{module}\b(.*?)\n\s*\);", src, re.S)
+    hdr = re.sub(r"//[^\n]*", "", m.group(1))
+    hdr = hdr[hdr.index("(", hdr.index(")") if "#(" in hdr else 0) + 1:] if "#(" in hdr else hdr[hdr.index("(") + 1:]
+    out, depth, cur, tokens = [], 0, "", []
+    for ch in hdr:                       # split the port list on top-level commas (a [N-1:0] width may hold commas/colons)
+        depth += ch in "[(" ; depth -= ch in "])"
+        if ch == "," and depth == 0:
+            tokens.append(cur); cur = ""
+        else:
+            cur += ch
+    tokens.append(cur)
+    dirn, w = None, ""
+    for t in tokens:
+        t = t.strip()
+        if not t:
+            continue
+        m = re.match(r"(?:(input|output)\s+)?(?:(?:logic|wire)\s+)?(\[[^\]]+\])?\s*(\w+)$", t)
+        if not m:
+            raise ValueError(f"cannot parse port '{t}'")
+        if m.group(1):
+            dirn, w = m.group(1), m.group(2) or ""
+        elif m.group(2):
+            w = m.group(2)
+        out.append((dirn, w, m.group(3)))
+    return out
+
+
+def prove_generic(module: str, files: list[str], gold_file: str, mutant: str, params: dict,
+                  timeout: int = 150) -> tuple[str, str]:
+    """Unbounded sequential miter of one module against its mutant, free inputs, all outputs compared every cycle after
+    the reset cycle. Level 'none': no assumption. Level 'formal': the original is read with -DFORMAL, so its own
+    `assume` lines (contracts of its environment) constrain the shared inputs; the mutant is read without them."""
+    gsrc = (ROOT / gold_file).read_text()
+    ports = _ports(gsrc, module)
+    has_clk = any(p[2] == "clk" for p in ports)
+    ins = [p for p in ports if p[0] == "input" and p[2] != "clk"]
+    outs = [p for p in ports if p[0] == "output"]
+    pdecl = ("#(" + ", ".join(f"parameter int {k} = {v}" for k, v in params.items()) + ") ") if params else ""
+    pinst = "#(" + ", ".join(f".{k}({k})" for k in params) + ")" if params else ""
+    L = [f"module mit {pdecl}(input logic clk" + "".join(f", input logic {w} {n}" for _, w, n in ins) + ");\n"]
+    for tag in ("g", "m"):
+        L += [f"  logic {w} {n}_{tag};\n" for _, w, n in outs]
+    for tag in ("g", "m"):
+        conn = ", ".join([".clk(clk)"] * has_clk + [f".{n}({n})" for _, _, n in ins] + [f".{n}({n}_{tag})" for _, _, n in outs])
+        L.append(f"  {module}_{tag} {pinst} u_{tag} ({conn});\n")
+    has_clear = any(n == "clear" for _, _, n in ins)
+    L.append("  logic init = 1'b1;\n  always_ff @(posedge clk) init <= 1'b0;\n")
+    if has_clear:
+        L.append("  always_comb assume (!init || clear);\n")
+    eq = " && ".join(f"{n}_g == {n}_m" for _, _, n in outs)
+    L.append(f"  always_comb if (!init) assert ({eq});\nendmodule\n")
+    mit = "".join(L)
+    d = Path(tempfile.mkdtemp(prefix="gmiter_"))
+    try:
+        ren = lambda t, s_: re.sub(rf"\bmodule {module}\b", f"module {module}_{s_}", t, count=1)  # noqa: E731
+        (d / "mut.sv").write_text(ren(mutant, "m"))
+        (d / "mit.sv").write_text(mit)
+        others = [f for f in files if f != gold_file]
+        last = ""
+        for lvl, defs in (("none", ""), ("formal", "-D FORMAL ")):
+            (d / "gold.sv").write_text(ren(gsrc, "g"))
+            gp = " ".join(f"-G {k}={v}" for k, v in params.items())
+            fl = [str(ROOT / f) for f in others]
+            rd = f"read_slang --top mit {gp} " + " ".join(["gold.sv", "mut.sv", "mit.sv"] + fl)
+            # the FORMAL define must apply to the original only: preprocess it out of the mutant by reading the
+            # mutant text with its `ifdef FORMAL blocks removed (mutant carries no assumes/asserts of its own)
+            mt = (d / "mut.sv").read_text()
+            mt = re.sub(r"`ifdef FORMAL.*?`endif", "", mt, flags=re.S)
+            (d / "mut.sv").write_text(mt)
+            if lvl == "none":
+                gt = re.sub(r"`ifdef FORMAL.*?`endif", "", ren(gsrc, "g"), flags=re.S)
+                (d / "gold.sv").write_text(gt)
+            else:
+                # the original's FORMAL block states its environment contract (assume) and its reachability invariants
+                # (assert, proven by the original's own formal task, e.g. formal/dmem_room.sby): both become assumptions
+                (d / "gold.sv").write_text(re.sub(r"\bassert\s*\(", "assume (", ren(gsrc, "g")))
+                rd = rd.replace("read_slang", "read_slang -D FORMAL", 1)
+            (d / "mit.sby").write_text("[options]\nmode prove\n\n[engines]\nabc pdr\n\n[script]\nplugin -i slang\n" +
+                                      rd + "\nprep -top mit\nflatten\nmemory_map\ntechmap\nopt -fast\nsetundef -anyseq -undriven\nsetundef -init -zero\nsetundef -anyseq\nsetundef -zero\nopt_clean\n\n[files]\ngold.sv\nmut.sv\nmit.sv\n")
+            try:
+                r = subprocess.run(["sby", "-f", "-d", str(d / f"w_{lvl}"), str(d / "mit.sby")], cwd=d,
+                                   capture_output=True, text=True, timeout=timeout)
+                out = r.stdout + r.stderr
+            except subprocess.TimeoutExpired:
+                out = "[timeout]"
+            if "DONE (PASS" in out:
+                return lvl, f"sby abc pdr generic miter passed at level '{lvl}'"
+            res = "FAIL" if "DONE (FAIL" in out else "error " + "; ".join(l.split("] ",1)[-1] for l in out.splitlines() if "ERROR" in l)[:200]
+            last = (last if "last" in dir() else "") + f" [{lvl}: {res}]"
+        return "unproven", last
+    finally:
+        shutil.rmtree(d, ignore_errors=True)

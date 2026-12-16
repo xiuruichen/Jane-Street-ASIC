@@ -69,7 +69,7 @@ The same AI team wrote the model and is writing the RTL, so correctness cannot r
 
 | Layer | What it proves | State |
 |---|---|---|
-| Executable spec | The Python model is the ISA's normative text, tagged `model-v1.1` | done; 1,576 tests collected, 1,572 pass, 0 fail, 0 skip, 4 strict xfails (CI run [49673529837](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49673529837), `d3e420a`) |
+| Executable spec | The Python model is the ISA's normative text, tagged `model-v1.1` | done; 1,903 tests collected, 1,808 passed, 0 failed, 91 skipped, 4 strict xfails (sw run [49830924054](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49830924054), `8955d69`, standard mode with `--div-min=2`). The 91 skips are the divider-1 tests; a port of them (47 twins plus 44 documented limits) is pending on a branch) |
 | Property tests | Hypothesis properties on model, assembler, CRC, divider, coder, including a non-interference property | 29 properties, all pass (commit `5186efc`, `sw/tests/test_prop_*.py`) |
 | Independent oracles | sigrok decoders (uart, spi, i2c, rgb_led_ws281x, usb), `crcmod`, Scapy, in-repo decoders | per program; see section 6 |
 | Lockstep co-simulation | Every state element of the RTL equals `Chip.snapshot()` every clock, on random programs, random power-up state and mid-run host writes; mismatches shrink to a minimal pasm program | done for implemented operations ([`test/lockstep/`](../../test/lockstep)); a ratchet makes the not-yet-compared key list shrink only |
@@ -118,7 +118,7 @@ Each decision below lists what we measured, where the number lives, and what is 
 
 **What we measured.**
 - H7, the N=3 test harden (on `main`, [`spike-results.md`](../research/spike-results.md) "FP4 harden 7"): DRT 0, LVS clean, slow-corner setup -1.734 ns. The real fetch path is -1.173 ns. Every top path starts at the SRAM output (clock-to-Q 5.4 to 5.5 ns), has 28 to 34 cells, and has 0.0 to 0.1 ns of wire delay.
-- First real-chip harden (2 engines, SPI host, no CRC or line coder), CI run 49543666042 on branch `v0-real` at `8bd9971`: slow-corner setup -3.137 ns, TNS -1,456 ns. Typical corner +4.41 ns, fast corner +8.66 ns. Hold clean. DRT 0, LVS clean, antenna 0. The failing paths start at the instruction SRAM: 5.37 ns clock-to-output, then about 35 gates. The run ended red at the setup check. Source for the three real-chip runs: each run's `59-openroad-stapostpnr` STA report.
+- First real-chip harden (2 engines, SPI host, no CRC or line coder), CI run 49543666042 on branch `v0-real` at `8bd9971`: slow-corner setup -3.137 ns, TNS -1,456 ns. Typical corner +4.41 ns, fast corner +8.66 ns. Hold clean. DRT 0, LVS clean, antenna 0. The failing paths start at the instruction SRAM: 5.37 ns clock-to-output, then about 35 gates. The run ended red at the setup check. Source for the three real-chip runs: the STA reports in each run's `GDS_logs` artifact.
 - Flow lever tried: let the resizer optimise at the slow corner and give slew and capacitance repair more margin. CI run 49557142055 at `ad17f46`: -3.007 ns, TNS -1,318 ns. The lever moved the result by 0.13 ns. It failed. Our reading is that the resizer's estimated wire parasitics are far more optimistic than the signoff extraction, so it sees little to repair. We have not proved that cause.
 - Path analysis of the fetch loop: 13.8 ns of logic after the 5.35 ns clock-to-output. The 16.67 ns period leaves no room for that.
 
@@ -175,7 +175,7 @@ Considered: 16-bit TX and RX line buffers, to save flops. Rejected because `OUT 
 
 ## 6. Protocols and demo traces
 
-Only firmware that exists and passes its test is listed in the repository's matrix ([`docs/protocols.md`](../protocols.md)), with the oracle used for each. All runs are on the cycle-accurate chip model at 60 MHz, loaded and started through the SPI host path, **not on silicon or RTL yet**. 82 counted programs on `main` (`docs/protocols.md`); 1,572 tests passed at `d3e420a` (CI run 49673529837, before the newest programs)
+Only firmware that exists and passes its test is listed in the repository's matrix ([`docs/protocols.md`](../protocols.md)), with the oracle used for each. All runs are on the cycle-accurate chip model at 60 MHz, loaded and started through the SPI host path, **not on silicon or RTL yet**. 82 counted programs on `main` (`docs/protocols.md`); 1,808 tests passed at `8955d69` (CI run 49830924054)
 
 | Protocol | Firmware | Independent check |
 |---|---|---|

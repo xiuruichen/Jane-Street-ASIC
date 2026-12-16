@@ -21,7 +21,7 @@ No block is named after a protocol. UART, SPI, I2C, 1-Wire, WS2812, low-speed US
 | Deliverable | State | Evidence |
 |---|---|---|
 | ISA spec | ✅ | [`docs/isa.md`](docs/isa.md), v1.2, executable and binding; changelog in the file. Operand layouts, engine/chip model and DMEM rules are normative. |
-| Golden model (engine, chip, SPI target, DMEM) | ✅ | `sw/polyglot/`; cycle-accurate, snapshot of every state element per clk. The whole Python suite, slow tests included, runs in CI on every push. At `d3e420a` (CI run [49673529837](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49673529837), 2026-12-15) the standard job collected 1,576 tests: 1,572 passed, 0 failed, 0 skipped, 4 strict xfails (known limitations, see below). A missing oracle fails the job. Tagged `model-v1.1`. |
+| Golden model (engine, chip, SPI target, DMEM) | ✅ | `sw/polyglot/`; cycle-accurate, snapshot of every state element per clk. The whole Python suite, slow tests included, runs in CI on every push. At `8955d69` (CI run [49830924054](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49830924054)) the standard job, which runs with `--div-min=2` (the hardware minimum divider since the pipelined fetch), collected 1,903 tests: 1,808 passed, 0 failed, 91 skipped, 4 strict xfails (known limitations, see below). The 91 skips are the divider-1 tests; a port of them (47 twins plus 44 documented limits) is pending on a branch. A missing oracle fails the job. Tagged `model-v1.1`. |
 | Assembler (`pasm`) | ✅ | [`docs/pasm.md`](docs/pasm.md); words come from the same `isa.encode` the model decodes, round-trip tested. Macros, `.wrap`, `.config`, `baud=`. `--timing` analysis implemented and checked against the model. |
 | Protocol firmware | 🚧 | **82 programs** (strict counting rule in the protocol matrix), model-tested at the real 60 MHz clock with spec timing asserted on the trace: UART, SPI (controller and target), I2C (controller and target), SMBus with PEC, 24xx EEPROM, 1-Wire, WS2812, SK6812, APA102, low-speed USB endpoint zero, 10BASE-T transmit, CAN transmit, JTAG, SWD, PS/2 (device and host), IR NEC and RC-5, DMX512, MIDI, LIN, Modbus RTU, DALI, Wiegand, I2S, PDM, DShot, SENT, HDLC, MDIO, SPI flash, MAX7219, HD44780 LCD, servo, stepper, quadrature, I2C multi-master with arbitration, CAN ACK node, SMBus host, 1-Wire ROM search, S/PDIF transmit (two engines), DS1307 RTC access, Sony SIRC and RC-5 receivers, DMX512 receiver, SSI absolute encoder and more. Most are checked by sigrok decoders or crcmod; self-checked ones are labelled. Full list: [protocol matrix](docs/protocols.md). 10BASE-T receive exists on the model (`ethernet_rx.pasm`) with a known hunting limitation (see [Known limitations](#known-limitations)). Low-speed USB worst-case handshake turnaround at divider 2 is 198 clks, 2.55 bit times of margin to the 300-clk limit (it was 262 clks; `docs/usb.md`, `test_usb_ls_turnaround_margin_with_stuffed_data`). Low-speed USB enumeration completes against an independent host model, and still does with the host clock off by ±5% (spec ±1.5%). |
 | RTL (SystemVerilog) | 🚧 | `rtl/`. Done: fetch, 16.8 divider, wrap, all JMP conditions that need no I/O, SET/SETR, MOV (NONE/INV/REV via one shared funnel shifter), ALU, JTAB, timer, side-set, illegal-instruction flag, IN/OUT, FIFOs, WAIT and IRQ (tasks R2 to R4). The chip top (`rtl/chip.sv`: 2 engines, SPI host, SRAM macros) is on `main` and tagged `v0-safe`. Built and tested as separate blocks, not yet wired into the engine: line coder and CRC (the engine still has a tied-off CRC bank shell). Engine area is not quoted here: the figures for the engine with CRC and line coder live on branches, not on `main` (see [Decided or in progress, not on main](#decided-or-in-progress-not-on-main)). The H7 test harden gives about 120k µm² per engine at synthesis ([`spike-results.md`](docs/research/spike-results.md), "FP4 harden 7"). Mutation results: see the Mutation testing row below. Plan: [`docs/superpowers/plans/2026-12-10-phase2-rtl.md`](docs/superpowers/plans/2026-12-10-phase2-rtl.md). |
@@ -166,7 +166,7 @@ The same AI team wrote the model and will write the RTL, so correctness cannot r
 
 | Layer | State | Numbers |
 |---|---|---|
-| Executable spec: the Python model is the ISA's normative text; `docs/isa.md` says where they differ | ✅ | 1,576 tests collected at `d3e420a`, CI run 49673529837 |
+| Executable spec: the Python model is the ISA's normative text; `docs/isa.md` says where they differ | ✅ | 1,903 tests collected, 1,808 passed, 91 skipped, 4 xfailed at `8955d69`, CI run 49830924054 |
 | Hypothesis property tests on model, assembler, CRC, divider, coder | ✅ | 29 properties, all pass, no model bugs found (commit `5186efc`) |
 | Non-interference property: engine k's timing and pins do not depend on other engines or the host, *except* through declared shared resources (pins it reads, including the output-pin loopback on P13-P15; IRQ flags; DMEM rings and chaining). The slot schedule itself is independent. | ✅ on the model | Evidence about the model, not the RTL |
 | Independent oracles: sigrok decoders (uart, spi, rgb_led_ws281x), `crcmod` for CRC, in-repo reference decoders | ✅ | See [Protocols](#protocols) |
@@ -202,7 +202,6 @@ The RX coder takes the first non-idle slot as the first half of a bit. Every 10B
 ### Decided or in progress, not on main
 | Item | Status | Where |
 |---|---|---|
-| Pipelined fetch: registered instruction word, at least 2 clks per tick | **now on `main`** (ISA v1.3) and in `v0-safe`; listed here only so the earlier plan is visible | merged with `v0-real` |
 | CRC and line coder wired into the engine | in progress | branch `engine-coder`; the blocks exist on `main` as separate modules, lockstep-tested alone |
 | Serial CRC absorption, 1 bit per clk | decided; model change and tests in progress | branch `engine-coder` |
 | CRC bank B limited to widths 1 to 16 | decided; implemented on the branch, not in `main`'s `docs/isa.md` | branch `engine-coder` |
@@ -226,7 +225,7 @@ Everything in this repo, code and documents, was written with AI assistance. The
 - **Independence measures** for R4: sigrok and crcmod as oracles, property tests, formal, and an outsider-chosen post-freeze protocol.
 - **Disclosure.** [`docs/process/ai-tools.md`](docs/process/ai-tools.md) lists the AI tools and model families used, what each wrote, and the controls on AI-written code.
 - **People.** The PM (xiuruichen) sets goals and takes gate decisions; Max Sun contributed protocol firmware (USB endpoint zero, 10BASE-T TX, CAN, I2C target, PS/2, JTAG, SWD).
-- **Numbers.** 4 judge reviews, 1,576 tests, 29 property tests, lockstep co-sim with planted-bug checks.
+- **Numbers.** 4 judge reviews, 1,903 tests collected, 29 property tests, lockstep co-sim with planted-bug checks.
 
 ## Repo map
 

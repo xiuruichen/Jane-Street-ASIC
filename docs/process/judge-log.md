@@ -73,9 +73,9 @@ Commands run from the repository root. Run `pip install -e "sw[dev]"` first. Too
 | Claim | Command | Expect |
 |---|---|---|
 | The model, demo, formal timing proof and lockstep build work from a clean checkout | `./scripts/judge_replay.sh` (add `full` for the whole suites) | PASS lines; the GDS step is a labelled SKIP |
-| 1,576 tests, 1,572 pass, 4 strict xfails, 0 skips | `cd sw && python -m pytest -q`; in CI: `gh run view 49673529837 --log` and search for `mode=standard` | `passed=1572 failed=0 skipped=0 xfailed=4` |
+| 1,903 collected, 1,808 pass, 0 fail, 91 skipped (divider-1 tests, port pending), 4 strict xfails | `cd sw && python -m pytest -q --div-min=2`; in CI: `gh run view 49830924054 --log` and search for `mode=standard` | `collected=1903 passed=1808 failed=0 skipped=91 xfailed=4` |
 | Program count: 82 counted, 87 files | `ls sw/firmware/*.pasm`; the counting rule and the four excluded files are in `docs/protocols.md`; `cd sw && python -m pytest -q tests/test_fw_catalog.py` | 69 files; catalog test passes |
-| Every program meets divider 2 (the fallback clock) | `cd sw && python -m pytest -q --div-min=2 tests/test_fw_div2.py`; CI run 49673529837, `mode=div2` | `KNOWN_FAIL` is empty; div2 shows 0 failed |
+| Every program meets divider 2 (the fallback clock) | `cd sw && python -m pytest -q --div-min=2 tests/test_fw_div2.py`; CI run 49830924054 (standard mode runs at `--div-min=2`) | `KNOWN_FAIL` is empty; 0 failed |
 | Centred RESYNC: 10BASE-T receive passes a fast transmitter; the old rule fails it | `cd sw && python -m pytest -q tests/test_fw_ethernet_rx.py -k "real_rate or old_resync"` | pass, including `test_old_resync_rule_would_lose_the_fast_frame` |
 | RESYNC bands before and after | table "RESYNC rule change, measured bands" in `docs/protocols.md`; rule text in `docs/isa.md` ("RESYNC centring ruling") | old and new band per program |
 | Manchester hunting limitation | `cd sw && python -m pytest -q -rx tests/test_fw_ethernet_rx.py -k "preamble or reversed"` | 4 XFAIL (3 odd-loss, 1 reversed polarity) |
@@ -87,6 +87,6 @@ Commands run from the repository root. Run `pip install -e "sw[dev]"` first. Too
 | Nightly mutation gate status on main | `gh run list --workflow mutation --limit 5` | the run on `d3e420a` (49670719909) failed its gate with 17 unclassified survivors; read the newest run |
 | N=3 test harden numbers (H7) | `docs/research/spike-results.md`, section "FP4 harden 7" | slow -1.734 ns, DRT 0, LVS clean |
 | `v0-safe`: real chip closes 60 MHz | `git show v0-safe` (annotated tag, `main` 8955d69); `gh run view 49830924074 --json conclusion,headSha`; `gh run download 49830924074 -n tt_submission -D tt_sub` (the GDS); also `-n precheck_reports`, `-n gatelevel_test_results`, `-n GDS_logs` (artifacts kept until 2027-03-16). Read the STA report (`59-openroad-stapostpnr`, per corner) in `GDS_logs`. Numbers also in `docs/research/spike-results.md` | gds, precheck, gl_test green; setup slow +1.154, typ +6.805, fast +10.069 ns, TNS 0; hold +0.699 / +0.345 / +0.127; DRT 0, LVS clean |
-| The runs before it (why the pipelined fetch) | `gh run view 49543666042 --json conclusion,headBranch,headSha`; same for 49557142055 and 49610252207; read each run's `59-openroad-stapostpnr` report | branch `v0-real`, all red; setup -3.137, -3.007, -3.79 ns |
+| The runs before it (why the pipelined fetch) | `gh run view 49543666042 --json conclusion,headBranch,headSha`; same for 49557142055 and 49610252207; read the STA reports in each run's `GDS_logs` artifact | branch `v0-real`, all red; setup -3.137, -3.007, -3.79 ns |
 | Decided or in-progress items are not on main | `git diff origin/main origin/engine-coder -- docs/isa.md` | the diff holds the serial-CRC and bank-B text; `main` does not. The pipelined fetch is on `main` (`docs/isa.md`, "Pipelined fetch") |
 | CI state of main | `gh run list --branch main --limit 10` | read the conclusions; nothing here is claimed green unless it is |

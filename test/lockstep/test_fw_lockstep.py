@@ -37,44 +37,8 @@ class RecChip(Chip):
 
 @pytest.fixture(autouse=True)
 def recording(monkeypatch):
-    """Record every clk and keep the scenarios off the DMEM rings: the RTL chip does not integrate the ring landing
-    yet (chip.sv `unused_room2`: the host push goes straight to the TX FIFO), so the host pushes with FIFO pacing and
-    pops the RX FIFO directly. Everything else in the scenarios is unchanged."""
+    """Record every clk of the firmware bench's chip; the scenarios run unchanged on the DMEM rings."""
     monkeypatch.setattr(fw_helpers, "Chip", RecChip)
-    B = fw_helpers.Bench
-    orig_init, orig_load = B.__init__, B.load
-
-    def init(self, *a, **k):
-        orig_init(self, *a, **k)
-        push = self.host.tx_push
-
-        def paced(e, words, _push=push):
-            for w in ([words] if isinstance(words, int) else words):
-                eng = self.chip.engines[e]
-                for _ in range(200000):
-                    if len(eng.tx_fifo) < eng.cfg.fifo_depth:
-                        break
-                    self.host.idle(2)
-                _push(e, w)
-
-        self.host.tx_push = paced
-
-    def load(self, e, prog, tx_ring=None, rx_ring=None, rx_dest=None):
-        orig_load(self, e, prog, None, None, rx_dest)
-
-    def drain(self, e, n, limit=2_000_000):
-        out, waited = [], 0
-        while len(out) < n and waited <= limit:
-            if self.chip.engines[e].rx_fifo:
-                out += self.host.rx_pop(e, 1)
-            else:
-                self.run(50)
-                waited += 50
-        return out
-
-    monkeypatch.setattr(B, "__init__", init)
-    monkeypatch.setattr(B, "load", load)
-    monkeypatch.setattr(B, "drain_rx", drain)
 
 
 def stalls(b):
@@ -86,9 +50,6 @@ def check(b, seed, name):
     print(f"FWLOCK {name}: {n} clks, crc stall ticks {stalls(b)}")
 
 
-@pytest.mark.xfail(run=False, reason="needs the DMEM rings: the firmware consumes a word every few tens of clks, an SPI "
-                   "push per word is slower (FIFO underrun, status 2/bit errors), and the RTL chip does not integrate "
-                   "the ring landing yet (see test_tx_ring_push_lockstep_gap). Own task: ring integration.")
 def test_usb_ls_ep0_lockstep():
     import test_fw_usb_ls as u
     b = u.UsbBench()
@@ -126,9 +87,6 @@ def test_ethernet_tx_lockstep():
     check(b, 32, "ethernet_tx")
 
 
-@pytest.mark.xfail(run=False, reason="needs the DMEM rings: the firmware consumes a word every few tens of clks, an SPI "
-                   "push per word is slower (FIFO underrun, status 2/bit errors), and the RTL chip does not integrate "
-                   "the ring landing yet (see test_tx_ring_push_lockstep_gap). Own task: ring integration.")
 def test_can_tx_lockstep():
     from polyglot.firmware import can_tx_words
     words = can_tx_words(0x42A, b"\x00\xff\x3c")
@@ -169,11 +127,7 @@ def test_hdlc_tx_lockstep():
     check(b, 34, "hdlc_tx")
 
 
-@pytest.mark.xfail(strict=True, raises=Exception,
-                   reason="RTL chip.sv does not integrate the DMEM ring landing yet (unused_room2): a host TX push into "
-                          "a configured ring goes straight to the engine TX FIFO (3 clks earlier than the model's "
-                          "host slot -> ring -> engine slot path). Own task: ring integration.")
-def test_tx_ring_push_lockstep_gap():
+def test_tx_ring_push_lockstep():
     import test_line_chip as t
     from polyglot.asm import assemble
     p = assemble(""".config { div=1 }

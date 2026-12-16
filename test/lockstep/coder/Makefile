@@ -7,7 +7,7 @@ SRC := $(ROOT)/rtl/crc_reg.sv $(ROOT)/rtl/crc_core.sv $(ROOT)/rtl/crc_actmux.sv 
 build/coder_proc: drv.cpp spec.py gen_wrap.py $(SRC)
 	mkdir -p build
 	python3 gen_wrap.py build/coder_wrap.sv
-	$(VERILATOR) --cc --exe --build -j 2 --top-module coder_wrap --Mdir build/obj --x-initial unique \
+	$(VERILATOR) --cc --exe --build -j 2 --top-module coder_wrap -DPOLYGLOT_SIM --assert --Mdir build/obj --x-initial unique \
 	  --x-assign unique -Wno-fatal -Wno-lint -Wno-style -CFLAGS "-O2" -o ../coder_proc \
 	  build/coder_wrap.sv $(SRC) drv.cpp
 

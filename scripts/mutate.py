@@ -215,7 +215,14 @@ def write_report(results: list[dict], random_only: bool = False) -> None:
         L[2] = L[2].replace("by the lockstep suite", "by the RANDOM tests alone (directed tests excluded)")
     out = REPORT_RANDOM if random_only else REPORT
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text("\n".join(L) + "\n")
+    text = "\n".join(L) + "\n"
+    # hand-maintained sections (every "## " heading and what follows, e.g. "Generated mutation campaign") survive a rerun
+    if out.exists():
+        old = out.read_text()
+        i = old.find("\n## ")
+        if i >= 0:
+            text += old[i:] if old[i:].endswith("\n") else old[i:] + "\n"
+    out.write_text(text)
 
 
 def main() -> int:

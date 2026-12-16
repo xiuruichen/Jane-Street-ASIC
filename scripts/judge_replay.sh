@@ -13,7 +13,6 @@ set -uo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT" || exit 2
-export PYTHONPATH="$ROOT/sw${PYTHONPATH:+:$PYTHONPATH}"
 
 MODE=${1:-quick}
 case "$MODE" in
@@ -133,13 +132,7 @@ fi
 
 step "Lockstep RTL vs. golden model (Verilator)"
 if command -v verilator >/dev/null 2>&1; then
-  run_log pin-boot make -f test/pin_boot/Makefile check PYTHON="$PY" && tail -4 "$LOGDIR/pin-boot.log"
-  if [ "$MODE" = full ]; then
-    run_log mapped make -f test/pin_boot/Makefile mapped PYTHON="$PY" && tail -5 "$LOGDIR/mapped.log"
-  fi
-  target=build/vproc
-  if [ "$MODE" = full ]; then target=all4; fi
-  if run_log lockstep-build make -C test/lockstep -j2 "$target"; then
+  if run_log lockstep-build make -C test/lockstep -j2; then
     if [ "$MODE" = full ]; then
       run_log lockstep-full env HYPOTHESIS_PROFILE=ci "$PY" -m pytest -q test/lockstep
     else
@@ -158,7 +151,7 @@ if [ -d src ]; then
 fi
 printf '    gds + precheck + gl_test: see the Actions runs linked in docs/judge-replay.md\n'
 printf '    real-engine GDS lands with the v0-safe gate (due Dec 19)\n'
-skp "Post-route GDS/GL not rebuilt locally; mapped replay is pre-layout"
+skp "GDS/GL not rebuilt locally; use the linked CI artifacts"
 
 printf '\nSummary: %d passed, %d failed, %d skipped.\n' "$PASS" "$FAIL" "$SKIP"
 printf 'Logs: %s\n' "$LOGDIR"

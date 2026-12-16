@@ -10,6 +10,7 @@ from polyglot.trace import have_sigrok, sigrok, write_vcd
 
 
 J, K, SE0 = 1, 2, 0
+TURNAROUND_MAX = 200      # 300 clks (7.5 bit times) minus 2.5 bit times of margin
 SETUP, IN, OUT = 0x2D, 0x69, 0xE1
 DATA0, DATA1, ACK, NAK, STALL = 0xC3, 0x4B, 0xD2, 0x5A, 0x1E
 
@@ -89,7 +90,9 @@ class UsbBench(Bench):
         assert len(replies) == 2
         (start, on), (end, off) = replies
         assert on and not off
-        assert 80 <= start - self.host_eop_j <= 300
+        # USB 2.0 7.1.18.1: at least 2 bit times (80 clks), at most 7.5 bit times (300 clks). The
+        # bar keeps 2.5 bit times (100 clks) of margin, at divider 1 and at the divider-2 fallback.
+        assert 80 <= start - self.host_eop_j <= TURNAROUND_MAX
         tail = div_floor()      # the closing J is held for one instruction: 1 clk, FAST_DIV clks in fallback
         assert end - start == len(wave) * 40 + tail
         dm, dp = (self.rec.changes[name] for name in ("dm", "dp"))
@@ -109,6 +112,23 @@ def host_gap():
     (pipelined-fetch fallback): 78 = the 80-clk minimum host gap minus the 1.5 % host clock
     tolerance. The firmware's own limit is far below both, see the boundary test."""
     return 40 if div_floor() == 1 else 78
+
+
+def test_usb_ls_turnaround_margin_with_stuffed_data():
+    """The handshake turnaround (host EOP J to device SYNC) stays within TURNAROUND_MAX for the
+    packets whose bit stuffing moves the end of the packet the most, at the active divider."""
+    cases = [bytes.fromhex("8006000100001200"), bytes([0xFF] * 8), bytes([0x7F] * 8),
+             bytes([0xFE, 0xFF, 0x3F, 0xFC, 0xFF, 0x03, 0xF8, 0xFF]), bytes(8)]
+    for payload in cases:
+        b = UsbBench()
+        b.send(token(SETUP))
+        b.send(data(DATA0, payload), gap=host_gap())
+        b.expect(bytes([ACK]))
+        assert b.drain_rx(0, 2, limit=1500) == list(struct.unpack("<II", payload))
+    b = UsbBench()
+    b.send(token(OUT))
+    b.send(data(DATA1), gap=host_gap())
+    b.expect(bytes([ACK]))
 
 
 def test_usb_ls_min_host_gap_margin():

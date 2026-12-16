@@ -144,7 +144,8 @@ def verify_protocol(r, dev_addr=5):
     Checks: only the addressed device answers (addr 0 until SET_ADDRESS, then 5); a device answer
     is only given to a good token / SETUP data; DATA0/DATA1 toggle sequencing per endpoint
     (SETUP ACKed -> EP0 restarts at DATA1; ACKed data flips; un-ACKed data is retransmitted
-    unchanged); NAK/STALL never change the toggle.
+    unchanged); NAK/STALL never change the toggle; good SETUP data is ACKed at once and good OUT data
+    is answered (ACK/NAK/STALL). Its negative tests (planted faults) are in test_usb_verify_negative.py.
     """
     w, host = r["w"], r["host"]
 
@@ -170,6 +171,12 @@ def verify_protocol(r, dev_addr=5):
                 tok = (p.pid, v & 0x7F, v >> 7 & 0xF)
                 if tok[1] == dev_addr:
                     addr_seen = True
+            elif p.pid in ("DATA0", "DATA1") and tok and tok[0] in ("SETUP", "OUT") \
+                    and tok[1] == (dev_addr if addr_seen else 0):
+                # good data to the live address: the device must answer at once (ACK; for OUT also NAK/STALL)
+                ok = ("ACK",) if tok[0] == "SETUP" else ("ACK", "NAK", "STALL")
+                assert i + 1 < len(seq) and seq[i + 1][0] == "dev" and seq[i + 1][1].pid in ok, \
+                    f"{tok[0]} data at {p.t_start} not answered with {ok}"
             continue
         # device packet
         assert tok is not None, f"device packet {p.pid} at {p.t_start} with no valid token"
@@ -296,7 +303,7 @@ def test_engine_resources():
     w = Wire()
     assert w.chip.n == 2
     sizes = [len(w.progs[e].words) for e in (0, 1)]
-    assert sizes == [251, 251] and DMEM_WORDS_USED == 96
+    assert sizes == [256, 256] and DMEM_WORDS_USED == 96
 
 
 # -- robustness ------------------------------------------------------------------------
@@ -365,5 +372,6 @@ def test_enumeration_divider_at_least_2():
     verify_wire(r)
     verify_protocol(r)
     print("turnaround at div>=2", r["ta"])
-    # measured max 262 clks (DATA -> ACK, 16-bit CRC tail check at 2 clks per instruction)
-    assert r["ta"]["max"] <= 270 and r["ta"]["margin_bits"] >= 0.7, r["ta"]
+    # 8-bit CRC-tail passes, a denser EOP hunt and the SETUP words pushed during the ACK keep the
+    # worst case (DATA -> ACK at 2 clks per instruction) at 2.5 bit times of margin or better
+    assert r["ta"]["max"] <= 200 and r["ta"]["margin_bits"] >= 2.5, r["ta"]

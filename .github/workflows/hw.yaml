@@ -1,5 +1,19 @@
 name: hw
-on: [push, workflow_dispatch]
+on:
+  push:
+    paths-ignore:
+      - "docs/*/**"
+      - "docs/env.md"
+      - "docs/ethernet.md"
+      - "docs/host.md"
+      - "docs/judge-replay.md"
+      - "docs/pasm.md"
+      - "docs/protocols.md"
+      - "docs/usb.md"
+      - "README.md"
+      - "CLAUDE.md"
+      - "AGENTS.md"
+  workflow_dispatch:
 concurrency:
   group: "${{ github.workflow }}-${{ github.ref }}"
   cancel-in-progress: false

@@ -29,6 +29,10 @@ Polyglot is our entry to the Jane Street protocol-emulator ASIC competition: IHP
 
   Never cut the golden model with co-sim, the formal core, the gate-level suite, the post-freeze protocols, the write-up, or a clean GDS.
 - **RTL freeze is Jan 12.** Protocols added after the freeze prove flexibility.
+- **Chip top and Dec 19 layout (PM, Dec 15):** Claude owns the chip top and the `v0-safe` layout, taken over from Codex. PR #5's pin-boot work is integrated through branch `v0-real`; PR #5 itself is not merged as is.
+- **Competitive audit is private (PM, Dec 15):** `docs/research/competitive-audit.md` is removed from the repo and ignored by git. The log is kept outside git. Public docs say only that it is kept privately.
+- **Docs-only pushes skip the chip workflows (PM, Dec 15):** `paths-ignore` on gds, hw, sw, coder, host, formal, test, fpga and r4verify. `docs/isa.md` (read by `gen_hw --check` and `test_gen_hw`) and `docs/info.md` (Tiny Tapeout) still trigger them. docs and site keep running. Put `[skip ci]` in docs-only commits anyway.
+- **Pipelined fetch (decided Dec 15 on data):** a registered instruction word, at least 2 clks per tick, 30 M instructions/s per engine at 60 MHz. This is the fallback named above. It is in progress on branches, not on `main`.
 
 ## Environment notes
 - Builds must run in **WSL2 Ubuntu 24.04**, inside the WSL filesystem (`~/...`), never in OneDrive or `/mnt/c`.
@@ -36,26 +40,25 @@ Polyglot is our entry to the Jane Street protocol-emulator ASIC competition: IHP
 - Line endings are LF, enforced by `.gitattributes`.
 
 ## Current state
-Updated 2026-12-11. Plan: `docs/superpowers/plans/2026-12-10-phase2-rtl.md` (Phase 2 RTL, priority list at the end). The README "Roadmap and key dates" section is the public source of truth for direction; keep it in sync.
-- **Done (all pushed unless noted):**
-  - **A1-A5 and the Dec 12 gate (A5, be21240):** the TT 8x4 flow with IHP SRAM macros is green in CI. The A5 gate chose Hardcaml on spike evidence; the PM then reopened the HDL on Dec 10 and the project switched to SystemVerilog (see Decisions). Engine skeleton from A4: 121k um2 (7978 cells) per engine at synthesis; macros 256x32 = 49.5k um2, 512x32 = 79.7k um2; at most 3 macro columns.
-  - **FP / FP2 (floorplan and routability spikes):** with 3 skeleton engines, post-route stdcell area was 616k um2 (63% of free area), matching the density prediction, but global routing failed: Metal3 at 95-100% of derated capacity (133-144% in FP), detailed routing ended pass 0 at 83k-139k violations, best run stalled near 38k. 4 macros with tiny stub logic close fully (DRT 0, LVS clean, CI precheck and gl_test green at 20 ns). 14 ns failed the slow corner (-1.60 ns on one path; the resizer only sees typical). Extrapolated, not measured: routable logic is roughly 450-510k um2 post-PNR. Floorplan rules are in `docs/research/spike-results.md` "FP2". FP3 (further hardens) was running in a worktree when this was written; its result is not recorded here.
-  - **Golden model and tools (`sw/`):** ISA v1.1, CRC, divider, line coder, engine with LINE port (P1-P6); P7a chip core (clk/N parameters, host ops); P7b DMEM rings, TDM mod N+1 and chaining; P8 `pasm` assembler (`sw/polyglot/asm`); PT 29 Hypothesis property tests, all pass, no bugs found (5186efc). Total 481 tests (`cd sw && python -m pytest -q`). `docs/isa.md` is the binding executable spec.
-  - **Protocol firmware:** model coverage includes I2C controller/target, PS/2 receive, low-speed USB endpoint zero with SPI-host control policy, 10BASE-T transmit with on-chip FCS, Classical CAN transmit, JTAG and SWD. The [protocol matrix](docs/protocols.md) records the host interfaces and verification scope.
+Updated 2026-12-15 (main `e9c8986`). Plan: `docs/superpowers/plans/2026-12-10-phase2-rtl.md`. The README "Roadmap and key dates" and "Rulings and known limitations" sections are the public source of truth; keep them in sync.
+- **On main:**
+  - Golden model, `pasm`, ISA v1.2 spec: 1,576 tests, 1,572 pass, 0 skip, 4 strict xfails (CI run 49673529837, `d3e420a`). 66 counted firmware programs (69 `.pasm` files), 29 Hypothesis properties.
+  - RTL: engine core with IN/OUT, FIFOs, WAIT, IRQ; line coder, CRC and DMEM rings as separate lockstep-tested blocks, not wired into the chip. Lockstep co-sim vs the model.
+  - Formal: unbounded engine proofs (timing, reset, FIFO, non-interference), 29/29 planted faults caught (local, `7c293ac`). Mutation: 1,790 of 1,881 generated mutants killed on seven modules, 0 unclassified (CI run 49595971735); engine, host, FIFOs, rings not covered yet.
+  - Centred RESYNC (`5063645`): 10BASE-T receive now tolerates +-150,000 ppm; UART odd-period bands symmetric. Manchester hunting limitation pinned by 4 strict xfails.
+  - Write-up: `docs/writeup/lyrebird.md` has "Decisions made on data" and "Known limitations"; `docs/process/judge-log.md` lists the commands to check each claim.
+- **In progress on branches (not on main):** pipelined fetch (`fetch-pipe`), CRC and line coder inside the engine, serial CRC absorption and bank B limited to 16 bits (`engine-coder`), real-chip harden (`v0-real`). Real-chip slow-corner setup is -3.137, -3.007 and -3.79 ns in CI runs 49543666042, 49557142055 and 49610252207 (DRT 0, LVS clean); timing is not closed. Engine area is over its 130k um2 limit on the branch; a full-chip harden decides.
 - **Open risks:**
-  - **Formal integration:** `formal-port-sync` owns the engine proof harnesses and mutation anchors until merged. At `7c293ac` the updated local suite passes six tasks and catches 29/29 planted faults. Re-run `bash formal/run.sh` and `python3 formal/mutate.py` after engine interface changes. This evidence covers engine contracts, not physical timing closure.
-  - **Routing:** Metal3 is the only horizontal signal layer and routability, not placement density, is the binding constraint. N=3 is unproven. Untested levers: `RT_MIN_LAYER` Metal1, `GRT_ADJUSTMENT`, lower-demand RTL (shared shifter).
-  - **Slow-corner fetch loop:** the resizer only sees the typical corner. Need a slow-corner repair option or at least 4 ns typical slack on the fetch loop; fallback named above.
-  - **IR drop:** `RUN_IRDROP_REPORT` is 0. With it on, the run fails with PSM-0043 and PSM-0069. The unmodified upstream SRAM example fails the same way on LibreLane 3.1.0rc1 and passes on 3.1.0.dev4, so it looks like a flow-version issue. See `docs/research/spike-results.md` "A4" and `docs/research/ir-drop-question.md` (posting the question is a PM action, not done).
-  - **Disk:** C: had about 4.8 GB free at last report (WSL vhdx lives there); hardens need about 20 GB.
+  - **Timing:** the resizer's parasitic estimate is far more optimistic than signoff, so slow-corner violations are not repaired. Next: duplicate the `exec_q` flop, one more harden.
+  - **Routing:** Metal3 is the only horizontal signal layer. N=3 is unproven in a full flow. Metal1 routing breaks LVS: do not use.
+  - **Formal and mutation coverage** stop at the engine contracts and seven modules; chip-level miter not done. Re-run `bash formal/run.sh` and `python3 formal/mutate.py` after engine interface changes.
+  - **IR drop:** `RUN_IRDROP_REPORT` is 0 (PSM-0043, PSM-0069; looks like a flow-version issue). See `docs/research/ir-drop-question.md`; posting it is a PM action, not done.
+  - **Disk and RAM:** C: has about 4.7 GB free (the WSL vhdx lives there) and RAM is shared by several agents. Hardens need about 20 GB.
 - **Rulings made during execution** (also recorded in `docs/isa.md`):
-  - SET imm is 16 bits (dst 2 bits); SETR (op 16) writes TMR, MATCHV, MATCHM and DIV (ISA v1.1).
-  - MATCH tests the newest 16 ISR bits. Two host-loaded CRC banks (crc_a, crc_b), selected by CFG CRC_CTL, each with its own register.
-  - Coder mode 4 was removed; stuffing is set orthogonally via stuff_len. The line force (CFG LINE_FORCE) is queued behind buffered data.
-  - Cond 18 is LTX_EMPTY, 19 is LRX_AVAIL and 20 is NOT_LTX_EMPTY. The Chip applies a 2-flop input sync. Pin priority is line, then side, then OUT/SET.
-  - Hardware `.wrap` (wrap_bottom/wrap_top) is planned for ISA v1.2 with the P7c batch. The assembler rejects WAIT PIN/GPIO index >= 16.
-  - Non-interference claim: engine k's timing and pins are independent of other engines and the host, except via declared shared resources (pins it reads including output-pin loopback P13-15, IRQ flags, DMEM rings/chaining).
-  - Regmap readback: per-engine local mux, then N:1 at the top.
+  - SET imm is 16 bits; SETR writes TMR, MATCHV, MATCHM and DIV. MATCH tests the newest 16 ISR bits. Two host-loaded CRC banks, each with its own register (one bank was rejected).
+  - RESYNC acc is `(period >> 1) + 128` for period > 256, else 0.
+  - The line force (CFG LINE_FORCE) is queued behind buffered data. Pin priority is line, then side, then OUT/SET. The Chip applies a 2-flop input sync.
+  - Non-interference claim: engine k's timing and pins are independent of other engines and the host, except via declared shared resources.
 - **Tooling:**
   - PR #5 direct FIFO chain: quick judge replay 8 pass, 1 post-route skip. Host-idle UART to SPI, all 256 bytes in both RTL runs; mapped replay 63,366 cycles including four bridged bytes. Exclusive endpoint ownership required (host collision priority differs from model). Synthesized logic 302,875 um2. No DMEM rings yet.
   - `make -f test/pin_boot/Makefile mapped` runs four-state functional replay on the Yosys/ABC IHP standard-cell netlist with vendor SRAM models. CI artifact `mapped-pin-replay` contains the mapped netlist and vectors. Pre-layout, no delay annotation. Physical signoff still requires the real TT wrapper and routed design.
@@ -63,11 +66,10 @@ Updated 2026-12-11. Plan: `docs/superpowers/plans/2026-12-10-phase2-rtl.md` (Pha
   - `pin-boot` owns host integration until merged. `make -f test/pin_boot/Makefile check` verifies direct TX/RX, interrupted and burst reads, reload and all 256 gapless UART bytes at two SPI rates (438,420 pin clocks total). DMEM rings and coder datapaths still need wiring. The TT submission wrapper still targets the spike. Synthesis: 94,657 um2/engine, named shared modules 102,926/103,000 um2 (excludes chip glue).
   - WSL (`~/polyglot`) is the primary clone. `gh` is at `"/c/Program Files/GitHub CLI/gh.exe"` on the Windows side.
   - Running `wsl.exe bash -lc "..."` from Git Bash mangles `$`. Write a script file and run it: `MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-24.04 -- bash -l /mnt/c/.../script.sh`.
-  - Parallel agents are allowed when useful, but never two hardens at once.
+  - Never two hardens at once.
 - **Next steps:**
-  1. **RTL critical path:** R3 fix round (fetch-path timing, stub boundary, PIN_SIDE shadow, mutation suite), then R4 IN/OUT/FIFOs/WAIT, R5/R6 SPI host and regmap, R7 line coder/CRC/DMEM. `v0-safe` GDS Dec 19.
-  2. **Engine count:** FP3 proved N=2 lean routes (DRT 0, LVS clean, slow +0.03 ns at 16.67 ns, clean at 17.2 ns). Harden 6 tests N=4 then N=3 with an AREA 0, lower-density flow; N frozen at `v0-safe`. Metal1 routing breaks LVS here: do not use.
-  3. **Protocol breadth:** firmware toward 40+ programs, each with an independent oracle. Teammate Max Sun owns part of this lane via PRs.
-  4. **Rename to Lyrebird** (PM-approved): one atomic rename after the R3 fix round (package, top module, docs, CI).
-  5. **FPGA bench:** Digilent Cmod A7-35T plus SparkFun analyzer, PM is ordering; bring-up after `v0-safe`, never on the RTL critical path.
-  6. Formal F1, `pasm --timing`, USB/10BASE-T on the GL netlist, post-freeze outsider challenge (PM recruits outsiders).
+  1. Close slow-corner timing on the real chip, then `v0-safe` GDS Dec 19 (relaxed period if needed).
+  2. Merge the engine-coder and fetch-pipe branches once their CI is green; wire CRC and line coder into the chip.
+  3. Protocol breadth toward 125 programs, each with an independent oracle (Max Sun owns part of this lane via PRs).
+  4. Rename to Lyrebird (PM-approved): one atomic rename (package, top module, docs, CI).
+  5. FPGA bench (optional, bring-up after `v0-safe`); formal chip-level miter; USB and 10BASE-T on the GL netlist; post-freeze outsider challenge.

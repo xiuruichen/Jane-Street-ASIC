@@ -9,13 +9,13 @@ trace decoder: `sw/polyglot/usb_host.py`.
 
 | Part | Where |
 |---|---|
-| SYNC, NRZI, bit stuffing, EOP, CRC5/CRC16 check and generation, handshakes, address filter, reset detection | bit-engines, firmware `sw/firmware/usb_ls_ep0.pasm` (251 instructions) |
+| SYNC, NRZI, bit stuffing, EOP, CRC5/CRC16 check and generation, handshakes, address filter, reset detection | bit-engines, firmware `sw/firmware/usb_ls_ep0.pasm` (256 instructions) |
 | EP0 control: descriptors, requests, DATA0/DATA1 toggle, retransmission, SET_ADDRESS, HID reports | SPI host (the external MCU), `DeviceCtl` in `usb_bench.py`, using only the documented host interface (`docs/protocols.md`) |
 
 Engine split (2 engines, the N=2 baseline): engine 0 is endpoint 0 (`USB_ADDR` 0, IRQ 0 reset,
 1 ack, 4 sent); engine 1 runs the same program as endpoint 1 for the HID interrupt IN
 (`USB_ADDR` 0x80, IRQ 3 reset, 2 ack, 5 sent; the address is `addr | ep << 7`). Both engines
-see the whole bus and ignore tokens that do not match their MATCH value. Each is 251
+see the whole bus and ignore tokens that do not match their MATCH value. Each is 256
 instructions (of 256). DMEM: four rings, 96 of 512 words (TX 32 + RX 16 per engine).
 Changes to the firmware for U1: `SENT_IRQ` (raised after each DATA packet is sent, so the SPI host
 can tell "sent, not acknowledged" from "not yet sent" and retransmit with the same toggle),
@@ -61,9 +61,13 @@ Measured from the bus trace (D-/D+), not from model internals:
 - SYNC starts with K (D+ high, D- low), idle is J (D- high): low-speed polarity.
 - EOP: SE0 for 75 to 90 clks (two bit times, 1.25 to 1.5 us), then J, for every packet of both directions.
 - Device turnaround, host EOP J edge to device SYNC edge: at most 7.5 bit times = 300 clks (USB 2.0 7.1.18.1) and at least 2 bit times.
-  Nominal enumeration (divider 1): min 115, max 182 clks, margin 118 clks (2.95 bit times) over 98 device packets.
+  Nominal enumeration (divider 1): min 104, max 150 clks, margin 150 clks (3.75 bit times) over 98 device packets.
   Worst case is an ACK to a DATA packet (CRC check over 16 bits before replying); IN replies take 119 clks.
-  With every system-clock-rate section at divider 2 (`FAST_DIV` 2): max 262 clks, margin 38 clks (0.95 bit times).
+  With every system-clock-rate section at divider 2 (`FAST_DIV` 2): the pipelined-fetch minimum. The first firmware gave a worst case of 262 clks
+  (margin 38 clks, 0.95 bit times). The CRC tail is now 8 bits per pass, the EOP hunt polls in two of every three slots, the
+  CRC unit stays enabled across the ACK, and the two SETUP words are pushed while the ACK is on the wire. Measured worst case 198 clks
+  (margin 102 clks, 2.55 bit times) over SETUP data with heavy stuffing (`test_usb_ls_turnaround_margin_with_stuffed_data`) and the
+  status stage; typical 158 clks. A whole enumeration at divider 2: min 146, max 198 clks over 92 packets (`test_enumeration_divider_at_least_2`). Every response in `test_fw_usb_ls.py` is held to 200 clks at both dividers.
   `verify_wire` fails with the margin printed if a model change (for example a bit-serial CRC that stalls
   `CRC EMIT`) pushes this past 7.5 bit times.
 - Host clock +-1.5 percent (USB 2.0 7.1.11, low-speed data rate tolerance): the whole enumeration passes with the

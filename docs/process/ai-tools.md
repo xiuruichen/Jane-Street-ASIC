@@ -11,7 +11,7 @@ correctness risk we had to design around.
 |---|---|---|
 | Claude Code | Anthropic Claude (Opus for planning and review, Sonnet for implementation) | Principal implementation agent. Wrote most of the Python golden model, the assembler, the firmware tests, the SystemVerilog, the formal harnesses, the CI workflows and the documentation. Ran in WSL2 Ubuntu 24.04 against the real toolchain. |
 | OpenAI Codex | OpenAI GPT-5 family | Principal engineer and technical reviewer. Made architecture calls, wrote the phase plans, reviewed RTL and flow decisions, and reviewed the write-up. |
-| OpenCode | DeepSeek V4.1 Flash | Independent audit and research sessions: CI triage, repository consistency checks, competitor research and the living competitive audit in `docs/research/competitive-audit.md`. |
+| OpenCode | DeepSeek V4.1 Flash | Independent audit and research sessions: CI triage, repository consistency checks, competitor research and a living competitive audit that is kept privately. |
 | Human | — | The project manager. Scope, schedule, money, accounts, hardware decisions and the final call on every ruling. No HDL, FPGA or ASIC-flow background; technical calls are made by the agents and stated plainly. |
 
 All agents ran with shell, file and CI access on the machines the PM provided.
@@ -69,5 +69,5 @@ ours; `docs/writeup/notebook.md` records the failures alongside the successes.
 ## Reproducing the claims
 
 `README.md` links each claim to a workflow run, a document or a command.
-`docs/research/competitive-audit.md` tracks which claims currently have an
-artefact and which are still model-only.
+A competitive audit of which claims have an artefact and which are still
+model-only is kept privately.

@@ -65,3 +65,27 @@ Changes adopted:
 3. Formal starts now instead of Dec 28: any-program 1 + `delay` timing, reset determinism, and an engine-level non-interference miter, with planted-bug kills, in CI.
 4. FPGA bench bring-up starts on partial RTL as soon as the board arrives.
 5. CI gates on routed timing slack, not only logic-only. A fetch-pipeline fallback is built behind a parameter, with the three firmware programs that need divider 1 re-derived for divider 2.
+
+## What a judge can run to check each claim
+
+Commands run from the repository root. Run `pip install -e "sw[dev]"` first. Tools for the RTL steps (Verilator, SymbiYosys, Yosys) come from `. scripts/env.sh`. CI run numbers are public: `gh run view <id>` or `https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/<id>`.
+
+| Claim | Command | Expect |
+|---|---|---|
+| The model, demo, formal timing proof and lockstep build work from a clean checkout | `./scripts/judge_replay.sh` (add `full` for the whole suites) | PASS lines; the GDS step is a labelled SKIP |
+| 1,576 tests, 1,572 pass, 4 strict xfails, 0 skips | `cd sw && python -m pytest -q`; in CI: `gh run view 49673529837 --log` and search for `mode=standard` | `passed=1572 failed=0 skipped=0 xfailed=4` |
+| Program count: 72 counted, 76 files | `ls sw/firmware/*.pasm`; the counting rule and the four excluded files are in `docs/protocols.md`; `cd sw && python -m pytest -q tests/test_fw_catalog.py` | 69 files; catalog test passes |
+| Every program meets divider 2 (the fallback clock) | `cd sw && python -m pytest -q --div-min=2 tests/test_fw_div2.py`; CI run 49673529837, `mode=div2` | `KNOWN_FAIL` is empty; div2 shows 0 failed |
+| Centred RESYNC: 10BASE-T receive passes a fast transmitter; the old rule fails it | `cd sw && python -m pytest -q tests/test_fw_ethernet_rx.py -k "real_rate or old_resync"` | pass, including `test_old_resync_rule_would_lose_the_fast_frame` |
+| RESYNC bands before and after | table "RESYNC rule change, measured bands" in `docs/protocols.md`; rule text in `docs/isa.md` ("RESYNC centring ruling") | old and new band per program |
+| Manchester hunting limitation | `cd sw && python -m pytest -q -rx tests/test_fw_ethernet_rx.py -k "preamble or reversed"` | 4 XFAIL (3 odd-loss, 1 reversed polarity) |
+| 10BASE-T transmit decodes in scapy and tshark | `cd sw && python -m pytest -q tests/test_fw_ethernet.py`; open `docs/ethernet/lyrebird-udp.pcap` in Wireshark | pass; FCS and UDP checksums verified |
+| Engine proofs hold for any program | `. scripts/env.sh && bash formal/run.sh` | all sby tasks pass |
+| The proofs catch planted bugs (29 of 29) | `python3 formal/mutate.py` | 29 killed (local result at `7c293ac`; not a CI job) |
+| 15 hand-planted engine mutants are killed by lockstep | `python3 scripts/mutate.py` | 15 of 15 killed |
+| Generated mutants: 1,790 of 1,881 killed, 0 unclassified | `gh run view 49595971735 --log` and search for `Raw kill rate`; to rerun: `python3 scripts/mutgen/mutgen.py plan --out plan.json`, then `run --plan plan.json --shard 0 --shards 40 --out res_0.jsonl` per shard | raw kill rate 95.2% (1790/1881); table in `docs/verification/mutations.md` |
+| Nightly mutation gate status on main | `gh run list --workflow mutation --limit 5` | the run on `d3e420a` (49670719909) failed its gate with 17 unclassified survivors; read the newest run |
+| N=3 test harden numbers (H7) | `docs/research/spike-results.md`, section "FP4 harden 7" | slow -1.734 ns, DRT 0, LVS clean |
+| Real-chip harden slow-corner numbers | `gh run view 49543666042 --json conclusion,headBranch,headSha`; read the `59-openroad-stapostpnr` report in the run's artifacts. Same for 49557142055 and 49610252207 | runs on branch `v0-real`, all red; setup -3.137, -3.007, -3.79 ns |
+| Decided or in-progress items are not on main | `git diff origin/main origin/fetch-pipe -- docs/isa.md` and `git diff origin/main origin/engine-coder -- docs/isa.md` | the branch diffs hold the pipelined-fetch, serial-CRC and bank-B text; `main` does not |
+| CI state of main | `gh run list --branch main --limit 10` | read the conclusions; nothing here is claimed green unless it is |

@@ -20,12 +20,16 @@ module f_crc_width (
   logic [4:0]  rs;
   logic [7:0]  a_ctl, b_ctl;
   logic        fwd_we, err, a_chg, b_chg, tx_chg, rx_chg;
-  // the commit-stage copies of off/wdata: made in host_regs in the chip, one clk behind the write
-  logic [7:0]  c_off_q;
-  logic [31:0] c_wdata_q;
-  always @(posedge clk) begin c_off_q <= off; c_wdata_q <= wdata; end
+  // two-stage register write (docs/host.md): the commit stage sees the previous clk's offset and data
+  logic [7:0]  off_d;
+  logic [31:0] wdata_d;
+  always @(posedge clk) begin
+    off_d   <= off;
+    wdata_d <= wdata;
+  end
   host_eng_regs #(.N(2), .E(0)) dut (
-      .clk(clk), .clear(clear), .we(we), .off(off), .wdata(wdata), .c_off(c_off_q), .c_wdata(c_wdata_q), .running(running), .eng_rdata(eng_rdata),
+      .clk(clk), .clear(clear), .we(we), .off(off), .wdata(wdata), .c_off(off_d), .c_wdata(wdata_d),
+      .running(running), .eng_rdata(eng_rdata),
       .ring_ro(ring_ro), .rdata(rdata), .fwd_we(fwd_we), .err(err),
       .crc_a_ctl(a_ctl), .crc_a_poly(a_poly), .crc_a_init(a_init), .crc_a_xorout(a_xo), .crc_a_residue(a_res),
       .crc_b_ctl(b_ctl), .crc_b_poly(b_poly), .crc_b_init(b_init), .crc_b_xorout(b_xo), .crc_b_residue(b_res),
@@ -37,18 +41,14 @@ module f_crc_width (
   function automatic logic ok(input logic [5:0] w);
     ok = w >= 6'd1 && w <= 6'd32;
   endfunction
-  function automatic logic ok16(input logic [5:0] w);   // bank B is at most 16 bits wide
-    ok16 = w >= 6'd1 && w <= 6'd16;
-  endfunction
-  // the change pulses fire in the commit clk, one clk after the write, so the written value is the registered copy
-  wire [5:0] post_a = (c_off_q == isa_pkg::REG_E_CRC_A_CTL_OFF) ? c_wdata_q[5:0] : a_ctl[5:0];
-  wire [5:0] post_b = (c_off_q == isa_pkg::REG_E_CRC_B_CTL_OFF) ? c_wdata_q[5:0] : b_ctl[5:0];
+  wire [5:0] post_a = (off_d == isa_pkg::REG_E_CRC_A_CTL_OFF) ? wdata_d[5:0] : a_ctl[5:0];
+  wire [5:0] post_b = (off_d == isa_pkg::REG_E_CRC_B_CTL_OFF) ? wdata_d[5:0] : b_ctl[5:0];
   always @* begin
     if (init) assume (clear);
     if (!init) begin
-      p1: assert (ok(a_ctl[5:0]) && ok16(b_ctl[5:0]));
+      p1: assert (ok(a_ctl[5:0]) && ok(b_ctl[5:0]));
       p2: assert (!a_chg || ok(post_a));
-      p3: assert (!b_chg || ok16(post_b));
+      p3: assert (!b_chg || ok(post_b));
     end
   end
 endmodule

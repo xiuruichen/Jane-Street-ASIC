@@ -607,3 +607,31 @@ edits: the 3.0 ns floor leaves little margin. Stall terms of IN/OUT/PUSH/PULL/IR
 (`need_push = push_thr - isr_cnt` and so on) so imem_q feeds a 6-bit compare into `adv` at most.
 
 **Fuzz bias**: see docs/verification/mutations.md and mutations_random.md.
+
+## V0: the real chip (2 engines, SPI host, 2 IMEM and 1 DMEM macro) at 60 MHz
+
+Date 2026-12-15 to 12-16, branch `v0-real`, flow as in `docs/v0-flow.md`. Slow-corner setup at 16.67 ns, post-RCX signoff STA.
+
+| Run | Commit | Change | Slow setup WS / TNS | Typ WS | Fast WS | Hold WS (min of corners) | DRT / LVS |
+|---|---|---|---|---|---|---|---|
+| 49543666042 | 85e535a+ | real chip, imem A_DOUT straight into the engines | -3.137 / -1456 | | | | 0 / clean |
+| 49557142055 | ad17f46 | DEFAULT_CORNER slow, slew/cap margins | -3.007 / -1318 | +4.42 | +8.68 | +0.117 | 0 / clean |
+| 49610252207 | 1590875 | pipelined fetch (ruling 2026-12-16) | -3.791 / -408.6 (364 endpoints) | +3.86 | +8.22 | +0.147 | 0 / clean |
+| 49711531320 | 1d69ca4 | resizer setup margin 5.0 ns plus 4 kept copies of exec_q | +1.434 / 0 | +7.02 | +10.29 | +0.146 | 0 / clean |
+| 49725967241 | 2c905eb | GRT_ADJUSTMENT 0.14 (re-route; precheck fix) | +1.154 / 0 | +6.80 | +10.07 | +0.127 (fast), +0.699 (slow), +0.345 (typ) | 0 / clean |
+
+Run 49711531320: gds and gl_test green, slow setup +1.434 ns (goal +1.0), instance area 1.151M um2 (utilisation 45.9 %), antenna 1 net. Precheck had one KLayout DRC violation (M2.b, Metal2 spacing, 0.045 um notch between a routed wire end and a via pad at (1238.0, 503.4), inside a routed signal net, not near the macro pins).
+
+What fixed timing:
+
+1. Pipelined fetch (instruction register loaded from the IMEM output every clk, divider minimum 2) removed the 5.35 ns SRAM clk-to-out from the engine paths, but alone it still failed (-3.79 ns): the worst path then started at `exec_q` and ran through about 8 ns of buf_1 fanout chain into `isr_q`.
+2. The resizer reported "No setup violations found" in that run. Its estimated parasitics (global-route estimate) gave +1.1 to +1.5 ns on the paths that were -3.8 ns after RCX extraction: the estimate is about 4.9 ns optimistic (wires and buffers about 30 % slower after RCX). Raising `PL_RESIZER_SETUP_SLACK_MARGIN` and `GRT_RESIZER_SETUP_SLACK_MARGIN` from 0.5 to 5.0 ns makes the resizer repair every path that has less than 5 ns of estimated slack.
+3. Four kept copies of the EXEC-pending flag (`sel_dup`, `keep_hierarchy`) drive the instruction mux, so the old single flop no longer feeds the whole decode tree.
+
+The power-grid connectivity message (PSM-0069 on VPWR and VGND, 318 violations) is the known flow warning and is not a failure (`ERROR_ON_PDN_VIOLATIONS` is false, LVS passes).
+
+Shared-logic area for the registered host register write: +750 um2 with plain abc, +3,052 um2 with the AREA 0 script (limit 88,240).
+
+Run 49725967241 (2c905eb): gds, precheck and gl_test all green (gl_test needed one rerun of the failed job: an apt 403 from packages.microsoft.com on the runner, no test result existed). Instance area 1.15125M um2, utilisation 45.8 %. The M2.b notch of run 49711531320 was a routing artefact: the final route had a 0.045 um jog between a wire end and a via pad inside one routed Metal2 net, which KLayout reads as a spacing violation and detailed routing does not count. Changing `GRT_ADJUSTMENT` from 0.15 to 0.14 re-routed the design (placement is unchanged) and the notch is gone; slow setup moved from +1.434 to +1.154 ns. `v0-safe` candidate: v0-real 2c905eb.
+
+Tag `v0-safe` is annotated on main 8955d69 (the merge of v0-real 1506f89). Its gds run is 49830924074 (gds, precheck and gl_test green; hw 49830923879 green). Setup WS at 16.67 ns: slow +1.154, typ +6.805, fast +10.069 ns, TNS 0 in all corners. Hold WS: slow +0.699, typ +0.345, fast +0.127 ns. The GDS is in the artifact `tt_submission` of run 49830924074 (14.9 MB, expires 2027-03-16; the other retained artifacts are `GDS_logs`, `gds_render`, `precheck_reports` and `gatelevel_test_results`). Download the GDS before that date if it is still needed.

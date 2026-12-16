@@ -51,7 +51,7 @@ STAGES = {
 # No `cap`: every unique mutant is run (a module is "SAMPLED" in the report only if a `cap` is set).
 # `prove_params`: parameter sets at which scripts/mutgen/prove.py must prove an equivalence (default: one, the defaults).
 ENGINE_DEPS = ["rtl/isa_pkg.sv", "rtl/fetch.sv", "rtl/divider.sv", "rtl/crc_bank.sv", "rtl/fifo.sv", "rtl/ks_adder.sv",
-               "rtl/rot16.sv", "rtl/pin_spread.sv", "rtl/shifter.sv"]   # as in formal/*.sby (crc_bank is the tied-off CRC shell)
+               "rtl/rot16.sv", "rtl/pin_spread.sv", "rtl/sel_dup.sv", "rtl/shifter.sv"]   # as in formal/*.sby (crc_bank is the tied-off CRC shell)
 SBY3 = ["sby_timing", "sby_reset", "sby_ni"]
 HOST_DEPS = ["rtl/isa_pkg.sv", "rtl/sync2.sv", "rtl/host_spi.sv", "rtl/host_eng_regs.sv", "rtl/host_regs.sv",
              "rtl/host_if.sv"]

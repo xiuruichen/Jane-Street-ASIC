@@ -30,6 +30,9 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Sync rtl/ into src/ (the TT flow reads src/ only)
+        run: scripts/sync_tt_src.sh && git diff --stat
+
       - name: Build GDS
         uses: TinyTapeout/tt-gds-action@ttihp27a
         with:
@@ -80,6 +83,9 @@ jobs:
         uses: actions/checkout@v6
         with:
           submodules: recursive
+
+      - name: Sync rtl/ into src/
+        run: scripts/sync_tt_src.sh
 
       - name: GL test
         uses: TinyTapeout/tt-gds-action/gl_test@ttihp27a

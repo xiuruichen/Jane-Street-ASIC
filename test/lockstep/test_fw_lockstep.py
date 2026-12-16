@@ -115,9 +115,9 @@ def test_ethernet_tx_lockstep():
     t.record_tx(b)
     b.load(0, fw_helpers.build("ethernet_tx.pasm"), tx_ring=(0, 512))
     frames = [t.udp_frame(bytes(i % 251 for i in range(n))) for n in (0, 21)]
+    b.host.start(1)
     for frame in frames:
         b.host.tx_push(0, ethernet_tx_words(frame))
-    b.host.start(1)
     b.run(sum((len(f) + 24) * 48 + 620 for f in frames))
     assert not b.chip.wr_err
     check(b, 32, "ethernet_tx")
@@ -143,8 +143,8 @@ def test_can_tx_lockstep():
     b = fw_helpers.Bench()
     b.devices.append(transceiver)
     b.load(0, fw_helpers.build("can_tx.pasm"), tx_ring=(0, 256), rx_ring=(256, 16))
-    b.host.tx_push(0, words)
     b.host.start(1)
+    b.host.tx_push(0, words)
     assert b.drain_rx(0, 1, limit=24000) == [0]
     check(b, 33, "can_tx")
 
@@ -157,8 +157,8 @@ def test_hdlc_tx_lockstep():
     x25 = CrcConfig(16, 0x1021, 0xF7EF, True, True, 0xFFFF, 0x0000)
     p = dataclasses.replace(p, config=dataclasses.replace(p.config, crc_a=x25))
     b.load(0, p, tx_ring=(0, 64))
-    b.host.tx_push(0, [3, 0x12, 0x34, 0x56, 2, 0xAA, 0x55])
     b.host.start(1)
+    b.host.tx_push(0, [3, 0x12, 0x34, 0x56, 2, 0xAA, 0x55])
     b.run(60000)
     check(b, 34, "hdlc_tx")
 

@@ -106,6 +106,7 @@ class Engine(EngineOps):
             crc.reset()
         self.crc_en = False
         self._pend: list[int] = []   # TX bits the CRC has not absorbed yet (docs/isa.md, serial CRC absorption)
+        self.crc_stalls = 0          # ticks an observer op waited for pending CRC bits (statistic, not state)
         self._pend0 = 0              # len(_pend) at the start of this clk: what the observer ops see
         self.line = LinePort(c.coder_tx.to_cfg(), c.coder_rx.to_cfg())
         self.flags = self.line.flags

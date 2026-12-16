@@ -58,9 +58,16 @@ class EngineOps:
         return self.pc + 1
 
     # -- ops -------------------------------------------------------------
+    def _obs_stall(self) -> bool:
+        """A CRC observer op with bits pending waits (counted in `crc_stalls`: stalled ticks)."""
+        if self._pend0:
+            self.crc_stalls += 1
+            return True
+        return False
+
     def _op_jmp(self, i: Instr, pins: int, irq: int):
         a, c = i.args, Cond(i.args["cond"])
-        if c in (Cond.CRC_OK, Cond.NOT_CRC_OK) and self._pend0:
+        if c in (Cond.CRC_OK, Cond.NOT_CRC_OK) and self._obs_stall():
             return None   # observer: waits for the pending bits
         x, y = self.x, self.y
         if c is Cond.X_DEC:
@@ -123,7 +130,7 @@ class EngineOps:
 
     def _op_in(self, i: Instr, pins: int, irq: int):
         src, n = i.args["src"], i.args["count"] or 32
-        if src == InSrc.CRC and self._pend0:
+        if src == InSrc.CRC and self._obs_stall():
             return None   # observer
         if src == InSrc.LINE:
             if self.line.lrx_cnt < n:
@@ -289,7 +296,7 @@ class EngineOps:
         elif sel == CfgSel.CODER_RX:
             self.line.set_rx(imm)
         elif sel == CfgSel.CRC_CTL:
-            if self._pend0:
+            if self._obs_stall():
                 return None   # observer
             self.crc_bank = imm & 1  # select only; neither register is touched
         elif sel == CfgSel.RESYNC:
@@ -302,7 +309,7 @@ class EngineOps:
 
     def _op_crc(self, i: Instr, pins: int, irq: int):
         op = i.args["op"]
-        if op != CrcOp.ENABLE and self._pend0:
+        if op != CrcOp.ENABLE and self._obs_stall():
             return None   # observer: RESET, DISABLE and EMIT wait for the pending bits
         if op == CrcOp.RESET:
             self.crc.reset()

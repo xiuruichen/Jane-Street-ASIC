@@ -20,5 +20,5 @@ plant() {  # $1 name, $2 sed expression
 }
 plant upper "s/w6 >= 6'd1 \&\& w6 <= 6'd32/w6 >= 6'd1 \&\& w6 <= 6'd33/"
 plant lower "s/w6 >= 6'd1 \&\& w6 <= 6'd32/w6 <= 6'd32/"
-plant novalid "s/assign sw     = we \& is_store \& ~running \& valid;/assign sw     = we \& is_store \& ~running;/"
+plant novalid "s/assign sw_n   = we \& is_store \& ~running \& valid;/assign sw_n   = we \& is_store \& ~running;/"
 exit $rc

@@ -104,7 +104,18 @@ def pytest_sessionstart(session):
                         returncode=3)
 
 
+def pytest_configure(config):
+    config.addinivalue_line("markers", "needs_div1: needs a divider period of 1 clk, which the pipelined-fetch hardware does not have; "
+                                       "deselected under --div-min >= 2 (the same behaviour is covered by a divider-2 twin, or the rate is "
+                                       "listed as a divider-2 limitation in docs/protocols.md)")
+
+
 def pytest_collection_modifyitems(config, items):
+    if config.getoption("--div-min") > 1:
+        gone = [it for it in items if it.get_closest_marker("needs_div1")]
+        if gone:
+            config.hook.pytest_deselected(items=gone)
+            items[:] = [it for it in items if not it.get_closest_marker("needs_div1")]
     spec = config.getoption("--shard")
     if not spec:
         return

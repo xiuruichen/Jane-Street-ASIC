@@ -245,3 +245,29 @@ Ruling (2026-12-15) on the odd-period UART rows: the measure of a tolerance band
 
 - **CAN ACK drive: not attempted (no architecture limit found).** An ACK node must ACK only frames whose CRC-15 is good. The RX coder cannot destuff CAN (its `stuff_len` removes a stuff bit only after N consecutive 1s, CAN stuffs after 5 equal bits of either value), but the 20 ticks per bit that `can_rx.pasm` spends leave room: a software destuffer (previous bit, run counter) is about 6 instructions, the CRC-15 can be fed through `OUT LINE` to a spare pin as `onewire_ctrl.pasm` does for its CRC-8, and the field counters (IDE, DLC, data length) are another 12 to 15, so roughly 40 instructions and about 10 ticks per bit. That is an estimate, not a measurement.
 - **Not built in batch 3 (no architecture limit found, not attempted yet).** S/PDIF (the sub-frame preambles are Manchester violations, so the line coder alone cannot send them; a firmware-timed encoder at a 9.77 clk half cell needs a fractional divider and one instruction slot per half cell, which looks possible but is unproven), SWIM (bidirectional single-wire protocol with a target model), 1-Wire ROM search and I2C multi-controller arbitration loss (both are host-visible variants of programs that already exist, so they would not count as new programs unless written as autonomous firmware), SMBus alert and clock stretching.
+
+## Tests that need divider 1, and what divider 2 costs
+
+The pipelined fetch has no divider 1: the minimum tick is 2 clks. `--div-min=2` deselects (it does not skip) the 91 tests marked
+`needs_div1`; under the default divider-1 mode they all still run. Every one of them has either a divider-2 twin with the same oracle,
+the same assertions and the same protocol rate (47 tests), or it checks a rate or a timing that a 2 clk tick cannot reach (44 tests,
+listed here with the numbers). No bar was lowered: the divider-2 rows of every test keep their assertions.
+
+| Test group | Tests | Divider 1 | Divider 2 | Cost |
+|---|---|---|---|---|
+| `test_spi_modes_bits_order` clk/8 (tick 1) | 16 | 7.5 MHz SCK | twin `clk/8@2`, 7.5 MHz | none (twin) |
+| `test_spi_rates` clk/16 and 1 MHz (tick 1) | 4 | 3.75 MHz and 1 MHz | twins `clk/16@2`, `1MHz@2` | none (twin) |
+| `test_spi_sigrok` clk/8 and 1 MHz (tick 1) | 2 | same | twins `clk/8@2`, `1MHz@2` | none (twin) |
+| `test_spi_target` h = 6 and h = 30 | 16 | 5 MHz and 1 MHz SCK | twins (2, 6), (2, 30), same SCK | none (twin) |
+| `test_cs_abort_costs_two_frames_then_resyncs` (1, 6) | 2 | 5 MHz SCK | new twin (2, 6), same SCK, same assertions | none (twin added) |
+| `test_pdm_*` (7 tests, divider-1 variants) | 7 | same assertions at 2.4 MHz PDM clock | the divider-2 variants of the same tests, 1.2 MHz clock | see the PDM row below |
+| SPI controller clk/4 (3 tests with sigrok, 16 modes/bits/order) | 19 | 15 MHz SCK | clk/6, 10 MHz SCK (`clk/6@2`) | max SCK 15 -> 10 MHz (-33 %) |
+| SPI target h = 4 (spi_target 8, sigrok 2) | 10 | 7.5 MHz SCK | h = 6, 5 MHz SCK (tested, the max-rate boundary test shows h = 5 fails) | max SCK 7.5 -> 5 MHz (-33 %) |
+| PDM microphone clock | counted above | 2.4 MHz | 1.2 MHz | PDM clock 2.4 -> 1.2 MHz (-50 %), inside the 1 to 3.25 MHz mic range |
+| frequency counter 10 MHz input | 1 | counts 10 MHz exactly (3 ticks per edge) | counts up to 5 MHz exactly (tested at 1 and 2.5 MHz) | max input 10 -> 5 MHz (-50 %) |
+| SPI target minimum CS spacing and CS-to-first-edge | 13 | next CS fall >= 4 clks after the last rising edge, lead 5 clks | >= 12 clks (mode 0) or 10 clks (mode 3), lead 8 clks (twin boundary tests exist) | inter-frame CS gap 67 ns -> 200 ns |
+| `test_normal_mode_defaults_unchanged` | 1 | asserts default builds keep divider 1 | obsolete: no divider 1 exists | none |
+
+Counts: 47 tests ported by a divider-2 twin (the rows marked twin plus the 7 PDM variants), 44 tests that document a limitation
+(19 + 10 + 1 + 13 + 1; the PDM clock halving is carried by the 7 PDM tests above).
+

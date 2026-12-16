@@ -17,8 +17,9 @@ _FW_TESTS = re.compile(r"^(test_fw_|test_usb_|test_eth_)")
 
 
 def pytest_addoption(parser):
-    parser.addoption("--div-min", type=int, default=1,
-                     help="clamp every engine divider period to at least this many clks")
+    parser.addoption("--div-min", type=int, default=2,
+                     help="clamp every engine divider period to at least this many clks (2: the hardware minimum since "
+                          "the pipelined fetch; pass --div-min=1 to run the divider-1 tests of the golden model)")
     parser.addoption("--shard", default=None, metavar="I/N",
                      help="run shard I (1-based) of N: deterministic split of the collected tests "
                           "balanced by the durations in shard_weights.json")

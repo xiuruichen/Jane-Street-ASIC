@@ -8,6 +8,34 @@
 , output logic [7:0] sync_ui_1
 , output logic host_ovf_0
 , output logic host_ovf_1
+, output logic [1:0] slot
+, output logic host_unf_0
+, output logic host_unf_1
+, output logic hostq_ovf
+, output logic [3:0] rx_dest_0
+, output logic [3:0] rx_dest_1
+, output logic slot_prio_0
+, output logic slot_prio_1
+, output logic [9:0] rings_0_0_0
+, output logic [9:0] rings_0_0_1
+, output logic [8:0] rings_0_0_2
+, output logic [8:0] rings_0_0_3
+, output logic [9:0] rings_0_0_4
+, output logic [9:0] rings_0_1_0
+, output logic [9:0] rings_0_1_1
+, output logic [8:0] rings_0_1_2
+, output logic [8:0] rings_0_1_3
+, output logic [9:0] rings_0_1_4
+, output logic [9:0] rings_1_0_0
+, output logic [9:0] rings_1_0_1
+, output logic [8:0] rings_1_0_2
+, output logic [8:0] rings_1_0_3
+, output logic [9:0] rings_1_0_4
+, output logic [9:0] rings_1_1_0
+, output logic [9:0] rings_1_1_1
+, output logic [8:0] rings_1_1_2
+, output logic [8:0] rings_1_1_3
+, output logic [9:0] rings_1_1_4
 , output logic [7:0] e0_pc
 , output logic [4:0] e0_delay_left
 , output logic [23:0] e0_acc

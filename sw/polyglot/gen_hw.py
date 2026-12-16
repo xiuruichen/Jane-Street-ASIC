@@ -188,7 +188,15 @@ DBG_UNIMPL_PATH = ROOT / "test" / "lockstep" / "unimplemented_keys.txt"
 _VARIABLE = {"tx_fifo", "rx_fifo", "ltx_buf", "lrx_buf", "hostq", "host_rq", "host_rq_ok", "hdr"}
 # implemented debug signals: flattened key -> width in bits (engine keys are prefixed e<k>_)
 DBG_GLOBAL = {"cycle": 32, "wr_err": 1, "flags": 8, "running": DBG_N, "sync_ui_0": 8, "sync_ui_1": 8,
-              "host_ovf_0": 1, "host_ovf_1": 1}   # R4 hook d: sticky host TX overflow (no room after the engine pop)
+              "host_ovf_0": 1, "host_ovf_1": 1,   # R4 hook d: sticky host TX overflow (no room after the engine pop)
+              # DMEM rings (ring integration): TDM slot, ring registers and pointers, chaining destination, priority
+              "slot": 2, "host_unf_0": 1, "host_unf_1": 1, "hostq_ovf": 1,
+              "rx_dest_0": 4, "rx_dest_1": 4, "slot_prio_0": 1, "slot_prio_1": 1}
+# ring keys (flatten_snapshot names rings_<engine>_<0 tx | 1 rx>_<base,size,head,tail,count>)
+for _e in range(2):
+    for _k in range(2):
+        for _i, _w in enumerate((10, 10, 9, 9, 10)):
+            DBG_GLOBAL[f"rings_{_e}_{_k}_{_i}"] = _w
 DBG_ENGINE = {"pc": 8, "delay_left": 5, "acc": 24, "pins_out": 16, "pins_oe": 16, "irq_set": 8,
               "irq_clr": 8, "running": 1, "div_int": 16, "div_frac": 8, "step_pend": 1,
               # R4 hook (a): host EXEC injection

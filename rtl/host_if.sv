@@ -75,6 +75,10 @@ module host_if #(
     output logic [N*(10+1)-1:0] coder_rx_cfg,
     output logic [N*(4+1)-1:0] resync_cfg,
     output logic [N*4-1:0] rx_dest,
+    output logic [N*40-1:0] ring_cfg,
+    output logic [N-1:0]   set_tx,
+    output logic [N-1:0]   set_rx,
+    input  logic [N-1:0]    host_unf_set,     // ring pop found the RX ring empty (sticky host_unf)
     output logic [N-1:0]    crc_a_changed,
     output logic [N-1:0]    crc_b_changed,
     output logic [N-1:0]    coder_tx_changed,
@@ -123,7 +127,7 @@ module host_if #(
       .crc_a_residue(crc_a_residue), .crc_b_ctl(crc_b_ctl), .crc_b_poly(crc_b_poly), .crc_b_init(crc_b_init),
       .crc_b_xorout(crc_b_xorout), .crc_b_residue(crc_b_residue), .coder_tx_cfg(coder_tx_cfg),
       .coder_rx_cfg(coder_rx_cfg), .resync_cfg(resync_cfg), .crc_a_changed(crc_a_changed),
-      .rx_dest(rx_dest),
+      .rx_dest(rx_dest), .ring_cfg(ring_cfg), .set_tx(set_tx), .set_rx(set_rx),
       .crc_b_changed(crc_b_changed), .coder_tx_changed(coder_tx_changed), .coder_rx_changed(coder_rx_changed),
       .st_ctx(st_ctx), .st_crx(st_crx), .st_rs(st_rs), .st_crc_ctl(st_crc_ctl), .st_crc_init(st_crc_init),
       .st_crc_bank(st_crc_bank));
@@ -195,7 +199,7 @@ module host_if #(
     end else begin
       for (int e = 0; e < N; e++) begin
         ovf_q[e] <= host_ovf_set[e] | (ovf_q[e] & ~err_clr[isa_pkg::REG_ST_HOST_OVF_LSB + e]);
-        unf_q[e] <= unf_set[e] | (unf_q[e] & ~err_clr[isa_pkg::REG_ST_HOST_UNF_LSB + e]);
+        unf_q[e] <= unf_set[e] | host_unf_set[e] | (unf_q[e] & ~err_clr[isa_pkg::REG_ST_HOST_UNF_LSB + e]);
       end
       wr_err_q <= spi_wr_err | regs_wr_err | imem_bad | exec_bad | wr_err_ext |
                   (wr_err_q & ~err_clr[isa_pkg::REG_ST_WR_ERR_LSB]);

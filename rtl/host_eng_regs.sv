@@ -53,6 +53,9 @@ module host_eng_regs #(
     output logic [10:0] coder_rx_cfg,
     output logic [4:0]  resync_cfg,
     output logic [3:0]  rx_dest,
+    output logic [39:0] ring_cfg,    // {rx_size, rx_base, tx_size, tx_base}, 10 bits each (the OLD value in a set clk)
+    output logic        set_tx,      // an accepted TX_RING_BASE/SIZE write commits this clk: pointers reset (dmem_rings)
+    output logic        set_rx,
     output logic        crc_a_changed,
     output logic        crc_b_changed,
     output logic        coder_tx_changed,
@@ -182,6 +185,9 @@ module host_eng_regs #(
   assign coder_rx_cfg = {coder_rx_q[8:2], 2'b00, coder_rx_q[1:0]};
   assign resync_cfg = resync_q;
   assign rx_dest = rx_dest_q;
+  assign ring_cfg = {rx_size_q, rx_base_q, tx_size_q, tx_base_q};
+  assign set_tx = sw_q & (c_off == O_TXB || c_off == O_TXS);
+  assign set_rx = sw_q & (c_off == O_RXB || c_off == O_RXS);
 
   function automatic logic [31:0] wmask(input logic [5:0] w);   // width 1..32
     wmask = w[5] ? 32'hFFFFFFFF : (32'd1 << w[4:0]) - 32'd1;
@@ -219,6 +225,13 @@ module host_eng_regs #(
   assign crc_b_changed    = crc_b_chg_q;
   assign coder_tx_changed = line_chg_q;
   assign coder_rx_changed = line_chg_q;
+  // the engine's view of the committing write (same clk as the change pulses): which register, from the committed copy
+  assign st_ctx      = sw_q & (c_off == O_CTX);
+  assign st_crx      = sw_q & (c_off == O_CRX);
+  assign st_rs       = sw_q & (c_off == O_RESYNC);
+  assign st_crc_ctl  = sw_q & is_crc_c & (crc_f_c == 3'd0);
+  assign st_crc_init = sw_q & is_crc_c & (crc_f_c == 3'd2);
+  assign st_crc_bank = crc_bank_c;
 
   // ---- local readback mux on off ---------------------------------------------------------------------------
   always_comb begin

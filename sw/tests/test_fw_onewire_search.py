@@ -38,6 +38,7 @@ class SearchNet:
         self.bus = 1
         self.commands: list[int] = []
         self.resets = 0
+        self.dir_fall = None
         self.dirs: list[int] = []                        # direction bit the master wrote, per position (all passes)
 
     def rom_bit(self, rom, i):
@@ -63,6 +64,8 @@ class SearchNet:
                 else:
                     self.sample_at = cycle + 30 * us
         elif rise and cycle - self.t_fall >= 400 * us:      # a reset pulse
+            if self.mode == "search" and self.dir_fall == self.t_fall:
+                self.dirs.pop()                             # the 30 us sample fell inside this reset, not a write slot
             self.mode, self.cmdbits = "cmd", []
             self.presence_at = cycle + 30 * us if self.roms else None
             self.resets += 1
@@ -81,6 +84,7 @@ class SearchNet:
                         self.mode = "idle"
             elif self.mode == "search":
                 self.dirs.append(val)
+                self.dir_fall = self.t_fall
                 self.active = {r for r in self.active if self.rom_bit(r, self.pos) == val}
                 self.pos += 1
                 self.phase = 0

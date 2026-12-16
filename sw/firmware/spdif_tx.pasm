@@ -25,8 +25,9 @@
 ; State: the line level at the end of the preamble and of every subframe is 0 (parity guarantees it),
 ; so the code runs in two copies. a_bit: the line is low before this cell. b_bit: the line is high.
 ; y holds 1 (the source of a half-cell 1).
+.define DIV 1
 .config {
-    div=1
+    div=DIV                         ; build with DIV=2 for divider minimum 2
     out_shift_right=1 in_shift_right=0
     push_thresh=32 pull_thresh=29
 }

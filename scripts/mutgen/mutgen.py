@@ -54,7 +54,8 @@ def lint_ok(module: str, mutated: str, tmp: Path) -> bool:
 
 
 def cmd_plan(a) -> int:
-    mods = a.modules.split(",") if a.modules else config.ENABLED
+    mods = ([m for t in a.modules.split(",") for m in (config.WEEKLY if t == "weekly" else [t])] if a.modules
+            else config.ENABLED)
     tmp = Path(tempfile.mkdtemp(prefix="mutgen_plan_"))
     plan = {"seed": a.seed, "modules": {}, "mutants": []}
     for m in mods:
@@ -71,8 +72,9 @@ def cmd_plan(a) -> int:
             uniq.append((s, text))
         raw, n_unique = len(sites), len(uniq)
         rng = random.Random(f"{a.seed}:{m}")
-        if len(uniq) > cfg["cap"]:
-            uniq = rng.sample(uniq, cfg["cap"])
+        cap = cfg.get("cap")   # None = exhaustive (no sampling); a set cap is reported as "sampled" in the table
+        if cap and len(uniq) > cap:
+            uniq = rng.sample(uniq, cap)
         with ThreadPoolExecutor(max_workers=a.jobs) as ex:
             ok = list(ex.map(lambda st: lint_ok(m, st[1], tmp), uniq))
         ids, valid = Counter(), 0
@@ -114,16 +116,27 @@ def pytest_failed(r) -> bool:
     return bool(re.search(r"\b\d+ (failed|error)", r.stdout)) or "Interrupted" in r.stdout
 
 
-def run_stage(name: str, tmp: Path) -> tuple[str, str]:
+def run_stage(name: str, tmp: Path, mod: str | None = None) -> tuple[str, str]:
     """-> (verdict, detail) with verdict in killed | survived | invalid | timeout | inconclusive."""
     st = config.STAGES[name]
     k = st["kind"]
+    if k == "latch":
+        # a dropped combinational default infers a latch: real hardware fault, killed by lint (the mutated file is in place)
+        r = sh(["verilator", "--lint-only", "-Wall", "-Wno-fatal", "--top-module", config.MODULES[mod]["top"],
+                *config.MODULES[mod]["lint"]], 300)
+        if r.returncode == 124:
+            return "inconclusive", "latch lint timeout"
+        return ("killed", "latch") if re.search(r"%Warning-(LATCH|SELRANGE)", r.stdout + r.stderr) else ("survived", "")
     if k == "pytest":
         b = sh(st["build"], 1800)
         if b.returncode:
             return "invalid", "build failed: " + (b.stdout + b.stderr)[-300:]
-        r = sh([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", *st["tests"]],
+        r = sh([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", *st.get("args", []), *st["tests"]],
                st["timeout"], {"HYPOTHESIS_PROFILE": "ci"})
+        # guard: a stage that deliberately lacks a build (the depth-2-only chip stage has no build4) must never count
+        # a missing-build failure as a kill; such a run is inconclusive and the mutant goes on to the full stage
+        if st.get("guard") and st["guard"] in r.stdout + r.stderr:
+            return "inconclusive", f"guard '{st['guard']}' hit"
         if r.returncode == 124:
             return "timeout", "pytest timeout"
         if pytest_failed(r):
@@ -148,7 +161,7 @@ def run_stage(name: str, tmp: Path) -> tuple[str, str]:
     if k == "sby":
         wd = tmp / ("sby_" + name)
         shutil.rmtree(wd, ignore_errors=True)
-        r = sh(["sby", "-f", "-d", str(wd), st["sby"], st["task"]], st["timeout"], cwd=ROOT / "formal")
+        r = sh(["sby", "-f", "-d", str(wd), st["sby"], *([st["task"]] if st["task"] else [])], st["timeout"], cwd=ROOT / "formal")
         out = r.stdout + r.stderr
         if r.returncode == 124:
             return "inconclusive", f"{name} timeout"
@@ -165,11 +178,11 @@ def run_stage(name: str, tmp: Path) -> tuple[str, str]:
 _STAGE_OK: dict[str, bool] = {}
 
 
-def run_stages(stages: list[str], tmp: Path) -> tuple[str, str, str]:
+def run_stages(stages: list[str], tmp: Path, mod: str | None = None) -> tuple[str, str, str]:
     """-> (verdict, stage, detail). Stops at the first kill/invalid. Inconclusive and timeout-free survivors go on."""
     note = ""
     for s in stages:
-        v, d = run_stage(s, tmp)
+        v, d = run_stage(s, tmp, mod)
         if v in ("killed", "invalid"):
             return v, s, d
         if v == "timeout":
@@ -200,12 +213,13 @@ def cmd_run(a) -> int:
     for mod in mods:
         good = []
         for st in config.MODULES[mod]["stages"]:
-            if st in _STAGE_OK:
-                ok = _STAGE_OK[st]
+            key = (st, mod) if config.STAGES[st]["kind"] == "latch" else st
+            if key in _STAGE_OK:
+                ok = _STAGE_OK[key]
             else:
-                v, _, d = run_stages([st], tmp)
+                v, _, d = run_stages([st], tmp, mod)
                 ok = v == "survived" and not d
-                _STAGE_OK[st] = ok
+                _STAGE_OK[key] = ok
             print(f"baseline {mod} stage {st}: {'ok' if ok else 'FAILED on the clean tree, dropped'}", flush=True)
             out.write(json.dumps(dict(id=f"baseline:{mod}:{st}", status="baseline_ok" if ok else "baseline_fail",
                                       module=mod, stage=st)) + "\n")
@@ -226,7 +240,7 @@ def cmd_run(a) -> int:
             continue
         try:
             path.write_text(orig[:m["start"]] + m["repl"] + orig[m["end"]:])
-            v, s, d = run_stages(stages_ok[m["module"]], tmp)
+            v, s, d = run_stages(stages_ok[m["module"]], tmp, m["module"])
         finally:
             path.write_text(orig)
         rec = dict(id=m["id"], module=m["module"], op=m["op"], line=m["line"], status=v, stage=s, detail=d,
@@ -263,8 +277,8 @@ def cmd_report(a) -> int:
     if base_fail:
         L += ["Stages dropped because they fail on the clean tree (their kills would be meaningless): " +
               ", ".join(f"{m}/{s}" for m, s in base_fail), ""]
-    L += ["| module | sites | unique | invalid (lint) | valid (with oracle) | killed | timeout-kill | survived | equivalent (unconditional) | "
-          "equivalent (enforced contract) | equivalent (contract pending) | classified gap | unclassified | raw kill rate | adjusted kill rate |", "|" + "---|" * 15]
+    L += ["| module | sites | unique | coverage | invalid (lint) | valid (with oracle) | killed | timeout-kill | survived | equivalent (unconditional) | "
+          "equivalent (enforced contract) | equivalent (contract pending) | classified gap | unclassified | raw kill rate | adjusted kill rate |", "|" + "---|" * 16]
     tot = Counter()
     un_by_mod: dict[str, int] = {}
     for m, info in plan["modules"].items():
@@ -283,7 +297,8 @@ def cmd_report(a) -> int:
         valid = info["valid"] - inv - noo
         rate = (c["killed"] / valid * 100) if valid else 0
         adj_m = (c["killed"] / (valid - eq) * 100) if valid - eq else 0
-        L.append(f"| {m} | {info['sites']} | {info['unique']} | {info['invalid'] + inv} | {valid} | {c['killed']} | "
+        cov = "exhaustive" if info["sampled"] >= info["unique"] else f"SAMPLED {info['sampled']}/{info['unique']}"
+        L.append(f"| {m} | {info['sites']} | {info['unique']} | {cov} | {info['invalid'] + inv} | {valid} | {c['killed']} | "
                  f"{tk} | {c['survived']} | {eq_u} | {eq_c} | {eq_p} | {gap} | {un} | {rate:.1f}%{' (no oracle: %d)' % noo if noo else ''} | {adj_m:.1f}% |")
         for k, v in (("sites", info["sites"]), ("unique", info["unique"]), ("invalid", info["invalid"] + inv),
                      ("valid", valid), ("killed", c["killed"]), ("tk", tk), ("survived", c["survived"]),
@@ -291,7 +306,7 @@ def cmd_report(a) -> int:
             tot[k] += v
     rate = tot["killed"] / tot["valid"] * 100 if tot["valid"] else 0
     adj = tot["killed"] / (tot["valid"] - tot["eq"]) * 100 if tot["valid"] - tot["eq"] else 0
-    L += [f"| **total** | {tot['sites']} | {tot['unique']} | {tot['invalid']} | {tot['valid']} | {tot['killed']} | "
+    L += [f"| **total** | {tot['sites']} | {tot['unique']} | | {tot['invalid']} | {tot['valid']} | {tot['killed']} | "
           f"{tot['tk']} | {tot['survived']} | {tot['eq_u']} | {tot['eq_c']} | {tot['eq_p']} | {tot['gap']} | {tot['un']} | **{rate:.1f}%** | **{adj:.1f}%** |", ""]
     L += [f"Raw kill rate {rate:.1f}% ({tot['killed']}/{tot['valid']}); excluding all classified equivalents {adj:.1f}% (equivalents stay in the raw denominator). Contract-pending equivalents: {tot['eq_p']}. "
           f"Mutants not run (shard died or timed out): {len(missing)}.", ""]

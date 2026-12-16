@@ -44,6 +44,7 @@ module engine #(
     // IMEM read port
     output logic [isa_pkg::ISA_IMEM_AW-1:0]  imem_addr,
     input  logic [31:0]             imem_q,
+    input  logic                    imem_wr,        // host IMEM write to this engine (refetch, see fetch.sv)
     // local register bus
     input  logic                    cfg_we,
     input  logic [7:0]              cfg_addr,
@@ -181,6 +182,9 @@ module engine #(
   // host EXEC injection (model Engine.inject): the word waits in exec_word_q until a tick that executes an
   // instruction; `inj_started_q` marks that it has already run once (a stalling word is retried)
   logic          exec_q, inj_started_q, exec_done, exec_acc, stalled_e;
+  // copies of exec_q for the instruction mux only (slow-corner fanout: exec_q drove the whole decode tree); same
+  // next-state value (exec_sel_d); each copy is its own kept module (sel_dup) so synthesis cannot merge them
+  logic [3:0] exec_sel_q, exec_sel_d;
   logic [31:0]   exec_word_q;
   logic [DW-1:0] delay_left_q;
   logic [31:0]   x_q, y_q, isr_q, osr_q, x_n, y_n;
@@ -314,8 +318,8 @@ module engine #(
   assign is_emit = is_crc && crc_op == isa_pkg::CRCOP_EMIT;
 
   // ---- tick, stall, side-set ---------------------------------------------------------------------------
-  logic go, execute, stall_now, adv, side_apply;
-  assign go      = running_q ? tick : (step_pend_q || exec_q);   // a halted engine ticks every clk for a pending EXEC
+  logic go, execute, stall_now, adv, side_apply, fetch_ok;
+  assign go      = running_q ? tick : ((step_pend_q || exec_q) && fetch_ok);   // halted: step/EXEC tick on every allowed clk
   assign execute = go && (delay_left_q == '0);
   assign adv     = execute && !stall_now;
   // the first execution of an injected word starts with `stalled` cleared (the interrupted instruction restarts later)
@@ -738,7 +742,7 @@ module engine #(
           else if (!stall_now)     delay_left_q <= exec_q ? '0 : i_delay;   // an injected word's delay is ignored
         end
         if (execute) stalled_q <= stall_now;
-        if (!running_q) step_pend_q <= 1'b0;   // a pending step is consumed only while halted
+        if (go && !running_q) step_pend_q <= 1'b0;   // a pending step is consumed by the halted tick
       end
       if (host_step && !running_n) step_pend_q <= 1'b1;
 
@@ -862,6 +866,12 @@ module engine #(
     if (exec_acc) exec_word_q <= host_exec_word;
   end
 
+  // the next value of exec_q, for the copies (same reset/restart/done/accept priority as the always_ff above)
+  assign exec_sel_d = {4{(clear || host_restart) ? 1'b0 : exec_acc ? 1'b1 : exec_done ? 1'b0 : exec_q}};
+  for (genvar k = 0; k < 4; k++) begin : g_sel
+    sel_dup u_sel (.clk(clk), .d(exec_sel_d[k]), .q(exec_sel_q[k]));
+  end
+
   logic pc_load;
   logic [AW-1:0] pc_load_val;
   assign pc_load = jmp_taken || is_jtab || (is_mov && m_dst == isa_pkg::MOVREG_PC) || wait_alt ||
@@ -878,12 +888,13 @@ module engine #(
       .clk(clk), .clear(clear), .run(running_q), .restart(host_restart),
       .advance(adv && (!exec_q || pc_load)),   // an injected word moves pc only when it jumps (no wrap, no +1)
       .pc_load(pc_load), .pc_load_val(pc_load_val), .wrap_en(wrap_en_q), .wrap_bottom(wrap_bottom_q),
-      .wrap_top(wrap_top_q), .exec_valid(exec_q), .exec_word(exec_word_q), .imem_q(imem_q),
+      .wrap_top(wrap_top_q), .exec_valid(exec_sel_q), .exec_word(exec_word_q), .imem_q(imem_q),
+      .imem_wr(imem_wr), .go(go), .ok(fetch_ok),
       .imem_addr(imem_addr), .pc(f_pc), .instr(f_instr));
 
   divider u_div (
       .clk(clk), .clear(clear), .run(running_q), .acc_clr(host_restart | div_wr_chg),
-      .div_int(div_int_q), .div_frac(div_frac_q), .resync_edge(resync_w), .tick(tick), .acc(div_acc));
+      .div_int(div_int_q), .div_frac(div_frac_q), .resync_edge(resync_w), .allow(fetch_ok), .tick(tick), .acc(div_acc));
 
   // ---- LINE port: runtime config, TX and RX coders, edge sampling, RESYNC ------------------------------------------
   // The coders (line_tx / line_rx) and the per-engine runtime config (line_cfg) mirror engine_line.py LinePort; the host

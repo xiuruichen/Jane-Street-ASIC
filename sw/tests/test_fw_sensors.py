@@ -96,10 +96,13 @@ def test_dali_sigrok(tmp_path):
     assert txt.count("Startbit: 1") == 2 * len(frames)
 
 
+US = 1_000_000                          # 1 us tick rate for the servo/stepper builds
+
+
 # ---- servo / PWM ---------------------------------------------------------------------
 def run_servo(widths, frames=4):
-    fclk = 1_000_000                     # tick = 1 clk = 1 us
-    return run_prog("pwm_servo.pasm", widths, int(20000 * frames + 3000), {"pwm": lambda b: b.pin(14)},
+    fclk = 2 * US                        # tick = 2 clks = 1 us (the divider minimum is 2 clks)
+    return run_prog("pwm_servo.pasm", widths, int((20000 * frames + 3000) * 2), {"pwm": lambda b: b.pin(14)},
                     fclk=fclk)
 
 
@@ -108,13 +111,13 @@ def pwm_widths(b):
     out = []
     for (c0, v0), (c1, v1) in zip(ch, ch[1:]):
         if v0 == 1 and v1 == 0:
-            out.append(c1 - c0)
+            out.append((c1 - c0) // 2)   # clks -> us
     return out
 
 
 def test_servo_widths_and_period():
     b, prog = run_servo([1000, 2000], frames=5)
-    ch = [c for c, v in b.rec.changes["pwm"] if v == 1 and c > 100]
+    ch = [c // 2 for c, v in b.rec.changes["pwm"] if v == 1 and c > 200]
     w = pwm_widths(b)
     assert w[0] == 1000 + 5 - 1 or abs(w[0] - 1005) <= 6   # first frame: the queued width
     assert [round(x, -1) for x in w[:3]] == [1000, 2000, 2000]   # width held when none queued
@@ -127,7 +130,7 @@ def test_servo_sigrok_pwm(tmp_path):
     b, prog = run_servo([1500], frames=4)
     start = first_change(b.rec, "pwm", 1) - 50
     out = sigrok_run(tmp_path, b, ["pwm"], "pwm:data=pwm", "pwm=duty-cycle:pwm=period",
-                     start=start, f_clk=1_000_000, real=True, downsample=10)
+                     start=start, f_clk=2 * US, real=True, downsample=10)
     duty = [float(t.rstrip("%")) for d, t in out if t.endswith("%")]
     assert duty and all(abs(x - 7.5) < 0.1 for x in duty), out[:6]
     per = [t for d, t in out if not t.endswith("%")]
@@ -137,9 +140,9 @@ def test_servo_sigrok_pwm(tmp_path):
 # ---- stepper STEP/DIR --------------------------------------------------------------
 def run_stepper(moves):
     words = [n | d << 15 for n, d in moves]
-    clks = sum(n * 1000 + 3000 for n, d in moves) + 5000
+    clks = 2 * (sum(n * 1000 + 3000 for n, d in moves) + 5000)   # 2 clks per 1 us tick
     return run_prog("stepper_stepdir.pasm", words, clks, {"step": lambda b: b.pin(14), "dir": lambda b: b.pin(13)},
-                    fclk=1_000_000)
+                    fclk=2 * US)
 
 
 def step_events(b):
@@ -147,8 +150,8 @@ def step_events(b):
     out = []
     for c, v in b.rec.changes["step"]:
         if v == 1:
-            out.append((c, b.rec.level_at("dir", c)))
-    return [(c, d) for c, d in out if c > 100]
+            out.append((c // 2, b.rec.level_at("dir", c)))   # clks -> us
+    return [(c, d) for c, d in out if c > 50]
 
 
 def test_stepper_counts_direction_and_ramp():
@@ -165,7 +168,7 @@ def test_stepper_sigrok_position(tmp_path):
     b, prog = run_stepper([(30, 0), (12, 1)])
     start = step_events(b)[0][0] - 100
     out = sigrok_run(tmp_path, b, ["step", "dir"], "stepper_motor:step=step:dir=dir:unit=steps",
-                     "stepper_motor=position", start=start, f_clk=1_000_000, real=True, downsample=10)
+                     "stepper_motor=position", start=start * 2, f_clk=2 * US, real=True, downsample=10)
     pos = [t for d, t in out]
     assert pos, out
     nums = [int(float(t.split()[0])) for t in pos if t[0] in "-0123456789"]

@@ -5,6 +5,7 @@ module f_top (
     input logic [15:0]                      pins_in,
     input logic [7:0]                       irq_in,
     input logic [31:0]                      imem_q,
+    input logic                             imem_wr,
     input logic                             cfg_we,
     input logic [7:0]                       cfg_addr,
     input logic [31:0]                      cfg_wdata,

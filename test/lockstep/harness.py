@@ -316,7 +316,7 @@ def _run(proc: Vproc, programs, configs, stim: Stimulus, cycles: int, n: int, se
             if any(c.ctrl):
                 model.ctrl(*c.ctrl)
             if c.cfg:
-                model.host_reg_write((c.cfg[0] + 1) << 8 | c.cfg[1], c.cfg[2])
+                model.host_reg_write_direct((c.cfg[0] + 1) << 8 | c.cfg[1], c.cfg[2])  # the RTL C port skips the commit stage
             for op, eng, word in c.fifo:
                 model.push_tx(eng, word) if op == "push" else model.pop_rx(eng)
             for eng, word in c.exec_:

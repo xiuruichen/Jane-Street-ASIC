@@ -133,7 +133,7 @@ module chip #(
         .clk(clk), .clear(clear), .pins_in(pin_in_s | pin_fb), .pins_out(eng_out[e*16+:16]),
         .pins_oe(eng_oe[e*16+:16]),
         .chip_out(eng_cout[e*16+:16]), .chip_oe(eng_coe[e*16+:16]), .irq_in(irq_flags), .irq_set(e_irq_set[e*8+:8]), .irq_clr(e_irq_clr[e*8+:8]),
-        .imem_addr(imem_addr[e*isa_pkg::ISA_IMEM_AW+:isa_pkg::ISA_IMEM_AW]), .imem_q(imem_q[e*32+:32]),
+        .imem_addr(imem_addr[e*isa_pkg::ISA_IMEM_AW+:isa_pkg::ISA_IMEM_AW]), .imem_q(imem_q[e*32+:32]), .imem_wr(imem_we[e]),
         .cfg_we(e_cfg_we[e] | (h_cfg_we & (h_cfg_eng == 2'(e)))),
         .cfg_addr(h_cfg_we ? h_cfg_addr : h_rd[8] ? h_rd[7:0] : cfg_addr),
         .cfg_wdata(h_cfg_we ? h_cfg_wdata : cfg_wdata),

@@ -43,7 +43,7 @@ MODULES = {
     # Engine: enable once R4 has committed (add "engine" to ENABLED). 640 lines, so cap the sample.
     "engine": dict(file="rtl/engine.sv", top="engine",
                    lint=["rtl/isa_pkg.sv", "rtl/fetch.sv", "rtl/divider.sv", "rtl/crc_core.sv", "rtl/crc_reg.sv",
-                         "rtl/crc_actmux.sv", "rtl/fifo.sv", "rtl/pin_spread.sv", "rtl/shifter.sv", "rtl/rot16.sv",
+                         "rtl/crc_actmux.sv", "rtl/fifo.sv", "rtl/pin_spread.sv", "rtl/sel_dup.sv", "rtl/shifter.sv", "rtl/rot16.sv",
                          "rtl/line_tx.sv", "rtl/line_rx.sv", "rtl/engine.sv"],
                    stages=["chip", "sby_timing", "sby_reset", "sby_ni"], cap=1500),
 }

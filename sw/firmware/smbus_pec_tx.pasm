@@ -16,7 +16,7 @@
 ; Timing       : none of its own; the I2C timing is that of i2c_ctrl (100 kHz default).
 ; Oracle       : crcmod CRC-8 (third-party), the I2C target model and sigrok-cli i2c
 ;                (stacked on the bus capture). Spec: SMBus 3.0 (PEC), NXP UM10204.
-.define DIV 1
+.define DIV 2
 .config {
     div=DIV                         ; no timing of its own; build with DIV=2 for divider minimum 2
     out_base=15 out_count=1

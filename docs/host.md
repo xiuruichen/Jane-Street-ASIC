@@ -45,6 +45,13 @@ Engines see the effect in clk k+1, so an EXEC and a CTRL issued in the same clk 
 
 P13-P15 (`uo_out[3..5]`) drive 0 until firmware sets OE (SET PINDIRS or line TX enable). A UART TX on P14 therefore idles low until the engine is initialized; the firmware init sequence must set the pin high first (SET PINS 1 before, or together with, SET PINDIRS) so the line never glitches low after enable.
 
+## Register write commit (pipelined host path, ruling 2026-12-16)
+
+`WRITE_REG` (and the CTRL register) commit **one clk later** than the other host ops. In clk k (the clk of the op's final bit) the write is decoded and validated (block, offset, value ranges, engine halted) and its strobe, offset and data are registered. In clk k+1 the registered write is applied: storage, the forward to the engine's local bus, the global registers (IRQ mask, ERR/IRQ flag clears, CTRL), the `*_changed` pulses and the sticky `wr_err`. A CTRL-register write therefore reaches the engines one clk after the SPI CTRL command would. Model: `Chip.host_reg_write` is applied at the end of the next step (`Chip._q_cfg_next`). Rules:
+- Consecutive register writes need at least 2 clks between them (SPI frames are at least 10 clks apart); a second write validates against the state before the first commits. The model raises `AssertionError` if two `host_reg_write` calls are under 2 clks apart.
+- A register read returns the committed state; a read in the clk of a commit sees the old value (SPI reads are at least 16 clks after the address).
+- Reason: the validation (adders on ring sizes) and the storage fan-out are separate clks, which closed the host-side slow-corner paths (-2.45 ns in run 49557142055).
+
 ## DMEM access and rings (P7b; registers in P7c)
 
 DMEM (512 x 32) is shared by TDM: `slot = cycle mod (N+1)`; slots `0..N-1` are the engines', slot `N` is the host's. The host reaches DMEM only in the host slot, one word per host slot. Each engine's DMEM bandwidth is `f_clk/(N+1)`: 20 Mwords/s at N=2 (the baseline) and 60 MHz, 15 Mwords/s at N=3. Host TX pushes and RX pops on an engine with an enabled ring wait in a global 4-entry FIFO request queue (`hostq`) and are served one per host slot, so a host push is visible in the ring 1 to N+1 clks after the op is applied. A full queue drops the request: push sets `host_ovf[e]`, pop sets the sticky global `hostq_ovf`. Ring and `rx_dest` configuration is valid only while the engine is halted (ignored with `wr_err` otherwise); `restart` flushes the engine's TX ring but keeps its RX ring.

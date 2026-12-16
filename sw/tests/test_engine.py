@@ -19,12 +19,15 @@ def eng(prog, **cfg):
     cfg.setdefault("fifo_depth", 4)  # most FIFO tests are about depth 4 (the model default is 2)
     cfg.setdefault("crc_a", CRC16_USB)
     cfg.setdefault("crc_b", CRC5_USB)
-    return Engine(EngineConfig(**cfg), prog)
+    e = Engine(EngineConfig(**cfg), prog)
+    e.fw = 0  # programs are preloaded: the fetched word is valid from clk 0 (no startup refetch block)
+    return e
 
 
 def run(e, n, pins=0, irq=0):
+    """n ticks (pipelined fetch: a tick is at least 2 clks, see Engine.step_tick)."""
     for _ in range(n):
-        e.step(pins, irq)
+        e.step_tick(pins, irq)
 
 
 def setx(v, **kw):
@@ -71,7 +74,7 @@ def test_jmp_all_conds():
     def taken(cond, pre=(), pins=0, irq=0, **cfg):
         e = eng([*pre, I(Op.JMP, cond=cond, target=100)], **cfg)
         run(e, len(pre))
-        e.step(pins, irq)
+        e.step_tick(pins, irq)
         return e.pc == 100
 
     assert taken(Cond.ALWAYS)
@@ -462,7 +465,7 @@ def test_wait_pin_gpio_irq():
     assert e.pc == 0 and e.irq_clr == 0
     run(e, 1, irq=1 << 5)
     assert e.pc == 1 and e.irq_clr == 1 << 5
-    e.step(0, 0)  # irq_clr only valid for the clk it was produced
+    e.step_tick(0, 0)  # irq_clr only valid for the clk it was produced
     assert e.irq_clr == 0
     e = eng([I(Op.WAIT, pol=0, src=WaitSrc.IRQ, idx=5)])
     run(e, 1, irq=0)
@@ -523,17 +526,17 @@ def test_irq_set_clr_wait():
     run(e, 1)
     assert e.irq_clr == 1 << 4 and e.irq_set == 0
     # wait: sets, and does not complete in the same tick even if irq already reads 0
-    e.step(0, 0)
+    e.step_tick(0, 0)
     assert e.irq_set == 1 << 2 and e.stalled and e.pc == 2
-    e.step(0, 0)  # flag now reads 0 in snapshot? it reads 0 -> complete
+    e.step_tick(0, 0)  # flag now reads 0 in snapshot? it reads 0 -> complete
     assert e.irq_set == 0 and e.pc == 3 and not e.stalled
     # while the flag stays set it keeps stalling, never re-sets
     e = eng([I(Op.IRQ, wait=1, idx=2, delay=1), setx(1)])
-    e.step(0, 0)
+    e.step_tick(0, 0)
     for _ in range(3):
-        e.step(0, 1 << 2)
+        e.step_tick(0, 1 << 2)
         assert e.pc == 0 and e.stalled and e.irq_set == 0
-    e.step(0, 0)
+    e.step_tick(0, 0)
     assert e.pc == 1 and e.delay_left == 1
 
 
@@ -684,7 +687,7 @@ def test_timing_1_plus_delay():
     rng = random.Random(2024)
     for trial in range(60):
         n = rng.randrange(1, 12)
-        div = rng.choice([1, 1, 2, 3])
+        div = rng.choice([2, 2, 3, 4])
         prog, total = [], 0
         for _ in range(n):
             d = rng.randrange(32)
@@ -719,7 +722,7 @@ def test_timing_1_plus_delay():
         assert ticks == total + 1  # sentinel executed on tick total+1
 
 
-def test_set_div_zero_ticks_every_clk():
+def test_set_div_zero_clamps_to_two_clks():
     e = eng([I(Op.SETR, dst=SetrDst.DIV, imm=0)] + [setx(i) for i in range(1, 6)],
             div_int=3)
     for _ in range(3):
@@ -727,7 +730,8 @@ def test_set_div_zero_ticks_every_clk():
     assert e.divider.int_part == 0 and e.x == 0  # SET DIV executed on clk 3
     for k in range(1, 6):
         e.step(0, 0)
-        assert e.x == k  # one instruction per clk from now on
+        e.step(0, 0)
+        assert e.x == k  # one instruction per 2 clks from now on (divider minimum)
 
 
 def test_uart_1200_baud_tx_bit_period_div_50000():

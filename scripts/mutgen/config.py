@@ -30,6 +30,7 @@ STAGES = {
     # differential test of the spi_target shell against the host_spi decoder (nothing else drives its pin/read ports)
     "unit_spi_target": dict(kind="unit", tb="tb_spi_target", dut="spi_target", dir="test/lockstep/spi_target",
                             rtl=["rtl/host_spi.sv", "rtl/spi_target.sv"], timeout=600),
+    "unit_divider": dict(kind="unit", tb="tb_divider", dut="divider", dir="test/lockstep/divider", timeout=600),
     "unit_rot16": dict(kind="unit", tb="tb_rot16", dut="rot16", timeout=300),
     # whole chip at FIFO depth 2 and 4 (all4), every chip-level lockstep test incl. R4 (IN/OUT/FIFO/WAIT) and the hooks
     "chip_full": dict(kind="pytest", build=["make", "-C", "test/lockstep", "all4"], tests=CHIP_FULL_TESTS, timeout=3600),
@@ -72,7 +73,7 @@ MODULES = {
                    stages=["latch"] + SBY3 + ["chip_d2", "chip_full"], prove_params=[{"FIFO_DEPTH": 2}, {"FIFO_DEPTH": 4}]),
     "fifo": dict(file="rtl/fifo.sv", top="fifo", lint=["rtl/fifo.sv"], stages=["latch", "sby_fifo"] + SBY3 + ["chip_d2", "chip_full"],
                  prove_params=[{"DEPTH": 2}, {"DEPTH": 4}]),
-    "divider": dict(file="rtl/divider.sv", top="divider", lint=["rtl/divider.sv"], stages=["latch"] + SBY3 + ["chip_d2", "chip_full"]),
+    "divider": dict(file="rtl/divider.sv", top="divider", lint=["rtl/divider.sv"], stages=["latch", "unit_divider"] + SBY3 + ["chip_d2", "chip_full"]),
     "ks_adder": dict(file="rtl/ks_adder.sv", top="ks_adder", lint=["rtl/ks_adder.sv"], stages=["latch"] + SBY3 + ["chip_d2", "chip_full"]),
     "pin_spread": dict(file="rtl/pin_spread.sv", top="pin_spread", lint=["rtl/pin_spread.sv"],
                        stages=["latch"] + SBY3 + ["chip_d2", "chip_full"]),

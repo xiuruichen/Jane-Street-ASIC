@@ -22,7 +22,7 @@ module fetch (
     input  logic                    wrap_en,
     input  logic [isa_pkg::ISA_IMEM_AW-1:0]  wrap_bottom,
     input  logic [isa_pkg::ISA_IMEM_AW-1:0]  wrap_top,
-    input  logic                    exec_valid,
+    input  logic [3:0]              exec_valid,   // 4 copies of exec_q, one per byte of the instruction mux (fanout)
     input  logic [31:0]             exec_word,
     input  logic [31:0]             imem_q,
     input  logic                    imem_wr,   // host IMEM write to this engine in this clk
@@ -67,6 +67,8 @@ module fetch (
 
   assign pc    = pc_q;
   // an EXEC word replaces imem[pc] while it is pending; the engine holds `advance` low unless it jumps
-  assign instr = exec_valid ? exec_word : ir_q;
+  for (genvar k = 0; k < 4; k++) begin : g_instr
+    assign instr[8*k+:8] = exec_valid[k] ? exec_word[8*k+:8] : ir_q[8*k+:8];
+  end
   wire unused_ok = &{1'b0, run};
 endmodule

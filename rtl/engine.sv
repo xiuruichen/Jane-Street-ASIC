@@ -150,6 +150,9 @@ module engine #(
   // host EXEC injection (model Engine.inject): the word waits in exec_word_q until a tick that executes an
   // instruction; `inj_started_q` marks that it has already run once (a stalling word is retried)
   logic          exec_q, inj_started_q, exec_done, exec_acc, stalled_e;
+  // copies of exec_q for the instruction mux only (slow-corner fanout: exec_q drove the whole decode tree); same
+  // next-state value (exec_sel_d); each copy is its own kept module (sel_dup) so synthesis cannot merge them
+  logic [3:0] exec_sel_q, exec_sel_d;
   logic [31:0]   exec_word_q;
   logic [DW-1:0] delay_left_q;
   logic [31:0]   x_q, y_q, isr_q, osr_q, x_n, y_n;
@@ -739,6 +742,12 @@ module engine #(
     if (exec_acc) exec_word_q <= host_exec_word;
   end
 
+  // the next value of exec_q, for the copies (same reset/restart/done/accept priority as the always_ff above)
+  assign exec_sel_d = {4{(clear || host_restart) ? 1'b0 : exec_acc ? 1'b1 : exec_done ? 1'b0 : exec_q}};
+  for (genvar k = 0; k < 4; k++) begin : g_sel
+    sel_dup u_sel (.clk(clk), .d(exec_sel_d[k]), .q(exec_sel_q[k]));
+  end
+
   logic pc_load;
   logic [AW-1:0] pc_load_val;
   assign pc_load = jmp_taken || is_jtab || (is_mov && m_dst == isa_pkg::MOVREG_PC) || wait_alt ||
@@ -755,7 +764,7 @@ module engine #(
       .clk(clk), .clear(clear), .run(running_q), .restart(host_restart),
       .advance(adv && (!exec_q || pc_load)),   // an injected word moves pc only when it jumps (no wrap, no +1)
       .pc_load(pc_load), .pc_load_val(pc_load_val), .wrap_en(wrap_en_q), .wrap_bottom(wrap_bottom_q),
-      .wrap_top(wrap_top_q), .exec_valid(exec_q), .exec_word(exec_word_q), .imem_q(imem_q),
+      .wrap_top(wrap_top_q), .exec_valid(exec_sel_q), .exec_word(exec_word_q), .imem_q(imem_q),
       .imem_wr(imem_wr), .go(go), .ok(fetch_ok),
       .imem_addr(imem_addr), .pc(f_pc), .instr(f_instr));
 

@@ -21,7 +21,7 @@ A PIO program for a USB-style link spends most of its instructions on bit stuffi
 - **`WAIT ... timeout`**, **`MATCH`** (masked compare of the newest 16 received bits) and **`JTAB`** (jump table indexed by a bit field),
 - per-engine **DMEM rings** and **engine-to-engine chaining**, on a fixed TDM memory schedule so one engine's timing cannot depend on another's memory traffic.
 
-No block is named after a protocol. A program switches coder or CRC bank in the middle of a packet with one `CFG` instruction. The result, measured on the golden model: UART, SPI, I2C, 1-Wire, WS2812, low-speed USB endpoint zero, 10BASE-T transmit, CAN transmit, JTAG, SWD and more are all firmware, 66 counted programs (69 `.pasm` files; the counting rule is in [`docs/protocols.md`](../protocols.md)), and a 10BASE-T frame is a few `OUT LINE` loops instead of hand-timed Manchester.
+No block is named after a protocol. A program switches coder or CRC bank in the middle of a packet with one `CFG` instruction. The result, measured on the golden model: UART, SPI, I2C, 1-Wire, WS2812, low-speed USB endpoint zero, 10BASE-T transmit, CAN transmit, JTAG, SWD and more are all firmware, 72 counted programs (76 `.pasm` files; the counting rule is in [`docs/protocols.md`](../protocols.md)), and a 10BASE-T frame is a few `OUT LINE` loops instead of hand-timed Manchester.
 
 What exists today, stated plainly: a binding ISA spec, a cycle-accurate Python golden model, an assembler, the firmware and its tests, a growing SystemVerilog RTL checked clock-by-clock against the model, formal proofs on the real engine RTL, and floorplan studies that show what routes. What does not exist yet: the complete RTL, a real-engine GDS that meets timing, and gate-level runs of the firmware. A real-chip harden has run and misses slow-corner setup by about 3 ns (section 5A). Section 9 lists every gap.
 
@@ -166,7 +166,7 @@ Considered: 16-bit TX and RX line buffers, to save flops. Rejected because `OUT 
 
 ## 6. Protocols and demo traces
 
-Only firmware that exists and passes its test is listed in the repository's matrix ([`docs/protocols.md`](../protocols.md)), with the oracle used for each. All runs are on the cycle-accurate chip model at 60 MHz, loaded and started through the SPI host path, **not on silicon or RTL yet**. 66 counted programs, 1,572 tests passed (CI run 49673529837)
+Only firmware that exists and passes its test is listed in the repository's matrix ([`docs/protocols.md`](../protocols.md)), with the oracle used for each. All runs are on the cycle-accurate chip model at 60 MHz, loaded and started through the SPI host path, **not on silicon or RTL yet**. 72 counted programs on `main` (`docs/protocols.md`); 1,572 tests passed at `d3e420a` (CI run 49673529837, before the newest programs)
 
 | Protocol | Firmware | Independent check |
 |---|---|---|
@@ -178,7 +178,7 @@ Only firmware that exists and passes its test is listed in the repository's matr
 | Low-speed USB endpoint zero | `usb_ls_ep0.pasm` | sigrok `usb_signalling`, `usb_packet`, exact waveform comparison |
 | 10BASE-T transmit | `ethernet_tx.pasm` | scapy, tshark, `zlib.crc32` (below) |
 | 10BASE-T receive | `ethernet_rx.pasm` | scapy frames, FCS check; known hunting limitation (section 9) |
-| CAN, JTAG, SWD, PS/2, and the rest of the 66 | see matrix | per row |
+| CAN, JTAG, SWD, PS/2, and the rest of the 72 | see matrix | per row |
 
 **Demo 1, UART in the browser.** The playground runs the real model and assembler. Assemble `uart_tx_line.pasm`, run 95,000 clocks, and the decoder prints `Hello, Lyrebird!`; a VCD download decodes under sigrok with `sigrok-cli -i x.vcd -I vcd -P uart:rx=tx:baudrate=1920000` (115200 baud at one clock drawn as 1 ns). The README quick start does the same from the command line.
 
@@ -190,7 +190,7 @@ Only firmware that exists and passes its test is listed in the repository's matr
 
 The competition asks whether the chip can be reprogrammed for protocols it was not designed for. Our evidence has two parts.
 
-*Already true:* the 66 programs above ran on one fixed ISA and one set of generic peripherals, and several were written by contributors other than the architects (USB endpoint zero, Ethernet, CAN, I2C target, PS/2, JTAG, SWD). When a protocol needed something new we looked for a generic mechanism (the line force) rather than a protocol-named block.
+*Already true:* the 72 programs above ran on one fixed ISA and one set of generic peripherals, and several were written by contributors other than the architects (USB endpoint zero, Ethernet, CAN, I2C target, PS/2, JTAG, SWD). When a protocol needed something new we looked for a generic mechanism (the line force) rather than a protocol-named block.
 
 *To be done after the RTL freeze (Jan 12):* **outsiders choose protocols** we have not seen. We commit their choice with a timestamp and the GDS hash, implement each as firmware on the frozen design, check it with an independent oracle, and publish the programs, including any that fail or need an ISA feature we lack. A failure reported honestly is evidence about flexibility too. Nothing here is done yet; the results will go in `docs/writeup/post-freeze.md`, which does not exist yet.
 

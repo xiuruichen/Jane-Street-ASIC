@@ -118,7 +118,7 @@ module chip #(
   logic [N*10-1:0] r_tx_size, r_rx_size, tx_cnt_o, rx_cnt_o;
   logic [N*9-1:0] tx_head_o, tx_tail_o, rx_head_o, rx_tail_o;
   logic [N*96-1:0] ring_ro;
-  logic [N-1:0]   r_prio, unused_cv;
+  logic [N-1:0]   r_prio, unused_cv, unused_cfgbits;
   logic [N*32-1:0] unused_ch;
   logic [SW_R-1:0] r_slot;
   logic           r_rdp_valid, r_hp_valid;
@@ -174,6 +174,7 @@ module chip #(
     assign r_tx_size[k*10+:10] = ring_cfg[k*40+10 +: 10];
     assign r_rx_base[k*9+:9]  = ring_cfg[k*40+20 +: 9];
     assign r_rx_size[k*10+:10] = ring_cfg[k*40+30 +: 10];
+    assign unused_cfgbits[k] = ring_cfg[k*40+9] | ring_cfg[k*40+29];
     assign tx_ring_en[k] = |ring_cfg[k*40+10 +: 10];
     assign rx_ring_en[k] = |ring_cfg[k*40+30 +: 10];
     assign flush_tx[k] = h_restart[k] | host_restart[k];
@@ -238,5 +239,5 @@ module chip #(
   // sticky wr_err and host_ovf (with their ERR_FLAGS W1C) live in host_if; the debug view reads them from there
   assign uo_out    = {miso, irq_out, uo_pins, 3'b000};
   wire unused_ok = &{1'b0, eng_out, eng_oe, wr_err_q, ui_in_s[4:0], irq_out_mask, e_tx_full, host_ovf_q, dm_req_e, dm_we_e,
-                     dm_addr_e, dm_wdata_e, r_prio, r_slot, r_rdp_valid, r_rdp_e, r_hp_valid, ring_ro[0], unused_cv, unused_ch, ring_cfg[9], ring_cfg[29], ring_cfg[49], ring_cfg[69]};
+                     dm_addr_e, dm_wdata_e, r_prio, r_slot, r_rdp_valid, r_rdp_e, r_hp_valid, ring_ro[0], unused_cv, unused_ch, unused_cfgbits};
 endmodule

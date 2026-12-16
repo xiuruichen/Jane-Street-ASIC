@@ -325,6 +325,8 @@ def render_dbg_map() -> str:
     L += [f"DBG_KEY({k}, {w})" for k, w in {**dbg_implemented(), **dbg_simonly()}.items()]
     pre = "polyglot_dbg__DOT__u_core__DOT__g_imem__BRA__"
     L += [f"DBG_IMEM({e}, rootp->{pre}{e}__KET____DOT__u_imem__DOT__mem)" for e in range(DBG_N)]
+    L += ["// DBG_DMEM(mem): the shared DMEM macro array; vproc zeroes it at every reset (the model's DMEM starts at 0)",
+          "DBG_DMEM(rootp->polyglot_dbg__DOT__u_core__DOT__dmem__DOT__mem)"]
     return "\n".join(L) + "\n"
 
 

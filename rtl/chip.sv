@@ -118,8 +118,8 @@ module chip #(
   logic [N*10-1:0] r_tx_size, r_rx_size, tx_cnt_o, rx_cnt_o;
   logic [N*9-1:0] tx_head_o, tx_tail_o, rx_head_o, rx_tail_o;
   logic [N*96-1:0] ring_ro;
-  logic [N-1:0]   r_prio, unused_cv, unused_cfgbits;
-  logic [N*32-1:0] unused_ch;
+  logic [N-1:0]   r_prio, unused_cfgbits, e_chain_valid;
+  logic [N*32-1:0] e_chain_head;
   logic [SW_R-1:0] r_slot;
   logic           r_rdp_valid, r_hp_valid;
   logic [1:0]     r_rdp_e;
@@ -153,7 +153,7 @@ module chip #(
         .host_tx_push(fifo_push[e]), .chain_tx_push(tx_land[e] | tx_chain[e]), .chain_tx_din(tx_land[e] ? dmem_q : chain_w),
         .host_tx_din(fifo_din[e*32+:32]),
         .host_rx_pop(h_rx_pop[e] | fifo_pop[e] | ring_rx_pop[e]),
-        .chain_valid(unused_cv[e]), .chain_head(unused_ch[e*32+:32]),
+        .chain_valid(e_chain_valid[e]), .chain_head(e_chain_head[e*32+:32]),
         .host_rx_second(e_rx_second[e*32+:32]), .host_rx_two(e_rx_two[e]),
         .host_rx_dout(e_rx_dout[e*32+:32]), .host_rx_empty(e_rx_empty[e]), .host_tx_full(e_tx_full[e]), .host_tx_room(e_host_room[e]), .tx_room1(e_tx_room[e]), .tx_room2(e_tx_room2[e]), .running(e_running[e]),
         .exec_pending(e_exec_pending[e]), .ovf_flag(e_ovf[e]), .dm_req(dm_req_e[e]),
@@ -213,7 +213,7 @@ module chip #(
   /* verilator lint_on PINCONNECTEMPTY */
 
   dmem_rings #(.N(N)) u_rings (
-      .clk(clk), .clear(clear), .rx_ne(~e_rx_empty), .rx_head(e_rx_dout), .tx_room1(e_tx_room), .tx_room2(e_tx_room2),
+      .clk(clk), .clear(clear), .rx_ne(e_chain_valid), .rx_head(e_chain_head), .tx_room1(e_tx_room), .tx_room2(e_tx_room2),
       .tx_base(r_tx_base), .tx_size(r_tx_size), .rx_base(r_rx_base), .rx_size(r_rx_size), .rx_dest,
       .set_tx, .set_rx, .commit_rx, .flush_tx, .rx_pop(ring_rx_pop), .tx_land, .tx_chain, .chain_w,
       .host_kind(d_kind), .host_e(d_e), .host_a(d_a), .host_w(d_w), .host_rq_room, .host_ack,
@@ -239,5 +239,5 @@ module chip #(
   // sticky wr_err and host_ovf (with their ERR_FLAGS W1C) live in host_if; the debug view reads them from there
   assign uo_out    = {miso, irq_out, uo_pins, 3'b000};
   wire unused_ok = &{1'b0, eng_out, eng_oe, wr_err_q, ui_in_s[4:0], irq_out_mask, e_tx_full, host_ovf_q, dm_req_e, dm_we_e,
-                     dm_addr_e, dm_wdata_e, r_prio, r_slot, r_rdp_valid, r_rdp_e, r_hp_valid, ring_ro[0], unused_cv, unused_ch, unused_cfgbits};
+                     dm_addr_e, dm_wdata_e, r_prio, r_slot, r_rdp_valid, r_rdp_e, r_hp_valid, ring_ro[0], unused_cfgbits};
 endmodule

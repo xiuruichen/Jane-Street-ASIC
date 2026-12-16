@@ -179,5 +179,5 @@ module f_pair (
     end
   end
 `endif
-  always_comb cover (seen_clear_q && run_a && po_a != '0);
+  always_comb cover (seen_clear_q && run_a && co_a != '0);
 endmodule

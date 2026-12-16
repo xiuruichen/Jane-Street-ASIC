@@ -52,6 +52,16 @@ static void rebuild(unsigned seed) {
   top->dbg_tx_din = 0;
   top->clk = 0;
   top->eval();
+  {
+    auto* rootp = top->rootp;
+#define DBG_KEY(name, width)
+#define DBG_IMEM(e, mem)
+#define DBG_DMEM(mem) for (int i = 0; i < 512; i++) mem[i] = 0;
+#include "dbg_map.h"
+#undef DBG_KEY
+#undef DBG_IMEM
+#undef DBG_DMEM
+  }
 }
 
 static void clk_once() {
@@ -79,9 +89,11 @@ static void dump() {
   printf("%s\"%s\":%llu", sep, #name, (unsigned long long)top->name);     \
   sep = ",";
 #define DBG_IMEM(e, mem)
+#define DBG_DMEM(mem)
 #include "dbg_map.h"
 #undef DBG_KEY
 #undef DBG_IMEM
+#undef DBG_DMEM
   printf("}\n");
   fflush(stdout);
 }
@@ -95,9 +107,11 @@ static bool imem_write(int eng, unsigned addr, uint32_t word) {
   case e:                \
     mem[addr] = word;    \
     return true;
+#define DBG_DMEM(mem)
 #include "dbg_map.h"
 #undef DBG_KEY
 #undef DBG_IMEM
+#undef DBG_DMEM
     default:
       return false;
   }

@@ -24,7 +24,7 @@ l:  pull block
 """
 
 # capture: one input word per 32 bits, pins sampled every tick
-CAP = """.config { div=6 in_base=0 autopush=true push_thresh=32 fifo_depth=4 }
+CAP = """.config { div=6 in_base=0 autopush=true push_thresh=32 }
 l:  in pins, 8
     jmp l
 """

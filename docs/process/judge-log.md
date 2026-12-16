@@ -74,7 +74,7 @@ Commands run from the repository root. Run `pip install -e "sw[dev]"` first. Too
 |---|---|---|
 | The model, demo, formal timing proof and lockstep build work from a clean checkout | `./scripts/judge_replay.sh` (add `full` for the whole suites) | PASS lines; the GDS step is a labelled SKIP |
 | 1,576 tests, 1,572 pass, 4 strict xfails, 0 skips | `cd sw && python -m pytest -q`; in CI: `gh run view 49673529837 --log` and search for `mode=standard` | `passed=1572 failed=0 skipped=0 xfailed=4` |
-| Program count: 66 counted, 69 files | `ls sw/firmware/*.pasm`; the counting rule and the three excluded files are in `docs/protocols.md`; `cd sw && python -m pytest -q tests/test_fw_catalog.py` | 69 files; catalog test passes |
+| Program count: 72 counted, 76 files | `ls sw/firmware/*.pasm`; the counting rule and the four excluded files are in `docs/protocols.md`; `cd sw && python -m pytest -q tests/test_fw_catalog.py` | 69 files; catalog test passes |
 | Every program meets divider 2 (the fallback clock) | `cd sw && python -m pytest -q --div-min=2 tests/test_fw_div2.py`; CI run 49673529837, `mode=div2` | `KNOWN_FAIL` is empty; div2 shows 0 failed |
 | Centred RESYNC: 10BASE-T receive passes a fast transmitter; the old rule fails it | `cd sw && python -m pytest -q tests/test_fw_ethernet_rx.py -k "real_rate or old_resync"` | pass, including `test_old_resync_rule_would_lose_the_fast_frame` |
 | RESYNC bands before and after | table "RESYNC rule change, measured bands" in `docs/protocols.md`; rule text in `docs/isa.md` ("RESYNC centring ruling") | old and new band per program |

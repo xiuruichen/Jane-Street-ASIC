@@ -414,6 +414,35 @@ def test_resync_p3_fast_and_slow_transmitter(slew):
     go(tap, 5, 1000)
 
 
+def test_resync_at_period_one_clk():
+    """div=1 (period 256, the 0 branch of the RESYNC rule): every input edge re-phases the divider to acc = 0."""
+    w1, c1 = prog("""
+        .config { in_base=8 div=1 }
+        cfg resync 5
+        cfg coder_rx mode=nrz idle en
+    l:  in line, 8
+        push block
+        jmp l
+    """)
+    rnd = random.Random(21)
+    line = []
+    for _ in range(900):
+        line += [rnd.getrandbits(1)] * rnd.choice([1, 1, 2, 3])
+
+    def drive(k):
+        return (line[k] if k < len(line) else 0), 0
+
+    tap, h = bench(drive=drive)
+    h.configure(1, c1)
+    h.load_program(1, w1)
+    h.ctrl(run=2)
+    for _ in range(10):
+        h.idle(200)
+        if len(tap.chip.engines[1].rx_fifo):
+            h.rx_pop(1, 1)
+    go(tap, 5, 1000)
+
+
 def test_wait_edge_and_force():
     words, cfg = prog("""
         .config { in_base=8 out_base=14 out_count=1 set_base=14 set_count=1 div=3 }

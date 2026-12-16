@@ -91,7 +91,7 @@ module host_dmem #(
     // the one request that enters hostq this clk
     enq_v = 1'b0; enq_kind = 3'd0; enq_e = hq_eng; enq_a = '0; enq_w = hq_wdata;
     if (spi_drd) begin
-      enq_v = 1'b1; enq_kind = 3'd2; enq_e = 2'd0; enq_a = {|hq_addr[15:9], hq_addr[8:0]};
+      enq_v = 1'b1; enq_kind = 3'd2; enq_e = 2'd0; enq_a = {1'b0, hq_addr[8:0]};
     end else if (spi_dwr) begin
       enq_v = 1'b1; enq_kind = 3'd1; enq_e = 2'd0; enq_a = {1'b0, hq_addr[8:0]};
     end else if (spi_peek && peek_ring) begin
@@ -137,19 +137,12 @@ module host_dmem #(
   logic        room_apply;   // the model's rq_room() at apply time
   logic        p2_v, p2_ok;
   logic [31:0] p2_w;
-  logic        pop_q, push_res;   // pop_q: the head word (stored, or the forwarded landing) leaves; push_res: the landing is stored
-  assign pop_q        = rd_req && (rq_cnt_q != 3'd0 || fwd);
-  assign push_res     = res_valid && !(pop_q && rq_cnt_q == 3'd0 && fwd);
   assign rq_base      = rq_cnt_q - 3'(rd_req && rq_cnt_q != 3'd0) + 3'(res_valid);
   assign host_rq_room = (rq_cnt_q - 3'(rd_req && rq_cnt_q != 3'd0) + 3'(res_valid)) < 3'd4;
   assign room_apply   = (rq_base + 3'(hp_next)) < 3'd4;
-  // an empty queue forwards the landing word (the model pushes it at the start of the serve, before the SPI looks)
-  logic fwd;
-  localparam bit FWD = 1'b0;
-  assign fwd          = FWD && rq_cnt_q == 3'd0 && res_valid;
-  assign rd_valid     = rq_cnt_q != 3'd0 || fwd;
-  assign rd_data      = fwd ? res_word : rq_mem[rq_rd_q][31:0];
-  assign rd_ok        = fwd ? res_ok : (rq_cnt_q != 3'd0 ? rq_mem[rq_rd_q][32] : 1'b1);
+  assign rd_valid     = rq_cnt_q != 3'd0;
+  assign rd_data      = rq_mem[rq_rd_q][31:0];
+  assign rd_ok        = rd_valid ? rq_mem[rq_rd_q][32] : 1'b1;
 
   // ---- FIFO-mode ops and drops ----------------------------------------------------------------------------------
   always_comb begin
@@ -201,18 +194,18 @@ module host_dmem #(
 
   logic [1:0] rq_wr_a, rq_wr_b;
   always_comb begin
-    rq_wr_a = rq_wr_q + 2'(push_res);
+    rq_wr_a = rq_wr_q + 2'(res_valid);
     rq_wr_b = rq_wr_a + 2'(p2_v);
   end
   always_ff @(posedge clk) begin
     if (clear) begin
       rq_rd_q <= '0; rq_wr_q <= '0; rq_cnt_q <= '0;
     end else begin
-      if (push_res)  rq_mem[rq_wr_q] <= {res_ok, res_word};
+      if (res_valid)  rq_mem[rq_wr_q] <= {res_ok, res_word};
       if (p2_v)      rq_mem[rq_wr_a] <= {p2_ok, p2_w};
       rq_wr_q <= rq_wr_b;
       if (rd_req && rq_cnt_q != 3'd0) rq_rd_q <= rq_rd_q + 2'd1;
-      rq_cnt_q <= rq_cnt_q - 3'(rd_req && rq_cnt_q != 3'd0) + 3'(push_res) + 3'(p2_v);
+      rq_cnt_q <= rq_cnt_q - 3'(rd_req && rq_cnt_q != 3'd0) + 3'(res_valid) + 3'(p2_v);
     end
   end
   wire unused_ok = &{1'b0, hq_addr[15:9], rq_base[2]};

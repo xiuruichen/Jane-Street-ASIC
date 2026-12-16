@@ -41,6 +41,7 @@ project:
     - "polyglot_chip.sv"
     - "regmap.sv"
     - "rot16.sv"
+    - "sel_dup.sv"
     - "shifter.sv"
     - "spi_target.sv"
     - "sync2.sv"

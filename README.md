@@ -144,6 +144,8 @@ What this buys: a PIO program for USB-style framing spends instructions on stuff
 
 Only firmware that exists and passes is listed. "Oracle" is what the output was checked against besides the model itself. All runs are on the chip model, through the SPI host path, at 60 MHz.
 
+The program count is a count on the golden model. 23 of the firmware files use the CRC unit or the line coder (`CRC`, `OUT LINE`, `IN LINE`, `CFG CODER_*`): can_ack_node, dali_tx, dmx512_tx, dshot600_tx, ethernet_rx, ethernet_tx, hdlc_tx, ir_rc5_tx, lin_master, midi_tx, modbus_rtu_master, nmea_tx, onewire_ctrl, sent_tx, smbus_pec_tx, spdif_line, uart_i2c_bridge, uart_rs485_tx, uart_rx_line, uart_tx_line, usb_ls_ep0, wiegand_rx and wiegand_tx. These need the full chip (branch `engine-coder`), not `v0-safe`, where the CRC bank is a tied-off shell and the line coder is not in the engine. 13 of them use the CRC unit: can_ack_node, dshot600_tx, ethernet_rx, ethernet_tx, hdlc_tx, modbus_rtu_master, onewire_ctrl, sent_tx, smbus_pec_tx, uart_tx_line, usb_ls_ep0, wiegand_rx and wiegand_tx. Programs that use neither (for example the plain-ISA `uart_tx` and `uart_rx`, `spi_ctrl`, `ws2812_tx`) are the ones the `v0-safe` gate-level test already runs.
+
 | Firmware | Verified | Oracle | Test |
 |---|---|---|---|
 | [`uart_tx_line.pasm`](sw/firmware/uart_tx_line.pasm) | 8N1 at 115200, 1M, 3M baud, plus 9600; 8E1, 7N2; 256-byte runs | sigrok `uart`, in-repo reference decoder | [`test_fw_uart.py`](sw/tests/test_fw_uart.py) |

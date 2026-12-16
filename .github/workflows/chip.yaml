@@ -1,5 +1,14 @@
 name: chip
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches-ignore: [fw-next, 'backup/**']
+    paths:
+      - "rtl/**"
+      - "test/lockstep/**"
+      - "sw/polyglot/**"
+      - "sw/pyproject.toml"
+      - ".github/workflows/chip.yaml"
+  workflow_dispatch:
 jobs:
   chip-lockstep:
     runs-on: ubuntu-24.04

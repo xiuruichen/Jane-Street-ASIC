@@ -5,18 +5,15 @@ name: sw
 # Second mode "div2" (pytest --div-min=2, the divider-2 clock fallback) runs on dispatch and nightly only.
 on:
   push:
-    paths-ignore:
-      - "docs/*/**"
-      - "docs/env.md"
-      - "docs/ethernet.md"
-      - "docs/host.md"
-      - "docs/judge-replay.md"
-      - "docs/pasm.md"
-      - "docs/protocols.md"
-      - "docs/usb.md"
-      - "README.md"
-      - "CLAUDE.md"
-      - "AGENTS.md"
+    branches-ignore: [fw-next, 'backup/**']
+    paths:
+      - "sw/**"
+      - "rtl/**"
+      - "scripts/**"
+      - "docs/isa.md"
+      - "test/lockstep/*.txt"
+      - "test/lockstep/*.h"
+      - ".github/workflows/sw.yaml"
   workflow_dispatch:
   schedule:
     - cron: "23 3 * * *"

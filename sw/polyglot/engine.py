@@ -93,6 +93,10 @@ class Engine(EngineOps):
         self._exec_word: int | None = None  # host EXEC injection, see inject()
         self._inj_started = False
         self._force_tick = False  # halted-engine single step
+        # pipelined fetch (docs/isa.md "Pipelined fetch"): clks still blocked by a refetch, and "ticked last clk"
+        self.fw = 2
+        self._wr_flag = False
+        self._last_tick = False
         self.irq_set = self.irq_clr = 0
         self._out = self._oe = 0
         self._side_on = False
@@ -207,9 +211,16 @@ class Engine(EngineOps):
         self.pc = self.delay_left = 0
         self.stalled = False
         self.divider.acc = 0  # tick phase realigned across restarted engines
+        self.fw = 2 if self._wr_flag else 1  # pc=0 is fetched during this clk: next tick allowed 2 clks later
         self._exec_word, self._inj_started, self._force_tick = None, False, False
         self.tx_fifo.clear()
         self.rx_fifo.clear()
+
+    def write_imem(self, addr: int, word: int) -> None:
+        """Host IMEM write (halted engine): the fetch of the current pc is refetched, next tick 3 clks on."""
+        self.imem[addr % IMEM_DEPTH] = word & M32
+        self.fw = 2
+        self._wr_flag = True
 
     def inject(self, word: int) -> bool:
         """Host EXEC: run ``word`` on the next tick instead of imem[pc]; a
@@ -226,12 +237,20 @@ class Engine(EngineOps):
 
     def step(self, pins_in: int, irq: int) -> None:
         self.irq_set = self.irq_clr = 0
+        self._wr_flag = False
+        # a tick needs a valid fetched word (fw == 0) and may not follow a tick (guard)
+        allow = self.fw == 0 and not self._last_tick
+        if self.fw:
+            self.fw -= 1
+        ticked = False
         if not self.running:
             self.line.rs_prev = pins_in >> self.cfg.in_base & 1  # tracked while halted
             # halted: only a host step or a pending EXEC ticks (no divider)
-            if self._force_tick or self._exec_word is not None:
+            if (self._force_tick or self._exec_word is not None) and allow:
                 self._force_tick = False
+                ticked = True
                 self._tick(pins_in & 0xFFFF, irq & 0xFF)
+            self._check_tick(ticked)
             return
         pins_in &= 0xFFFF
         ln = self.line
@@ -239,8 +258,25 @@ class Engine(EngineOps):
         edge = cur != ln.rs_prev
         ln.rs_prev = cur
         resync = (edge and self.resync_imm & 15 and ln.rx_en and not ln.tx_en)
-        if self.divider.step(resync_edge=bool(resync)):
+        if self.divider.step(resync_edge=bool(resync), allow=allow):
+            ticked = True
             self._tick(pins_in, irq & 0xFF)
+        self._check_tick(ticked)
+
+    def step_tick(self, pins_in: int, irq: int, limit: int = 8) -> bool:
+        """Test helper: step clks (same inputs) until one tick has happened; True if it did within ``limit``
+        clks (a halted engine never ticks on its own). With the pipelined-fetch timing one tick takes 2 clks."""
+        for _ in range(limit):
+            self.step(pins_in, irq)
+            if self._last_tick:
+                return True
+        return False
+
+    def _check_tick(self, ticked: bool) -> None:
+        """Ticks never land on adjacent clks (pipelined fetch guard); the model raises if they would."""
+        if ticked and self._last_tick:
+            raise AssertionError("two engine ticks on adjacent clks")
+        self._last_tick = ticked
 
     def _tick(self, pins: int, irq: int) -> None:
         self._tmr_written = False

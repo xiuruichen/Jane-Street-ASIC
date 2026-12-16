@@ -14,6 +14,7 @@ module f_fifo_chk #(
     input logic [WIDTH-1:0]                  din,
     input logic                              pop,
     input logic [WIDTH-1:0]                  dout,
+    input logic [WIDTH-1:0]                  second,
     input logic                              empty,
     input logic                              full,
     input logic [$clog2(DEPTH+1)-1:0]        count,
@@ -65,6 +66,7 @@ module f_fifo_chk #(
       assert (PW'(wr_q - rd_q) == PW'(count));
       // C3 integrity: the head word is the oldest accepted push (refused pushes were dropped)
       if (!empty) assert (dout == q[0]);
+      if (count >= 2) assert (second == q[1]);
     end
   end
   always_comb begin

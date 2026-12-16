@@ -5,6 +5,7 @@ module f_top (
     input logic [15:0]                      pins_in,
     input logic [7:0]                       irq_in,
     input logic [31:0]                      imem_q,
+    input logic                             imem_wr,
     input logic                             cfg_we,
     input logic [7:0]                       cfg_addr,
     input logic [31:0]                      cfg_wdata,
@@ -32,6 +33,10 @@ module f_top (
   logic        cfg_err, host_rx_empty, host_tx_full, running, exec_pending, ovf_flag, dm_req, dm_we;
   logic [8:0]  dm_addr;
   logic        host_tx_room;
+  logic [31:0] host_rx_second;
+  logic        host_rx_two;
+  logic        chain_valid;
+  logic [31:0] chain_head;
 
   engine dut (.*);
 endmodule

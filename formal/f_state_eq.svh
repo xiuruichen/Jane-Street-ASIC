@@ -6,7 +6,7 @@
 // `F_FIFO_WORDS_EQ` (the slots outside [rd, rd+count) are never observed).
 `define F_STATE_EQ(a, b) ( \
     (a.exec_q == b.exec_q) && (a.inj_started_q == b.inj_started_q) && \
-    (!a.exec_q || a.exec_word_q == b.exec_word_q) && \
+    (a.exec_sel_q == b.exec_sel_q) && (!a.exec_q || a.exec_word_q == b.exec_word_q) && \
     (a.running_q == b.running_q) && (a.step_pend_q == b.step_pend_q) && (a.stalled_q == b.stalled_q) && \
     (a.illegal_q == b.illegal_q) && (a.delay_left_q == b.delay_left_q) && \
     (a.x_q == b.x_q) && (a.y_q == b.y_q) && (a.isr_q == b.isr_q) && (a.osr_q == b.osr_q) && \
@@ -22,7 +22,8 @@
     (a.out_count_q == b.out_count_q) && (a.set_count_q == b.set_count_q) && (a.side_count_q == b.side_count_q) && \
     (a.in_shr_q == b.in_shr_q) && (a.out_shr_q == b.out_shr_q) && (a.autopush_q == b.autopush_q) && \
     (a.autopull_q == b.autopull_q) && (a.push_thr_q == b.push_thr_q) && (a.pull_thr_q == b.pull_thr_q) && \
-    (a.u_fetch.pc_q == b.u_fetch.pc_q) && (a.u_div.acc_q == b.u_div.acc_q) && \
+    (a.u_fetch.pc_q == b.u_fetch.pc_q) && (a.u_fetch.ir_q == b.u_fetch.ir_q) && \
+    (a.u_fetch.blk_q == b.u_fetch.blk_q) && (a.u_fetch.go_q == b.u_fetch.go_q) && (a.u_div.acc_q == b.u_div.acc_q) && \
     (a.u_txf.rd_q == b.u_txf.rd_q) && (a.u_txf.wr_q == b.u_txf.wr_q) && (a.u_txf.count_q == b.u_txf.count_q) && \
     (a.u_rxf.rd_q == b.u_rxf.rd_q) && (a.u_rxf.wr_q == b.u_rxf.wr_q) && (a.u_rxf.count_q == b.u_rxf.count_q) )
 

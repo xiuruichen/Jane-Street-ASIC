@@ -18,7 +18,7 @@
 ; Oracle       : self-oracle in the test: an independent windowed-average decimator
 ;                (the filter a PDM microphone interface uses) rebuilds the samples from the
 ;                recorded stream; sigrok has no PDM decoder.
-.define DIV 1
+.define DIV 2
 .config {
     set_base=13 set_count=2
     div=DIV

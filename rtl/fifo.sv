@@ -21,6 +21,7 @@ module fifo #(
     input  logic [WIDTH-1:0]         din,
     input  logic                     pop,
     output logic [WIDTH-1:0]         dout,
+    output logic [WIDTH-1:0]         second,
     output logic                     empty,
     output logic                     full,
     output logic [$clog2(DEPTH+1)-1:0] count
@@ -40,6 +41,7 @@ module fifo #(
   assign full    = count_q == CW'(DEPTH);
   assign count   = count_q;
   assign dout    = mem[rd_q];
+  assign second  = mem[rd_q + PW'(1)];
   assign pop_ok  = pop && (!empty || push);
   assign push_ok = push && (!full || pop_ok);
 

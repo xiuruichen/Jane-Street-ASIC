@@ -30,12 +30,15 @@ def eng(prog, **cfg):
     halt = I(Op.JMP, cond=Cond.ALWAYS, target=len(prog))
     cfg.setdefault("fifo_depth", 4)  # these tests assume depth 4 (the model default is 2)
     cfg.setdefault("crc_a", CRC16_USB)
-    return Engine(EngineConfig(**cfg), list(prog) + [halt])
+    e = Engine(EngineConfig(**cfg), list(prog) + [halt])
+    e.fw = 0  # programs are preloaded: the fetched word is valid from clk 0
+    return e
 
 
 def run(e, n, pins=0, irq=0):
+    """n ticks (pipelined fetch: a tick is at least 2 clks, see Engine.step_tick)."""
     for _ in range(n):
-        e.step(pins, irq)
+        e.step_tick(pins, irq)
 
 
 def out_line(n, **kw):
@@ -122,7 +125,7 @@ def test_line_force_is_queued_behind_data():
     e.osr, e.osr_cnt = 0b100, 0   # wire bits 0,0,1
     seq = []
     for _ in range(6):
-        e.step(0, 0)
+        e.step_tick(0, 0)
         seq.append(e.pins_out & 3)
     # t0 OUT (coder off); t1 CFG en: bit 0 -> K; t2 CFG queues SE0: bit 0 -> J;
     # t3 bit 1 -> J (no transition); t4 SE0 starts; t5 SE0 holds
@@ -139,7 +142,7 @@ def test_queued_force_waits_for_data_and_stuff_then_holds():
     e.osr, e.osr_cnt = 0b11, 0
     seq = []
     for _ in range(8):
-        e.step(0, 0)
+        e.step_tick(0, 0)
         s = e.snapshot()
         seq.append((e.pins_out & 3, s["force_pending"], s["force_active"]))
     # t0 OUT, t1 slot bit1 (J? NRZ level 1 -> p=1,n=0), t2 CFG queues, bit 1 again
@@ -221,7 +224,7 @@ def test_line_force_release_resets_nrzi_reference_to_j():
     e.osr, e.osr_cnt = 0x1, 0  # wire bits 1,0,0,...: ends on K after toggles
     seen = False
     for _ in range(120):
-        e.step(0, 0)
+        e.step_tick(0, 0)
         if e.snapshot()["force_active"]:
             seen = True
         if seen and not e.snapshot()["force_active"]:
@@ -258,7 +261,7 @@ def test_line_unf_only_after_sending():
 def rx_feed(e, slots, rx_cfg, diff=True):
     """Feed (p,n) slots, one per tick (div 1)."""
     for p, n in slots:
-        e.step(p | n << 1, 0)
+        e.step_tick(p | n << 1, 0)
 
 
 J, K, SE = (1, 0), (0, 1), (0, 0)
@@ -427,7 +430,7 @@ def test_rx_crc_tap_uses_decoded_bits():
     run(e, 2)
     ref_bits = [1, 0, 1, 1]
     for b in ref_bits:
-        e.step(b, 0)
+        e.step_tick(b, 0)
     from polyglot.crc import Crc
     ref = Crc(CRC16_USB)
     for b in ref_bits:
@@ -444,7 +447,7 @@ def test_out_line_then_crc_emit_back_to_back():
     e.tx_fifo.append(0x5A)
     wire = []
     for _ in range(40):
-        e.step(0, 0)
+        e.step_tick(0, 0)
         if e.line_tx_en:
             wire.append(e.pins_out & 1)
     assert e.pins_oe & 1
@@ -468,7 +471,7 @@ def test_out_line_then_emit_with_tx_live_back_to_back():
     e.tx_fifo.append(0xC3)
     wire = []
     for _ in range(60):
-        e.step(0, 0)
+        e.step_tick(0, 0)
         if e.snapshot()["tx_sent"] or wire:
             wire.append(e.pins_out & 1)
     crc = crc_bytes(CRC16_USB, b"\xc3")
@@ -610,7 +613,7 @@ def test_line_force_release_resets_ones_and_nrzi_level():
     assert e.line.tx.level == 0 and e.line.tx.ones == 1
     saw = False
     for _ in range(10):
-        e.step(0, 0)
+        e.step_tick(0, 0)
         saw = saw or e.snapshot()["force_active"]
         if saw and not e.snapshot()["force_active"]:
             break
@@ -647,7 +650,7 @@ def _match_run(wire_bits, shift_right, matchm, matchv, idle=0):
     e = eng(prog, in_shift_right=shift_right)
     e.matchm, e.matchv = matchm, matchv
     for b in wire_bits:  # the CFG tick already samples bit 0 (same-tick slot)
-        e.step(b, 0)
+        e.step_tick(b, 0)
     run(e, 6, pins=wire_bits[-1])
     return e
 
@@ -750,7 +753,7 @@ def test_force_en_clear_while_pending_leaves_coder_untouched():
         e.osr, e.osr_cnt = 0b110, 0  # wire bits 0,1,1
         seq = []
         for _ in range(6):
-            e.step(0, 0)
+            e.step_tick(0, 0)
             s = e.snapshot()
             seq.append((e.pins_out & 3, s["tx_state"], s["ltx_buf"], s["tx_sent"]))
             assert not s["force_active"]

@@ -74,6 +74,7 @@ module host_if #(
     output logic [N*(10+1)-1:0] coder_tx_cfg,
     output logic [N*(10+1)-1:0] coder_rx_cfg,
     output logic [N*(4+1)-1:0] resync_cfg,
+    output logic [N*4-1:0] rx_dest,
     output logic [N-1:0]    crc_a_changed,
     output logic [N-1:0]    crc_b_changed,
     output logic [N-1:0]    coder_tx_changed,
@@ -85,7 +86,10 @@ module host_if #(
     output logic            irq_out,
     input  logic [N-1:0]    host_ovf_set,
     input  logic            hostq_ovf_set,
-    output logic [31:0]     status
+    input  logic            wr_err_ext,       // chip-level write error (sim back door: EXEC while pending)
+    output logic [31:0]     status,
+    output logic            wr_err,
+    output logic [N-1:0]    host_ovf          // sticky host_ovf bits (ERR_FLAGS), debug view
 );
   localparam logic [7:0] C_WREG = 8'd1, C_WIMEM = 8'd3, C_WDMEM = 8'd4, C_RDMEM = 8'd5, C_TXPUSH = 8'd6,
                          C_RXPOP = 8'd7, C_EXEC = 8'd9, C_CTRL = 8'd10;
@@ -113,6 +117,7 @@ module host_if #(
       .crc_a_residue(crc_a_residue), .crc_b_ctl(crc_b_ctl), .crc_b_poly(crc_b_poly), .crc_b_init(crc_b_init),
       .crc_b_xorout(crc_b_xorout), .crc_b_residue(crc_b_residue), .coder_tx_cfg(coder_tx_cfg),
       .coder_rx_cfg(coder_rx_cfg), .resync_cfg(resync_cfg), .crc_a_changed(crc_a_changed),
+      .rx_dest(rx_dest),
       .crc_b_changed(crc_b_changed), .coder_tx_changed(coder_tx_changed), .coder_rx_changed(coder_rx_changed));
 
   assign commit_eng = op_eng;
@@ -184,11 +189,13 @@ module host_if #(
         ovf_q[e] <= host_ovf_set[e] | (ovf_q[e] & ~err_clr[isa_pkg::REG_ST_HOST_OVF_LSB + e]);
         unf_q[e] <= unf_set[e] | (unf_q[e] & ~err_clr[isa_pkg::REG_ST_HOST_UNF_LSB + e]);
       end
-      wr_err_q <= spi_wr_err | regs_wr_err | imem_bad | exec_bad |
+      wr_err_q <= spi_wr_err | regs_wr_err | imem_bad | exec_bad | wr_err_ext |
                   (wr_err_q & ~err_clr[isa_pkg::REG_ST_WR_ERR_LSB]);
       hostq_q  <= hostq_ovf_set | (hostq_q & ~err_clr[isa_pkg::REG_ST_HOSTQ_OVF_LSB]);
     end
   end
+  assign wr_err  = wr_err_q;
+  assign host_ovf = ovf_q;
   assign irq_out = |(irq_flags & irq_out_mask);
   assign run4 = 4'(eng_running);
   assign ovf4 = 4'(ovf_q);

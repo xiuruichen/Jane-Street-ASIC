@@ -20,5 +20,9 @@ if [ "${ABC_STRATEGY:-}" = "area0" ]; then
 else
   ABCCMD="abc -liberty $LIB"
 fi
-yosys -q -p "read_verilog -sv $SRC; hierarchy -check -top polyglot_top; synth -top polyglot_top; dfflibmap -liberty $LIB; $ABCCMD; opt_clean; tee -q -o $OUT stat -liberty $LIB -json -top polyglot_top"
+EXPORT=""
+if [ -n "${2:-}" ]; then
+  EXPORT="; write_verilog -noattr -noexpr -nodec $2"
+fi
+yosys -q -p "read_verilog -sv $SRC; hierarchy -check -top polyglot_top; synth -top polyglot_top; dfflibmap -liberty $LIB; $ABCCMD; opt_clean; tee -q -o $OUT stat -liberty $LIB -json -top polyglot_top$EXPORT"
 echo "yosys ok (${ABC_STRATEGY:-plain abc}), stat in $OUT"

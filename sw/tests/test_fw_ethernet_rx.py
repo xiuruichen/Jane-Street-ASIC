@@ -212,13 +212,13 @@ def test_old_resync_rule_would_lose_the_fast_frame(monkeypatch):
     loses the frame, as measured before the centred rule."""
     from polyglot.divider import Divider
 
-    def old_step(self, resync_edge=False):
+    def old_step(self, resync_edge=False, allow=True):
         p = self.period
         if resync_edge:
             self.acc = p // 2
             return False
         self.acc += 256
-        if self.acc >= p:
+        if self.acc >= p and allow:
             self.acc -= p
             return True
         return False

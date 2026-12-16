@@ -456,6 +456,7 @@ def test_host_div_write_is_compared_with_the_config_not_the_live_period(write, r
     assert chip.snapshot()["engines"][0]["div_int"] == 3  # SETR DIV changed the live period
     chip.host_reg_write(0x100, write)
     chip.step(0, 0)
+    chip.step(0, 0)  # the register write commits one clk after the op (docs/host.md)
     assert chip.snapshot()["engines"][0]["div_int"] == (write if reloaded else 3)
 
 

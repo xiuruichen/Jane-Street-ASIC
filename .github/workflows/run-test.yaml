@@ -21,6 +21,10 @@ on:
         description: "Optional make target in test/lockstep, e.g. all4 or build/vproc. A value starting with -C is passed to make as is, e.g. '-C test/lockstep/coder'"
         required: false
         default: ""
+      pytest_args:
+        description: "Optional extra pytest arguments, split on spaces, e.g. '-s' or '-rP' to show captured prints such as the FWLOCK clk counts"
+        required: false
+        default: ""
 concurrency:
   group: "run-test-${{ github.run_id }}"
   cancel-in-progress: false
@@ -33,6 +37,7 @@ jobs:
       VERILATOR_PIN: "Verilator 5.055 devel rev v5.054-582-g3b026d650"
       TARGET: ${{ inputs.pytest_target }}
       K_EXPR: ${{ inputs.k_expr }}
+      PYTEST_ARGS: ${{ inputs.pytest_args }}
       MAKE_TARGET: ${{ inputs.lockstep_target }}
       POLYGLOT_REQUIRE_ORACLES: "1"
     steps:
@@ -70,6 +75,7 @@ jobs:
         run: |
           args=(-q -p no:cacheprovider -rs)
           if [ -n "$K_EXPR" ]; then args+=(-k "$K_EXPR"); fi
+          if [ -n "$PYTEST_ARGS" ]; then read -r -a extra <<< "$PYTEST_ARGS"; args+=("${extra[@]}"); fi
           case "$TARGET" in
             sw/*)   cd sw && python -m pytest "${args[@]}" "${TARGET#sw/}" ;;
             test/lockstep/*) cd test/lockstep && HYPOTHESIS_PROFILE=ci python -m pytest "${args[@]}" "${TARGET#test/lockstep/}" ;;

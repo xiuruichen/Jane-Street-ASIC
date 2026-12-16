@@ -107,8 +107,8 @@ def test_can_tx_lockstep():
     b = fw_helpers.Bench()
     b.devices.append(transceiver)
     b.load(0, fw_helpers.build("can_tx.pasm"), tx_ring=(0, 256), rx_ring=(256, 16))
-    b.host.start(1)
     b.host.tx_push(0, words)
+    b.host.start(1)
     assert b.drain_rx(0, 1, limit=24000) == [0]
     check(b, 33, "can_tx")
 

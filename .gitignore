@@ -40,3 +40,6 @@ test/lockstep/build/
 .hypothesis/
 formal/work/
 test/lockstep/build4/
+
+# private audit log (kept outside git)
+docs/research/competitive-audit.md

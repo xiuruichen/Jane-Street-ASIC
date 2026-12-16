@@ -40,8 +40,7 @@ proof passed, and the lockstep build plus directed test passed.
   yet; `gl_test` in CI is green on the stub only.
 - **No board.** There is no FPGA bench result in this repository.
 
-Those gaps are stated in `README.md` and tracked as G1/G2/G7 in
-`docs/research/competitive-audit.md`.
+Those gaps are stated in `README.md`. The competitive audit log is kept privately.
 
 ## CI evidence (do not take the local replay as the whole story)
 

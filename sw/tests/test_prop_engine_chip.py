@@ -66,7 +66,7 @@ def engine_cfgs(draw, *, pin_lo=0, pin_hi=16):
 # ------------------------------------------------------------ timing -------
 
 
-@given(st.lists(straight_instr(), min_size=1, max_size=20), st.integers(1, 4),
+@given(st.lists(straight_instr(), min_size=1, max_size=20), st.integers(2, 4),
        pins16, st.integers(0, 255))
 @settings(max_examples=scaled(150))
 def test_straight_line_timing(prog, div, pins, irq):
@@ -78,6 +78,7 @@ def test_straight_line_timing(prog, div, pins, irq):
     park = encode(Instr(Op.JMP, args=dict(cond=Cond.ALWAYS, target=n + 1)))
     e = Engine(EngineConfig(div_int=div, set_count=4, out_count=4),
                [encode(i) for i in prog] + [marker, park])
+    e.fw = 0  # preloaded program
     ticks = sum(1 + i.delay for i in prog) + 1
     first = None
     for clk in range(1, (ticks + 3) * div + 1):

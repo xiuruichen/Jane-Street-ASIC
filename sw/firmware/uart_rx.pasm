@@ -1,4 +1,4 @@
-; Instructions : 6 (of 256)
+; Instructions : 8 (of 256)
 ; Engines/pins : 1 engine. RX = P11.
 ; Timing       : 1 Mbaud, 4 ticks per bit, first sample 6 to 7 ticks after the start edge.
 ; .timing bit = 60 clk
@@ -18,10 +18,12 @@
 
 .wrap_target
     wait 0 pin 0                ; start bit
-    set x, 7 [5]                ; skip to the middle of data bit 0
+    set x, 6 [4]                ; WAIT consumed one tick; first sample at tick 6
 bit:
     in pins, 1 [2]              ; sample, then 2 more ticks
     jmp x-- bit                 ; 4 ticks per bit
+    in pins, 1                  ; bit 7 at tick 34; skip the last loop delay
     in null, 24                 ; shift the byte down to ISR[7:0]
     push block
+    wait 1 pin 0                ; rearm during stop, before next start at tick 40
 .wrap

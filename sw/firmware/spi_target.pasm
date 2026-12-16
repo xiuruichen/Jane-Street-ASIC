@@ -57,7 +57,7 @@
 ; Cost     : 13 instructions. The bit loop is wait / out / wait / in / jmp.
 .define FRAME 8
 .define LSB 0
-.define DIV 1
+.define DIV 2
 
 .config {
     in_base=8

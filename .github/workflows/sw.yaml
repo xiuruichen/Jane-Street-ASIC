@@ -39,9 +39,8 @@ jobs:
           python3 - <<'EOF' >> "$GITHUB_OUTPUT"
           import json, os
           n = int(os.environ["SHARDS"])
-          modes = [("standard", "")]
-          if os.environ["GITHUB_EVENT_NAME"] != "push":
-              modes.append(("div2", "--div-min=2"))
+          # The pipelined fetch (ISA v1.3) makes divider 2 the hardware minimum, so the one mode is div-min 2.
+          modes = [("standard", "--div-min=2")]
           inc = [{"mode": m, "opt": o, "shard": i, "of": n} for m, o in modes for i in range(1, n + 1)]
           print("matrix=" + json.dumps({"include": inc}))
           print("modes=" + json.dumps([m for m, _ in modes]))

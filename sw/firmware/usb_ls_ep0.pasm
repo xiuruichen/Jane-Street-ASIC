@@ -17,7 +17,7 @@
 .define RESET_IRQ 0
 .define ACK_IRQ 1
 .define SENT_IRQ 4
-.define FAST_DIV 1             ; system-clock-rate divider (1; 2 is the minimum-divider fallback)
+.define FAST_DIV 2             ; system-clock-rate divider (2 is the divider minimum since the pipelined-fetch ruling)
 .define RESET_TICKS (600 / FAST_DIV)   ; TMR counts engine ticks: keep the reset threshold at 10 us
 .define DM 0
 .define BIT_TICKS 40

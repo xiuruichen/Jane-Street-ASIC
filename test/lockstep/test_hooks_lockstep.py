@@ -29,7 +29,7 @@ def final(prog, stim, clks, cfg=None):
         if k in ce and any(ce[k]):
             chip.ctrl(*ce[k])
         if k in cev:
-            chip.host_reg_write(*cev[k])
+            chip.host_reg_write_direct(*cev[k])  # the RTL C port skips the commit stage
         for e, w in ev.get(k, ()):
             chip.exec(e, w)
         chip.step(0, 0)
@@ -148,7 +148,8 @@ def test_readback_of_div_is_the_config_not_the_live_period():
 
 def test_readback_of_state_pc_and_illegal_flag():
     prog = [setx(1), 0xFFFFFFFF, wait(1, WaitSrc.GPIO, 2)]
-    f = final(prog, Stimulus(run=1, pins=False, exec_events=((20, 0, X(setx(3))),)), 60)
+    # the illegal word runs as a NOP with its 31-tick delay (62 clks at the divider minimum), then the WAIT stalls
+    f = final(prog, Stimulus(run=1, pins=False, exec_events=((20, 0, X(setx(3))),)), 130)
     assert f["flags_illegal"] == 1 and f["stalled"] == 1
 
 

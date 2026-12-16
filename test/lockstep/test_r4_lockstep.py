@@ -290,6 +290,9 @@ def test_push_moves_isr_to_the_rx_fifo(block):
 def test_push_nonblocking_on_a_full_fifo_drops_and_sets_overflow():
     prog = isr_x(1) + [PUSH(0)] + isr_x(2) + [PUSH(0)] + isr_x(3) + [PUSH(0)]
     directed(prog, dict(rx_fifo=(1, 2), flags_overflow=1, isr=0, isr_cnt=0))
+    # Exercise the other engine's sticky flag without relying on a random overflow.
+    run_lockstep([[], words(prog + [jmp(Cond.ALWAYS, len(prog))])],
+                 [EngineConfig(), EngineConfig()], Stimulus(run=2, pins=False), 80)
 
 
 def test_push_blocking_on_a_full_fifo_stalls_then_completes_after_a_host_pop():

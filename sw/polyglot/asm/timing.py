@@ -2,7 +2,7 @@
 
 Model (docs/isa.md "Timing"): every instruction costs 1 + delay ticks, a stall
 repeats a tick without consuming delay, and one tick is ``P/256`` clks on
-average, where ``P = max(div_int*256 + div_frac, 256)``. The span of N ticks,
+average, where ``P = max(div_int*256 + div_frac, 512)`` (pipelined fetch: a tick is at least 2 clks). The span of N ticks,
 measured tick to tick, is ``floor(N*P/256)`` to ``ceil(N*P/256)`` clks (exact
 when ``N*P % 256 == 0``), so fractional-divider jitter is at most 1 clk and
 never accumulates.
@@ -51,8 +51,12 @@ class Timing:
         self.prog, self.src, self.fclk = prog, src, fclk
         self.origin = prog.origin
         self.cfg = prog.config
-        self.P = max(self.cfg.div_int * 256 + self.cfg.div_frac, 256)
+        raw = self.cfg.div_int * 256 + self.cfg.div_frac
+        self.P = max(raw, 512)
         self.warnings: list[str] = []
+        if raw < 512:
+            self.warnings.append(f"divider {raw / 256:g} clks/tick is below the minimum of 2 and clamps to 2 "
+                                 "(pipelined fetch, docs/isa.md)")
         self._decode()
         self._edges()
         self._blocks()

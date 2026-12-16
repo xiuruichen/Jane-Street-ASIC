@@ -618,6 +618,7 @@ Date 2026-12-15 to 12-16, branch `v0-real`, flow as in `docs/v0-flow.md`. Slow-c
 | 49557142055 | ad17f46 | DEFAULT_CORNER slow, slew/cap margins | -3.007 / -1318 | +4.42 | +8.68 | +0.117 | 0 / clean |
 | 49610252207 | 1590875 | pipelined fetch (ruling 2026-12-16) | -3.791 / -408.6 (364 endpoints) | +3.86 | +8.22 | +0.147 | 0 / clean |
 | 49711531320 | 1d69ca4 | resizer setup margin 5.0 ns plus 4 kept copies of exec_q | +1.434 / 0 | +7.02 | +10.29 | +0.146 | 0 / clean |
+| 49725967241 | 2c905eb | GRT_ADJUSTMENT 0.14 (re-route; precheck fix) | +1.154 / 0 | +6.80 | +10.07 | +0.127 (fast), +0.699 (slow), +0.345 (typ) | 0 / clean |
 
 Run 49711531320: gds and gl_test green, slow setup +1.434 ns (goal +1.0), instance area 1.151M um2 (utilisation 45.9 %), antenna 1 net. Precheck had one KLayout DRC violation (M2.b, Metal2 spacing, 0.045 um notch between a routed wire end and a via pad at (1238.0, 503.4), inside a routed signal net, not near the macro pins).
 
@@ -630,3 +631,5 @@ What fixed timing:
 The power-grid connectivity message (PSM-0069 on VPWR and VGND, 318 violations) is the known flow warning and is not a failure (`ERROR_ON_PDN_VIOLATIONS` is false, LVS passes).
 
 Shared-logic area for the registered host register write: +750 um2 with plain abc, +3,052 um2 with the AREA 0 script (limit 88,240).
+
+Run 49725967241 (2c905eb): gds, precheck and gl_test all green (gl_test needed one rerun of the failed job: an apt 403 from packages.microsoft.com on the runner, no test result existed). Instance area 1.15125M um2, utilisation 45.8 %. The M2.b notch of run 49711531320 was a routing artefact: the final route had a 0.045 um jog between a wire end and a via pad inside one routed Metal2 net, which KLayout reads as a spacing violation and detailed routing does not count. Changing `GRT_ADJUSTMENT` from 0.15 to 0.14 re-routed the design (placement is unchanged) and the notch is gone; slow setup moved from +1.434 to +1.154 ns. `v0-safe` candidate: v0-real 2c905eb.

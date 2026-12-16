@@ -37,7 +37,7 @@ Proof (`formal/dmem_room.sby`, tasks n2 and n3, k-induction, pass; invariants in
 
 Numbers below come from CI run 49595971735 (workflow_dispatch on branch `mutation2` at dcbdac6, whose RTL, mutgen and
 workflow files are identical to main 5bf1b2e): gate on, 40 shards, every module exhaustive (no sampling). This section is
-maintained by hand: `scripts/mutate.py` rewrites the top of this file and does not know about it.
+maintained by hand: `scripts/mutate.py` rewrites only the table above and keeps every `##` section below it.
 
 A mutant is one text edit of one RTL file (operators: binop, redswap, notdrop, const_inc/dec/flip, stuck0/1, use0/1,
 cond_neg/true/false, tern_neg/swap, drop), kept only if Verilator lint accepts it. The oracle stages run cheapest first and
@@ -71,6 +71,8 @@ Equivalents by class, over the whole `classified.json` (107 entries, a superset 
   consumers honour them. They become enforced or fail when the coder is wired (branch `engine-coder`).
 - A dropped combinational default (a latch) and an out-of-range bit select are not accepted as equivalent: they are real
   hardware faults and are killed by the lint stage.
+
+Engine campaign plan: exhaustive (no sampling), weekly, after branch `engine-coder` merges; speed comes only from stage order (cheapest stage that can bite first, stop at the first kill). `engine-coder` replaces ks_adder with alu_add.sv: drop ks_adder and add alu_add in `scripts/mutgen/config.py` when it merges.
 
 Not yet in the campaign: engine, host_if, host_eng_regs (being reworked on branch `engine-coder`), chip.sv and
 polyglot_chip.sv (rewritten by open PR #5). The nightly run covers the 7 modules above; the weekly run covers

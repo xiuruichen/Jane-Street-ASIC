@@ -51,6 +51,30 @@ module engine #(
     input  logic [31:0]             cfg_wdata,
     output logic [31:0]             cfg_rdata,
     output logic                    cfg_err,
+    // CRC bank / line coder configuration (single owner: host_eng_regs; ctl = {refout, refin, 0, 0, width[5:0]}),
+    // host change pulses and accepted store-write strobes (the shared write data is on cfg_wdata)
+    input  logic [7:0]              crc_a_ctl,
+    input  logic [31:0]             crc_a_poly,
+    input  logic [31:0]             crc_a_init,
+    input  logic [31:0]             crc_a_xorout,
+    input  logic [31:0]             crc_a_residue,
+    input  logic [7:0]              crc_b_ctl,
+    input  logic [31:0]             crc_b_poly,
+    input  logic [31:0]             crc_b_init,
+    input  logic [31:0]             crc_b_xorout,
+    input  logic [31:0]             crc_b_residue,
+    input  logic [10:0]             coder_tx_cfg,
+    input  logic [10:0]             coder_rx_cfg,
+    input  logic [4:0]              resync_cfg,
+    input  logic                    crc_a_changed,
+    input  logic                    crc_b_changed,
+    input  logic                    line_changed,    // coder_tx/rx or RESYNC config changed: the LINE port is rebuilt
+    input  logic                    st_ctx,
+    input  logic                    st_crx,
+    input  logic                    st_rs,
+    input  logic                    st_crc_ctl,
+    input  logic                    st_crc_init,
+    input  logic                    st_crc_bank,
     // host control (applied at the end of the clk)
     input  logic                    host_run,
     input  logic                    host_halt,
@@ -58,8 +82,10 @@ module engine #(
     input  logic                    host_restart,
     input  logic                    host_exec_valid,
     input  logic [31:0]             host_exec_word,
-    input  logic                    host_tx_push,
+    input  logic                    host_tx_push,     // TX FIFO port B: the host push (served second)
     input  logic [31:0]             host_tx_din,
+    input  logic                    chain_tx_push,    // TX FIFO port A: a chain move or ring landing (served first)
+    input  logic [31:0]             chain_tx_din,
     input  logic                    host_rx_pop,
     output logic [31:0]             host_rx_dout,
     output logic                    host_rx_empty,
@@ -68,7 +94,9 @@ module engine #(
     output logic                    chain_valid,
     output logic [31:0]             chain_head,
     output logic                    host_tx_full,
-    output logic                    host_tx_room,   // a host TX push this clk is accepted (not full, or full and the engine pops now)
+    output logic                    host_tx_room,   // a host TX push this clk is accepted (room after the engine pop and a port-A word)
+    output logic                    tx_room1,       // port A accepted: len after the engine's pop < depth (dmem_rings tx_room1)
+    output logic                    tx_room2,       // len after the pop + 1 < depth (dmem_rings tx_room2)
     output logic                    running,
     output logic                    exec_pending,
     output logic                    ovf_flag,
@@ -137,8 +165,12 @@ module engine #(
   logic [31:0]            f_instr;
   logic                   tick;
   logic [23:0]            div_acc;
-  logic [31:0]            crc_a, crc_a_res, crc_a_cfg, crc_b, crc_b_res, crc_b_cfg;
-  logic                   crc_a_ok, crc_b_ok;
+  // CRC bank, line coder and edge nets (the instances are further down; the decode and conds need them early)
+  logic                   crc_ok_w, crc_refin_w, crc_en_q, crc_bank_q, ltx_empty_w, both_low_w, stuff_err_w;
+  logic [31:0]            crc_val_w, rx_buf_w;
+  logic [5:0]             crc_width_w, ltx_cnt_w, rx_cnt_w, cp_cnt_q;
+  logic                   cur_in, rs_prev_q, prev_in_q, resync_w, ltx_p_w, ltx_n_w, ltx_rel_w, line_diff_w;
+  logic                   ltx_en_q, line_unf_w, line_ovf_w, line_err_w;
   logic [31:0]            txf_dout, rxf_dout;
   logic                   ovf_q, ovf_set, isrf, osre;
   logic [7:0]             irq_set_q, irq_clr_q;
@@ -278,6 +310,12 @@ module engine #(
   assign is_out  = i_op == isa_pkg::OP_OUT;
   assign is_pp   = i_op == isa_pkg::OP_PUSHPULL;
   assign is_irq  = i_op == isa_pkg::OP_IRQ && !(q_clr && q_wait);
+  logic       is_cfg, is_crc, is_emit;
+  logic [1:0] crc_op;
+  assign crc_op  = f_instr[isa_pkg::F_CRC_OP_LSB+:isa_pkg::F_CRC_OP_W];
+  assign is_cfg  = i_op == isa_pkg::OP_CFG && !c_bad;   // a CFG with an undefined bit is reserved: it runs as MOV Y,Y
+  assign is_crc  = i_op == isa_pkg::OP_CRC;
+  assign is_emit = is_crc && crc_op == isa_pkg::CRCOP_EMIT;
 
   // ---- tick, stall, side-set ---------------------------------------------------------------------------
   logic go, execute, stall_now, adv, side_apply, fetch_ok;
@@ -343,15 +381,27 @@ module engine #(
       isa_pkg::COND_TMR_Z:     cond_t = tmr_q == '0;
       isa_pkg::COND_OSRE:      cond_t = osre;
       isa_pkg::COND_ISRF:      cond_t = isrf;
-      default:                 cond_t = 1'b0;   // CRC_*, RX_BOTH_LOW, STUFF_ERR, IRQ_SET, LTX/LRX: Phase 3
+      isa_pkg::COND_CRC_OK:        cond_t = crc_ok_w;
+      isa_pkg::COND_NOT_CRC_OK:    cond_t = !crc_ok_w;
+      isa_pkg::COND_RX_BOTH_LOW:   cond_t = both_low_w;
+      isa_pkg::COND_STUFF_ERR:     cond_t = stuff_err_w;
+      isa_pkg::COND_IRQ_SET:       cond_t = irq_in != 8'h00;
+      isa_pkg::COND_LTX_EMPTY:     cond_t = ltx_empty_w;
+      isa_pkg::COND_LRX_AVAIL:     cond_t = rx_cnt_w != 6'd0;
+      isa_pkg::COND_NOT_LTX_EMPTY: cond_t = !ltx_empty_w;
+      default:                 cond_t = 1'b0;
     endcase
   end
   assign jmp_taken = is_jmp && cond_t;
 
   logic w_impl, w_lvl, w_met, w_to, wait_alt, w_irq, wait_stall;
   assign w_irq    = w_src == isa_pkg::WAITSRC_IRQ;
-  assign w_impl   = is_wait && (w_src == isa_pkg::WAITSRC_PIN || w_src == isa_pkg::WAITSRC_GPIO || w_irq);
-  assign w_lvl    = w_irq ? irq_in[w_idx[2:0]] :
+  assign w_impl   = is_wait;
+  // WAIT EDGE: idx 0 any edge, 1 rising, 2 falling, against the in_base sample of the previous tick
+  logic w_edge_lvl;
+  assign w_edge_lvl = (w_idx[1:0] == 2'd0) ? (cur_in != prev_in_q) : (w_idx[1:0] == 2'd1) ? (cur_in && !prev_in_q) :
+                      (!cur_in && prev_in_q);
+  assign w_lvl    = w_irq ? irq_in[w_idx[2:0]] : (w_src == isa_pkg::WAITSRC_EDGE) ? w_edge_lvl :
                     (w_src == isa_pkg::WAITSRC_PIN) ? pins_in[4'(in_base_q + w_idx[3:0])] : pins_in[w_idx[3:0]];
   assign w_met    = w_lvl == w_pol;
   assign w_to     = w_to_en && tmr_q == '0;
@@ -378,7 +428,24 @@ module engine #(
   assign push_stall = is_pp && !pp_pull && !pp_skip && pp_block && rxf_full;
   assign pull_stall = is_pp && pp_pull && !pp_skip && pp_block && txf_empty;
   assign irq_stall  = is_irq && q_wait && (!stalled_e || irq_in[q_idx]);   // first tick sets the flag, then waits
-  assign stall_now  = wait_stall || in_stall || out_stall || push_stall || pull_stall || irq_stall;
+  // LINE / CRC stalls. The CRC bank absorbs the bits of an OUT LINE one per clk after the instruction (`cp_cnt_q`
+  // bits pending); an op that reads or retargets the CRC (CRC RESET/DISABLE/EMIT, JMP CRC_OK, IN CRC, CFG CRC_CTL)
+  // waits until they are absorbed. That is exact whenever the next such op is at least n clks after OUT LINE n.
+  logic obs_hit, obs_stall, out_line_stall, emit_stall, in_line_stall;
+  assign obs_hit = (is_crc && crc_op != isa_pkg::CRCOP_ENABLE) ||
+                   (is_jmp && (j_cond == isa_pkg::COND_CRC_OK || j_cond == isa_pkg::COND_NOT_CRC_OK)) ||
+                   (is_in && in_src == isa_pkg::INSRC_CRC) || (is_cfg && c_sel == isa_pkg::CFGSEL_CRC_CTL);
+  assign obs_stall      = obs_hit && cp_cnt_q != 6'd0;
+  // timing: the room left in the TX buffer comes from flops (early), only `n6` is late, so one comparator
+  logic [5:0] ltx_room;
+  logic       emit_over;
+  assign ltx_room       = 6'd32 - ltx_cnt_w;
+  assign emit_over      = crc_width_w > ltx_room;
+  assign out_line_stall = is_out && out_dst == isa_pkg::OUTDST_LINE && n6 > ltx_room;
+  assign emit_stall     = is_emit && emit_over;
+  assign in_line_stall  = is_in && in_src == isa_pkg::INSRC_LINE && rx_cnt_w < n6;
+  assign stall_now  = wait_stall || in_stall || out_stall || push_stall || pull_stall || irq_stall || obs_stall ||
+                      out_line_stall || emit_stall || in_line_stall;
 
   // ---- data path: shifter (JTAB, MOV REV, MOV src PINS), MOV, ALU --------------------------------------
   logic [15:0] oe_eff;
@@ -403,8 +470,8 @@ module engine #(
       isa_pkg::MOVREG_NULL:    mov_raw = '0;
       isa_pkg::MOVREG_ISR:     mov_raw = isr_q;
       isa_pkg::MOVREG_OSR:     mov_raw = osr_q;
-      isa_pkg::MOVREG_PINDIRS: mov_raw = {16'h0000, oe_eff};
-      default:                 mov_raw = {{(32-AW){1'b0}}, f_pc};   // MOVREG_PC: the executing instruction's address
+      isa_pkg::MOVREG_PINDIRS: mov_raw = is_in ? rx_buf_w : {16'h0000, oe_eff};   // IN src 6 = LINE
+      default:                 mov_raw = is_in ? crc_val_w : {{(32-AW){1'b0}}, f_pc};   // IN src 7 = CRC; MOV: PC
     endcase
   end
   assign mov_via_sh = (m_src == isa_pkg::MOVREG_PINS) || (m_op == isa_pkg::MOVOP_REV);
@@ -414,7 +481,7 @@ module engine #(
   // OUT (v = OSR as autopull leaves it; shift right: OSR >> n; shift left: fill = OSR as well, which is a rotate
   // left by n: the top n bits come around to the bottom and the rest is the new OSR).
   logic        in_left, out_left, rev_io;
-  logic [31:0] osr_s, in_val, therm, isr_new, osr_new, out_val, rot_dbl;
+  logic [31:0] osr_s, in_val, in_val_rev, therm, isr_new, osr_new, out_val, rot_dbl;
   logic [15:0] rot_y;
   logic [6:0]  isr_sum, osr_sum;
   logic [5:0]  isr_cnt_new, osr_cnt_new;
@@ -431,18 +498,27 @@ module engine #(
     end
   end
   assign in_val   = (in_src == isa_pkg::INSRC_PINS) ? {rot_y, rot_y} : mov_raw;
-  assign sh_v    = is_jtab ? isr_q : is_in ? isr_q : is_out ? osr_s : mov_raw;
-  assign sh_fill = is_jtab ? 32'h0 : is_in ? (in_shr_q ? in_val : 32'h0) :
+  for (genvar k = 0; k < 32; k++) begin : g_inrev
+    assign in_val_rev[k] = in_val[31-k];
+  end
+  // IN LINE, shift left: the n oldest bits go in with the oldest at the top of the group, so the funnel's fill is the
+  // bit-reversed RX buffer (the shifter's reversed domain turns that into `ISR << n | rev_n(bits)`, no OR needed)
+  logic in_is_line;
+  assign in_is_line = in_src == isa_pkg::INSRC_LINE;
+  // CRC EMIT: width bits, bit 0 first when the bank has refin (value as is), else MSB first: reverse_w(value), which
+  // is the same funnel with the input reversed and a right shift by 32 - width
+  assign sh_v    = is_jtab ? isr_q : is_emit ? crc_val_w : is_in ? isr_q : is_out ? osr_s : mov_raw;
+  assign sh_fill = is_jtab ? 32'h0 : is_emit ? 32'h0 : is_in ? (in_shr_q ? in_val : (in_is_line ? in_val_rev : 32'h0)) :
                    is_out ? (out_shr_q ? 32'h0 : osr_s) : {pins_in, pins_in};
-  assign sh_amt  = is_jtab ? {1'b0, t_lo} : (is_in || is_out) ? n6 :
-                   (m_src == isa_pkg::MOVREG_PINS) ? {2'b00, in_base_q} : 6'd0;
+  assign sh_amt  = is_jtab ? {1'b0, t_lo} : is_emit ? (crc_refin_w ? 6'd0 : 6'd32 - crc_width_w) :
+                   (is_in || is_out) ? n6 : (m_src == isa_pkg::MOVREG_PINS) ? {2'b00, in_base_q} : 6'd0;
 
   rot16 u_rot (.pins(pins_in), .base(in_base_q), .y(rot_y));
   shifter #(.W(32)) u_shift (
-      .v(sh_v), .fill(sh_fill), .amt(sh_amt), .rev_in(rev_io),
-      .rev_out(rev_io || (!is_in && !is_out && m_op == isa_pkg::MOVOP_REV)), .y(sh_y), .lo(sh_lo));
+      .v(sh_v), .fill(sh_fill), .amt(sh_amt), .rev_in(rev_io || (is_emit && !crc_refin_w)),
+      .rev_out(rev_io || (!is_in && !is_out && !is_emit && m_op == isa_pkg::MOVOP_REV)), .y(sh_y), .lo(sh_lo));
 
-  assign isr_new  = in_shr_q ? sh_y : (sh_y | (in_val & therm));
+  assign isr_new  = in_shr_q ? sh_y : (sh_y | (in_is_line ? 32'h0 : (in_val & therm)));
   assign osr_new  = out_shr_q ? sh_y : (sh_y & ~therm);
   assign out_val  = (out_shr_q ? osr_s : sh_y) & therm;
   assign isr_sum  = {1'b0, isr_cnt_q} + {1'b0, n6};
@@ -463,7 +539,7 @@ module engine #(
   assign alu_sub = i_op == isa_pkg::OP_SUB;
   assign alu_a   = a_dst_y ? y_q : x_q;
   assign alu_b   = a_use_reg ? (a_dst_y ? x_q : y_q) : {16'h0000, a_imm};
-  ks_adder #(.W(32)) u_alu_add (.a(alu_a), .b(alu_sub ? ~alu_b : alu_b), .cin(alu_sub), .sum(alu_sum));
+  alu_add #(.W(32)) u_alu_add (.a(alu_a), .b(alu_sub ? ~alu_b : alu_b), .cin(alu_sub), .sum(alu_sum));
   always_comb begin
     case (i_op)
       isa_pkg::OP_AND: alu_r = alu_a & alu_b;
@@ -489,9 +565,37 @@ module engine #(
   pin_spread u_wr (.val(wr_val), .base(wr_base), .n(wr_n), .bits(wr_bits), .mask(wr_mask));
   pin_spread u_side (.val({12'h000, i_side}), .base(side_base_q), .n(side_count_q), .bits(side_bits), .mask(smask));
 
-  // line > side > OUT/SET (the line TX lands in Phase 3); side-set pins always have OE forced to 1
-  assign pins_out = (out_q & ~smask) | (side_on_q ? side_pins_q : 16'h0000);
-  assign pins_oe  = oe_q | (side_on_q ? smask : 16'h0000);
+  // line > side > OUT/SET; side-set pins always have OE forced to 1. The line TX drives out_base (p) and, in diff mode,
+  // out_base+1 (n) with OE forced to 1 while line_tx_en, except while a line force with release_oe holds them Hi-Z.
+  function automatic logic [15:0] line_oh(input logic [3:0] base);
+    line_oh = 16'd1 << base;
+  endfunction
+  function automatic logic [15:0] line_mask(input logic en, input logic diff, input logic [3:0] base);
+    logic [15:0] oh;
+    oh = line_oh(base);
+    line_mask = en ? (oh | (diff ? {oh[14:0], oh[15]} : 16'h0000)) : 16'h0000;
+  endfunction
+  function automatic logic [15:0] line_val(input logic en, input logic diff, input logic [3:0] base, input logic p,
+                                           input logic n);
+    logic [15:0] oh;
+    oh = line_oh(base);
+    line_val = en ? ((p ? oh : 16'h0000) | ((diff && n) ? {oh[14:0], oh[15]} : 16'h0000)) : 16'h0000;
+  endfunction
+  logic [15:0] lm_cur, lv_cur, pins_pre, oe_pre;
+  assign lm_cur   = line_mask(ltx_en_q, line_diff_w, out_base_q);
+  assign lv_cur   = line_val(ltx_en_q, line_diff_w, out_base_q, ltx_p_w, ltx_n_w);
+  assign pins_pre = (out_q & ~smask) | (side_on_q ? side_pins_q : 16'h0000);
+  assign oe_pre   = oe_q | (side_on_q ? smask : 16'h0000);
+  // `pins_out`/`pins_oe` are the debug view of the engine's own pins: only the simulation reads them, the chip routes
+  // `chip_out`/`chip_oe`. Tied off otherwise, so the area report does not count a second copy of the pin merge.
+`ifdef POLYGLOT_SIM
+  assign pins_out = (pins_pre & ~lm_cur) | lv_cur;
+  assign pins_oe  = ltx_rel_w ? (oe_pre & ~lm_cur) : (oe_pre | lm_cur);
+`else
+  assign pins_out = 16'h0000;
+  assign pins_oe  = 16'h0000;
+  wire unused_pins_dbg = &{1'b0, pins_pre, oe_pre, lm_cur, lv_cur};
+`endif
 
   // Chip-visible outputs. The model's Chip.step merges the pins BEFORE it applies the host ops of the clk, so a
   // host PIN_SIDE write that changes the side-set mask shows on the chip outputs one clk later than on the
@@ -503,8 +607,27 @@ module engine #(
     if (clear) smask_sh_q <= '0;
     else       smask_sh_q <= smask;
   end
-  assign chip_out = (out_q & ~smask_sh_q) | (side_on_q ? side_pins_q : 16'h0000);
-  assign chip_oe  = oe_q | (side_on_q ? smask_sh_q : 16'h0000);
+  // The line part is shadowed the same way, but only in the clk after a host op that changes it (a LINE rebuild or a
+  // PIN_OUT write): tick-driven changes of the line state are visible at once, like in the model's merge.
+  logic        hc_q, lsh_en_q, lsh_diff_q, lsh_p_q, lsh_n_q, lsh_rel_q;
+  logic [3:0]  lsh_base_q;
+  logic [15:0] c_lm, c_lv, c_pre, c_oe_pre;
+  logic        c_rel;
+  // select the six line inputs first, then decode once (not two decodes and a 16-bit mux)
+  logic       cs_en, cs_diff, cs_p, cs_n;
+  logic [3:0] cs_base;
+  assign cs_en    = hc_q ? lsh_en_q   : ltx_en_q;
+  assign cs_diff  = hc_q ? lsh_diff_q : line_diff_w;
+  assign cs_p     = hc_q ? lsh_p_q    : ltx_p_w;
+  assign cs_n     = hc_q ? lsh_n_q    : ltx_n_w;
+  assign cs_base  = hc_q ? lsh_base_q : out_base_q;
+  assign c_lm     = line_mask(cs_en, cs_diff, cs_base);
+  assign c_lv     = line_val(cs_en, cs_diff, cs_base, cs_p, cs_n);
+  assign c_rel    = hc_q ? lsh_rel_q : ltx_rel_w;
+  assign c_pre    = (out_q & ~smask_sh_q) | (side_on_q ? side_pins_q : 16'h0000);
+  assign c_oe_pre = oe_q | (side_on_q ? smask_sh_q : 16'h0000);
+  assign chip_out = (c_pre & ~c_lm) | c_lv;
+  assign chip_oe  = c_rel ? (c_oe_pre & ~c_lm) : (c_oe_pre | c_lm);
 
   // ---- host config writes (accepted only while halted and valid, like regmap._e_write) --------------------
   logic running_n, cfg_ok, cfg_valid, div_wr_chg, flags_w1c;
@@ -665,6 +788,7 @@ module engine #(
       if (execute && is_setr && r_dst == isa_pkg::SETRDST_MATCHV) matchv_q <= r_imm;
       if (execute && is_setr && r_dst == isa_pkg::SETRDST_MATCHM) matchm_q <= r_imm;
       if (execute && is_setr && r_dst == isa_pkg::SETRDST_DIV)    div_int_q <= r_imm;   // acc is not touched
+      if (execute && is_cfg && c_sel == isa_pkg::CFGSEL_DIV_FRAC) div_frac_q <= c_imm[7:0];
       if (wr_pins) out_q <= (out_q & ~wr_mask) | wr_bits;
       if (wr_dirs) oe_q  <= (oe_q & ~wr_mask) | wr_bits;
       if (side_apply) begin
@@ -770,16 +894,189 @@ module engine #(
 
   divider u_div (
       .clk(clk), .clear(clear), .run(running_q), .acc_clr(host_restart | div_wr_chg),
-      .div_int(div_int_q), .div_frac(div_frac_q), .resync_edge(1'b0), .allow(fetch_ok), .tick(tick), .acc(div_acc));
+      .div_int(div_int_q), .div_frac(div_frac_q), .resync_edge(resync_w), .allow(fetch_ok), .tick(tick), .acc(div_acc));
 
-  crc_bank u_crc_a (
-      .clk(clk), .clear(clear), .cfg_we(1'b0), .cfg_sel('0), .cfg_wdata('0), .step(1'b0),
-      .bit_in(1'b0), .load_init(1'b0), .crc(crc_a), .ok(crc_a_ok), .result(crc_a_res),
-      .cfg_rdata(crc_a_cfg));
-  crc_bank u_crc_b (
-      .clk(clk), .clear(clear), .cfg_we(1'b0), .cfg_sel('0), .cfg_wdata('0), .step(1'b0),
-      .bit_in(1'b0), .load_init(1'b0), .crc(crc_b), .ok(crc_b_ok), .result(crc_b_res),
-      .cfg_rdata(crc_b_cfg));
+  // ---- LINE port: runtime config, TX and RX coders, edge sampling, RESYNC ------------------------------------------
+  // The coders (line_tx / line_rx) and the per-engine runtime config (line_cfg) mirror engine_line.py LinePort; the host
+  // config registers (host_eng_regs, single owner) only feed a rebuild. All line state changes happen in the clk
+  // of the op that causes it: instructions are `adv` (completed), the host rebuild is `line_changed`.
+  logic cfg_tx_we, cfg_rx_we, cfg_force_we, cfg_rs_we, cfg_crcctl_we, crc_rst_now, crc_ena_now, crc_dis_now;
+  assign cfg_tx_we     = adv && is_cfg && c_sel == isa_pkg::CFGSEL_CODER_TX;
+  assign cfg_rx_we     = adv && is_cfg && c_sel == isa_pkg::CFGSEL_CODER_RX;
+  assign cfg_force_we  = adv && is_cfg && c_sel == isa_pkg::CFGSEL_LINE_FORCE;
+  assign cfg_rs_we     = adv && is_cfg && c_sel == isa_pkg::CFGSEL_RESYNC;
+  assign cfg_crcctl_we = adv && is_cfg && c_sel == isa_pkg::CFGSEL_CRC_CTL;
+  assign crc_rst_now   = adv && is_crc && crc_op == isa_pkg::CRCOP_RESET;
+  assign crc_ena_now   = adv && is_crc && crc_op == isa_pkg::CRCOP_ENABLE;
+  assign crc_dis_now   = adv && is_crc && crc_op == isa_pkg::CRCOP_DISABLE;
+
+  logic [10:0] lc_tx_cfg, lc_rx_cfg, lc_tx_cfg_nr, lc_tx_q, lc_rx_q;
+  logic [4:0]  lc_rs_cfg, lc_rs_q;
+  logic        lc_tx_en, lc_rx_en, lc_f_en, lc_f_p, lc_f_n, lc_f_rel, lc_tx_en_nr;
+  logic        ev_rst, ev_dis, ev_en_rise, ev_f_rise, ev_f_fall, rx_ev_we, rx_ev_rst, lc_ten_q, lc_ren_q;
+  logic [3:0]  lc_force_q;
+  line_cfg u_lcfg (
+      .clk(clk), .clear(clear), .rebuild(line_changed),
+      .reb_tx(st_ctx ? cfg_wdata[10:0] : coder_tx_cfg), .reb_rx(st_crx ? cfg_wdata[10:0] : coder_rx_cfg),
+      .reb_rs(st_rs ? cfg_wdata[4:0] : resync_cfg),
+      .tx_we(cfg_tx_we), .tx_imm(c_imm[11:0]), .rx_we(cfg_rx_we), .rx_imm(c_imm[11:0]),
+      .force_we(cfg_force_we), .force_imm(c_imm[3:0]), .rs_we(cfg_rs_we), .rs_imm(c_imm[4:0]),
+      .tx_cfg(lc_tx_cfg), .rx_cfg(lc_rx_cfg), .tx_en(lc_tx_en), .rx_en(lc_rx_en), .f_en(lc_f_en), .f_p(lc_f_p),
+      .f_n(lc_f_n), .f_rel(lc_f_rel), .rs_cfg(lc_rs_cfg), .tx_cfg_nr(lc_tx_cfg_nr), .tx_en_nr(lc_tx_en_nr),
+      .ev_rst(ev_rst), .ev_dis(ev_dis), .ev_en_rise(ev_en_rise), .ev_f_rise(ev_f_rise), .ev_f_fall(ev_f_fall),
+      .rx_ev_we(rx_ev_we), .rx_ev_rst(rx_ev_rst), .tx_q(lc_tx_q), .rx_q(lc_rx_q), .rs_q(lc_rs_q), .ten_q(lc_ten_q),
+      .ren_q(lc_ren_q), .force_q(lc_force_q));
+  assign ltx_en_q    = lc_ten_q;
+  assign line_diff_w = lc_tx_q[10];
+
+  // TX push: OUT LINE n (OSR bits in wire order: the OSR low bits first when shifting right, the top bits first, i.e.
+  // bit-reversed, when shifting left) or CRC EMIT (shifter output, see above). The engine guarantees ltx_cnt + n <= 32.
+  logic        tx_push_en;
+  logic [5:0]  tx_push_n;
+  logic [31:0] osr_s_rev, tx_push_data, ltx_buf_w;
+  for (genvar k = 0; k < 32; k++) begin : g_osrrev
+    assign osr_s_rev[k] = osr_s[31-k];
+  end
+  assign tx_push_en   = adv && ((is_out && out_dst == isa_pkg::OUTDST_LINE) || is_emit);
+  assign tx_push_n    = is_emit ? crc_width_w : n6;
+  assign tx_push_data = is_emit ? sh_y : (out_shr_q ? osr_s : osr_s_rev);
+  logic ltx_rel_unused;
+  logic ltx_force_pend, ltx_force_act, ltx_sent, ltx_st_level, ltx_st_slot, ltx_st_second, ltx_st_stuff;
+  assign ltx_rel_w = ltx_force_act && lc_force_q[3];   // registered: the engine pins are state after the clk edge
+  logic [4:0] ltx_st_ones;
+  line_tx u_ltx (
+      .clk(clk), .clear(clear), .tick(go), .rebuild(line_changed), .cfg(lc_tx_cfg), .en(lc_tx_en), .f_en(lc_f_en),
+      .f_p(lc_f_p), .f_n(lc_f_n), .f_rel(lc_f_rel), .ev_rst(ev_rst), .ev_dis(ev_dis), .ev_en_rise(ev_en_rise),
+      .ev_f_rise(ev_f_rise), .ev_f_fall(ev_f_fall), .push_en(tx_push_en), .push_n(tx_push_n),
+      .push_data(tx_push_data), .unf_clr(flags_w1c && cfg_wdata[1]), .p(ltx_p_w), .n(ltx_n_w),
+      .oe_release(ltx_rel_unused), .ltx_cnt(ltx_cnt_w), .ltx_buf(ltx_buf_w), .tx_empty(ltx_empty_w),
+      .force_pending(ltx_force_pend), .force_active(ltx_force_act), .tx_sent(ltx_sent), .line_unf(line_unf_w),
+      .st_level(ltx_st_level), .st_ones(ltx_st_ones), .st_slot(ltx_st_slot), .st_second(ltx_st_second),
+      .st_stuff(ltx_st_stuff));
+
+  // RX: samples in_base (p) and in_base+1 (n) once per tick; IN LINE n pops the n oldest bits
+  logic        rx_dec_valid, rx_dec_bit, rx_prev, rx_st_slot, rx_first, rx_hunt;
+  logic [4:0]  rx_ones;
+  line_rx u_lrx (
+      .clk(clk), .clear(clear), .tick(go), .rebuild(line_changed), .cfg(lc_rx_cfg), .en(lc_rx_en), .ev_we(rx_ev_we),
+      .ev_rst(rx_ev_rst), .pop_en(adv && is_in && in_is_line), .pop_n(n6), .p_in(cur_in),
+      .n_in(pins_in[4'(in_base_q + 4'd1)]),
+      .flag_clr({flags_w1c && cfg_wdata[3], flags_w1c && cfg_wdata[2], flags_w1c && cfg_wdata[0]}),
+      .dec_valid(rx_dec_valid), .dec_bit(rx_dec_bit), .rx_cnt(rx_cnt_w), .rx_buf(rx_buf_w), .both_low(both_low_w),
+      .flag_line_ovf(line_ovf_w), .flag_stuff_err(stuff_err_w), .flag_line_err(line_err_w), .st_prev(rx_prev),
+      .st_ones(rx_ones), .st_slot(rx_st_slot), .st_first(rx_first), .st_hunting(rx_hunt));
+
+  // edge sampling: `rs_prev` (RESYNC, every clk, also halted) and `prev_in` (WAIT EDGE, every tick)
+  assign cur_in = pins_in[in_base_q];
+  assign resync_w = running_q && (cur_in != rs_prev_q) && (lc_rs_q[3:0] != 4'd0) && lc_ren_q && !lc_ten_q;
+  always_ff @(posedge clk) begin
+    if (clear) begin
+      rs_prev_q <= 1'b0;
+      prev_in_q <= 1'b0;
+      hc_q       <= 1'b0;
+      lsh_en_q   <= 1'b0;
+      lsh_diff_q <= 1'b0;
+      lsh_p_q    <= 1'b0;
+      lsh_n_q    <= 1'b0;
+      lsh_rel_q  <= 1'b0;
+      lsh_base_q <= '0;
+    end else begin
+      rs_prev_q <= cur_in;
+      if (go) prev_in_q <= cur_in;
+      hc_q       <= line_changed || (cfg_ok && cfg_addr == isa_pkg::REG_E_PIN_OUT_OFF);
+      lsh_en_q   <= ltx_en_q;
+      lsh_diff_q <= line_diff_w;
+      lsh_p_q    <= ltx_p_w;
+      lsh_n_q    <= ltx_n_w;
+      lsh_rel_q  <= ltx_rel_w;
+      lsh_base_q <= out_base_q;
+    end
+  end
+
+  // ---- CRC: two banks (registers here, parameters in host_eng_regs), one shared core, serial pending absorption ----
+  logic [31:0] crc_a_q, crc_act, crc_poly_w, crc_init_w, crc_xor_w, crc_resid_w, crc_step_val, crc_ld_val;
+  logic [15:0] crc_b_q;   // bank B is at most 16 bits wide
+  logic        crc_refout_w, host_ld, abs_v, rx_feed, crc_en_eff, tx_feed_crc, abs_bit, crc_stp, crc_ld_a, crc_ld_b;
+  logic [5:0]  hw_w, cp_n;
+  logic [31:0] hw_init;
+  logic [4:0]  abs_idx;
+  assign host_ld = crc_a_changed || crc_b_changed;
+  assign hw_w    = st_crc_ctl ? cfg_wdata[5:0] : st_crc_bank ? crc_b_ctl[5:0] : crc_a_ctl[5:0];
+  assign hw_init = st_crc_init ? cfg_wdata : st_crc_bank ? {16'd0, crc_b_init[15:0]} : crc_a_init;
+  crc_actmux u_crc_act (
+      .bank(crc_bank_q), .crc_a(crc_a_q), .crc_b(crc_b_q), .width_a(crc_a_ctl[5:0]), .width_b(crc_b_ctl[5:0]),
+      .refout_a(crc_a_ctl[7]), .refout_b(crc_b_ctl[7]), .poly_a(crc_a_poly), .poly_b(crc_b_poly[15:0]),
+      .init_a(crc_a_init), .init_b(crc_b_init[15:0]), .xorout_a(crc_a_xorout), .xorout_b(crc_b_xorout[15:0]),
+      .residue_a(crc_a_residue), .residue_b(crc_b_residue[15:0]), .crc(crc_act), .poly(crc_poly_w), .init(crc_init_w),
+      .xorout(crc_xor_w), .residue(crc_resid_w), .width(crc_width_w), .refout(crc_refout_w));
+  assign crc_refin_w = crc_bank_q ? crc_b_ctl[6] : crc_a_ctl[6];
+
+  // pending bits are the newest `cp_cnt_q` bits of the TX line buffer; absorb the oldest one per clk
+  assign abs_v       = cp_cnt_q != 6'd0;
+  // a pending bit can leave the buffer before it is absorbed (the TX slot of the OUT LINE clk, or every clk at divider
+  // 1): that one bit is `front_q`, the front of the buffer as of the last edge (or the pushed bit 0 into an empty one)
+  logic        lost, front_q;
+  assign lost        = cp_cnt_q > ltx_cnt_w;
+  assign abs_idx     = 5'(ltx_cnt_w - cp_cnt_q);
+  assign abs_bit     = lost ? front_q : ltx_buf_w[abs_idx];
+  assign crc_en_eff  = crc_ena_now ? 1'b1 : crc_dis_now ? 1'b0 : crc_en_q;
+  assign rx_feed     = rx_dec_valid && crc_en_eff;
+  assign crc_stp     = abs_v || rx_feed;
+  assign tx_feed_crc = adv && is_out && out_dst == isa_pkg::OUTDST_LINE && crc_en_q;
+  crc_core u_crc_core (
+      .reg_in(crc_act), .width(crc_width_w), .poly(crc_poly_w), .xorout(crc_xor_w), .residue(crc_resid_w),
+      .refout(crc_refout_w), .bit_in(abs_v ? abs_bit : rx_dec_bit), .w_ld(host_ld ? hw_w : crc_width_w),
+      .init_ld(host_ld ? hw_init : crc_init_w), .step_val(crc_step_val), .ld_val(crc_ld_val), .result(crc_val_w),
+      .ok(crc_ok_w));
+  assign crc_ld_a = crc_a_changed || (crc_rst_now && !crc_bank_q && !host_ld);
+  assign crc_ld_b = crc_b_changed || (crc_rst_now && crc_bank_q && !host_ld);
+  crc_reg u_crc_ra (.clk(clk), .clear(clear), .ld(crc_ld_a), .ld_val(crc_ld_val), .st(crc_stp && !crc_bank_q),
+                    .st_val(crc_step_val), .crc(crc_a_q));
+  crc_reg #(.W(16)) u_crc_rb (.clk(clk), .clear(clear), .ld(crc_ld_b), .ld_val(crc_ld_val[15:0]), .st(crc_stp && crc_bank_q),
+                    .st_val(crc_step_val[15:0]), .crc(crc_b_q));
+  assign cp_n = cp_cnt_q - 6'(abs_v) + (tx_feed_crc ? n6 : 6'd0);
+  always_ff @(posedge clk) begin
+    if (clear) begin
+      crc_en_q   <= 1'b0;
+      crc_bank_q <= 1'b0;
+      cp_cnt_q   <= '0;
+      front_q    <= 1'b0;
+    end else begin
+      crc_en_q <= crc_en_eff;
+      front_q  <= (ltx_cnt_w == 6'd0) ? (tx_push_en && tx_push_data[0]) : ltx_buf_w[0];   // 0 when nothing is live
+      if (cfg_crcctl_we) crc_bank_q <= c_imm[0];
+      // a host reload of the active bank replaces the register: the bits not yet absorbed are gone with it
+      cp_cnt_q <= (crc_bank_q ? crc_b_changed : crc_a_changed) ? 6'd0 : cp_n;
+    end
+  end
+`ifdef POLYGLOT_SIM
+  // Debug view of the CRC registers as the model has them: the register plus the bits still pending absorption
+  // (never used by logic; the lockstep compares it every clk).
+  function automatic logic [31:0] crc_step_fn(input logic [31:0] r, input logic b, input logic [5:0] w,
+                                              input logic [31:0] poly);
+    logic [31:0] m, nx;
+    logic        fb;
+    m  = w[5] ? 32'hFFFFFFFF : ((32'd1 << w[4:0]) - 32'd1);
+    fb = r[w[5] ? 5'd31 : (w[4:0] - 5'd1)] ^ b;
+    nx = ((r << 1) ^ (fb ? poly : 32'd0)) & m;
+    crc_step_fn = nx;
+  endfunction
+  logic [31:0] dbg_adv;
+  always_comb begin
+    dbg_adv = crc_act;
+    for (int i = 0; i < 32; i++)
+      if (i < int'(cp_cnt_q))
+        dbg_adv = crc_step_fn(dbg_adv, (i == 0 && lost) ? front_q : ltx_buf_w[5'(ltx_cnt_w - cp_cnt_q + 6'(i))],
+                              crc_width_w, crc_poly_w);
+  end
+  logic [31:0] dbg_crc_a, dbg_crc_b;
+  assign dbg_crc_a = (!crc_bank_q && abs_v) ? dbg_adv : crc_a_q;
+  assign dbg_crc_b = (crc_bank_q && abs_v) ? dbg_adv : {16'd0, crc_b_q};
+`endif
+  wire unused_line = &{1'b0, lc_tx_q[9:0], lc_rs_q[4], lc_force_q[2:0], ltx_force_pend, ltx_force_act, ltx_sent, ltx_st_level, ltx_st_ones, ltx_st_slot,
+                       ltx_st_second, ltx_st_stuff, ltx_rel_unused, rx_prev, rx_ones, rx_st_slot, rx_first, rx_hunt, lc_tx_cfg_nr,
+                       lc_tx_en_nr, lc_rx_q, lc_rs_cfg, crc_resid_w, crc_a_residue[0],
+                       crc_b_residue[31:16], crc_b_poly[31:16], crc_b_init[31:16], crc_b_xorout[31:16], crc_b_ctl[7:6], crc_b_residue[0], crc_a_ctl[5:0], crc_b_ctl[5:0], ltx_force_act};
 
   // FIFO ops of the instruction (it completes when `adv`; a blocked one stalls instead). RX: IN autopush pushes the
   // shifted ISR, PUSH the ISR as it is. TX: autopull (OUT) and PULL pop. Host ops (back door in sim) act on the
@@ -790,14 +1087,14 @@ module engine #(
   assign tx_pop  = (adv && is_out && pull_now) || (pp_run && pp_pull && !txf_empty);
   assign ovf_set = pp_run && !pp_pull && rxf_full;   // blocking PUSH on a full FIFO stalls, so adv implies non-blocking
 
-  logic [31:0] unused_tx_second;
   assign host_rx_two = rxf_count >= 2;
   // Slot service sees the post-instruction head, including an empty-to-push bypass.
   assign chain_valid = !rxf_empty || rx_push;
   assign chain_head = rxf_empty ? (is_in ? isr_new : isr_q) : rxf_dout;
-  fifo #(.WIDTH(32), .DEPTH(FIFO_DEPTH)) u_txf (
-      .clk(clk), .clear(clear), .flush(host_restart), .push(host_tx_push), .din(host_tx_din), .pop(tx_pop),
-      .dout(txf_dout), .second(unused_tx_second), .empty(txf_empty), .full(txf_full), .count(txf_count));
+  fifo_tx2 #(.WIDTH(32), .DEPTH(FIFO_DEPTH)) u_txf (
+      .clk(clk), .clear(clear), .flush(host_restart), .push_a(chain_tx_push), .din_a(chain_tx_din),
+      .push_b(host_tx_push), .din_b(host_tx_din), .pop(tx_pop), .dout(txf_dout), .empty(txf_empty),
+      .full(txf_full), .room_a(tx_room1), .room_a2(tx_room2), .room_b(host_tx_room), .count(txf_count));
   fifo #(.WIDTH(32), .DEPTH(FIFO_DEPTH)) u_rxf (
       .clk(clk), .clear(clear), .flush(host_restart), .push(rx_push), .din(is_in ? isr_new : isr_q),
       .pop(host_rx_pop), .dout(rxf_dout), .second(host_rx_second), .empty(rxf_empty), .full(rxf_full), .count(rxf_count));
@@ -842,7 +1139,7 @@ module engine #(
     rd_wrap[isa_pkg::REG_E_WRAP_WRAP_BOTTOM_LSB+:AW] = wrap_bottom_q;
     rd_wrap[isa_pkg::REG_E_WRAP_WRAP_TOP_LSB+:AW]    = wrap_top_q;
     rd_wrap[isa_pkg::REG_E_WRAP_WRAP_EN_LSB]         = wrap_en_q;
-    rd_flags    = {26'd0, illegal_q, ovf_q, 4'd0};   // FLAG_BITS: line_ovf, line_unf, stuff_err, line_err (Phase 3), overflow, illegal
+    rd_flags    = {26'd0, illegal_q, ovf_q, line_err_w, stuff_err_w, line_unf_w, line_ovf_w};   // FLAG_BITS order
     rd_state    = {29'd0, exec_q, stalled_q, running_q};
     case (cfg_addr)
       isa_pkg::REG_E_DIV_OFF:      cfg_rdata = rd_div;
@@ -861,15 +1158,13 @@ module engine #(
   assign host_rx_dout  = rxf_dout;
   assign host_rx_empty = rxf_empty;
   assign host_tx_full  = txf_full;
-  assign host_tx_room  = !txf_full || tx_pop;   // fifo.sv accepts a push on full + pop
   assign running       = running_q;
-  assign ovf_flag      = ovf_q;
+  assign ovf_flag      = ovf_q || line_ovf_w;   // STATUS [15:12]: line_ovf | overflow
   assign dm_req        = 1'b0;
   assign dm_we         = 1'b0;
   assign dm_addr       = '0;
   assign dm_wdata      = '0;
   wire unused_ok = &{1'b0, dm_gnt, dm_rdata, dm_rvalid, div_acc,
-                     crc_a, crc_a_res, crc_a_cfg, crc_b, crc_b_res, crc_b_cfg, crc_a_ok,
-                     crc_b_ok, txf_count, rxf_count, illegal_q, w_alt, sh_lo[31:8], unimpl_now,
+                     txf_count, rxf_count, illegal_q, w_alt, sh_lo[31:8], unimpl_now,
                      irq_set_q, irq_clr_q, rot_dbl};
 endmodule

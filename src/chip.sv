@@ -48,6 +48,7 @@ module chip #(
     input  logic [31:0]                dmem_q
 );
   localparam int N = N_ENGINES;
+  localparam int SW_R = $clog2(N + 1);
 
   // host back door as seen by the engines: the debug ports in sim, constant 0 otherwise
   logic [N-1:0] h_run, h_halt, h_step, h_restart;
@@ -88,32 +89,40 @@ module chip #(
   logic           miso, irq_out, hq_valid;
   logic [7:0]     irq_flags_clr;
   logic [1:0]     hq_eng, hq_kind;
-  logic [N-1:0]   host_run, host_halt, host_step, host_restart, exec_valid, spi_push;
+  logic [N-1:0]   host_run, host_halt, host_step, host_restart, exec_valid;
   logic [N*9-1:0] dm_addr_e;
-  logic [N-1:0]   dm_req_e, dm_we_e, dm_gnt_e, dm_rvalid_e;
-  logic [N*32-1:0] dm_wdata_e, dm_rdata_e;
+  logic [N-1:0]   dm_req_e, dm_we_e;
+  logic [N*32-1:0] dm_wdata_e;
   logic [N*8-1:0] e_irq_set, e_irq_clr;
   logic [N*32-1:0] e_rx_dout;
   logic [N*32-1:0] e_rx_second;
   logic [N-1:0] e_rx_two;
   logic [N*4-1:0] rx_dest;
-  logic [N-1:0] chain_valid, chain_pop, chain_push, spi_pop;
-  logic [N*32-1:0] chain_head;
-  logic [31:0] chain_data;
-  localparam int SW = $clog2(N+1);
-  logic [SW-1:0] slot_q;
-  always_ff @(posedge clk) begin
-    if (clear || slot_q == SW'(N)) slot_q <= '0;
-    else slot_q <= slot_q + SW'(1);
-  end
+  logic [N*40-1:0] ring_cfg;
+  logic [N-1:0]   set_tx, set_rx;
   logic [15:0] hq_addr;
   logic [1:0] commit_eng;
-  logic commit_valid, rd_req, peek_q, offset_q, result_valid, result_ok;
-  logic [N-1:0] select_q;
-  logic [31:0] result_data;
-  logic [N-1:0]   e_rx_empty, e_tx_full, e_tx_room, host_ovf_q;
-  logic [31:0]    host_rdata;
-  logic           host_rvalid;
+  logic commit_valid, rd_req;
+  logic [N-1:0]   e_rx_empty, e_tx_full, e_tx_room, e_tx_room2, e_host_room, host_ovf_q;
+  // host ops (host_dmem) and the DMEM rings
+  logic [N-1:0]   fifo_push, fifo_pop, commit_rx, hd_ovf_set, ring_rx_pop, tx_land, tx_chain, r_ovf_set, r_unf_set;
+  logic [N*32-1:0] fifo_din;
+  logic           hostq_ovf_set, host_ack, hp_next, res_valid, res_ok, host_rq_room;
+  logic [2:0]     d_kind;
+  logic [1:0]     d_e;
+  logic [15:0]    d_a;
+  logic [31:0]    d_w, res_word, chain_w, rd_data_q;
+  logic           rd_valid_q, rd_ok_q;
+  logic [N-1:0]   tx_ring_en, rx_ring_en, flush_tx;
+  logic [N*9-1:0] r_tx_base, r_rx_base;
+  logic [N*10-1:0] r_tx_size, r_rx_size, tx_cnt_o, rx_cnt_o;
+  logic [N*9-1:0] tx_head_o, tx_tail_o, rx_head_o, rx_tail_o;
+  logic [N*96-1:0] ring_ro;
+  logic [N-1:0]   r_prio, unused_cfgbits, e_chain_valid;
+  logic [N*32-1:0] e_chain_head;
+  logic [SW_R-1:0] r_slot;
+  logic           r_rdp_valid, r_hp_valid;
+  logic [1:0]     r_rdp_e;
 
   sync2 #(.W(8)) u_sync_ui (.clk(clk), .clear(clear), .d(ui_in), .q(ui_in_s));
   sync2 #(.W(16)) u_sync_pins (.clk(clk), .clear(clear), .d(pin_in_raw), .q(pin_in_s));
@@ -122,6 +131,12 @@ module chip #(
       .eng_out(eng_cout), .eng_oe(eng_coe), .ui_in_pins(ui_in[4:0]), .uio_in(uio_in),
       .pin_in(pin_in_raw), .fb(pin_fb), .uio_out(uio_out), .uio_oe(uio_oe), .uo_pins(uo_pins));
 
+  // per-engine host config (host_eng_regs owns it; the engine keeps only its runtime state)
+  logic [N*8-1:0]  hc_a_ctl, hc_b_ctl;
+  logic [N*32-1:0] hc_a_poly, hc_a_init, hc_a_xor, hc_a_res, hc_b_poly, hc_b_init, hc_b_xor, hc_b_res;
+  logic [N*11-1:0] hc_ctx, hc_crx;
+  logic [N*5-1:0]  hc_rs;
+  logic [N-1:0]    hc_a_chg, hc_b_chg, hc_ctx_chg, hc_crx_chg, hs_ctx, hs_crx, hs_rs, hs_crcctl, hs_crcinit, hs_crcbank;
   for (genvar e = 0; e < N; e++) begin : g_eng
     engine #(.FIFO_DEPTH(FIFO_DEPTH)) u_engine (
         .clk(clk), .clear(clear), .pins_in(pin_in_s | pin_fb), .pins_out(eng_out[e*16+:16]),
@@ -135,80 +150,61 @@ module chip #(
         .host_halt(h_halt[e] | host_halt[e]), .host_step(h_step[e] | host_step[e]), .host_restart(h_restart[e] | host_restart[e]),
         .host_exec_valid(h_exec_valid[e] | exec_valid[e]),
         .host_exec_word(exec_valid[e] ? exec_word : h_exec_word[e*32+:32]),
-        .host_tx_push(h_tx_push[e] | spi_push[e] | chain_push[e]),
-        .host_tx_din(chain_push[e] ? chain_data : spi_push[e] ? hq_wdata : h_tx_din[e*32+:32]),
-        .host_rx_pop(h_rx_pop[e] | spi_pop[e] | chain_pop[e]),
-        .chain_valid(chain_valid[e]), .chain_head(chain_head[e*32+:32]),
+        .host_tx_push(fifo_push[e]), .chain_tx_push(tx_land[e] | tx_chain[e]), .chain_tx_din(tx_land[e] ? dmem_q : chain_w),
+        .host_tx_din(fifo_din[e*32+:32]),
+        .host_rx_pop(h_rx_pop[e] | fifo_pop[e] | ring_rx_pop[e]),
+        .chain_valid(e_chain_valid[e]), .chain_head(e_chain_head[e*32+:32]),
         .host_rx_second(e_rx_second[e*32+:32]), .host_rx_two(e_rx_two[e]),
-        .host_rx_dout(e_rx_dout[e*32+:32]), .host_rx_empty(e_rx_empty[e]), .host_tx_full(e_tx_full[e]), .host_tx_room(e_tx_room[e]), .running(e_running[e]),
+        .host_rx_dout(e_rx_dout[e*32+:32]), .host_rx_empty(e_rx_empty[e]), .host_tx_full(e_tx_full[e]), .host_tx_room(e_host_room[e]), .tx_room1(e_tx_room[e]), .tx_room2(e_tx_room2[e]), .running(e_running[e]),
         .exec_pending(e_exec_pending[e]), .ovf_flag(e_ovf[e]), .dm_req(dm_req_e[e]),
         .dm_we(dm_we_e[e]), .dm_addr(dm_addr_e[e*9+:9]), .dm_wdata(dm_wdata_e[e*32+:32]),
-        .dm_gnt(dm_gnt_e[e]), .dm_rdata(dm_rdata_e[e*32+:32]), .dm_rvalid(dm_rvalid_e[e]));
+        .dm_gnt(1'b0), .dm_rdata(32'd0), .dm_rvalid(1'b0),
+        .crc_a_ctl(hc_a_ctl[e*8+:8]), .crc_a_poly(hc_a_poly[e*32+:32]), .crc_a_init(hc_a_init[e*32+:32]),
+        .crc_a_xorout(hc_a_xor[e*32+:32]), .crc_a_residue(hc_a_res[e*32+:32]), .crc_b_ctl(hc_b_ctl[e*8+:8]),
+        .crc_b_poly(hc_b_poly[e*32+:32]), .crc_b_init(hc_b_init[e*32+:32]), .crc_b_xorout(hc_b_xor[e*32+:32]),
+        .crc_b_residue(hc_b_res[e*32+:32]), .coder_tx_cfg(hc_ctx[e*11+:11]), .coder_rx_cfg(hc_crx[e*11+:11]),
+        .resync_cfg(hc_rs[e*5+:5]), .crc_a_changed(hc_a_chg[e]), .crc_b_changed(hc_b_chg[e]),
+        .line_changed(hc_ctx_chg[e] | hc_crx_chg[e]), .st_ctx(hs_ctx[e]), .st_crx(hs_crx[e]), .st_rs(hs_rs[e]),
+        .st_crc_ctl(hs_crcctl[e]), .st_crc_init(hs_crcinit[e]), .st_crc_bank(hs_crcbank[e]));
   end
 
-  // Direct FIFO path until DMEM queues are integrated. Report unsupported requests.
-  for (genvar k = 0; k < N; k++) begin : g_push
-    assign spi_push[k] = hq_valid && hq_kind == 2'd3 && hq_eng == 2'(k);
-    assign spi_pop[k] = commit_valid && commit_eng == 2'(k);
+  // ---- host ops, hostq / result queue, DMEM rings (docs/host.md "DMEM access and rings") ----------------------------
+  for (genvar k = 0; k < N; k++) begin : g_ring_cfg
+    assign r_tx_base[k*9+:9]  = ring_cfg[k*40 +: 9];
+    assign r_tx_size[k*10+:10] = ring_cfg[k*40+10 +: 10];
+    assign r_rx_base[k*9+:9]  = ring_cfg[k*40+20 +: 9];
+    assign r_rx_size[k*10+:10] = ring_cfg[k*40+30 +: 10];
+    assign unused_cfgbits[k] = ring_cfg[k*40+9] | ring_cfg[k*40+29];
+    assign tx_ring_en[k] = |ring_cfg[k*40+10 +: 10];
+    assign rx_ring_en[k] = |ring_cfg[k*40+30 +: 10];
+    assign flush_tx[k] = h_restart[k] | host_restart[k];
+    assign ring_ro[k*96 +: 96] = {6'd0, rx_cnt_o[k*10+:10], 6'd0, tx_cnt_o[k*10+:10], 7'd0, rx_tail_o[k*9+:9],
+                                  7'd0, rx_head_o[k*9+:9], 7'd0, tx_tail_o[k*9+:9], 7'd0, tx_head_o[k*9+:9]};
   end
-  // One source owns a slot. A blocked transfer retains its head. Serialize
-  // competing direct host operations on the single-port FIFO endpoints.
-  always_comb begin
-    chain_pop = '0;
-    chain_push = '0;
-    chain_data = '0;
-    for (int s = 0; s < N; s++) begin
-      if (slot_q == SW'(s) && chain_valid[s] && !spi_pop[s] && !h_rx_pop[s]) begin
-        for (int d = 0; d < N; d++) begin
-          if (s != d && rx_dest[s*4+:4] == 4'(d) && e_tx_room[d] && !spi_push[d] && !h_tx_push[d]) begin
-            chain_pop[s] = 1'b1;
-            chain_push[d] = 1'b1;
-            chain_data = chain_head[s*32+:32];
-          end
-        end
-      end
-    end
-  end
-  // Sample the FIFO after the request edge: includes a concurrent engine push
-  // and the preceding word's commit. Snapshot before any later push. SPI
-  // issues the next lookahead only when consuming this one (or after discard).
-  always_ff @(posedge clk) begin
-    if (clear) begin
-      peek_q <= 1'b0;
-      result_valid <= 1'b0;
-    end else begin
-      // Complete unsupported DMEM reads with an empty result so their
-      // discard count cannot poison a subsequent RX transaction.
-      peek_q <= hq_valid && !hq_kind[0];
-      offset_q <= hq_addr[0];
-      for (int k = 0; k < N; k++) select_q[k] <= hq_kind[1] && hq_eng == 2'(k);
-      if (rd_req) result_valid <= 1'b0;
-      if (peek_q) begin
-        result_valid <= 1'b1;
-        result_ok <= 1'b0;
-        result_data <= '0;
-        for (int k = 0; k < N; k++) begin
-          if (select_q[k] && (offset_q ? e_rx_two[k] : !e_rx_empty[k])) begin
-            result_ok <= 1'b1;
-            result_data <= offset_q ? e_rx_second[k*32+:32] : e_rx_dout[k*32+:32];
-          end
-        end
-      end
-    end
-  end
+  assign hp_next = host_ack && (d_kind == 3'd2 || d_kind == 3'd3);
+  host_dmem #(.N(N)) u_hostdm (
+      .clk(clk), .clear(clear), .hq_valid, .hq_kind, .hq_eng, .hq_addr, .hq_wdata, .commit_valid, .commit_eng,
+      .dbg_push(h_tx_push), .dbg_din(h_tx_din), .tx_ring_en, .rx_ring_en, .host_room(e_host_room),
+      .rx_empty(e_rx_empty), .rx_dout(e_rx_dout), .rx_second(e_rx_second), .rx_two(e_rx_two),
+      .fifo_push, .fifo_din, .fifo_pop, .commit_rx, .ovf_set(hd_ovf_set), .hostq_ovf_set,
+      .host_kind(d_kind), .host_e(d_e), .host_a(d_a), .host_w(d_w), .host_rq_room, .host_ack, .hp_next,
+      .res_valid, .res_ok, .res_word, .rd_data(rd_data_q), .rd_valid(rd_valid_q), .rd_ok(rd_ok_q), .rd_req);
   // Unused coder outputs belong to the next integration slice.
   /* verilator lint_off PINCONNECTEMPTY */
   host_if #(.N(N)) u_host (
       .clk(clk), .clear(clear), .sck(ui_in_s[7]), .cs_n(ui_in_s[6]), .mosi(ui_in_s[5]),
       .miso(miso), .host_run, .host_halt, .host_step, .host_restart,
       .imem_we, .imem_waddr, .imem_wdata, .exec_valid, .exec_word,
-      .hq_valid, .hq_kind, .hq_eng, .hq_addr, .hq_wdata, .commit_valid, .commit_eng, .rx_dest,
-      .rd_data(result_data), .rd_valid(result_valid), .rd_ok(result_ok), .rd_req, .ring_ro('0),
-      .host_ovf_set((spi_push | h_tx_push) & ~e_tx_room), .hostq_ovf_set(hq_valid && !hq_kind[1]),
-      .crc_a_ctl(), .crc_a_poly(), .crc_a_init(), .crc_a_xorout(), .crc_a_residue(),
-      .crc_b_ctl(), .crc_b_poly(), .crc_b_init(), .crc_b_xorout(), .crc_b_residue(),
-      .coder_tx_cfg(), .coder_rx_cfg(), .resync_cfg(), .crc_a_changed(), .crc_b_changed(),
-      .coder_tx_changed(), .coder_rx_changed(), .eng_ovf(e_ovf),
+      .hq_valid, .hq_kind, .hq_eng, .hq_addr, .hq_wdata, .commit_valid, .commit_eng, .rx_dest, .ring_cfg, .set_tx, .set_rx,
+      .rd_data(rd_data_q), .rd_valid(rd_valid_q), .rd_ok(rd_ok_q), .rd_req, .ring_ro,
+      .host_ovf_set(hd_ovf_set | r_ovf_set), .host_unf_set(r_unf_set), .hostq_ovf_set,
+      .crc_a_ctl(hc_a_ctl), .crc_a_poly(hc_a_poly), .crc_a_init(hc_a_init), .crc_a_xorout(hc_a_xor),
+      .crc_a_residue(hc_a_res), .crc_b_ctl(hc_b_ctl), .crc_b_poly(hc_b_poly), .crc_b_init(hc_b_init),
+      .crc_b_xorout(hc_b_xor), .crc_b_residue(hc_b_res),
+      .coder_tx_cfg(hc_ctx), .coder_rx_cfg(hc_crx), .resync_cfg(hc_rs), .crc_a_changed(hc_a_chg),
+      .crc_b_changed(hc_b_chg), .coder_tx_changed(hc_ctx_chg), .coder_rx_changed(hc_crx_chg),
+      .st_ctx(hs_ctx), .st_crx(hs_crx), .st_rs(hs_rs), .st_crc_ctl(hs_crcctl), .st_crc_init(hs_crcinit),
+      .st_crc_bank(hs_crcbank), .eng_ovf(e_ovf),
       .eng_cfg_we(e_cfg_we), .eng_cfg_addr(cfg_addr),
       .eng_cfg_wdata(cfg_wdata), .eng_cfg_rdata(e_cfg_rdata), .eng_cfg_err(e_cfg_err),
       .eng_running(e_running), .eng_exec_pending(e_exec_pending), .irq_flags(irq_flags),
@@ -216,12 +212,15 @@ module chip #(
       .wr_err_ext(|(h_exec_valid & e_exec_pending)));
   /* verilator lint_on PINCONNECTEMPTY */
 
-  dmem_tdm #(.N(N)) u_dmem (
-      .clk(clk), .clear(clear), .eng_req(dm_req_e), .eng_we(dm_we_e), .eng_addr(dm_addr_e),
-      .eng_wdata(dm_wdata_e), .eng_gnt(dm_gnt_e), .eng_rdata(dm_rdata_e),
-      .eng_rvalid(dm_rvalid_e), .host_req(1'b0), .host_we(1'b0), .host_addr('0),
-      .host_wdata('0), .host_rdata(host_rdata), .host_rvalid(host_rvalid), .ram_en(dmem_en),
-      .ram_we(dmem_we), .ram_addr(dmem_addr), .ram_wdata(dmem_wdata), .ram_q(dmem_q));
+  dmem_rings #(.N(N)) u_rings (
+      .clk(clk), .clear(clear), .rx_ne(e_chain_valid), .rx_head(e_chain_head), .tx_room1(e_tx_room), .tx_room2(e_tx_room2),
+      .tx_base(r_tx_base), .tx_size(r_tx_size), .rx_base(r_rx_base), .rx_size(r_rx_size), .rx_dest,
+      .set_tx, .set_rx, .commit_rx, .flush_tx, .rx_pop(ring_rx_pop), .tx_land, .tx_chain, .chain_w,
+      .host_kind(d_kind), .host_e(d_e), .host_a(d_a), .host_w(d_w), .host_rq_room, .host_ack,
+      .host_ovf_set(r_ovf_set), .host_unf_set(r_unf_set), .res_valid, .res_ok, .res_word,
+      .ram_en(dmem_en), .ram_we(dmem_we), .ram_addr(dmem_addr), .ram_wdata(dmem_wdata), .ram_q(dmem_q),
+      .slot_q(r_slot), .prio_q(r_prio), .rdp_valid(r_rdp_valid), .rdp_e(r_rdp_e), .hp_valid(r_hp_valid),
+      .tx_head_o, .tx_tail_o, .rx_head_o, .rx_tail_o, .tx_cnt_o, .rx_cnt_o);
 
   // shared IRQ flags (model Chip.step): the engines saw last clk's flags; OR of all sets, then all clears, clear wins
   logic [7:0] irq_set_all, irq_clr_all;
@@ -239,6 +238,6 @@ module chip #(
   end
   // sticky wr_err and host_ovf (with their ERR_FLAGS W1C) live in host_if; the debug view reads them from there
   assign uo_out    = {miso, irq_out, uo_pins, 3'b000};
-  wire unused_ok = &{1'b0, eng_out, eng_oe, wr_err_q, ui_in_s[4:0], irq_out_mask, host_rdata, host_rvalid,
-                     hq_addr[15:1], e_tx_full, host_ovf_q};
+  wire unused_ok = &{1'b0, eng_out, eng_oe, wr_err_q, ui_in_s[4:0], irq_out_mask, e_tx_full, host_ovf_q, dm_req_e, dm_we_e,
+                     dm_addr_e, dm_wdata_e, r_prio, r_slot, r_rdp_valid, r_rdp_e, r_hp_valid, ring_ro[0], unused_cfgbits};
 endmodule

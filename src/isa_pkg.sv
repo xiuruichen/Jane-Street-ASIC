@@ -23,11 +23,11 @@ package isa_pkg;
   localparam int DIR_PUSH = 0;
   localparam int DIR_PULL = 1;
   // implemented so far (bit i = op / cond / wait source i); the engine flags the rest in simulation
-  localparam logic [31:0] ISA_IMPL_OPS = 32'h0001FCFF;
-  localparam logic [31:0] ISA_IMPL_CONDS = 32'h00010FFF;
-  localparam logic [31:0] ISA_IMPL_WAIT_SRCS = 32'd7;
-  localparam logic [31:0] ISA_IMPL_IN_SRCS = 32'h0000003F;
-  localparam logic [31:0] ISA_IMPL_OUT_DSTS = 32'h0000007F;
+  localparam logic [31:0] ISA_IMPL_OPS = 32'h0001FFFF;
+  localparam logic [31:0] ISA_IMPL_CONDS = 32'h001FFFFF;
+  localparam logic [31:0] ISA_IMPL_WAIT_SRCS = 32'h0000000F;
+  localparam logic [31:0] ISA_IMPL_IN_SRCS = 32'h000000FF;
+  localparam logic [31:0] ISA_IMPL_OUT_DSTS = 32'h000000FF;
 
   // Op (5 bits)
   localparam logic [4:0] OP_JMP = 5'd0;
@@ -334,7 +334,7 @@ package isa_pkg;
   localparam logic [31:0] REG_E_CRC_A_RESIDUE_RST = 32'd0;
   localparam logic [7:0] REG_E_CRC_B_CTL_OFF = 8'h3C;
   localparam logic [1:0] REG_E_CRC_B_CTL_ACC = 2'd0;
-  localparam logic [31:0] REG_E_CRC_B_CTL_RST = 32'h00000020;
+  localparam logic [31:0] REG_E_CRC_B_CTL_RST = 32'h00000010;
   localparam logic [7:0] REG_E_CRC_B_POLY_OFF = 8'h40;
   localparam logic [1:0] REG_E_CRC_B_POLY_ACC = 2'd0;
   localparam logic [31:0] REG_E_CRC_B_POLY_RST = 32'd0;

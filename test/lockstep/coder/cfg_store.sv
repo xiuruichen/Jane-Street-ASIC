@@ -42,16 +42,16 @@ module crc_cfg_store (
   always_ff @(posedge clk) begin
     if (clear) begin
       for (int b = 0; b < 2; b++) begin
-        w_q[b] <= 6'd32; ri_q[b] <= 1'b0; ro_q[b] <= 1'b0;
+        w_q[b] <= (b == 1) ? 6'd16 : 6'd32; ri_q[b] <= 1'b0; ro_q[b] <= 1'b0;
         poly_q[b] <= '0; init_q[b] <= '0; xo_q[b] <= '0; res_q[b] <= '0;
       end
     end else if (we) begin
       case (sel)
         3'd0: begin w_q[wbank] <= wdata[5:0]; ri_q[wbank] <= wdata[8]; ro_q[wbank] <= wdata[9]; end
-        3'd1: poly_q[wbank] <= wdata;
-        3'd2: init_q[wbank] <= wdata;
-        3'd3: xo_q[wbank]   <= wdata;
-        3'd4: res_q[wbank]  <= wdata;
+        3'd1: poly_q[wbank] <= wbank ? {16'd0, wdata[15:0]} : wdata;
+        3'd2: init_q[wbank] <= wbank ? {16'd0, wdata[15:0]} : wdata;
+        3'd3: xo_q[wbank]   <= wbank ? {16'd0, wdata[15:0]} : wdata;
+        3'd4: res_q[wbank]  <= wbank ? {16'd0, wdata[15:0]} : wdata;
         default: ;
       endcase
     end

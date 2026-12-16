@@ -1059,7 +1059,7 @@ module engine #(
     m  = w[5] ? 32'hFFFFFFFF : ((32'd1 << w[4:0]) - 32'd1);
     fb = r[w[5] ? 5'd31 : (w[4:0] - 5'd1)] ^ b;
     nx = ((r << 1) ^ (fb ? poly : 32'd0)) & m;
-    return nx;
+    crc_step_fn = nx;
   endfunction
   logic [31:0] dbg_adv;
   always_comb begin

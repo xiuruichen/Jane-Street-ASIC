@@ -26,9 +26,4 @@ spi_discard
 dmem_rd_pend
 dmem_wr
 dmem_hash
-hostq_n
-host_rdata
-host_rvalid
-host_rq_n
-host_rq_ok_n
 host_rd_pend

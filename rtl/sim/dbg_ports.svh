@@ -16,6 +16,11 @@
 , output logic [3:0] rx_dest_1
 , output logic slot_prio_0
 , output logic slot_prio_1
+, output logic [2:0] hostq_n
+, output logic [2:0] host_rq_n
+, output logic [2:0] host_rq_ok_n
+, output logic host_rvalid
+, output logic [31:0] host_rdata
 , output logic [9:0] rings_0_0_0
 , output logic [9:0] rings_0_0_1
 , output logic [8:0] rings_0_0_2

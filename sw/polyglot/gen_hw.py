@@ -191,7 +191,8 @@ DBG_GLOBAL = {"cycle": 32, "wr_err": 1, "flags": 8, "running": DBG_N, "sync_ui_0
               "host_ovf_0": 1, "host_ovf_1": 1,   # R4 hook d: sticky host TX overflow (no room after the engine pop)
               # DMEM rings (ring integration): TDM slot, ring registers and pointers, chaining destination, priority
               "slot": 2, "host_unf_0": 1, "host_unf_1": 1, "hostq_ovf": 1,
-              "rx_dest_0": 4, "rx_dest_1": 4, "slot_prio_0": 1, "slot_prio_1": 1}
+              "rx_dest_0": 4, "rx_dest_1": 4, "slot_prio_0": 1, "slot_prio_1": 1,
+              "hostq_n": 3, "host_rq_n": 3, "host_rq_ok_n": 3, "host_rvalid": 1, "host_rdata": 32}
 # ring keys (flatten_snapshot names rings_<engine>_<0 tx | 1 rx>_<base,size,head,tail,count>)
 for _e in range(2):
     for _k in range(2):

@@ -56,6 +56,11 @@ module polyglot_dbg #(
   assign flags      = u_core.u_chip.irq_flags;
   // DMEM rings (docs/host.md): the keys follow Chip.snapshot() `rings`, `slot`, `slot_prio`, `rx_dest`
   assign slot       = 2'(u_core.u_chip.r_slot);
+  assign hostq_n    = u_core.u_chip.u_hostdm.hq_cnt_q;
+  assign host_rq_n  = u_core.u_chip.u_hostdm.rq_cnt_q;
+  assign host_rq_ok_n = u_core.u_chip.u_hostdm.rq_cnt_q;
+  assign host_rvalid = u_core.u_chip.u_hostdm.rq_cnt_q != 3'd0;
+  assign host_rdata = (u_core.u_chip.u_hostdm.rq_cnt_q != 3'd0) ? u_core.u_chip.u_hostdm.rq_mem[u_core.u_chip.u_hostdm.rq_rd_q][31:0] : 32'd0;
   assign hostq_ovf  = u_core.u_chip.u_host.hostq_q;
   assign host_unf_0 = u_core.u_chip.u_host.unf_q[0];
   assign host_unf_1 = u_core.u_chip.u_host.unf_q[1];

@@ -138,15 +138,16 @@ module host_dmem #(
   logic        p2_v, p2_ok;
   logic [31:0] p2_w;
   logic        pop_q, push_res;   // pop_q: the head word (stored, or the forwarded landing) leaves; push_res: the landing is stored
-  assign pop_q        = rd_req && (rq_cnt_q != 3'd0 || res_valid);
-  assign push_res     = res_valid && !(pop_q && rq_cnt_q == 3'd0);
+  assign pop_q        = rd_req && (rq_cnt_q != 3'd0 || fwd);
+  assign push_res     = res_valid && !(pop_q && rq_cnt_q == 3'd0 && fwd);
   assign rq_base      = rq_cnt_q - 3'(rd_req && rq_cnt_q != 3'd0) + 3'(res_valid);
   assign host_rq_room = (rq_cnt_q - 3'(rd_req && rq_cnt_q != 3'd0) + 3'(res_valid)) < 3'd4;
   assign room_apply   = (rq_base + 3'(hp_next)) < 3'd4;
   // an empty queue forwards the landing word (the model pushes it at the start of the serve, before the SPI looks)
   logic fwd;
-  assign fwd          = rq_cnt_q == 3'd0 && res_valid;
-  assign rd_valid     = rq_cnt_q != 3'd0 || res_valid;
+  localparam bit FWD = 1'b0;
+  assign fwd          = FWD && rq_cnt_q == 3'd0 && res_valid;
+  assign rd_valid     = rq_cnt_q != 3'd0 || fwd;
   assign rd_data      = fwd ? res_word : rq_mem[rq_rd_q][31:0];
   assign rd_ok        = fwd ? res_ok : (rq_cnt_q != 3'd0 ? rq_mem[rq_rd_q][32] : 1'b1);
 

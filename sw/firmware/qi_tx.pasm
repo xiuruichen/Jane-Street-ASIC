@@ -13,6 +13,7 @@
 ; Method       : half a bit = 15 ticks (tick = 16.667 us = 1000 clks). Every bit is 30 ticks, the boundary edge at tick 2 and the
 ;                mid-bit edge at tick 17, so edges are exact in ticks. The next frame word is loaded by autopull inside the OUT of
 ;                its first bit (no extra tick); an empty ring stalls the line at its present level.
+; Timing       : bit period 500 us (30 ticks of 16.667 us), boundary edge at tick 2 and mid-bit edge at tick 17 of each bit.
 ; Oracle       : sigrok-cli qi decodes the packets (bytes, parity and stop bits, header, checksum "OK").
 ;                Spec: Wireless Power Consortium Qi v1.2, Communications Interface.
 .define PIN 14

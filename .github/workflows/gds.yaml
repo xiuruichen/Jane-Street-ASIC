@@ -2,6 +2,7 @@ name: gds
 
 on:
   push:
+    branches: [main, v0-real]
   workflow_dispatch:
 
 concurrency:

@@ -62,7 +62,7 @@ class LogChip(Chip):
 
 
 class _Row(Mapping):
-    """One recorded model snapshot: the values as a tuple, the key -> index map shared by every row. A full dict per
+    """One recorded model snapshot: the values as a tuple, the key -> index map shared by rows with the same key set. A full dict per
     clk (about 200 keys) used to cost 10 KB, so a 100k-clk random example needed over 1 GB; this costs about 1.6 KB."""
 
     __slots__ = ("_ix", "_v")
@@ -97,7 +97,7 @@ class Tap:
         self.ops.append(self.chip.oplog or ())
         flat = gen_hw.flatten_snapshot(self.chip.snapshot())
         flat.update(out_uo=uo, out_uio=uio_o, out_uio_oe=oe)
-        if self._ix is None:
+        if self._ix is None or self._ix.keys() != flat.keys():  # keys vary by clk (ring-only dmem keys)
             self._ix = {k: i for i, k in enumerate(flat)}
         self.rows.append((ui & 255, uio & 255))
         self.exp.append(_Row(self._ix, tuple(flat[k] for k in self._ix)))

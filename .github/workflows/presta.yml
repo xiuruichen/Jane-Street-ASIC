@@ -86,7 +86,7 @@ jobs:
           if os.path.exists(rep):
               txt = open(rep).read().split("Startpoint:")[1:]
               rows = []
-              for p in txt[:600]:
+              for p in txt[:3000]:
                   s = p.split()[0]
                   e = re.search(r"Endpoint: (\S+)", p).group(1)
                   if e.startswith("core.imem") or e.startswith("core.dmem") or "/" in e and "imem" in e:
@@ -97,6 +97,8 @@ jobs:
                   for m in re.finditer(r"(core\.\S+) \(net\)", p):
                       if m.group(1) not in named:
                           named.append(m.group(1))
+                  if any('rst_sync' in x for x in named):
+                      continue   # async-reset tree: unrepaired fanout of one synchroniser flop, the resizer buffers it
                   rows.append((float(sl.group(1)) if sl else 0.0, s, e, cells, named))
               rows.sort(key=lambda r: r[0])
               top = rows[:50]

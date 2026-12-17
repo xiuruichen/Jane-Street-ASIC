@@ -408,7 +408,9 @@ module engine #(
   // ---- tick, stall, side-set ---------------------------------------------------------------------------
   logic go, execute, stall_now, adv, side_apply, fetch_ok;
   assign go      = running_q ? tick : ((step_pend_q || exec_q) && fetch_ok);   // halted: step/EXEC tick on every allowed clk
-  assign execute = go && (delay_left_q == '0);
+  // dl_zero_q == (delay_left_q == 0), registered from the next value (timing: `execute` fed every enable mux)
+  logic dl_zero_q;
+  assign execute = go && dl_zero_q;
   assign adv     = execute && !stall_now;
   // the first execution of an injected word starts with `stalled` cleared (the interrupted instruction restarts later)
   assign stalled_e  = stalled_q && !(exec_q && !inj_started_q);
@@ -812,6 +814,7 @@ module engine #(
       irq_set_q     <= '0;
       irq_clr_q     <= '0;
       delay_left_q  <= '0;
+      dl_zero_q     <= 1'b1;
       x_q           <= '0;
       y_q           <= '0;
       isr_q         <= '0;
@@ -848,6 +851,11 @@ module engine #(
       pull_thr_q    <= RST_PULL_THR;
     end else begin
       running_q <= running_n;
+      dl_zero_q <= host_restart ? 1'b1
+                 : !go ? dl_zero_q
+                 : (delay_left_q != '0) ? (delay_left_q == DW'(1))
+                 : stall_now ? 1'b1
+                 : (exec_q || i_delay == '0);
       if (host_restart) begin
         delay_left_q <= '0;
         stalled_q    <= 1'b0;

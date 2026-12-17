@@ -171,6 +171,7 @@ module f_pair (
       assert (a.oln_q == b.oln_q && a.iln_q == b.iln_q && a.emq_q == b.emq_q);
       assert (a.oln_q == a.oln_chk && a.iln_q == a.iln_chk && a.emq_q == a.emq_chk);
       assert (b.oln_q == b.oln_chk && b.iln_q == b.iln_chk && b.emq_q == b.emq_chk);
+      assert (a.dl_zero_q == (a.delay_left_q == '0) && b.dl_zero_q == (b.delay_left_q == '0));
       assert (a.ps_dup == {a.pd_chk[13], a.pd_chk[8], a.pd_chk[7]} && b.ps_dup == {b.pd_chk[13], b.pd_chk[8], b.pd_chk[7]});
       assert ((!a.exec_q || a.pd_exec_q == a.pd_exec_chk) && (!b.exec_q || b.pd_exec_q == b.pd_exec_chk));
       if (a.exec_q) assert (!reads_irq(a.exec_word_q));

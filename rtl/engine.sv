@@ -1113,32 +1113,53 @@ module engine #(
   assign abs_idx     = 5'(ltx_cnt_w - cp_cnt_q);
   assign abs_bit     = lost ? front_q : ltx_buf_w[abs_idx];
   assign crc_en_eff  = crc_ena_now ? 1'b1 : crc_dis_now ? 1'b0 : crc_en_q;
+  // timing (presta 2026-12-17): the decoded RX bit is absorbed one clk after the decode. The decode starts at the
+  // output-pin loopback (hc_q, out mux, pins_in) and used to run on into the CRC step in the same clk. The bit, its
+  // enable (`crc_en_eff`) and the bank active at the decode are registered. Exact against the model because ticks
+  // (the only clks with a decode) are never adjacent, so no instruction reads the CRC in the absorb clk and no
+  // second RX bit arrives; a TX bit pending in the same clk is excluded by the model (it raises). A host CRC
+  // reload in the absorb clk wins over the step, which equals absorbing first and being overwritten. A CRC RST or
+  // CRC_CTL in the decode tick takes effect first, as in the model (engine.py `_tick`: the bit goes to the bank
+  // that was active before the instruction, on the register as the instruction left it).
+  logic        rx_pend_q, rx_bit_q, rx_bank_q, stp_bank;
   assign rx_feed     = rx_dec_valid && crc_en_eff;
-  assign crc_stp     = abs_v || rx_feed;
+  assign crc_stp     = abs_v || rx_pend_q;
+  assign stp_bank    = (!abs_v && rx_pend_q) ? rx_bank_q : crc_bank_q;
+  always_ff @(posedge clk) begin
+    rx_pend_q <= rx_feed && !clear;
+    rx_bit_q  <= rx_dec_bit;
+    rx_bank_q <= crc_bank_q;
+  end
+  logic [31:0] crc_stp_reg;
+  assign crc_stp_reg = (stp_bank == crc_bank_q) ? crc_act : (crc_bank_q ? crc_a_q : {16'd0, crc_b_q});
   // Proof obligation of the registered step parameters (shared by simulation and formal, formal/f_pair.sv): in any clk
   // where the CRC core steps or an instruction reads the CRC (CRC op, IN, JMP), the registered poly / width / refout
   // equal the bank-selected values they were loaded from.
   wire crc_use    = crc_stp || (adv && (is_crc || is_in || is_jmp));
-  wire crc_par_ok = !crc_use || (crc_poly_w == crc_poly_s && crc_width_w == crc_width_s && crc_refout_w == crc_refout_s);
+  wire [31:0] exp_poly = stp_bank ? {16'd0, crc_b_poly[15:0]} : crc_a_poly;
+  wire        exp_ok   = crc_poly_w == exp_poly && crc_width_w == (stp_bank ? crc_b_ctl[5:0] : crc_a_ctl[5:0]) &&
+                         crc_refout_w == (stp_bank ? crc_b_ctl[7] : crc_a_ctl[7]);
+  wire crc_par_ok = !crc_use || exp_ok;
   wire unused_cp  = &{1'b0, crc_par_ok};
 `ifdef POLYGLOT_SIM
 `ifndef YOSYS
   always_ff @(posedge clk) begin
     if (armed_q && !clear && !crc_par_ok) $error("engine: CRC step parameters read in the clk after a bank or config change");
+    if (armed_q && !clear && rx_pend_q && (abs_v || rx_feed)) $error("engine: RX CRC bit absorbed with a TX bit pending or back-to-back decodes");
   end
 `endif
 `endif
   assign tx_feed_crc = adv && is_out && out_dst == isa_pkg::OUTDST_LINE && crc_en_q;
   crc_core u_crc_core (
-      .reg_in(crc_act), .width(crc_width_w), .poly(crc_poly_w), .xorout(crc_xor_w), .residue(crc_resid_w),
-      .refout(crc_refout_w), .bit_in(abs_v ? abs_bit : rx_dec_bit), .w_ld(host_ld ? hw_w : crc_width_w),
+      .reg_in(crc_stp_reg), .width(crc_width_w), .poly(crc_poly_w), .xorout(crc_xor_w), .residue(crc_resid_w),
+      .refout(crc_refout_w), .bit_in(abs_v ? abs_bit : rx_bit_q), .w_ld(host_ld ? hw_w : crc_width_w),
       .init_ld(host_ld ? hw_init : crc_init_w), .step_val(crc_step_val), .ld_val(crc_ld_val), .result(crc_val_w),
       .ok(crc_ok_w));
   assign crc_ld_a = crc_a_changed || (crc_rst_now && !crc_bank_q && !host_ld);
   assign crc_ld_b = crc_b_changed || (crc_rst_now && crc_bank_q && !host_ld);
-  crc_reg u_crc_ra (.clk(clk), .clear(clear), .ld(crc_ld_a), .ld_val(crc_ld_val), .st(crc_stp && !crc_bank_q),
+  crc_reg u_crc_ra (.clk(clk), .clear(clear), .ld(crc_ld_a), .ld_val(crc_ld_val), .st(crc_stp && !stp_bank),
                     .st_val(crc_step_val), .crc(crc_a_q));
-  crc_reg #(.W(16)) u_crc_rb (.clk(clk), .clear(clear), .ld(crc_ld_b), .ld_val(crc_ld_val[15:0]), .st(crc_stp && crc_bank_q),
+  crc_reg #(.W(16)) u_crc_rb (.clk(clk), .clear(clear), .ld(crc_ld_b), .ld_val(crc_ld_val[15:0]), .st(crc_stp && stp_bank),
                     .st_val(crc_step_val[15:0]), .crc(crc_b_q));
   assign cp_n = cp_cnt_q - 6'(abs_v) + (tx_feed_crc ? n6 : 6'd0);
   always_ff @(posedge clk) begin
@@ -1169,15 +1190,17 @@ module engine #(
   endfunction
   logic [31:0] dbg_adv;
   always_comb begin
-    dbg_adv = crc_act;
+    dbg_adv = crc_stp_reg;
     for (int i = 0; i < 32; i++)
       if (i < int'(cp_cnt_q))
         dbg_adv = crc_step_fn(dbg_adv, (i == 0 && lost) ? front_q : ltx_buf_w[5'(ltx_cnt_w - cp_cnt_q + 6'(i))],
                               crc_width_w, crc_poly_w);
   end
   logic [31:0] dbg_crc_a, dbg_crc_b;
-  assign dbg_crc_a = (!crc_bank_q && abs_v) ? dbg_adv : crc_a_q;
-  assign dbg_crc_b = (crc_bank_q && abs_v) ? dbg_adv : {16'd0, crc_b_q};
+  logic [31:0] dbg_rx;
+  assign dbg_rx = crc_step_fn(rx_bank_q ? {16'd0, crc_b_q} : crc_a_q, rx_bit_q, crc_width_w, crc_poly_w);
+  assign dbg_crc_a = (!crc_bank_q && abs_v) ? dbg_adv : (rx_pend_q && !rx_bank_q) ? dbg_rx : crc_a_q;
+  assign dbg_crc_b = (crc_bank_q && abs_v) ? dbg_adv : (rx_pend_q && rx_bank_q) ? {16'd0, dbg_rx[15:0]} : {16'd0, crc_b_q};
 `endif
   wire unused_line = &{1'b0, lc_tx_q[9:0], lc_rs_q[4], lc_force_q[2:0], ltx_force_pend, ltx_force_act, ltx_sent, ltx_st_level, ltx_st_ones, ltx_st_slot,
                        ltx_st_second, ltx_st_stuff, ltx_rel_unused, rx_prev, rx_ones, rx_st_slot, rx_first, rx_hunt, lc_tx_cfg_nr,

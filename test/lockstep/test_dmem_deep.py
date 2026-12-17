@@ -8,6 +8,7 @@ some engines, chain destinations) and then runs 400 to 700 events of push/pop/pe
 slow TX drain (rings fill and wrap) or a fast one. Same model and comparison as test_dmem_lockstep (``run``).
 """
 import os
+import random
 
 import pytest
 from hypothesis import given, settings, strategies as st
@@ -55,13 +56,15 @@ def prefix(n, tx_sizes, rx_sizes, dests, bases):
 OPS = [8, 8, 8, 9, 9, 7, 6, 5, 12, 12, 15]
 
 
-@st.composite
-def body_event(draw):
-    a = draw(st.integers(0, 2**24 - 1))
-    b = draw(st.integers(0, M32))
-    ops = [(draw(st.sampled_from(OPS)), draw(st.integers(0, 0xFFF))) for _ in range(2)]
-    d = draw(st.sampled_from(EDGE_ADDR)) + 600 * draw(st.integers(0, 3000))
-    return (a, b, packed(*ops), d)
+def body_events(seed, count):
+    """``count`` random events (traffic ops only: no ring reconfiguration), from one seed so Hypothesis draws a few
+    integers instead of thousands of values (its health check rejects inputs that large)."""
+    r = random.Random(seed)
+    out = []
+    for _ in range(count):
+        ops = [(r.choice(OPS), r.randrange(0x1000)) for _ in range(2)]
+        out.append((r.randrange(2**24), r.randrange(2**32), packed(*ops), r.choice(EDGE_ADDR) + 600 * r.randrange(3000)))
+    return out
 
 
 @pytest.mark.parametrize("n", [2, 3])
@@ -74,16 +77,16 @@ def test_dmem_deep_lockstep(n):
            st.lists(any_size, min_size=n, max_size=n),
            st.lists(st.one_of(st.none(), st.integers(0, n - 1)), min_size=n, max_size=n),
            st.lists(st.integers(0, 511), min_size=2 * n, max_size=2 * n),
-           st.lists(body_event(), min_size=420, max_size=700),
+           st.integers(0, 2**31), st.integers(420, 700),
            st.lists(st.sampled_from([2, 4]), min_size=n, max_size=n),
            st.tuples(st.sampled_from([1, 2, 3]), st.sampled_from([2, 3, 6, 9])), st.integers(0, 2**31),
            st.lists(st.booleans(), min_size=n, max_size=n))
-    def inner(tx_big, rx_big, tx_any, dests, bases, body, depths, rates, seed, fifo_mode):
+    def inner(tx_big, rx_big, tx_any, dests, bases, body_seed, body_len, depths, rates, seed, fifo_mode):
         # engines flagged fifo_mode keep tx size 0 (chain words go to their TX FIFO), others a big or arbitrary ring
         tx = [0 if fifo_mode[e] else (tx_big[e] if e % 2 == 0 else tx_any[e]) for e in range(n)]
         dest = [None if d is None or d == e else d for e, d in enumerate(dests)]
         bs = {(op, e): bases[2 * e + (op == 11)] for e in range(n) for op in (10, 11)}
-        events = prefix(n, tx, rx_big, dest, bs) + body
+        events = prefix(n, tx, rx_big, dest, bs) + body_events(body_seed, body_len)
         base.run(n, events, depths, rates, seed)
 
     saved = base.SIZES[:]

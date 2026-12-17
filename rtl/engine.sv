@@ -168,7 +168,8 @@ module engine #(
   // CRC bank, line coder and edge nets (the instances are further down; the decode and conds need them early)
   logic                   crc_ok_w, crc_refin_w, crc_en_q, crc_bank_q, ltx_empty_w, both_low_w, stuff_err_w;
   logic [31:0]            crc_val_w, rx_buf_w;
-  logic [5:0]             crc_width_w, ltx_cnt_w, rx_cnt_w, cp_cnt_q;
+  logic [5:0]             crc_width_w, ltx_cnt_w, rx_cnt_w, cp_cnt_q, ltx_cnt_nx_w, rx_cnt_nx_w;
+  logic [5:0]             crc_width_s;
   logic                   cur_in, rs_prev_q, prev_in_q, resync_w, ltx_p_w, ltx_n_w, ltx_rel_w, line_diff_w;
   logic                   ltx_en_q, line_unf_w, line_ovf_w, line_err_w;
   logic [31:0]            txf_dout, rxf_dout;
@@ -526,9 +527,34 @@ module engine #(
   logic       emit_over;
   assign ltx_room       = 6'd32 - ltx_cnt_w;
   assign emit_over      = crc_width_w > ltx_room;
-  assign out_line_stall = ps_out_line && n6 > ltx_room;
-  assign emit_stall     = ps_dup[2] && emit_over;
-  assign in_line_stall  = ps_in_line && rx_cnt_w < n6;
+  // timing (presta cc4c1d8, post-layout): 173 of the top 200 paths ran n6 -> compare -> stall -> adv -> pc/imem/line
+  // enables. The three compares are registered from next-state values (predecode `pd_d`, the line buffers' next
+  // counts, the next CRC width), already folded with their op-class flag, so each is one flop and `stall_now` is an OR
+  // of flops. Exact: every operand's next value is what its flop takes at the same edge. The `*_chk` wires are the
+  // live compares; simulation and formal (f_pair) require flop == live compare in every clk.
+  logic oln_q, iln_q, emq_q;
+  wire [5:0] n6_nx = pd_d[37:32];
+  always_ff @(posedge clk) begin
+    oln_q <= pd_d[28] && n6_nx > (6'd32 - ltx_cnt_nx_w);
+    iln_q <= pd_d[29] && rx_cnt_nx_w < n6_nx;
+    emq_q <= pd_d[13] && crc_width_s > (6'd32 - ltx_cnt_nx_w);
+  end
+  wire oln_chk = ps_out_line && n6 > ltx_room;
+  wire iln_chk = ps_in_line && rx_cnt_w < n6;
+  wire emq_chk = ps_dup[2] && emit_over;
+  assign out_line_stall = oln_q;
+  assign emit_stall     = emq_q;
+  assign in_line_stall  = iln_q;
+  wire unused_chk = &{1'b0, oln_chk, iln_chk, emq_chk};
+`ifdef POLYGLOT_SIM
+`ifndef YOSYS
+  always_ff @(posedge clk) begin
+    if (armed_q && !clear && (oln_q != oln_chk || iln_q != iln_chk || emq_q != emq_chk))
+      $error("engine: registered stall compare differs from the live compare (out %0d/%0d in %0d/%0d emit %0d/%0d)",
+             oln_q, oln_chk, iln_q, iln_chk, emq_q, emq_chk);
+  end
+`endif
+`endif
   assign stall_now  = wait_stall || in_stall || out_stall || push_stall || pull_stall || irq_stall || obs_stall ||
                       out_line_stall || emit_stall || in_line_stall;
 
@@ -1030,7 +1056,7 @@ module engine #(
       .f_p(lc_f_p), .f_n(lc_f_n), .f_rel(lc_f_rel), .ev_rst(ev_rst), .ev_dis(ev_dis), .ev_en_rise(ev_en_rise),
       .ev_f_rise(ev_f_rise), .ev_f_fall(ev_f_fall), .push_en(tx_push_en), .push_n(tx_push_n),
       .push_data(tx_push_data), .unf_clr(flags_w1c && cfg_wdata[1]), .p(ltx_p_w), .n(ltx_n_w),
-      .oe_release(ltx_rel_unused), .ltx_cnt(ltx_cnt_w), .ltx_buf(ltx_buf_w), .tx_empty(ltx_empty_w),
+      .oe_release(ltx_rel_unused), .ltx_cnt(ltx_cnt_w), .ltx_cnt_nx(ltx_cnt_nx_w), .ltx_buf(ltx_buf_w), .tx_empty(ltx_empty_w),
       .force_pending(ltx_force_pend), .force_active(ltx_force_act), .tx_sent(ltx_sent), .line_unf(line_unf_w),
       .st_level(ltx_st_level), .st_ones(ltx_st_ones), .st_slot(ltx_st_slot), .st_second(ltx_st_second),
       .st_stuff(ltx_st_stuff));
@@ -1043,7 +1069,7 @@ module engine #(
       .ev_rst(rx_ev_rst), .pop_en(adv && is_in && in_is_line), .pop_n(n6), .p_in(cur_in),
       .n_in(pins_in[4'(in_base_q + 4'd1)]),
       .flag_clr({flags_w1c && cfg_wdata[3], flags_w1c && cfg_wdata[2], flags_w1c && cfg_wdata[0]}),
-      .dec_valid(rx_dec_valid), .dec_bit(rx_dec_bit), .rx_cnt(rx_cnt_w), .rx_buf(rx_buf_w), .both_low(both_low_w),
+      .dec_valid(rx_dec_valid), .dec_bit(rx_dec_bit), .rx_cnt(rx_cnt_w), .rx_cnt_nx(rx_cnt_nx_w), .rx_buf(rx_buf_w), .both_low(both_low_w),
       .flag_line_ovf(line_ovf_w), .flag_stuff_err(stuff_err_w), .flag_line_err(line_err_w), .st_prev(rx_prev),
       .st_ones(rx_ones), .st_slot(rx_st_slot), .st_first(rx_first), .st_hunting(rx_hunt));
 
@@ -1085,7 +1111,6 @@ module engine #(
   assign hw_w    = st_crc_ctl ? cfg_wdata[5:0] : st_crc_bank ? crc_b_ctl[5:0] : crc_a_ctl[5:0];
   assign hw_init = st_crc_init ? cfg_wdata : st_crc_bank ? {16'd0, crc_b_init[15:0]} : crc_a_init;
   logic [31:0] crc_poly_s;
-  logic [5:0]  crc_width_s;
   logic        crc_refout_s;
   crc_actmux u_crc_act (
       .bank(crc_bank_q), .crc_a(crc_a_q), .crc_b(crc_b_q), .width_a(crc_a_ctl[5:0]), .width_b(crc_b_ctl[5:0]),
@@ -1098,9 +1123,10 @@ module engine #(
   // of crc_bank_q or of the bank configuration one clk later; nothing reads them in that clk: CFG CRC_CTL stalls
   // while bits are pending, ticks are at least 2 clks apart, and a host config write needs a halted engine.
   always_ff @(posedge clk) begin
-    crc_poly_w     <= crc_poly_s;
-    crc_width_w    <= crc_width_s;
-    crc_refout_w   <= crc_refout_s;
+    // clear resets the bank to A, so bank A's values are the exact next state (independent of pre-clear garbage)
+    crc_poly_w     <= clear ? crc_a_poly : crc_poly_s;
+    crc_width_w    <= clear ? crc_a_ctl[5:0] : crc_width_s;
+    crc_refout_w   <= clear ? crc_a_ctl[7] : crc_refout_s;
   end
   assign crc_refin_w = crc_bank_q ? crc_b_ctl[6] : crc_a_ctl[6];
 
@@ -1128,7 +1154,7 @@ module engine #(
   always_ff @(posedge clk) begin
     rx_pend_q <= rx_feed && !clear;
     rx_bit_q  <= rx_dec_bit;
-    rx_bank_q <= crc_bank_q;
+    rx_bank_q <= crc_bank_q && !clear;
   end
   logic [31:0] crc_stp_reg;
   assign crc_stp_reg = (stp_bank == crc_bank_q) ? crc_act : (crc_bank_q ? crc_a_q : {16'd0, crc_b_q});

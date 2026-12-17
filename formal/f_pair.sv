@@ -160,6 +160,15 @@ module f_pair (
       // predecode (engine.pd_q): the registered flags are the predecode of the current instruction word, the EXEC
       // copy that of the held EXEC word while an injection is active
       assert (a.pd_q == a.pd_chk && b.pd_q == b.pd_chk);
+      // CRC step pipeline flops (registered parameters, RX bit stage): equal between the copies. Not part of F_STATE_EQ:
+      // they depend on pre-clear garbage in the first clear clk, which the reset check (one clear) cannot exclude.
+      assert (a.rx_pend_q == b.rx_pend_q && a.rx_bit_q == b.rx_bit_q && a.rx_bank_q == b.rx_bank_q);
+      assert (a.crc_poly_w == b.crc_poly_w && a.crc_width_w == b.crc_width_w && a.crc_refout_w == b.crc_refout_w);
+      // registered stall compares (engine oln_q/iln_q/emq_q): equal between the copies; their equality with the live
+      // compares is checked in simulation (engine.sv $error), the chk wires being too heavy for the 1-induction proof
+      assert (a.oln_q == b.oln_q && a.iln_q == b.iln_q && a.emq_q == b.emq_q);
+      assert (a.oln_q == a.oln_chk && a.iln_q == a.iln_chk && a.emq_q == a.emq_chk);
+      assert (b.oln_q == b.oln_chk && b.iln_q == b.iln_chk && b.emq_q == b.emq_chk);
       assert (a.ps_dup == {a.pd_chk[13], a.pd_chk[8], a.pd_chk[7]} && b.ps_dup == {b.pd_chk[13], b.pd_chk[8], b.pd_chk[7]});
       assert ((!a.exec_q || a.pd_exec_q == a.pd_exec_chk) && (!b.exec_q || b.pd_exec_q == b.pd_exec_chk));
       if (a.exec_q) assert (!reads_irq(a.exec_word_q));

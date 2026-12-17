@@ -4,8 +4,8 @@
 ; Engines/pins : 1 engine. OOK data PIN = P14 (uo_out[4]), high = carrier on, idle low.
 ; Protocol     : a packet is 24 preamble ones, the sync nibble 0101, then the message nibbles (sensor ID, channel, rolling code,
 ;                flags, measurement, checksum), each nibble sent least significant bit first. A bit is two half-bit slots of
-;                488.28 us; the coder's default Manchester sends a 1 as low then high. After the packet the line idles low
-;                for a gap of 32 ticks (15.6 ms) before the next word group is taken.
+;                488.28 us; the inverted Manchester coder sends a 1 as high then low (the convention of the sigrok OOK decoder: a bit starts with an edge). After the packet the line idles low
+;                for a gap of 32 ticks (15.6 ms) once the buffered bits are out before the next word group is taken.
 ; Host         : TX word 0 = number of message bits minus one (at most 255), then ceil(bits / 32) data words in stream order, least
 ;                significant bit first, the unused top bits ignored. The host packs the nibbles and the checksum (the nibble sum
 ;                of the checked nibbles, least significant nibble first). Queue a whole packet, then START; send each repeat the same way.
@@ -22,7 +22,7 @@
     autopull=1 pull_thresh=32
     baud=2048 fclk=FCLK
 }
-    cfg coder_tx mode=manch en
+    cfg coder_tx mode=manch_inv en
 .wrap_target
     pull block
     out y, 8                        ; message bits - 1
@@ -39,7 +39,7 @@ bit:
     out line, 1                     ; two ticks per bit, the coder takes one bit per two ticks
     jmp y-- bit
     cfg line_force en               ; queued behind the buffered bits: the line idles low for the packet gap
-    set x, 31
+    set x, 95                       ; the 32 bit line buffer drains first (64 ticks), then 32 ticks of idle
 gap:
     jmp x-- gap
     cfg line_force 0

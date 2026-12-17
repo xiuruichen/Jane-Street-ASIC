@@ -1,7 +1,10 @@
 """Oregon Scientific v3.0 sensor transmitter (``oregon_v3_tx.pasm``), decoded by sigrok-cli ``ook`` + ``ook_oregon``.
 
 The nibble layout and checksum below come from the Oregon v3 protocol description (sensor ID, channel, rolling code, flags,
-BCD measurement, nibble-sum checksum). The Manchester slot model is independent of the firmware and the coder."""
+BCD measurement, nibble-sum checksum). The Manchester slot model is independent of the firmware and the coder.
+
+The temperature-only sensor is the THWR288A (ID EA4C): the sigrok decoder mistakes a 24-ones preamble followed by the
+THN132N ID EC40 for a v2.1 packet, so that ID cannot be decoded with it (the bit stream is checked by the slot model)."""
 import pytest
 
 from fw_helpers import Bench, build, fw_source, ticks_clks
@@ -28,8 +31,8 @@ def temp_nibbles(tenths):
     return [mag % 10, mag // 10 % 10, mag // 100 % 10, 8 if tenths < 0 else 0]
 
 
-def thn132n(ch, rc, tenths, batt_low=False):
-    body = [0xE, 0xC, 4, 0, ch, rc & 15, rc >> 4, 4 if batt_low else 0] + temp_nibbles(tenths)
+def thwr288a(ch, rc, tenths, batt_low=False):
+    body = [0xE, 0xA, 4, 0xC, ch, rc & 15, rc >> 4, 4 if batt_low else 0] + temp_nibbles(tenths)
     c = nibble_sum(body)
     return body + [c & 15, c >> 4]
 
@@ -53,11 +56,11 @@ def tx_words(nibs):
 
 
 def slot_levels(nibs):
-    """Independent Manchester model (1 = low then high): 24 ones, the sync 0101, then the nibbles LSB first."""
+    """Independent Manchester model (1 = high then low, the Oregon / sigrok OOK convention): 24 ones, the sync 0101, then the nibbles LSB first."""
     bits = [1] * 24 + [0, 1, 0, 1] + stream_bits(nibs)
     out = []
     for b in bits:
-        out += [0, 1] if b else [1, 0]
+        out += [1, 0] if b else [0, 1]
     return out
 
 
@@ -88,8 +91,8 @@ def trace_edges(b):
     return [(c - ch[0]) / TICK for c in ch]
 
 
-A = thn132n(1, 0x7B, 213)
-B = thn132n(3, 0x21, -57, batt_low=True)
+A = thwr288a(1, 0x7B, 213)
+B = thwr288a(3, 0x21, -57, batt_low=True)
 C = thgr228n(2, 0x44, 184, 55)
 
 
@@ -113,8 +116,8 @@ def decode(tmp_path, nibs):
 @needs_sigrok
 def test_sigrok_decodes_a_temperature_sensor(tmp_path):
     txt = decode(tmp_path, A)
-    assert any("THN132N" in t and "Temp" in t for t in txt), txt
-    assert "SensorID: ec40" in txt, txt
+    assert any("THWR288A" in t and "Temp" in t for t in txt), txt
+    assert "SensorID: ea4c" in txt, txt
     assert "Ch 1" in txt or any(t == "1" for t in txt), txt
     assert any("+21.3" in t for t in txt), txt
     assert any(t.startswith("Checksum OK") for t in txt), txt
@@ -161,7 +164,8 @@ FAULTS = {
     "preamble of 20 ones": ("    out line, 8\n", "    out line, 4\n"),
     "wrong sync nibble": ("    set x, 0x000A", "    set x, 0x0005"),
     "bits MSB first": ("    out_shift_right=1", "    out_shift_right=0"),
-    "NRZ instead of Manchester": ("    cfg coder_tx mode=manch en", "    cfg coder_tx mode=nrz en"),
+    "NRZ instead of Manchester": ("    cfg coder_tx mode=manch_inv en", "    cfg coder_tx mode=nrz en"),
+    "plain Manchester polarity": ("    cfg coder_tx mode=manch_inv en", "    cfg coder_tx mode=manch en"),
     "baud 1024": ("    baud=2048 fclk=FCLK", "    baud=1024 fclk=FCLK"),
     "one bit short": ("    out y, 8                        ; message bits - 1", "    out y, 8\n    sub y, 1"),
 }

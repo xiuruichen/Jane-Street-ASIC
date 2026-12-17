@@ -33,11 +33,12 @@ proof passed, and the lockstep build plus directed test passed.
 
 ## What it does not prove
 
-- **No GDS is rebuilt.** The committed `src/` is the Tiny Tapeout spike stub
-  until the `v0-safe` gate. The real GDS, precheck and gate-level runs are CI
-  artifacts, not local outputs.
-- **No gate-level firmware run.** The engine gate-level suite does not exist
-  yet; `gl_test` in CI is green on the stub only.
+- **No GDS is rebuilt.** The committed `src/` is a copy of `rtl/` (the `v0-safe`
+  chip). The GDS, precheck and gate-level runs are CI artifacts of run 49830924074
+  (also attached to the GitHub Release `v0-safe`), not local outputs.
+- **Gate-level evidence is one pin replay.** `gl_test` in CI replays 63,366 model
+  pin cycles on the `v0-safe` netlist (zero-delay, no SDF). The full firmware
+  suite and sigrok decodes on the netlist are not run.
 - **No board.** There is no FPGA bench result in this repository.
 
 Those gaps are stated in `README.md`. The competitive audit log is kept privately.
@@ -46,9 +47,9 @@ Those gaps are stated in `README.md`. The competitive audit log is kept privatel
 
 At the time of writing (`0eb72f1`):
 
-- GDS, precheck and stub gate-level: run
-  [48919379403](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/48919379403)
-  (green, 12m18s).
+- `v0-safe` GDS, precheck and gate-level: run
+  [49830924074](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49830924074)
+  (green).
 - Full `hw` workflow (lint, synthesis, area budget, STA floor, lockstep):
   run [48915415262](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/48915415262)
   (green, 24m39s).
@@ -59,6 +60,6 @@ At the time of writing (`0eb72f1`):
   run [48919814741](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/48919814741)
   (manual dispatch; the all-mutant job is long).
 
-When the real-engine GDS lands, this page gets the new run ID and the replay
-gains a gate-level waveform step. Until then the replay is honest about what it
-skips.
+The real-engine GDS landed with `v0-safe` (run 49830924074 above). The replay
+script does not rebuild it and has no gate-level waveform step; it says so in
+its output.

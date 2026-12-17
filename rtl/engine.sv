@@ -1084,12 +1084,24 @@ module engine #(
   assign host_ld = crc_a_changed || crc_b_changed;
   assign hw_w    = st_crc_ctl ? cfg_wdata[5:0] : st_crc_bank ? crc_b_ctl[5:0] : crc_a_ctl[5:0];
   assign hw_init = st_crc_init ? cfg_wdata : st_crc_bank ? {16'd0, crc_b_init[15:0]} : crc_a_init;
+  logic [31:0] crc_poly_s;
+  logic [5:0]  crc_width_s;
+  logic        crc_refout_s;
   crc_actmux u_crc_act (
       .bank(crc_bank_q), .crc_a(crc_a_q), .crc_b(crc_b_q), .width_a(crc_a_ctl[5:0]), .width_b(crc_b_ctl[5:0]),
       .refout_a(crc_a_ctl[7]), .refout_b(crc_b_ctl[7]), .poly_a(crc_a_poly), .poly_b(crc_b_poly[15:0]),
       .init_a(crc_a_init), .init_b(crc_b_init[15:0]), .xorout_a(crc_a_xorout), .xorout_b(crc_b_xorout[15:0]),
-      .residue_a(crc_a_residue), .residue_b(crc_b_residue[15:0]), .crc(crc_act), .poly(crc_poly_w), .init(crc_init_w),
-      .xorout(crc_xor_w), .residue(crc_resid_w), .width(crc_width_w), .refout(crc_refout_w));
+      .residue_a(crc_a_residue), .residue_b(crc_b_residue[15:0]), .crc(crc_act), .poly(crc_poly_s), .init(crc_init_w),
+      .xorout(crc_xor_w), .residue(crc_resid_w), .width(crc_width_s), .refout(crc_refout_s));
+  // timing (presta 2026-12-17): the bank-selected step parameters (poly, width, refout) are registered, so the absorb datapath (mask, MSB index,
+  // feedback, step) starts at flops instead of crc_bank_q through the bank mux and its fanout. They follow a change
+  // of crc_bank_q or of the bank configuration one clk later; nothing reads them in that clk: CFG CRC_CTL stalls
+  // while bits are pending, ticks are at least 2 clks apart, and a host config write needs a halted engine.
+  always_ff @(posedge clk) begin
+    crc_poly_w     <= crc_poly_s;
+    crc_width_w    <= crc_width_s;
+    crc_refout_w   <= crc_refout_s;
+  end
   assign crc_refin_w = crc_bank_q ? crc_b_ctl[6] : crc_a_ctl[6];
 
   // pending bits are the newest `cp_cnt_q` bits of the TX line buffer; absorb the oldest one per clk

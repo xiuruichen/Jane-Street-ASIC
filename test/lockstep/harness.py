@@ -322,8 +322,6 @@ def _run(proc: Vproc, programs, configs, stim: Stimulus, cycles: int, n: int, se
             for eng, word in c.exec_:
                 model.exec(eng, word)
             uo, uio, oe = model.step(c.ui, c.uio)
-            while model.host_read_result() is not None:  # the RTL has no host read path yet: keep rq_room true
-                pass
             flat = gen_hw.flatten_snapshot(model.snapshot())
             flat.update(out_uo=uo, out_uio=uio, out_uio_oe=oe)
             flat.update(out_rd0=model.regmap.read(0x100 | c.rd), out_rd1=model.regmap.read(0x200 | c.rd))

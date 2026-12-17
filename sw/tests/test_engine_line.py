@@ -477,8 +477,9 @@ def test_out_line_then_emit_with_tx_live_back_to_back():
             wire.append(e.pins_out & 1)
     crc = crc_bytes(CRC16_USB, b"\xc3")
     expect = [(0xC3 >> k) & 1 for k in range(8)] + [(crc >> k) & 1 for k in range(16)]
-    # one idle clk between data and CRC: EMIT waits for the serial CRC absorption
-    assert any(wire[s:s + 8] == expect[:8] and wire[s + 9:s + 25] == expect[8:] for s in range(12)), wire
+    # EMIT waits for the serial CRC absorption; with the pipelined fetch the one-clk fetch gap covers it, so the CRC
+    # follows the data with no idle clk (a gap of 0 or 1 clk is the contract, the RTL lockstep pins the exact value)
+    assert any(wire[s:s + 8] == expect[:8] and wire[s + g + 8:s + g + 24] == expect[8:] for s in range(12) for g in (0, 1)), wire
     assert e.flags["line_unf"]  # dry afterwards
 
 

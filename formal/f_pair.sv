@@ -160,6 +160,7 @@ module f_pair (
       // predecode (engine.pd_q): the registered flags are the predecode of the current instruction word, the EXEC
       // copy that of the held EXEC word while an injection is active
       assert (a.pd_q == a.pd_chk && b.pd_q == b.pd_chk);
+      assert (a.dl_zero_q == (a.delay_left_q == '0) && b.dl_zero_q == (b.delay_left_q == '0));
       assert (a.ps_dup == {a.pd_chk[13], a.pd_chk[8], a.pd_chk[7]} && b.ps_dup == {b.pd_chk[13], b.pd_chk[8], b.pd_chk[7]});
       assert ((!a.exec_q || a.pd_exec_q == a.pd_exec_chk) && (!b.exec_q || b.pd_exec_q == b.pd_exec_chk));
       if (a.exec_q) assert (!reads_irq(a.exec_word_q));

@@ -1,0 +1,101 @@
+name: presta
+# Pre-layout timing gate: the TT/LibreLane flow up to OpenROAD.STAPrePNR (Yosys synthesis with the project's
+# AREA 0 recipe, then OpenSTA at the three nom corners on the synthesised netlist, ideal clocks, no wires).
+# No placement, no routing, no harden. The ref to evaluate is the first line of the file `presta.ref`
+# (a branch, tag or SHA of this repository). Push a new presta.ref to the `presta` branch to run it.
+on:
+  push:
+    branches: [presta]
+concurrency:
+  group: presta
+  cancel-in-progress: false
+jobs:
+  presta:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: ctl
+      - name: Read the ref
+        id: r
+        run: echo "ref=$(head -n1 ctl/presta.ref | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ steps.r.outputs.ref }}
+          path: work
+          fetch-depth: 1
+      - uses: actions/checkout@v6
+        with:
+          repository: TinyTapeout/tt-support-tools
+          ref: main
+          path: work/tt
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: work/tt/requirements.txt
+      - name: Install tools
+        working-directory: work
+        run: |
+          pip install -r tt/requirements.txt
+          pip install librelane==3.1.0rc1
+          ./tt/tt_tool.py --create-user-config --pdk ihp-sg13cmos5l
+      - name: Synthesis and pre-PNR STA
+        working-directory: work
+        env:
+          PDK_ROOT: /home/runner/pdk
+        run: |
+          mkdir -p runs/wokwi
+          python -m librelane --pdk-root "$PDK_ROOT" --pdk ihp-sg13cmos5l --run-tag wokwi --force-run-dir runs/wokwi \
+            --hide-progress-bar --to OpenROAD.STAPrePNR src/config_merged.json
+      - name: Report
+        if: always()
+        working-directory: work
+        run: |
+          python3 - <<'PY' | tee "$GITHUB_STEP_SUMMARY"
+          import glob, os, re
+          ref = open("../ctl/presta.ref").readline().strip()
+          print(f"### presta for `{ref}` (commit {os.popen('git rev-parse --short HEAD').read().strip()})")
+          d = glob.glob("runs/wokwi/*-openroad-staprepnr")
+          if not d:
+              print("no STA step ran"); raise SystemExit
+          d = d[0]
+          for c in ("nom_slow_1p08V_125C", "nom_typ_1p20V_25C", "nom_fast_1p32V_m40C"):
+              ws = open(f"{d}/{c}/ws.max.rpt").read().strip().splitlines()[-1] if os.path.exists(f"{d}/{c}/ws.max.rpt") else "?"
+              tns = open(f"{d}/{c}/tns.max.rpt").read().strip().splitlines()[-1] if os.path.exists(f"{d}/{c}/tns.max.rpt") else "?"
+              print(f"- {c}: setup WS {ws}  TNS {tns}")
+          for st in glob.glob("runs/wokwi/*-yosys-synthesis/reports/stat.rpt"):
+              t = open(st).read()
+              m = re.search(r"Chip area for top module.*?: ([\d.]+)", t)
+              s = re.search(r"sequential elements: ([\d.]+)", t)
+              print(f"- synth area {m.group(1) if m else '?'} um2, sequential {s.group(1) if s else '?'}")
+          # top 20 slow paths
+          rep = f"{d}/nom_slow_1p08V_125C/max.rpt"
+          if os.path.exists(rep):
+              txt = open(rep).read().split("Startpoint:")[1:]
+              out = []
+              for p in txt[:200]:
+                  s = p.split()[0]
+                  e = re.search(r"Endpoint: (\S+)", p).group(1)
+                  sl = re.search(r"(-?[\d.]+)\s+slack", p)
+                  n = len(re.findall(r"/[XYQZ] \(", p))
+                  out.append((float(sl.group(1)) if sl else 0.0, s, e, n))
+              out.sort()
+              print("\n| slack | startpoint | endpoint | cells |\n|---|---|---|---|")
+              for sl, s, e, n in out[:20]:
+                  print(f"| {sl:.3f} | {s} | {e} | {n} |")
+              os.makedirs("out", exist_ok=True)
+              open("out/top.txt", "w").write("".join("Startpoint:" + p for p in txt[:20]))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: presta-${{ steps.r.outputs.ref }}
+          path: |
+            work/out/top.txt
+            work/runs/wokwi/*-yosys-synthesis/reports/stat.rpt
+            work/runs/wokwi/*-openroad-staprepnr/*/ws.max.rpt
+            work/runs/wokwi/*-openroad-staprepnr/*/tns.max.rpt
+            work/runs/wokwi/*-openroad-staprepnr/*/wns.max.rpt
+          if-no-files-found: ignore

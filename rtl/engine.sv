@@ -506,7 +506,16 @@ module engine #(
   assign isrf      = isr_cnt_q >= push_thr_q;
   assign osre      = osr_cnt_q >= pull_thr_q;
   assign pull_now  = autopull_q && osre;                    // OUT takes a fresh word from the TX FIFO first
-  assign n6        = pd_q[37:32];                           // IN/OUT count (0 means 32), predecoded
+  assign n6        = pd_q[37:32];
+  // timing: per-consumer kept copies of the registered operand count (same d as pd_q[37:32]; equal by construction,
+  // proven by f_pair): n6 itself feeds the stall/autopush group, the others split the fanout
+  logic [5:0] n6_dat, n6_ltx, n6_rx, n6_cp;
+  for (genvar i = 0; i < 6; i++) begin : g_n6
+    sel_dup u_dat (.clk(clk), .d(pd_d[32+i]), .q(n6_dat[i]));
+    sel_dup u_ltx (.clk(clk), .d(pd_d[32+i]), .q(n6_ltx[i]));
+    sel_dup u_rx  (.clk(clk), .d(pd_d[32+i]), .q(n6_rx[i]));
+    sel_dup u_cp  (.clk(clk), .d(pd_d[32+i]), .q(n6_cp[i]));
+  end                           // IN/OUT count (0 means 32), predecoded
   assign ap_fire   = autopush_q && (need_le0 || n6 >= need_push[5:0]);
   assign pp_skip   = pp_ife && (pp_pull ? !osre : !isrf);   // IfFull / IfEmpty: below the threshold, a no-op
 
@@ -622,7 +631,7 @@ module engine #(
   assign sh_fill = is_jtab ? 32'h0 : is_emit ? 32'h0 : is_in ? (in_shr_q ? in_val : (in_is_line ? in_val_rev : 32'h0)) :
                    is_out ? (out_shr_q ? 32'h0 : osr_s) : {pins_in, pins_in};
   assign sh_amt  = is_jtab ? {1'b0, t_lo} : is_emit ? (crc_refin_w ? 6'd0 : 6'd32 - crc_width_w) :
-                   (is_in || is_out) ? n6 : (m_src == isa_pkg::MOVREG_PINS) ? {2'b00, in_base_q} : 6'd0;
+                   (is_in || is_out) ? n6_dat : (m_src == isa_pkg::MOVREG_PINS) ? {2'b00, in_base_q} : 6'd0;
 
   rot16 u_rot (.pins(pins_in), .base(in_base_q), .y(rot_y));
   shifter #(.W(32)) u_shift (
@@ -632,8 +641,8 @@ module engine #(
   assign isr_new  = in_shr_q ? sh_y : (sh_y | (in_is_line ? 32'h0 : (in_val & therm)));
   assign osr_new  = out_shr_q ? sh_y : (sh_y & ~therm);
   assign out_val  = (out_shr_q ? osr_s : sh_y) & therm;
-  assign isr_sum  = {1'b0, isr_cnt_q} + {1'b0, n6};
-  assign osr_sum  = {1'b0, pull_now ? 6'd0 : osr_cnt_q} + {1'b0, n6};
+  assign isr_sum  = {1'b0, isr_cnt_q} + {1'b0, n6_dat};
+  assign osr_sum  = {1'b0, pull_now ? 6'd0 : osr_cnt_q} + {1'b0, n6_dat};
   assign isr_cnt_new = (isr_sum > 7'd32) ? 6'd32 : isr_sum[5:0];
   assign osr_cnt_new = (osr_sum > 7'd32) ? 6'd32 : osr_sum[5:0];
   assign rot_dbl = '0;
@@ -878,7 +887,7 @@ module engine #(
       end
       if (adv && is_out && out_dst == isa_pkg::OUTDST_ISR) begin
         isr_q     <= out_val;
-        isr_cnt_q <= n6;
+        isr_cnt_q <= n6_dat;
       end
       if (adv && is_out) begin
         osr_q     <= osr_new;
@@ -1045,7 +1054,7 @@ module engine #(
     assign osr_s_rev[k] = osr_s[31-k];
   end
   assign tx_push_en   = adv && ((is_out && out_dst == isa_pkg::OUTDST_LINE) || is_emit);
-  assign tx_push_n    = is_emit ? crc_width_w : n6;
+  assign tx_push_n    = is_emit ? crc_width_w : n6_ltx;
   assign tx_push_data = is_emit ? sh_y : (out_shr_q ? osr_s : osr_s_rev);
   logic ltx_rel_unused;
   logic ltx_force_pend, ltx_force_act, ltx_sent, ltx_st_level, ltx_st_slot, ltx_st_second, ltx_st_stuff;
@@ -1066,7 +1075,7 @@ module engine #(
   logic [4:0]  rx_ones;
   line_rx u_lrx (
       .clk(clk), .clear(clear), .tick(go), .rebuild(line_changed), .cfg(lc_rx_cfg), .en(lc_rx_en), .ev_we(rx_ev_we),
-      .ev_rst(rx_ev_rst), .pop_en(adv && is_in && in_is_line), .pop_n(n6), .p_in(cur_in),
+      .ev_rst(rx_ev_rst), .pop_en(adv && is_in && in_is_line), .pop_n(n6_rx), .p_in(cur_in),
       .n_in(pins_in[4'(in_base_q + 4'd1)]),
       .flag_clr({flags_w1c && cfg_wdata[3], flags_w1c && cfg_wdata[2], flags_w1c && cfg_wdata[0]}),
       .dec_valid(rx_dec_valid), .dec_bit(rx_dec_bit), .rx_cnt(rx_cnt_w), .rx_cnt_nx(rx_cnt_nx_w), .rx_buf(rx_buf_w), .both_low(both_low_w),
@@ -1187,7 +1196,7 @@ module engine #(
                     .st_val(crc_step_val), .crc(crc_a_q));
   crc_reg #(.W(16)) u_crc_rb (.clk(clk), .clear(clear), .ld(crc_ld_b), .ld_val(crc_ld_val[15:0]), .st(crc_stp && stp_bank),
                     .st_val(crc_step_val[15:0]), .crc(crc_b_q));
-  assign cp_n = cp_cnt_q - 6'(abs_v) + (tx_feed_crc ? n6 : 6'd0);
+  assign cp_n = cp_cnt_q - 6'(abs_v) + (tx_feed_crc ? n6_cp : 6'd0);
   always_ff @(posedge clk) begin
     if (clear) begin
       crc_en_q   <= 1'b0;

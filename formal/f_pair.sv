@@ -166,6 +166,8 @@ module f_pair (
       assert (a.crc_poly_w == b.crc_poly_w && a.crc_width_w == b.crc_width_w && a.crc_refout_w == b.crc_refout_w);
       // registered stall compares (engine oln_q/iln_q/emq_q): equal between the copies; their equality with the live
       // compares is checked in simulation (engine.sv $error), the chk wires being too heavy for the 1-induction proof
+      assert (a.n6_dat == a.n6 && a.n6_ltx == a.n6 && a.n6_rx == a.n6 && a.n6_cp == a.n6);
+      assert (b.n6_dat == b.n6 && b.n6_ltx == b.n6 && b.n6_rx == b.n6 && b.n6_cp == b.n6);
       assert (a.oln_q == b.oln_q && a.iln_q == b.iln_q && a.emq_q == b.emq_q);
       assert (a.oln_q == a.oln_chk && a.iln_q == a.iln_chk && a.emq_q == a.emq_chk);
       assert (b.oln_q == b.oln_chk && b.iln_q == b.iln_chk && b.emq_q == b.emq_chk);

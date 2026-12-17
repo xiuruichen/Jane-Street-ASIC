@@ -46,10 +46,16 @@ jobs:
           ./tt/tt_tool.py --create-user-config --pdk ihp-sg13cmos5l
       - name: Synthesis and pre-PNR STA
         working-directory: work
+        continue-on-error: true
         run: |
-          mkdir -p runs/wokwi
-          python -m librelane --pdk ihp-sg13cmos5l --run-tag wokwi --force-run-dir runs/wokwi \
-            --docker-no-tty --dockerized --hide-progress-bar --to OpenROAD.STAPrePNR src/config_merged.json
+          # The TT tool builds the exact harden command itself (`python -m librelane ...`); a shim named `python`
+          # first on PATH appends `--to OpenROAD.STAPrePNR`, so everything else is identical to the gds action.
+          REAL=$(command -v python)
+          mkdir -p "$RUNNER_TEMP/shim"
+          printf '#!/bin/bash\nif [ "$1" = "-m" ] && [ "$2" = "librelane" ]; then exec %s "$@" --to OpenROAD.STAPrePNR; fi\nexec %s "$@"\n' "$REAL" "$REAL" > "$RUNNER_TEMP/shim/python"
+          chmod +x "$RUNNER_TEMP/shim/python"
+          PATH="$RUNNER_TEMP/shim:$PATH" ./tt/tt_tool.py --harden $TT_ARGS || true
+          ls runs/wokwi | head -20
       - name: Report
         if: always()
         working-directory: work

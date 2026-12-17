@@ -81,21 +81,43 @@ jobs:
               m = re.search(r"Chip area for top module.*?: ([\d.]+)", t)
               s = re.search(r"sequential elements: ([\d.]+)", t)
               print(f"- synth area {m.group(1) if m else '?'} um2, sequential {s.group(1) if s else '?'}")
-          # top 20 slow paths
+          # top slow reg-to-reg paths (the imem/dmem address-pin paths are dominated by unrepaired fanout: skipped)
           rep = f"{d}/nom_slow_1p08V_125C/max.rpt"
           if os.path.exists(rep):
               txt = open(rep).read().split("Startpoint:")[1:]
-              out = []
-              for p in txt[:200]:
+              rows = []
+              for p in txt[:600]:
                   s = p.split()[0]
                   e = re.search(r"Endpoint: (\S+)", p).group(1)
+                  if e.startswith("core.imem") or e.startswith("core.dmem") or "/" in e and "imem" in e:
+                      continue
                   sl = re.search(r"(-?[\d.]+)\s+slack", p)
-                  n = len(re.findall(r"/[XYQZ] \(", p))
-                  out.append((float(sl.group(1)) if sl else 0.0, s, e, n))
-              out.sort()
-              print("\n| slack | startpoint | endpoint | cells |\n|---|---|---|---|")
-              for sl, s, e, n in out[:20]:
-                  print(f"| {sl:.3f} | {s} | {e} | {n} |")
+                  cells = [m.group(1) for m in re.finditer(r"(\S+)/[XYQZ] \(", p)]
+                  named = []
+                  for m in re.finditer(r"(core\.\S+) \(net\)", p):
+                      if m.group(1) not in named:
+                          named.append(m.group(1))
+                  rows.append((float(sl.group(1)) if sl else 0.0, s, e, cells, named))
+              rows.sort(key=lambda r: r[0])
+              top = rows[:50]
+              print("\n| slack | start | end | cells | named nets on the path |\n|---|---|---|---|---|")
+              for sl, s, e, cells, named in top[:20]:
+                  print(f"| {sl:.3f} | {s} | {e} | {len(cells)} | {', '.join(n.replace('core.u_chip.','') for n in named[:4])} |")
+              # spine: leading cells common to all of the 50 worst reg-reg paths (after the clock tree)
+              def body(cells):
+                  return [c for c in cells if not c.startswith("clkbuf")]
+              bs = [body(r[3]) for r in top]
+              k = 0
+              while bs and all(len(b) > k and b[k] == bs[0][k] for b in bs):
+                  k += 1
+              print(f"\n- reg-to-reg paths scanned: {len(rows)}; worst {top[0][0]:.3f}" if top else "- no reg-to-reg rows")
+              print(f"- cells common to all {len(top)} worst paths (spine length): {k}")
+              for key in ("rx_cnt", "ir_q", "exec_word_q", "stall"):
+                  n = sum(1 for r in top if any(key in x for x in r[4]))
+                  print(f"- worst-50 paths touching a net named *{key}*: {n}")
+              import collections
+              st = collections.Counter(r[1] for r in top)
+              print("- start flops of the worst 50:", dict(st.most_common(5)))
               os.makedirs("out", exist_ok=True)
               open("out/top.txt", "w").write("".join("Startpoint:" + p for p in txt[:20]))
           PY

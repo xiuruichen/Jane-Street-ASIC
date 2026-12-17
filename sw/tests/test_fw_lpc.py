@@ -205,7 +205,7 @@ def test_lclk_is_one_rising_edge_per_nibble_and_lframe_low_for_one_clock():
 
 
 FAULTS = {
-    "write type nibble wrong": ("    add y, x side 0                 ; y = 2 * x", "    add y, y side 0                 ; y = 2 * x"),
+    "write type nibble wrong": ("    add y, x side 0                 ; y = 2 * x", "    add y, 1 side 0                 ; y = 2 * x"),
     "address nibbles dropped": ("    out pins, 4 side 0              ; address nibbles, MSN first\n    nop side 1\n",
                                 "    nop side 0                      ; address nibbles, MSN first\n    nop side 1\n"),
     "data high nibble first": ("    mov pins, y side 0              ; data, low nibble first", "    mov pins, x side 0              ; data, low nibble first"),

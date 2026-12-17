@@ -56,7 +56,7 @@ Two changes to the spec's sequencing de-risk the schedule:
 
 ## Task 0: Housekeeping after approval (Claude + PM)
 
-- [ ] **Step 1:** Verify the repo root. `git rev-parse --show-toplevel` must print `C:/Users/chenf/OneDrive/Desktop/Jane Street ASIC`.
+- [ ] **Step 1:** Verify the repo root. `git rev-parse --show-toplevel` must print `<repo-root>`.
 - [ ] **Step 2:** Copy this plan to `docs/superpowers/plans/2026-12-09-polyglot-roadmap.md`. Update `CLAUDE.md` "Current state" (plan written; Tracks A/P under way; WSL pending) and the `README.md` status line.
 - [ ] **Step 3:** Commit `docs: add implementation roadmap and phase 0/1 plan` and push with `git push origin main`. If push asks for credentials, the PM runs `! git push origin main` once so Git Credential Manager can sign in.
 - [ ] **Step 4 (PM, admin):** Run `wsl --install -d Ubuntu-24.04` in an admin PowerShell, reboot, then create the Linux user. Then install Claude Code inside WSL and `git clone https://github.com/xiuruichen/Jane-Street-ASIC ~/polyglot`. All WSL-tagged tasks continue from a Claude Code session inside WSL.

@@ -46,8 +46,7 @@ jobs:
           ./tt/tt_tool.py --create-user-config --pdk ihp-sg13cmos5l
       - name: Synthesis and pre-PNR STA
         working-directory: work
-        env:
-            run: |
+        run: |
           mkdir -p runs/wokwi
           python -m librelane --pdk ihp-sg13cmos5l --run-tag wokwi --force-run-dir runs/wokwi \
             --docker-no-tty --dockerized --hide-progress-bar --to OpenROAD.STAPrePNR src/config_merged.json

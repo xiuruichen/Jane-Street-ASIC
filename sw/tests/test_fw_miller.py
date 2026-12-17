@@ -31,7 +31,7 @@ def frame(bytes_, short=False):
 
 
 def words(bits):
-    return [b << 30 for b in bits] + [3 << 30]
+    return [2 << 30] + [b << 30 for b in bits] + [3 << 30]
 
 
 def run(frames, source=None):
@@ -132,6 +132,7 @@ FAULTS = {
     "0 after a 0 has no pause": ("zz:\n    nop side 0 [3]", "zz:\n    nop side 1 [3]"),
     "pause 6 ticks wide": ("    nop side 0 [3]                  ; the pause, t11 to t14\n    jmp cell side 1                 ; t15",
                            "    nop side 0 [5]                  ; the pause, t11 to t14\n    jmp cell side 1                 ; t15"),
+    "SOF cell one tick short": ("    nop side 1 [6]                  ; t12 to t18", "    nop side 1 [5]                  ; t12 to t18"),
     "bit order reversed": ("    out_shift_right=0", "    out_shift_right=1"),
 }
 

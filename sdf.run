@@ -1,4 +1,4 @@
 49830924074
-17
+6
 v0-safe
-# 6
+# 7 negative control: 6 ns must FAIL if delays are annotated

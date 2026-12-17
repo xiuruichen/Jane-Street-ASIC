@@ -304,6 +304,7 @@ class Engine(EngineOps):
 
     def _tick(self, pins: int, irq: int) -> None:
         self._tmr_written = False
+        rx_crc = self.crc   # an RX bit decoded in this tick goes to the bank active before a same-tick CRC_CTL
         if self.delay_left:
             self.delay_left -= 1
         else:
@@ -315,7 +316,7 @@ class Engine(EngineOps):
         if b is not None and self.crc_en:
             if self._pend:
                 raise ValueError("RX bit decoded while TX bits are pending in the CRC (docs/isa.md, serial CRC absorption)")
-            self.crc.feed_bit(b)
+            rx_crc.feed_bit(b)
         ln.prev_in = pins >> self.cfg.in_base & 1
         if self.tmr and not self._tmr_written:
             self.tmr -= 1

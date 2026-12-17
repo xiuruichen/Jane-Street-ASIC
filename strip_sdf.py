@@ -18,7 +18,9 @@ while i < len(lines):
         txt = "\n".join(blk)
         if re.search(r'\(INSTANCE\s+[^)]*\.[^)]*\)', txt) or "RM_IHPSG13" in txt:
             dropped_cells += 1; i = j; continue
-        out.extend(blk); i = j; continue
+        kept = [b for b in blk if "(INTERCONNECT" not in b]
+        dropped_ic += len(blk) - len(kept)
+        out.extend(kept); i = j; continue
     out.append(l); i += 1
 open(dst, "w").write("\n".join(out))
 print(f"dropped {dropped_ic} INTERCONNECT lines and {dropped_cells} macro/dotted CELL blocks; kept {len(out)} lines")

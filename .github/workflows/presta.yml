@@ -13,6 +13,10 @@ jobs:
   presta:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    env:
+      PDK: ihp-sg13cmos5l
+      PDK_ROOT: /home/runner/pdk
+      TT_ARGS: --pdk ihp-sg13cmos5l
     steps:
       - uses: actions/checkout@v6
         with:

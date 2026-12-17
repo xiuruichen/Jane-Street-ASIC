@@ -85,7 +85,7 @@ def prove_equiv(m: dict, ps: dict, d: Path) -> tuple[bool, str]:
         if r.returncode:
             return False, f"yosys failed ({tag}): {(r.stdout + r.stderr)[-200:]}"
         outs[tag] = o
-    r = yosys(f"read_rtlil {outs['gold']}; read_rtlil {outs['mut']}; equiv_make gold mut eq; hierarchy -top eq; "
+    r = yosys(f"read_rtlil {outs['gold']}; read_rtlil {outs['mut']}; memory_map; equiv_make gold mut eq; hierarchy -top eq; "
               f"async2sync; equiv_simple -seq 4; equiv_induct -seq 4; equiv_status -assert", d)
     return r.returncode == 0, "equiv_induct " + ("proved" if r.returncode == 0 else "not proved")
 
@@ -108,6 +108,15 @@ def prove(m: dict, method: str) -> tuple[str, str]:
             if lvl != "unproven":
                 return "miter_" + lvl, det
             return "unproven", det
+        if method in ("miter", "both") and m["module"] not in ("line_tx", "line_rx"):
+            from prove_miter import prove_generic
+            cfg = config.MODULES[m["module"]]
+            for ps in sets:
+                lvl, det = prove_generic(m["module"], cfg["lint"], m["file"], mutated_text(m), ps)
+                if lvl == "unproven":
+                    return "unproven", det
+                worst = lvl if lvl == "formal" else locals().get("worst", "none")
+            return "gmiter_" + worst, "generic miter " + worst
         return "unproven", ""
     finally:
         shutil.rmtree(d, ignore_errors=True)
@@ -143,6 +152,18 @@ def stub(m: dict, verdict: str, detail: str) -> dict:
                     "port contract and the don't-cares) and a simulator-semantics proof does not hold for synthesized hardware "
                     "(a dropped default infers a latch).",
                     contract="+".join(contracts), contract_status="pending")
+    if verdict.startswith("gmiter_"):
+        lvl = verdict[7:]
+        base = (f"{m['file']}:{m['line']} `{m['orig'].strip()[:60]}` -> `{m['repl'].strip()[:40]}`: sby abc pdr (unbounded) proves "
+                "every output of the mutant equal to the original's in every cycle after reset (side-by-side miter, "
+                "identical free inputs, scripts/mutgen/prove_miter.py), at every parameter set of the module")
+        if lvl == "none":
+            return dict(id=m["id"], **{"class": "equivalent"}, reason=base + ", with no assumption.")
+        return dict(id=m["id"], **{"class": "equivalent_under_contract"},
+                    reason=base + ", under the environment contract the original states as `assume` lines under `ifdef FORMAL` "
+                    "(for dmem_rings: tx_size[k] changes only the clk after a set_tx[k] pulse or clear). CONTRACT "
+                    "regmap_tx_size_stability: pending, because nothing proves the regmap keeps it.",
+                    contract="regmap_tx_size_stability", contract_status="pending")
     how = ("the elaborated, flattened and cleaned netlists (yosys-slang `prep; flatten; opt_clean -purge`, "
            "`write_verilog -noattr`) are byte identical to the original's" if verdict == "netlist" else
            "yosys equiv_make/equiv_simple/equiv_induct proves the mutant and the original equivalent")
@@ -168,7 +189,7 @@ def main() -> int:
     byid = {m["id"]: m for m in plan["mutants"]}
     if a.cmd == "check":
         v, d = prove(byid[a.id], a.method)
-        print(json.dumps(stub(byid[a.id], v, d) if v != "unproven" else dict(id=a.id, verdict="unproven"), indent=1))
+        print(json.dumps(stub(byid[a.id], v, d) if v != "unproven" else dict(id=a.id, verdict="unproven", detail=d), indent=1))
         return 0 if v != "unproven" else 1
     cls = {c["id"] for c in json.loads((HERE / "classified.json").read_text())}
     surv = []

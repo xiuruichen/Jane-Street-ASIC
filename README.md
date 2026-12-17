@@ -21,9 +21,9 @@ No block is named after a protocol. UART, SPI, I2C, 1-Wire, WS2812, low-speed US
 | Deliverable | State | Evidence |
 |---|---|---|
 | ISA spec | ✅ | [`docs/isa.md`](docs/isa.md), v1.2, executable and binding; changelog in the file. Operand layouts, engine/chip model and DMEM rules are normative. |
-| Golden model (engine, chip, SPI target, DMEM) | ✅ | `sw/polyglot/`; cycle-accurate, snapshot of every state element per clk. The whole Python suite, slow tests included, runs in CI on every push. At `8955d69` (CI run [49830924054](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49830924054)) the standard job, which runs with `--div-min=2` (the hardware minimum divider since the pipelined fetch), collected 1,903 tests: 1,808 passed, 0 failed, 91 skipped, 4 strict xfails (known limitations, see below). The 91 skips are the divider-1 tests; a port of them (47 twins plus 44 documented limits) is pending on a branch. A missing oracle fails the job. Tagged `model-v1.1`. |
+| Golden model (engine, chip, SPI target, DMEM) | ✅ | `sw/polyglot/`; cycle-accurate, snapshot of every state element per clk. The whole Python suite, slow tests included, runs in CI on every push that touches code, filtered by path (docs-only pushes skip it). At `49d5fef` (CI run [49893193685](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49893193685)) the standard job, which runs with `--div-min=2` (the hardware minimum divider since the pipelined fetch), collected 1,901 tests: 1,897 passed, 0 failed, 0 skipped, 4 strict xfails (known limitations, see below), 91 deselected. The 91 deselected tests need divider 1; each has a divider-2 twin (47) or a documented limit (44), see "Tests that need divider 1" in [`docs/protocols.md`](docs/protocols.md). A missing oracle fails the job. Tagged `model-v1.1`. |
 | Assembler (`pasm`) | ✅ | [`docs/pasm.md`](docs/pasm.md); words come from the same `isa.encode` the model decodes, round-trip tested. Macros, `.wrap`, `.config`, `baud=`. `--timing` analysis implemented and checked against the model. |
-| Protocol firmware | 🚧 | **82 programs** (strict counting rule in the protocol matrix), model-tested at the real 60 MHz clock with spec timing asserted on the trace: UART, SPI (controller and target), I2C (controller and target), SMBus with PEC, 24xx EEPROM, 1-Wire, WS2812, SK6812, APA102, low-speed USB endpoint zero, 10BASE-T transmit, CAN transmit, JTAG, SWD, PS/2 (device and host), IR NEC and RC-5, DMX512, MIDI, LIN, Modbus RTU, DALI, Wiegand, I2S, PDM, DShot, SENT, HDLC, MDIO, SPI flash, MAX7219, HD44780 LCD, servo, stepper, quadrature, I2C multi-master with arbitration, CAN ACK node, SMBus host, 1-Wire ROM search, S/PDIF transmit (two engines), DS1307 RTC access, Sony SIRC and RC-5 receivers, DMX512 receiver, SSI absolute encoder and more. Most are checked by sigrok decoders or crcmod; self-checked ones are labelled. Full list: [protocol matrix](docs/protocols.md). 10BASE-T receive exists on the model (`ethernet_rx.pasm`) with a known hunting limitation (see [Known limitations](#known-limitations)). Low-speed USB worst-case handshake turnaround at divider 2 is 198 clks, 2.55 bit times of margin to the 300-clk limit (it was 262 clks; `docs/usb.md`, `test_usb_ls_turnaround_margin_with_stuffed_data`). Low-speed USB enumeration completes against an independent host model, and still does with the host clock off by ±5% (spec ±1.5%). |
+| Protocol firmware | 🚧 | **88 programs on the golden model: 48 distinct protocol families (44 protocols and 4 signal utilities) in 67 programs, plus 21 device or framing variants.** 11 programs have only a self-written oracle. Split table and lists: [`docs/protocols.md`](docs/protocols.md) "Breadth split" (one counting rule, stated in the matrix), model-tested at the real 60 MHz clock with spec timing asserted on the trace: UART, SPI (controller and target), I2C (controller and target), SMBus with PEC, 24xx EEPROM, 1-Wire, WS2812, SK6812, APA102, low-speed USB endpoint zero, 10BASE-T transmit, CAN transmit, JTAG, SWD, PS/2 (device and host), IR NEC and RC-5, DMX512, MIDI, LIN, Modbus RTU, DALI, Wiegand, I2S, PDM, DShot, SENT, HDLC, MDIO, SPI flash, MAX7219, HD44780 LCD, servo, stepper, quadrature, I2C multi-master with arbitration, CAN ACK node, SMBus host, 1-Wire ROM search, S/PDIF transmit (two engines), DS1307 RTC access, Sony SIRC and RC-5 receivers, DMX512 receiver, SSI absolute encoder and more. Most are checked by sigrok decoders or crcmod; self-checked ones are labelled. Full list: [protocol matrix](docs/protocols.md). 10BASE-T receive exists on the model (`ethernet_rx.pasm`) with a known hunting limitation (see [Known limitations](#known-limitations)). Low-speed USB worst-case handshake turnaround at divider 2 is 198 clks, 2.55 bit times of margin to the 300-clk limit (it was 262 clks; `docs/usb.md`, `test_usb_ls_turnaround_margin_with_stuffed_data`). Low-speed USB enumeration completes against an independent host model, and still does with the host clock off by ±5% (spec ±1.5%). |
 | RTL (SystemVerilog) | 🚧 | `rtl/`. Done: fetch, 16.8 divider, wrap, all JMP conditions that need no I/O, SET/SETR, MOV (NONE/INV/REV via one shared funnel shifter), ALU, JTAB, timer, side-set, illegal-instruction flag, IN/OUT, FIFOs, WAIT and IRQ (tasks R2 to R4). The chip top (`rtl/chip.sv`: 2 engines, SPI host, SRAM macros) is on `main` and tagged `v0-safe`. Built and tested as separate blocks, not yet wired into the engine: line coder and CRC (the engine still has a tied-off CRC bank shell). Engine area is not quoted here: the figures for the engine with CRC and line coder live on branches, not on `main` (see [Decided or in progress, not on main](#decided-or-in-progress-not-on-main)). The H7 test harden gives about 120k µm² per engine at synthesis ([`spike-results.md`](docs/research/spike-results.md), "FP4 harden 7"). Mutation results: see the Mutation testing row below. Plan: [`docs/superpowers/plans/2026-12-10-phase2-rtl.md`](docs/superpowers/plans/2026-12-10-phase2-rtl.md). |
 | Lockstep co-sim vs. model | ✅ for implemented ops | `test/lockstep/`: a persistent Verilator process driven by Hypothesis compares every state element to `Chip.snapshot()` every clk. Random programs (500 and 20,000 clk), random power-up state, mid-run host writes. Planted bugs are caught and shrunk to one-instruction programs. A ratchet makes the list of not-yet-compared state keys shrink only; CI fails if a legal but unimplemented op is executed. |
 | Formal (SymbiYosys) | 🚧 | **Unbounded proofs on the real engine RTL, in CI** ([`docs/verification/formal.md`](docs/verification/formal.md)): for *any* program (instruction memory left fully free), every instruction retires on exactly the (1 + delay)-th divider tick and a stall consumes no delay and holds the PC; reset makes all state independent of power-up values; engine-level non-interference (different IRQ and DMEM activity cannot change an engine's pins, PC trace or state, for programs that do not read them). FIFO count, pointer and overflow rules are also proven unbounded. 29 of 29 planted bugs caught by the proofs. Not covered by formal: functional correctness of IN/OUT/WAIT/IRQ against the model, which rests on lockstep. Next: chip-level non-interference miter across engines and the host (after R5/R6). |
@@ -31,11 +31,11 @@ No block is named after a protocol. UART, SPI, I2C, 1-Wire, WS2812, low-speed US
 | 10BASE-T Ethernet transmit | ✅ (model) | UDP frame with the FCS from the on-chip CRC-32, Manchester at 10 Mb/s from a 60 MHz clock (no jitter: 3 clocks per half-bit), link pulses; pcap decoded by scapy and tshark ([docs/ethernet.md](docs/ethernet.md)). Some Clause 14 numbers are marked unverified. |
 | Outsider challenge kit | ✅ (dry run) | Sealed GDS hash, commit-then-reveal protocol pick, and a script proving no RTL change between freeze and solution ([docs/process/outsider-challenge.md](docs/process/outsider-challenge.md)). Needs outside participants after the Jan 12 freeze. |
 | FPGA bench (optional, decision Dec 20) | ⏳ | Same RTL on a Digilent Cmod A7-35T after `v0-safe`: a real PC enumerating the USB device, 10BASE-T to a real NIC, logic-analyzer captures decoded by sigrok. |
-| Gate-level sim | 🚧 | CI `gl_test` is green on `v0-safe` (run 49830924074): the TT gate-level test. The firmware suite on the gate-level netlist is planned. |
-| GDS and precheck | ✅ for `v0-safe` | **`v0-safe` (annotated tag on `main` 8955d69, 2026-12-16, three days before the Dec 19 gate): the real chip.** 2 engines, SPI host, SRAM macros, pipelined fetch. The CRC bank is a tied-off shell and the line coder is not in the engine yet. CI run [49830924074](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49830924074): gds, precheck and gl_test green. Setup worst slack at 16.67 ns (60 MHz): slow +1.154 ns, typical +6.805 ns, fast +10.069 ns, TNS 0 in every corner. Hold: +0.699 / +0.345 / +0.127 ns. DRT 0, LVS clean, area 1.15125M µm², utilisation 45.8 %. The GDS is the `tt_submission` artifact of that run (kept until 2027-03-16). Per-corner numbers and how it closed: [`docs/research/spike-results.md`](docs/research/spike-results.md). This is the TT precheck and the TT gate-level test; firmware on the gate-level netlist is not claimed yet. |
+| Gate-level sim | ✅ pin replay on the `v0-safe` netlist | CI `gl_test` (run [49830924074](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49830924074)) replays 63,366 model pin cycles on the `v0-safe` gate-level netlist: SPI boot of two engines, UART TX, an SPI-controller transfer and MISO readback, compared pin for pin with the golden model every clock. The simulation is zero-delay, with no SDF back-annotation. The cycle count is derived from `gatelevel_test_results/results.xml` (`sim_time_ns` 1,014,104 at a 16 ns clock, minus 16 reset clocks) and `test/test.py`. Decoding the traces with sigrok on the netlist, and the full firmware suite on the netlist, are planned. |
+| GDS and precheck | ✅ for `v0-safe` | **`v0-safe` (annotated tag on `main` 8955d69, 2026-12-16, three days before the Dec 19 gate): the real chip.** 2 engines, SPI host, SRAM macros, pipelined fetch. The CRC bank is a tied-off shell and the line coder is not in the engine yet. CI run [49830924074](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49830924074): gds, precheck and gl_test green. Setup worst slack at 16.67 ns (60 MHz): slow +1.154 ns, typical +6.805 ns, fast +10.069 ns, TNS 0 in every corner. Hold: +0.699 / +0.345 / +0.127 ns. DRT 0, LVS clean, instance area 1,151,250 µm² (this includes 178,697 µm² of SRAM macros and 597,319 µm² of fill); standard cells 375,234 µm² (28,115 cells), utilisation 36.4 % (45.8 % counting macros; `metrics.json` in the `GDS_logs` artifact of run 49830924074). The GDS is the `tt_submission` artifact of that run (kept until 2027-03-16). Per-corner numbers and how it closed: [`docs/research/spike-results.md`](docs/research/spike-results.md). This is the TT precheck and the TT gate-level test; firmware on the gate-level netlist is not claimed yet. |
 | Write-up | 🚧 | Running notebook [`docs/writeup/notebook.md`](docs/writeup/notebook.md); the final write-up is built from it. |
 
-CI on `main` runs the `sw` (full Python suite), `test`, `docs`, `hw` (RTL lint, yosys, lockstep) and `gds` (harden, precheck, gate-level) workflows on every push ([Actions](https://github.com/xiuruichen/Jane-Street-ASIC/actions)). An FPGA bench (Digilent Cmod A7-35T, logic analyzer, USB plug) is optional and not yet committed: no parts are ordered, and the decision is due Dec 20, after `v0-safe`.
+CI on `main` runs the `sw` (full Python suite), `chip`, `coder`, `host`, `formal`, `docs`, `hw` (RTL lint, yosys, lockstep) and `gds` (harden, precheck, gate-level) workflows on every push that touches the paths each one reads, so docs-only pushes skip the chip workflows ([Actions](https://github.com/xiuruichen/Jane-Street-ASIC/actions)). An FPGA bench (Digilent Cmod A7-35T, logic analyzer, USB plug) is optional and not yet committed: no parts are ordered, and the decision is due Dec 20, after `v0-safe`.
 
 ## Quick start
 
@@ -59,7 +59,7 @@ from polyglot.trace import write_vcd
 prog = build("uart_tx_line.pasm", BAUD=115200)
 b = Bench(n=2); b.add_net("tx", lambda b: b.pin(14))
 b.load(0, prog, tx_ring=(0, 32)); b.host.start(1)   # IMEM + config over SPI, then run
-b.host.tx_push(0, list(b"Hello, Polyglot!"))
+b.host.tx_push(0, list(b"Hello, Lyrebird!"))
 bit = 60e6 / 115200
 b.run(16 * 10 * bit + 2000)
 print(bytes(v for v, ok in uart_decode(b.rec.changes["tx"], bit, b.host.cycle)))
@@ -70,7 +70,7 @@ PY
 sigrok-cli -i tx.vcd -I vcd -P uart:rx=tx:baudrate=1920000 -A uart=rx-data
 ```
 
-Expected: step 2 prints `b'Hello, Polyglot!'`; step 3 prints one `uart-1: 48 / 65 / 6C ...` line per byte. Run the suite with `cd sw && python -m pytest -q` (add `-m "not slow"` to skip the long rate sweeps).
+Expected: step 2 prints `b'Hello, Lyrebird!'`; step 3 prints one `uart-1: 48 / 65 / 6C ...` line per byte. Run the suite with `cd sw && python -m pytest -q` (add `-m "not slow"` to skip the long rate sweeps).
 
 ## Architecture
 
@@ -118,7 +118,7 @@ flowchart LR
 - **Engine.** 32-bit instructions: 5-bit op, 5-bit `delay`, 4-bit side-set, 18-bit operand. 17 opcodes (JMP, JTAB, WAIT, IN, OUT, MOV, PUSH/PULL, SET/SETR, ALU, CFG, CRC, IRQ). Every instruction is 1 tick plus `delay`; stalls do not consume `delay`, so timing is statically readable. State: X, Y, ISR, OSR, a 16-bit down-counter, two small FIFOs, 16 logical pins. Details: [`docs/isa.md`](docs/isa.md).
 - **Line port.** `OUT LINE` / `IN LINE` move bits through the TX/RX coder; the CRC taps the same stream. This is what removes per-bit instruction counting for NRZI/Manchester/stuffing protocols.
 - **Memory.** Each engine owns a 256x32 IMEM macro. One 512x32 DMEM macro is shared by a fixed TDM schedule; the host gets slot N. Per engine and direction, a host-configurable ring gives 20 Mwords/s per engine at N=2, 60 MHz.
-- **Host.** An SPI target (mode 0, SCK at most clk/4) with a register map loads IMEM, configures engines, starts them with a simultaneous mask, single-steps, pushes TX data and pops RX data. Spec: [`docs/host.md`](docs/host.md).
+- **Host.** An SPI target (mode 0, SCK at most clk/4: 15 MHz is the theoretical maximum and 10 MHz is recommended, see `docs/host.md`) with a register map loads IMEM, configures engines, starts them with a simultaneous mask, single-steps, pushes TX data and pops RX data. Spec: [`docs/host.md`](docs/host.md).
 - **Pins.** Fixed map, no crossbar in v1: P0-P7 bidirectional on `uio`, P8-P12 inputs on `ui_in[0..4]`, P13-P15 outputs on `uo_out[3..5]`. UART RX = P11, TX = P14, matching the TT convention.
 - **Engine count: 2 baseline.** The H7 test harden (3 real-size engines, area-first flow, [`spike-results.md`](docs/research/spike-results.md) "FP4 harden 7") routed clean (DRT 0, LVS clean) at 378k µm² synthesis and missed the slow corner by 1.734 ns (1.173 ns on the real fetch path). N=3 with the CRC and line coder inside the engine is unproven, so N=2 is the claim and `N_ENGINES` stays a parameter. **Clock:** 60 MHz, closed on the real chip: `v0-safe` has slow-corner setup +1.154 ns at 16.67 ns (run 49830924074). It needed the pipelined fetch (a registered instruction word, ISA v1.3, on `main`): divider 1 is gone, at least 2 clks per tick, so 30 M instructions/s per engine at peak. How it closed is in the write-up, section 5A.
 
@@ -151,7 +151,7 @@ The program count is a count on the golden model. 23 of the firmware files use t
 | [`uart_tx_line.pasm`](sw/firmware/uart_tx_line.pasm) | 8N1 at 115200, 1M, 3M baud, plus 9600; 8E1, 7N2; 256-byte runs | sigrok `uart`, in-repo reference decoder | [`test_fw_uart.py`](sw/tests/test_fw_uart.py) |
 | [`uart_rx_line.pasm`](sw/firmware/uart_rx_line.pasm) | Same rates and formats; +/-2% baud mismatch; resync shown load-bearing; framing errors | Reference waveform generator (itself checked by sigrok) | [`test_fw_uart.py`](sw/tests/test_fw_uart.py) |
 | [`uart_tx.pasm`](sw/firmware/uart_tx.pasm), [`uart_rx.pasm`](sw/firmware/uart_rx.pasm) | Plain-ISA 1 Mbaud versions, no coder | In-repo decoder | model tests |
-| [`spi_ctrl.pasm`](sw/firmware/spi_ctrl.pasm) | Master, modes 0-3, 8 and 32 bit, MSB/LSB first, SCK from clk/4 (15 MHz) down to 100 kHz | Python SPI target model, sigrok `spi` | [`test_fw_spi.py`](sw/tests/test_fw_spi.py) |
+| [`spi_ctrl.pasm`](sw/firmware/spi_ctrl.pasm) | Master, modes 0-3, 8 and 32 bit, MSB/LSB first, SCK from clk/6 (10 MHz at divider 2, the hardware minimum) down to 100 kHz | Python SPI target model, sigrok `spi` | [`test_fw_spi.py`](sw/tests/test_fw_spi.py) |
 | [`ws2812_tx.pasm`](sw/firmware/ws2812_tx.pasm) | 800 kHz, datasheet timing tolerances, frame latch | sigrok `rgb_led_ws281x` | [`test_fw_ws2812.py`](sw/tests/test_fw_ws2812.py) |
 | [`i2c_ctrl.pasm`](sw/firmware/i2c_ctrl.pasm), [`i2c_target.pasm`](sw/firmware/i2c_target.pasm) | Controller and 7-bit target at 100 and 400 kHz, read/write and repeated START | Python target and sigrok for the controller, two-engine open-drain bus for the target | [`test_fw_i2c_target.py`](sw/tests/test_fw_i2c_target.py) |
 | [`onewire_ctrl.pasm`](sw/firmware/onewire_ctrl.pasm) | Reset/presence, read/write, READ ROM CRC | Python slave and sigrok | [`test_fw_onewire.py`](sw/tests/test_fw_onewire.py) |
@@ -160,7 +160,18 @@ The program count is a count on the golden model. 23 of the firmware files use t
 | [`can_tx.pasm`](sw/firmware/can_tx.pasm) | 500 kbit/s base-format TX, arbitration loss and ACK readback | Transceiver model, independent destuff and CRC check | [`test_fw_can.py`](sw/tests/test_fw_can.py) |
 | [`ps2_rx.pasm`](sw/firmware/ps2_rx.pasm), [`jtag_ctrl.pasm`](sw/firmware/jtag_ctrl.pasm), [`swd_ctrl.pasm`](sw/firmware/swd_ctrl.pasm) | PS/2 receive, JTAG TAP scan, SWD read/write/turnaround | Pin-level peripheral models | [Protocol matrix](docs/protocols.md) |
 
-Full-speed USB and the post-freeze protocol challenge remain planned. Gate-level runs of the firmware depend on the remaining engine RTL.
+**Throughput ceilings with the pipelined fetch** (divider 1 no longer exists; source: [`docs/protocols.md`](docs/protocols.md) "Tests that need divider 1" and [`docs/usb.md`](docs/usb.md)):
+
+| Program | At divider 1 (gone) | At divider 2 (`v0-safe`) |
+|---|---|---|
+| `spi_ctrl` SCK | 15 MHz (clk/4) | 10 MHz (clk/6) |
+| `spi_target` SCK | 7.5 MHz (h = 4) | 5 MHz (h = 6; h = 5 fails) |
+| `pdm_tx` PDM clock | 2.4 MHz | 1.2 MHz |
+| `freq_counter` input | exact up to 10 MHz | exact up to 5 MHz (tested at 1 and 2.5 MHz) |
+| `usb_ls_ep0` worst-case handshake turnaround | not applicable | 198 clks, 2.55 bit times of margin to the 300-clk limit |
+| Host SPI interface (RTL block, not engine firmware) | clk/4 | clk/4, unchanged |
+
+Full-speed USB and the post-freeze protocol challenge remain planned. Decoding the firmware traces on the gate-level netlist is planned.
 
 ## Verification strategy
 
@@ -168,15 +179,15 @@ The same AI team wrote the model and will write the RTL, so correctness cannot r
 
 | Layer | State | Numbers |
 |---|---|---|
-| Executable spec: the Python model is the ISA's normative text; `docs/isa.md` says where they differ | ✅ | 1,903 tests collected, 1,808 passed, 91 skipped, 4 xfailed at `8955d69`, CI run 49830924054 |
+| Executable spec: the Python model is the ISA's normative text; `docs/isa.md` says where they differ | ✅ | 1,901 collected, 1,897 passed, 0 skipped, 4 xfailed, 91 deselected at `49d5fef`, CI run 49893193685 |
 | Hypothesis property tests on model, assembler, CRC, divider, coder | ✅ | 29 properties, all pass, no model bugs found (commit `5186efc`) |
 | Non-interference property: engine k's timing and pins do not depend on other engines or the host, *except* through declared shared resources (pins it reads, including the output-pin loopback on P13-P15; IRQ flags; DMEM rings and chaining). The slot schedule itself is independent. | ✅ on the model | Evidence about the model, not the RTL |
 | Independent oracles: sigrok decoders (uart, spi, rgb_led_ws281x), `crcmod` for CRC, in-repo reference decoders | ✅ | See [Protocols](#protocols) |
 | Assembler round trip: assemble, disassemble, re-assemble to identical words | ✅ | `test_asm_roundtrip.py`, `test_prop_isa_asm.py` |
 | Cycle-by-cycle lockstep RTL vs. model: Verilator process driven by Hypothesis, shrinks to a minimal pasm program plus VCD excerpt on mismatch | ✅ for implemented ops | Derandomized in CI; every RTL/model mismatch found is logged in the notebook (§6) with root cause and which side was wrong |
-| Mutation testing: scripted and generated RTL mutants must each be killed by the lockstep or a unit bench | 🚧 | Exhaustive generated campaign on seven modules (crc_core, crc_reg, crc_actmux, line_tx, line_rx, shifter, fetch): CI run [49595971735](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49595971735) (RTL identical to `main` 5bf1b2e): **1,790 of 1,881 valid mutants killed (95.2% raw)**. All 91 survivors are classified: 82 proven equivalent unconditionally, 1 under an enforced contract, 8 under contracts that stay pending until the line coder and CRC are wired into the engine; 0 unclassified. Plus 15 hand-planted engine mutants, all killed by lockstep. **Not covered yet:** the engine, host logic, FIFOs and rings (a small-module run, 49708191223, was still running when this was written). The scheduled nightly on `d3e420a` (run 49670719909) failed its gate with 17 unclassified survivors on the older sampled configuration; the exhaustive run above is the current status. Table: [`docs/verification/mutations.md`](docs/verification/mutations.md) |
+| Mutation testing: scripted and generated RTL mutants must each be killed by the lockstep or a unit bench | 🚧 | Exhaustive generated campaign on seven modules (crc_core, crc_reg, crc_actmux, line_tx, line_rx, shifter, fetch): CI run [49595971735](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49595971735) (RTL identical to `main` 5bf1b2e): **1,790 of 1,881 valid mutants killed (95.2% raw)**. All 91 survivors are classified: 82 proven equivalent unconditionally, 1 under an enforced contract, 8 under contracts that stay pending until the line coder and CRC are wired into the engine; 0 unclassified. Plus 22 hand-planted engine mutants (`scripts/mutate.py`), all killed (22 of 22, CI run [49893283065](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49893283065), `49d5fef`). **Not covered yet:** the engine, host logic, FIFOs and rings. The small-module run 49708191223 (`5bf1b2e`) failed its gate: 1,746 of 1,973 valid mutants killed (88.5% raw), 227 unclassified; classification is in progress on branch `mutation4` (run 49886633265, queued at last check). The scheduled run [49819233671](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49819233671) (`3eb9da5`, green) repeats the 1,790 of 1,881 result of 49595971735. The scheduled nightly on `d3e420a` (run 49670719909) failed its gate with 17 unclassified survivors on the older sampled configuration; the exhaustive run above is the current status. Table: [`docs/verification/mutations.md`](docs/verification/mutations.md) |
 | Formal with SymbiYosys: 1+delay retire timing, FIFO/ring count invariants, CS_n abort has no side effect, flops defined after reset, and the non-interference miter (same scope as above; for ring programs, slot-schedule independence instead) | 🚧 | Proven for the engine: retire timing, FIFO invariants, reset, non-interference. Open: CS_n abort, ring programs, chip level |
-| Gate-level simulation of every harden; protocols decoded by sigrok on the GL netlist | 🚧 | Stub only so far |
+| Gate-level simulation of every harden; protocols decoded by sigrok on the GL netlist | 🚧 | `v0-safe`: the 63,366-cycle pin replay passes (Gate-level sim row). sigrok decodes on the netlist are not done |
 | Random-init (`--x-initial unique`) runs, Verilator coverage | ⏳ planned | |
 
 ## Engineering log and negative results
@@ -211,7 +222,7 @@ The RX coder takes the first non-idle slot as the first half of a bit. Every 10B
 ### Known limitations
 - The real chip (`v0-safe`) has no CRC unit or line coder inside the engine yet: they are separate blocks. Every protocol result is on the model, not on the chip.
 - The RTL on `main` is not the full engine: the line coder and CRC are separate blocks, not yet wired into it.
-- Gate-level runs of the firmware do not exist beyond the stub.
+- Gate-level evidence is the 63,366-cycle pin replay on the `v0-safe` netlist (zero-delay, no SDF). The full firmware suite and sigrok decodes on the netlist are not run.
 - Formal covers the engine, not the chip. Mutation covers seven modules, not the engine.
 - The 10BASE-T receive limits above. Ethernet transmit is digital-level only.
 - No hardware. The FPGA bench is optional and not built.
@@ -227,7 +238,7 @@ Everything in this repo, code and documents, was written with AI assistance. The
 - **Independence measures** for R4: sigrok and crcmod as oracles, property tests, formal, and an outsider-chosen post-freeze protocol.
 - **Disclosure.** [`docs/process/ai-tools.md`](docs/process/ai-tools.md) lists the AI tools and model families used, what each wrote, and the controls on AI-written code.
 - **People.** The PM (xiuruichen) sets goals and takes gate decisions; Max Sun contributed protocol firmware (USB endpoint zero, 10BASE-T TX, CAN, I2C target, PS/2, JTAG, SWD).
-- **Numbers.** 4 judge reviews, 1,903 tests collected, 29 property tests, lockstep co-sim with planted-bug checks.
+- **Numbers.** 4 judge reviews, 1,901 tests collected, 29 property tests, lockstep co-sim with planted-bug checks.
 
 ## Repo map
 
@@ -246,7 +257,7 @@ sw/tests/                unit, property and firmware tests
 rtl/                     SystemVerilog chip (engine, shifter, pin merge; generated isa_pkg.sv)
 test/lockstep/           Verilator + Hypothesis lockstep harness vs. the model
 hw/                      Hardcaml spike stub and engine-area skeleton (spike code)
-src/, tt/, info.yaml     Tiny Tapeout project (stub RTL today), tt-support-tools
+src/, info.yaml          Tiny Tapeout project; src/ is a copy of rtl/ made by scripts/sync_tt_src.sh
 test/                    cocotb RTL and gate-level testbench
 scripts/                 env, area-budget, STA, mutation and judge-replay helpers
 .github/workflows/       test, docs, hw, gds (precheck + GL), fpga (disabled)
@@ -254,16 +265,16 @@ scripts/                 env, area-budget, STA, mutation and judge-replay helper
 
 ## Reproducing the GDS
 
-CI does it on every push: the `gds` workflow runs the Tiny Tapeout flow (`tt-gds-action`, LibreLane 3.1.0rc1, PDK `ihp-sg13cmos5l`), then precheck and gate-level test. Locally (WSL2 Ubuntu 24.04, inside the Linux filesystem, Docker running):
+CI does it on every push that touches the chip, test or flow files (path filter): the `gds` workflow runs the Tiny Tapeout flow (`tt-gds-action`, LibreLane 3.1.0rc1, PDK `ihp-sg13cmos5l`), then precheck and gate-level test. Locally (WSL2 Ubuntu 24.04, inside the Linux filesystem, Docker running):
 
 ```sh
 . scripts/env.sh                                  # PDK_ROOT, PDK, tool PATH
 . ~/ttsetup/venv/bin/activate
 ./tt/tt_tool.py --pdk $PDK --create-user-config
-./tt/tt_tool.py --pdk $PDK --harden               # about 14 min on 12 cores, stub design
+./tt/tt_tool.py --pdk $PDK --harden               # the tt-support-tools flow, as in CI
 ```
 
-Pinned versions (full table in [`docs/env.md`](docs/env.md)): LibreLane 3.1.0rc1 (Docker image `ghcr.io/librelane/librelane:3.1.0rc1`), tt-support-tools `213aaa9`, PDK `e73adb40`, yosys 0.71, Verilator 5.055, iverilog 13.0, sigrok-cli 0.7.2, Python 3.12. `scripts/check_env.sh` prints and checks them. Note: the committed `src/` is the spike stub, so a local harden today reproduces the stub, not the final chip. For a short local replay of the model, formal and lockstep evidence, see [`docs/judge-replay.md`](docs/judge-replay.md).
+Pinned versions (full table in [`docs/env.md`](docs/env.md)): LibreLane 3.1.0rc1 (Docker image `ghcr.io/librelane/librelane:3.1.0rc1`), tt-support-tools `213aaa9`, PDK `e73adb40`, yosys 0.71, Verilator 5.055, iverilog 13.0, sigrok-cli 0.7.2, Python 3.12. `scripts/check_env.sh` prints and checks them. `src/` is a copy of `rtl/` (`scripts/sync_tt_src.sh` makes it, and the `gds` workflow runs it), so a local harden reproduces the `v0-safe` chip. `./tt/tt_tool.py` comes from the pinned tt-support-tools checkout, not from this repository. For a short local replay of the model, formal and lockstep evidence, see [`docs/judge-replay.md`](docs/judge-replay.md).
 
 ## Roadmap and key dates
 
@@ -284,8 +295,8 @@ Nothing lower on this list may delay anything higher.
 
 | Axis | Target |
 |---|---|
-| Engines | 2 engines, one instruction per clock each, at 60 MHz (decided from measured area, Dec 11) |
-| Protocol programs | 125 or more (82 today), every one checked by an independent oracle (sigrok, Scapy, third-party models) |
+| Engines | 2 engines at 60 MHz, pipelined fetch: at least 2 clks per tick, 30 M instructions/s per engine at peak (N=2 decided from measured area, Dec 11) |
+| Protocol programs | 125 or more distinct protocols (48 families today: 44 protocols and 4 signal utilities, in 88 programs), every one checked by an independent oracle (sigrok, Scapy, third-party models) |
 | Formal | 200 or more SymbiYosys tasks, including any-program timing and the non-interference miter |
 | Mutation testing | 2,500 or more generated RTL mutants; every mutant that can change behaviour killed, every survivor proven equivalent; raw kill rate reported next to it |
 | Real hardware | USB enumeration and 10BASE-T on the FPGA bench, every program compared against the model |

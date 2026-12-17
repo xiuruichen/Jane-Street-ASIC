@@ -220,6 +220,7 @@ The RX coder takes the first non-idle slot as the first half of a bit. Every 10B
 | CRC bank B limited to widths 1 to 16 | decided; implemented on the branch, not in `main`'s `docs/isa.md` | branch `engine-coder` |
 
 ### Known limitations
+- **IR drop figure is unknown.** The PDN connectivity check (PSM-0038, PSM-0039, PSM-0069) fails on the SRAM macro rails even though LVS matches the powered netlist (28,122 devices, 28,121 nets), so the `RUN_IRDROP_REPORT` step is off and we have no worst-case drop number. The warnings are a tool artefact, see "IR drop" in [`docs/research/spike-results.md`](docs/research/spike-results.md).
 - The real chip (`v0-safe`) has no CRC unit or line coder inside the engine yet: they are separate blocks. Every protocol result is on the model, not on the chip.
 - The RTL on `main` is not the full engine: the line coder and CRC are separate blocks, not yet wired into it.
 - Gate-level evidence is the 63,366-cycle pin replay on the `v0-safe` netlist (zero-delay, no SDF). The full firmware suite and sigrok decodes on the netlist are not run.

@@ -270,7 +270,7 @@ module engine #(
   // Same equations as before (isa.py check_reserved, plus opcodes above SETR: a reserved encoding runs as MOV Y,Y and
   // sets `illegal`). Timing note: the ops on the fetch path (JMP, WAIT alt, MOV PC, JTAB) depend only on their OWN
   // reserved-encoding term, never on the full `illegal` (which includes the CFG mask check).
-  localparam int PDW = 25;
+  localparam int PDW = 22;
   function automatic logic [PDW-1:0] pd_fn(input logic [31:0] w);
     logic [isa_pkg::ISA_OP_W-1:0]        op;
     logic [isa_pkg::F_CFG_SEL_W-1:0]     cs;
@@ -330,9 +330,6 @@ module engine #(
                 (op == isa_pkg::OP_JMP  && !i_jmp)  || (op == isa_pkg::OP_WAIT && !i_wait) ||
                 (op == isa_pkg::OP_MOV  && !i_mov)  || (op == isa_pkg::OP_IRQ  && !i_irq)  ||
                 (op == isa_pkg::OP_CFG  && bad);
-    pd_fn[22] = 1'b0;
-    pd_fn[23] = 1'b0;
-    pd_fn[24] = 1'b0;
   endfunction
 
   // pd_q is the predecode of next clk's `f_instr`: the macro word, or the EXEC word while an injection is active.
@@ -341,6 +338,11 @@ module engine #(
   assign pd_imem = pd_fn(imem_q);
   assign pd_exh  = pd_fn(host_exec_word);
   assign pd_d    = exec_sel_d[0] ? (exec_acc ? pd_exh : pd_exec_q) : pd_imem;
+  // consistency probes for the formal invariants (formal/f_pair.sv): pd_q is the predecode of the current word, and
+  // pd_exec_q that of the held EXEC word while an injection is active; unused in synthesis
+  wire [PDW-1:0] pd_chk      = pd_fn(f_instr);
+  wire [PDW-1:0] pd_exec_chk = pd_fn(exec_word_q);
+  wire unused_pd = &{1'b0, pd_chk, pd_exec_chk, w_idx[4], c_imm[13:12]};
   always_ff @(posedge clk) begin
     pd_q <= pd_d;
     if (exec_acc) pd_exec_q <= pd_exh;

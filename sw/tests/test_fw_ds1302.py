@@ -252,9 +252,9 @@ def test_every_byte_value_through_ram():
     assert rx == vals and not d.errors
 
 
-def test_full_ram_burst_of_31_bytes():
+def test_ram_burst_of_8_bytes():
     d = Ds1302()
-    b, rx = run(write(0xFE, [0]) * 0 + [w_cmd(0xFE, 8)] + RAMV[:8] + [w_cmd(0xFF, 8)], d, 8)
+    b, rx = run([w_cmd(0xFE, 8)] + RAMV[:8] + [w_cmd(0xFF, 8)], d, 8)
     assert rx == RAMV[:8] and not d.errors
 
 

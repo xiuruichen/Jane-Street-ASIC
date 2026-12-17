@@ -35,7 +35,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download ${{ steps.r.outputs.run }} --repo ${{ github.repository }} -n tt_submission -D tt_submission
+          gh run download ${{ steps.r.outputs.run }} --repo ${{ github.repository }} -n tt_submission -D .
           gh run download ${{ steps.r.outputs.run }} --repo ${{ github.repository }} -n GDS_logs -D logs
           ls tt_submission
           find logs -name "*.sdf" | head

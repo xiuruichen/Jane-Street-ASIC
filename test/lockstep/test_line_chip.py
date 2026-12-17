@@ -499,6 +499,7 @@ from polyglot.fuzz import line_programs, words
 from polyglot.regmap import E_REGS, config_words
 
 CRCS = [crcm.CRC16_USB, crcm.CRC5_USB, crcm.CRC32_ETH, crcm.CRC15_CAN, crcm.CRC8_MAXIM, crcm.CRC1_PARITY, X25]
+CRCS_B = [c for c in CRCS if c is not crcm.CRC32_ETH]   # bank B is at most 16 bits wide (engine config check)
 
 
 @st.composite
@@ -506,7 +507,7 @@ def line_cfgs(draw, mode):
     base = draw(st.sampled_from([8, 13, 14, 12, 0]))
     cfg = EngineConfig(div_int=draw(st.sampled_from([34, 35, 40, 64, 100])), div_frac=draw(st.sampled_from([0, 0, 77, 200])),
                        in_base=draw(st.sampled_from([13, 14, 8, 9])), out_base=base, out_count=2, set_base=base,
-                       set_count=2, crc_a=draw(st.sampled_from(CRCS)), crc_b=draw(st.sampled_from(CRCS)),
+                       set_count=2, crc_a=draw(st.sampled_from(CRCS)), crc_b=draw(st.sampled_from(CRCS_B)),
                        resync=draw(st.sampled_from([0, 0, 1, 16])),
                        in_shift_right=draw(st.booleans()), out_shift_right=draw(st.booleans()),
                        autopush=draw(st.booleans()), autopull=draw(st.booleans()))

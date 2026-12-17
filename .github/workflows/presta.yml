@@ -6,6 +6,7 @@ name: presta
 on:
   push:
     branches: [presta]
+    paths: [presta.ref, .github/workflows/presta.yml]
 concurrency:
   group: presta
   cancel-in-progress: false

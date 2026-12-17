@@ -1,0 +1,95 @@
+name: sdf
+# SDF-annotated gate-level replay. sdf.run holds, one per line: the run id of a finished gds run (its GDS_logs and
+# tt_submission artifacts are used) and the clock period in ns for the replay. The repo ref to take the testbench
+# from is `main`. The replay is the same cocotb pin replay as gl_test, but compiled with -gspecify and annotated
+# with the slow-corner SDF of that run (nom_slow_1p08V_125C, max delays), at a clock period of at least 16.67 ns.
+on:
+  push:
+    branches: [presta]
+    paths: [sdf.run, .github/workflows/sdf.yml]
+concurrency:
+  group: sdf
+  cancel-in-progress: false
+jobs:
+  sdf:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: ctl
+      - name: Read inputs
+        id: r
+        run: |
+          echo "run=$(sed -n 1p ctl/sdf.run | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+          echo "period=$(sed -n 2p ctl/sdf.run | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+          echo "ref=$(sed -n 3p ctl/sdf.run | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ steps.r.outputs.ref }}
+          path: work
+      - name: Fetch artifacts of the gds run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download ${{ steps.r.outputs.run }} --repo ${{ github.repository }} -n tt_submission -D tt_submission
+          gh run download ${{ steps.r.outputs.run }} --repo ${{ github.repository }} -n GDS_logs -D logs
+          ls tt_submission
+          find logs -name "*.sdf" | head
+      - name: Set up PDK variables
+        working-directory: tt_submission
+        run: |
+          cat << __EOF >> $GITHUB_ENV
+          PDK=$(jq -r '.PDK' pdk.json)
+          PDK_ROOT=/home/runner/pdk
+          PDK_SOURCE=$(jq -r '.PDK_SOURCE' pdk.json)
+          PDK_VERSION=$(jq -r '.PDK_VERSION' pdk.json)
+          __EOF
+      - uses: TinyTapeout/ciel-action@v1
+        with:
+          pdk_name: ${{ env.PDK }}
+          pdk_version: ${{ env.PDK_VERSION }}
+          pdk_root: ${{ env.PDK_ROOT }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install cocotb and iverilog 13
+        working-directory: work
+        run: |
+          pip install -r test/requirements.txt || pip install cocotb==1.8.0
+          wget -q https://github.com/TinyTapeout/iverilog/releases/download/v13.0/iverilog_13.0-1_amd64.deb
+          sudo apt-get update -y && sudo apt-get install -y ./iverilog_13.0-1_amd64.deb
+      - name: Replay with SDF
+        working-directory: work/test
+        run: |
+          SDF=$(find ../../logs -path "*final/sdf*" -name "*nom_slow_1p08V_125C*.sdf" | head -1)
+          [ -n "$SDF" ] || SDF=$(find ../../logs -name "*nom_slow_1p08V_125C*.sdf" | head -1)
+          echo "SDF=$SDF"; cp "$SDF" slow.sdf; ls -la slow.sdf
+          cp ../../tt_submission/*.v gate_level_netlist.v
+          # annotate the design under test with the slow-corner SDF and use the requested clock period
+          sed -i 's#^endmodule#  initial $sdf_annotate("slow.sdf", user_project, , "sdf.log", "MAXIMUM");\nendmodule#' tb.v
+          sed -i 's#Clock(dut.clk, 16, unit="ns")#Clock(dut.clk, ${{ steps.r.outputs.period }}, unit="ns")#' test.py
+          grep -n "sdf_annotate" tb.v; grep -n "Clock(" test.py
+          rm -f results.xml; make clean
+          COMPILE_ARGS="-gspecify" GATES=yes make 2>&1 | tee sim.log | tail -40
+          python -m cocotb_tools.check_results results.xml 2>/dev/null || python - <<'PY'
+          import xml.etree.ElementTree as ET, sys
+          r = ET.parse("results.xml").getroot()
+          bad = [tc.get("name") for tc in r.iter("testcase") if tc.find("failure") is not None or tc.find("error") is not None]
+          print("FAILED:", bad); sys.exit(1 if bad else 0)
+          PY
+      - name: Summary
+        if: always()
+        working-directory: work/test
+        run: |
+          {
+            echo "### sdf replay of gds run ${{ steps.r.outputs.run }}, clock ${{ steps.r.outputs.period }} ns, slow corner max delays"
+            echo "- sdf.log lines: $(wc -l < sdf.log 2>/dev/null || echo none); errors: $(grep -ci error sdf.log 2>/dev/null || echo 0)"
+            echo "- timing-check messages in sim.log: $(grep -ciE 'violation|setuphold|\\$setup|\\$hold' sim.log 2>/dev/null || echo 0)"
+            echo "- result: $(grep -E 'PASS|FAIL' sim.log | tail -3 | tr '\n' ' ')"
+          } | tee "$GITHUB_STEP_SUMMARY"
+          head -30 sdf.log 2>/dev/null || true
+          grep -iE "violation|setuphold" sim.log | head -20 || true

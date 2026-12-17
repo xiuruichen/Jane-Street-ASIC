@@ -48,7 +48,7 @@ jobs:
         run: |
           mkdir -p runs/wokwi
           python -m librelane --pdk-root "$PDK_ROOT" --pdk ihp-sg13cmos5l --run-tag wokwi --force-run-dir runs/wokwi \
-            --hide-progress-bar --to OpenROAD.STAPrePNR src/config_merged.json
+            --docker-no-tty --dockerized --hide-progress-bar --to OpenROAD.STAPrePNR src/config_merged.json
       - name: Report
         if: always()
         working-directory: work

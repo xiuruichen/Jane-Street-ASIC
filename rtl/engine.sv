@@ -270,7 +270,7 @@ module engine #(
   // Same equations as before (isa.py check_reserved, plus opcodes above SETR: a reserved encoding runs as MOV Y,Y and
   // sets `illegal`). Timing note: the ops on the fetch path (JMP, WAIT alt, MOV PC, JTAB) depend only on their OWN
   // reserved-encoding term, never on the full `illegal` (which includes the CFG mask check).
-  localparam int PDW = 22;
+  localparam int PDW = 38;
   function automatic logic [PDW-1:0] pd_fn(input logic [31:0] w);
     logic [isa_pkg::ISA_OP_W-1:0]        op;
     logic [isa_pkg::F_CFG_SEL_W-1:0]     cs;
@@ -326,6 +326,23 @@ module engine #(
     pd_fn[19] = op == isa_pkg::OP_OR;
     pd_fn[20] = op == isa_pkg::OP_XOR;
     // reserved: opcode above SETR, or a reserved field of JMP / WAIT / MOV / IRQ / CFG
+    // stall-class flags and the operand count: one dedicated flop per consumer of the stall tree (timing: the stall
+    // net fed every enable mux and the decode flags fanned out through 5 buffer levels before it)
+    pd_fn[22] = op == isa_pkg::OP_PUSHPULL && !w[isa_pkg::F_PUSHPULL_DIR_LSB] && w[isa_pkg::F_PUSHPULL_BLOCK_LSB];
+    pd_fn[23] = op == isa_pkg::OP_PUSHPULL && w[isa_pkg::F_PUSHPULL_DIR_LSB] && w[isa_pkg::F_PUSHPULL_BLOCK_LSB];
+    pd_fn[24] = op == isa_pkg::OP_PUSHPULL && !w[isa_pkg::F_PUSHPULL_DIR_LSB] && w[isa_pkg::F_PUSHPULL_IF_FULLEMPTY_LSB];
+    pd_fn[25] = op == isa_pkg::OP_PUSHPULL && w[isa_pkg::F_PUSHPULL_DIR_LSB] && w[isa_pkg::F_PUSHPULL_IF_FULLEMPTY_LSB];
+    pd_fn[26] = i_irq && qw;
+    pd_fn[27] = (i_crc && cop != isa_pkg::CRCOP_ENABLE) ||
+                (i_jmp && (w[isa_pkg::F_JMP_COND_LSB+:isa_pkg::F_JMP_COND_W] == isa_pkg::COND_CRC_OK ||
+                           w[isa_pkg::F_JMP_COND_LSB+:isa_pkg::F_JMP_COND_W] == isa_pkg::COND_NOT_CRC_OK)) ||
+                (op == isa_pkg::OP_IN && w[isa_pkg::F_IN_SRC_LSB+:isa_pkg::F_IN_SRC_W] == isa_pkg::INSRC_CRC) ||
+                (op == isa_pkg::OP_CFG && !bad && cs == isa_pkg::CFGSEL_CRC_CTL);
+    pd_fn[28] = op == isa_pkg::OP_OUT && w[isa_pkg::F_OUT_DST_LSB+:isa_pkg::F_OUT_DST_W] == isa_pkg::OUTDST_LINE;
+    pd_fn[29] = op == isa_pkg::OP_IN && w[isa_pkg::F_IN_SRC_LSB+:isa_pkg::F_IN_SRC_W] == isa_pkg::INSRC_LINE;
+    pd_fn[30] = i_wait && !w[isa_pkg::F_WAIT_TIMEOUT_EN_LSB];
+    pd_fn[31] = i_wait && w[isa_pkg::F_WAIT_TIMEOUT_EN_LSB];
+    pd_fn[37:32] = {w[isa_pkg::F_IN_COUNT_LSB+:isa_pkg::F_IN_COUNT_W] == 5'd0, w[isa_pkg::F_IN_COUNT_LSB+:isa_pkg::F_IN_COUNT_W]};
     pd_fn[21] = (op > isa_pkg::OP_SETR) ||
                 (op == isa_pkg::OP_JMP  && !i_jmp)  || (op == isa_pkg::OP_WAIT && !i_wait) ||
                 (op == isa_pkg::OP_MOV  && !i_mov)  || (op == isa_pkg::OP_IRQ  && !i_irq)  ||
@@ -342,7 +359,7 @@ module engine #(
   // pd_exec_q that of the held EXEC word while an injection is active; unused in synthesis
   wire [PDW-1:0] pd_chk      = pd_fn(f_instr);
   wire [PDW-1:0] pd_exec_chk = pd_fn(exec_word_q);
-  wire unused_pd = &{1'b0, pd_chk, pd_exec_chk, w_idx[4], c_imm[13:12]};
+  wire unused_pd = &{1'b0, pd_chk, pd_exec_chk, w_idx[4], c_imm[13:12], io_cnt};
   always_ff @(posedge clk) begin
     pd_q <= pd_d;
     if (exec_acc) pd_exec_q <= pd_exh;
@@ -373,9 +390,19 @@ module engine #(
   assign alu_or  = pd_q[19];
   assign alu_xor = pd_q[20];
   assign illegal = pd_q[21];
+  // stall-class flags (see pd_fn) and kept copies of IN / OUT / EMIT for the stall tree only
+  logic ps_pushb, ps_pullb, ps_ife_push, ps_ife_pull, ps_irqw, ps_obs, ps_out_line, ps_in_line, ps_wait_nto, ps_wait_to;
+  logic [2:0] ps_dup;
+  assign ps_pushb = pd_q[22];  assign ps_pullb = pd_q[23];  assign ps_ife_push = pd_q[24];  assign ps_ife_pull = pd_q[25];
+  assign ps_irqw = pd_q[26];   assign ps_obs = pd_q[27];    assign ps_out_line = pd_q[28];  assign ps_in_line = pd_q[29];
+  assign ps_wait_nto = pd_q[30];  assign ps_wait_to = pd_q[31];
+  sel_dup u_ps_in   (.clk(clk), .d(pd_d[7]),  .q(ps_dup[0]));
+  sel_dup u_ps_out  (.clk(clk), .d(pd_d[8]),  .q(ps_dup[1]));
+  sel_dup u_ps_emit (.clk(clk), .d(pd_d[13]), .q(ps_dup[2]));
   assign ok      = ~illegal;
   logic [1:0] crc_op;
   assign crc_op  = f_instr[isa_pkg::F_CRC_OP_LSB+:isa_pkg::F_CRC_OP_W];
+  wire unused_pd2 = &{1'b0, pp_block, is_crc, crc_op};
 
   // ---- tick, stall, side-set ---------------------------------------------------------------------------
   logic go, execute, stall_now, adv, side_apply, fetch_ok;
@@ -465,7 +492,7 @@ module engine #(
                     (w_src == isa_pkg::WAITSRC_PIN) ? pins_in[4'(in_base_q + w_idx[3:0])] : pins_in[w_idx[3:0]];
   assign w_met    = w_lvl == w_pol;
   assign w_to     = w_to_en && tmr_q == '0;
-  assign wait_stall = w_impl && !w_met && !w_to;
+  assign wait_stall = !w_met && (ps_wait_nto || (ps_wait_to && tmr_q != '0));
   assign wait_alt   = w_impl && !w_met && w_to;
 
   // ---- ISR/OSR/FIFO terms that depend on flops only (they settle while the IMEM macro is still answering) ----
@@ -478,32 +505,30 @@ module engine #(
   assign isrf      = isr_cnt_q >= push_thr_q;
   assign osre      = osr_cnt_q >= pull_thr_q;
   assign pull_now  = autopull_q && osre;                    // OUT takes a fresh word from the TX FIFO first
-  assign n6        = {io_cnt == 5'd0, io_cnt};              // IN/OUT count 0 means 32
+  assign n6        = pd_q[37:32];                           // IN/OUT count (0 means 32), predecoded
   assign ap_fire   = autopush_q && (need_le0 || n6 >= need_push[5:0]);
   assign pp_skip   = pp_ife && (pp_pull ? !osre : !isrf);   // IfFull / IfEmpty: below the threshold, a no-op
 
   logic in_stall, out_stall, push_stall, pull_stall, irq_stall;
-  assign in_stall   = is_in && ap_fire && rxf_full;
-  assign out_stall  = is_out && pull_now && txf_empty;
-  assign push_stall = is_pp && !pp_pull && !pp_skip && pp_block && rxf_full;
-  assign pull_stall = is_pp && pp_pull && !pp_skip && pp_block && txf_empty;
-  assign irq_stall  = is_irq && q_wait && (!stalled_e || irq_in[q_idx]);   // first tick sets the flag, then waits
+  assign in_stall   = ps_dup[0] && ap_fire && rxf_full;
+  assign out_stall  = ps_dup[1] && pull_now && txf_empty;
+  assign push_stall = ps_pushb && !(ps_ife_push && !isrf) && rxf_full;
+  assign pull_stall = ps_pullb && !(ps_ife_pull && !osre) && txf_empty;
+  assign irq_stall  = ps_irqw && (!stalled_e || irq_in[q_idx]);   // first tick sets the flag, then waits
   // LINE / CRC stalls. The CRC bank absorbs the bits of an OUT LINE one per clk after the instruction (`cp_cnt_q`
   // bits pending); an op that reads or retargets the CRC (CRC RESET/DISABLE/EMIT, JMP CRC_OK, IN CRC, CFG CRC_CTL)
   // waits until they are absorbed. That is exact whenever the next such op is at least n clks after OUT LINE n.
   logic obs_hit, obs_stall, out_line_stall, emit_stall, in_line_stall;
-  assign obs_hit = (is_crc && crc_op != isa_pkg::CRCOP_ENABLE) ||
-                   (is_jmp && (j_cond == isa_pkg::COND_CRC_OK || j_cond == isa_pkg::COND_NOT_CRC_OK)) ||
-                   (is_in && in_src == isa_pkg::INSRC_CRC) || (is_cfg && c_sel == isa_pkg::CFGSEL_CRC_CTL);
+  assign obs_hit = ps_obs;   // CRC RESET/DISABLE/EMIT, JMP CRC_OK, IN CRC, CFG CRC_CTL (predecoded)
   assign obs_stall      = obs_hit && cp_cnt_q != 6'd0;
   // timing: the room left in the TX buffer comes from flops (early), only `n6` is late, so one comparator
   logic [5:0] ltx_room;
   logic       emit_over;
   assign ltx_room       = 6'd32 - ltx_cnt_w;
   assign emit_over      = crc_width_w > ltx_room;
-  assign out_line_stall = is_out && out_dst == isa_pkg::OUTDST_LINE && n6 > ltx_room;
-  assign emit_stall     = is_emit && emit_over;
-  assign in_line_stall  = is_in && in_src == isa_pkg::INSRC_LINE && rx_cnt_w < n6;
+  assign out_line_stall = ps_out_line && n6 > ltx_room;
+  assign emit_stall     = ps_dup[2] && emit_over;
+  assign in_line_stall  = ps_in_line && rx_cnt_w < n6;
   assign stall_now  = wait_stall || in_stall || out_stall || push_stall || pull_stall || irq_stall || obs_stall ||
                       out_line_stall || emit_stall || in_line_stall;
 

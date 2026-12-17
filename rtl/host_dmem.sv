@@ -26,6 +26,9 @@ module host_dmem #(
     // sim back door: host TX pushes
     input  logic [N-1:0]    dbg_push,
     input  logic [N*32-1:0] dbg_din,
+    input  logic [N-1:0]    dbg_pop,       // sim back door: host RX pops (Chip.pop_rx); the SPI path uses peek and commit
+    input  logic [N-1:0]    chain_v,       // post-step RX view of each engine (a word pushed this clk counts)
+    input  logic [N*32-1:0] chain_h,
     // per-engine state
     input  logic [N-1:0]    tx_ring_en,
     input  logic [N-1:0]    rx_ring_en,
@@ -40,6 +43,7 @@ module host_dmem #(
     output logic [N-1:0]    fifo_pop,    // SPI commit of an RX FIFO head
     output logic [N-1:0]    commit_rx,   // SPI commit of an RX ring head (end of clk)
     output logic [N-1:0]    ovf_set,
+    output logic [N-1:0]    fifo_unf_set,  // a back-door pop of an empty RX FIFO (host_unf)
     output logic            hostq_ovf_set,
     // dmem_rings host side
     output logic [2:0]      host_kind,
@@ -71,6 +75,8 @@ module host_dmem #(
   logic [9:0]  enq_a;
   logic [31:0] enq_w;
   logic        peek_ring, push_ring;
+  logic        dpop_any;
+  logic [1:0]  dpop_k;
   always_comb begin
     spi_drd  = hq_valid && hq_kind == 2'd0;
     spi_dwr  = hq_valid && hq_kind == 2'd1;
@@ -88,6 +94,11 @@ module host_dmem #(
     for (int k = N - 1; k >= 0; k--) begin
       if (dbg_push[k] && tx_ring_en[k]) begin dbg_any = 1'b1; dbg_k = 2'(k); end
     end
+    // lowest back-door RX pop (the harness issues one host FIFO op per clk)
+    dpop_any = 1'b0; dpop_k = '0;
+    for (int k = N - 1; k >= 0; k--) begin
+      if (dbg_pop[k]) begin dpop_any = 1'b1; dpop_k = 2'(k); end
+    end
     // the one request that enters hostq this clk
     enq_v = 1'b0; enq_kind = 3'd0; enq_e = hq_eng; enq_a = '0; enq_w = hq_wdata;
     if (spi_drd) begin
@@ -100,6 +111,8 @@ module host_dmem #(
       enq_v = 1'b1; enq_kind = 3'd4;
     end else if (dbg_any) begin
       enq_v = 1'b1; enq_kind = 3'd4; enq_e = dbg_k; enq_w = dbg_din[dbg_k*32 +: 32];
+    end else if (dpop_any && rx_ring_en[dpop_k]) begin
+      enq_v = 1'b1; enq_kind = 3'd5; enq_e = dpop_k;
     end
   end
 
@@ -146,7 +159,7 @@ module host_dmem #(
 
   // ---- FIFO-mode ops and drops ----------------------------------------------------------------------------------
   always_comb begin
-    fifo_push = '0; fifo_din = '0; fifo_pop = '0; commit_rx = '0; ovf_set = '0; hostq_ovf_set = 1'b0;
+    fifo_push = '0; fifo_din = '0; fifo_pop = '0; commit_rx = '0; ovf_set = '0; hostq_ovf_set = 1'b0; fifo_unf_set = '0;
     p2_v = 1'b0; p2_ok = 1'b1; p2_w = '0;
     for (int k = 0; k < N; k++) begin
       // pushes into the TX FIFO (ring-mode pushes go through hostq)
@@ -163,10 +176,20 @@ module host_dmem #(
     end
     // ring-mode push into a full hostq overflows that engine
     if (enq_v && hq_full_eff && enq_kind == 3'd4) ovf_set[enq_e] = 1'b1;
-    if (enq_v && hq_full_eff && (enq_kind == 3'd1)) hostq_ovf_set = 1'b1;
+    if (enq_v && hq_full_eff && (enq_kind == 3'd1 || enq_kind == 3'd5)) hostq_ovf_set = 1'b1;
     // read ops
     if (enq_v && hq_full_eff && (enq_kind == 3'd2 || enq_kind == 3'd3)) begin
       p2_v = room_apply; p2_ok = 1'b0; p2_w = '0;       // a read that finds hostq full returns 0 (no flag)
+    end
+    // FIFO-mode back-door pop (Chip.pop_rx, ring off): an empty FIFO is host_unf, a full result queue leaves the word
+    // and sets hostq_ovf, otherwise the head lands in the result queue and leaves the FIFO in this clk
+    if (dpop_any && !rx_ring_en[dpop_k]) begin
+      if (!chain_v[dpop_k]) fifo_unf_set[dpop_k] = 1'b1;
+      else if (!room_apply) hostq_ovf_set = 1'b1;
+      else begin
+        fifo_pop[dpop_k] = 1'b1;
+        p2_v = 1'b1; p2_ok = 1'b1; p2_w = chain_h[dpop_k*32 +: 32];
+      end
     end
     // FIFO-mode peek: sampled the clk after the op, so it sees the FIFO after this op's own commit pop (the model
     // applies commit before peek); a read that finds no room is a no-op

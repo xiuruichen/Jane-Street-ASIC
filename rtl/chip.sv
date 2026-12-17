@@ -105,6 +105,7 @@ module chip #(
   logic commit_valid, rd_req;
   logic [N-1:0]   e_rx_empty, e_tx_full, e_tx_room, e_tx_room2, e_host_room, host_ovf_q;
   // host ops (host_dmem) and the DMEM rings
+  logic [N-1:0]   fd_unf_set;
   logic [N-1:0]   fifo_push, fifo_pop, commit_rx, hd_ovf_set, ring_rx_pop, tx_land, tx_chain, r_ovf_set, r_unf_set;
   logic [N*32-1:0] fifo_din;
   logic           hostq_ovf_set, host_ack, hp_next, res_valid, res_ok, host_rq_room;
@@ -152,7 +153,7 @@ module chip #(
         .host_exec_word(exec_valid[e] ? exec_word : h_exec_word[e*32+:32]),
         .host_tx_push(fifo_push[e]), .chain_tx_push(tx_land[e] | tx_chain[e]), .chain_tx_din(tx_land[e] ? dmem_q : chain_w),
         .host_tx_din(fifo_din[e*32+:32]),
-        .host_rx_pop(h_rx_pop[e] | fifo_pop[e] | ring_rx_pop[e]),
+        .host_rx_pop(fifo_pop[e] | ring_rx_pop[e]),
         .chain_valid(e_chain_valid[e]), .chain_head(e_chain_head[e*32+:32]),
         .host_rx_second(e_rx_second[e*32+:32]), .host_rx_two(e_rx_two[e]),
         .host_rx_dout(e_rx_dout[e*32+:32]), .host_rx_empty(e_rx_empty[e]), .host_tx_full(e_tx_full[e]), .host_tx_room(e_host_room[e]), .tx_room1(e_tx_room[e]), .tx_room2(e_tx_room2[e]), .running(e_running[e]),
@@ -186,7 +187,8 @@ module chip #(
       .clk(clk), .clear(clear), .hq_valid, .hq_kind, .hq_eng, .hq_addr, .hq_wdata, .commit_valid, .commit_eng,
       .dbg_push(h_tx_push), .dbg_din(h_tx_din), .tx_ring_en, .rx_ring_en, .host_room(e_host_room),
       .rx_empty(e_rx_empty), .rx_dout(e_rx_dout), .rx_second(e_rx_second), .rx_two(e_rx_two),
-      .fifo_push, .fifo_din, .fifo_pop, .commit_rx, .ovf_set(hd_ovf_set), .hostq_ovf_set,
+      .dbg_pop(h_rx_pop), .chain_v(e_chain_valid), .chain_h(e_chain_head),
+      .fifo_push, .fifo_din, .fifo_pop, .commit_rx, .ovf_set(hd_ovf_set), .fifo_unf_set(fd_unf_set), .hostq_ovf_set,
       .host_kind(d_kind), .host_e(d_e), .host_a(d_a), .host_w(d_w), .host_rq_room, .host_ack, .hp_next,
       .res_valid, .res_ok, .res_word, .rd_data(rd_data_q), .rd_valid(rd_valid_q), .rd_ok(rd_ok_q), .rd_req);
   // Unused coder outputs belong to the next integration slice.
@@ -197,7 +199,7 @@ module chip #(
       .imem_we, .imem_waddr, .imem_wdata, .exec_valid, .exec_word,
       .hq_valid, .hq_kind, .hq_eng, .hq_addr, .hq_wdata, .commit_valid, .commit_eng, .rx_dest, .ring_cfg, .set_tx, .set_rx,
       .rd_data(rd_data_q), .rd_valid(rd_valid_q), .rd_ok(rd_ok_q), .rd_req, .ring_ro,
-      .host_ovf_set(hd_ovf_set | r_ovf_set), .host_unf_set(r_unf_set), .hostq_ovf_set,
+      .host_ovf_set(hd_ovf_set | r_ovf_set), .host_unf_set(r_unf_set | fd_unf_set), .hostq_ovf_set,
       .crc_a_ctl(hc_a_ctl), .crc_a_poly(hc_a_poly), .crc_a_init(hc_a_init), .crc_a_xorout(hc_a_xor),
       .crc_a_residue(hc_a_res), .crc_b_ctl(hc_b_ctl), .crc_b_poly(hc_b_poly), .crc_b_init(hc_b_init),
       .crc_b_xorout(hc_b_xor), .crc_b_residue(hc_b_res),

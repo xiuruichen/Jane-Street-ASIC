@@ -201,8 +201,8 @@ def _fifo_events(stim: Stimulus, cycles: int) -> dict[int, list]:
     out: dict[int, list] = {}
     seen = set()
     for clk, eng, op, word in stim.fifo_events:
-        if 0 <= clk < cycles and (clk, eng, op) not in seen:  # one push and one pop per engine per clk
-            seen.add((clk, eng, op))
+        if 0 <= clk < cycles and clk not in seen:  # one host FIFO op per clk (the RTL request path takes one per clk)
+            seen.add(clk)
             out.setdefault(clk, []).append((op, eng, word & 0xFFFFFFFF))
     return out
 

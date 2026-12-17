@@ -41,9 +41,9 @@ REPORT_RANDOM = ROOT / "docs" / "verification" / "mutations_random.md"
 # test selection (pytest -k): the random Hypothesis tests of every R task, the 20k-clk long runs, and the rest
 K_RANDOM = "random_straightline or random_r4_lockstep or jmp_loop_lockstep"
 K_LONG = "long_run"
-K_DIRECTED = "not (random_straightline or random_r4 or jmp_loop_lockstep or long_run or depth4)"
+K_DIRECTED = "not (random_straightline or random_r4 or jmp_loop_lockstep or long_run or depth4 or random_line_chip)"   # random_line_chip: 44 min at the ci profile, lockstep-ci runs it
 RANDOM_TIMEOUT = 1500
-DIRECTED_TIMEOUT = 3600   # the directed suite grew (ring and firmware lockstep): the unmutated baseline needs about 40 min on a CI runner
+DIRECTED_TIMEOUT = 2400   # the directed suite grew (ring and firmware lockstep)
 
 
 @dataclass

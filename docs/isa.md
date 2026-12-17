@@ -399,6 +399,9 @@ Reason: with the SRAM macro in the fetch loop the slow corner failed by 3 ns at 
 - `request_tick()` (host step on a halted engine): exactly one tick on the next allowed clk (the next clk unless a refetch or the guard blocks it), the divider bypassed (its accumulator is untouched, RESYNC is not evaluated). Pending until consumed: snapshot `step_pend`. A step request for a running engine is ignored. A halted-engine tick runs the full tick: instruction, line slots, TMR decrement.
 - `restart()`: `pc`=0, `delay_left`=0, `stalled`=0, divider `acc`=0 (so restarted engines are tick-phase aligned; the divider period is kept), pending EXEC and step request dropped, `tx_fifo` and `rx_fifo` emptied. Registers, line state, CRC, flags and config are untouched.
 
+### RX CRC bit and same-tick CFG/CRC ops (ruling 2026-12-17)
+An RX bit decoded in a tick is fed to the CRC bank that was active before that tick's instruction, on the register as the instruction left it. A CFG CRC_CTL bank switch in the same tick does not redirect the bit. A CRC RST in the same tick resets first and then absorbs the bit. RTL: the bit, its enable and the bank are registered and absorbed one clk later; ticks are never adjacent and no instruction reads the CRC in that clk, so the lag is invisible.
+
 ## Chip model (normative; `sw/polyglot/chip.py`, P7a)
 
 Halted engines still sample `rs_prev` every clk. The `Engine` op semantics live in `engine_ops.py` (mixin); `engine.py` holds the clock model.

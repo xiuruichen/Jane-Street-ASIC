@@ -3,7 +3,7 @@
 // are the regmap's registers, taken as ports), RX->TX chaining, one DMEM access per clk on the single 512x32 macro
 // (registered read, data on `ram_q` the clk after the access).
 //
-// Scope: the host request queue (hostq, depth 4) and the host result queue (depth 4) stay OUTSIDE (spi/regmap): this
+// Scope: the host request queue (hostq, depth 2) and the host result queue (depth 2) stay OUTSIDE (spi/regmap): this
 // module sees the head request (`host_kind`) and acks it when it is served in the host slot.
 //
 // Per-clk order (model order): [host read data lands -> result] [engine read lands -> tx push] [slot action]

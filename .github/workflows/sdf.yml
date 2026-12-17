@@ -74,7 +74,7 @@ jobs:
           sed -i 's#Clock(dut.clk, 16, unit="ns")#Clock(dut.clk, ${{ steps.r.outputs.period }}, unit="ns")#' test.py
           grep -n "sdf_annotate" tb.v; grep -n "Clock(" test.py
           rm -f results.xml; make clean
-          COMPILE_ARGS="-gspecify" GATES=yes make 2>&1 | tee sim.log | tail -40
+          COMPILE_ARGS="-gspecify -ginterconnect" GATES=yes make 2>&1 | tee sim.log | tail -40
           python -m cocotb_tools.check_results results.xml 2>/dev/null || python - <<'PY'
           import xml.etree.ElementTree as ET, sys
           r = ET.parse("results.xml").getroot()

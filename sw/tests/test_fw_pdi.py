@@ -40,7 +40,10 @@ def par(b):
 
 
 class PdiTarget:
-    GUARD = 2           # falling clock edges before a reply starts
+    GUARDS = {0: 128, 1: 64, 2: 32, 3: 16, 4: 8, 5: 4, 6: 2, 7: 2}     # CTRL.GUARDTIME bits 2:0: idle bits before a reply
+
+    def guard(self):
+        return self.GUARDS[self.regs.get(2, 0) & 7]
 
     def __init__(self, mem=None, regs=None, bad_par=()):
         self.mem = dict(mem or {})
@@ -85,7 +88,7 @@ class PdiTarget:
             self.drive = self.tx.pop(0)
         elif self.txq and not self.in_frame:
             self.wait += 1
-            if self.wait >= self.GUARD:
+            if self.wait >= self.guard():
                 byte = self.txq.pop(0)
                 p = par(byte) ^ (1 if self.replies in self.bad_par else 0)
                 self.replies += 1
@@ -325,6 +328,12 @@ def test_target_parity_error_is_flagged_and_stop_bits_returned():
     words = seq_bytes([0x80]) + [w_recv()] + seq_bytes([0x80]) + [w_recv()]
     b, rx, _ = run_pdi(words, t, 2)
     assert rx == [ok(0x5A), ok(0x5A, perr=1)]
+
+
+def test_default_guard_time_of_128_bits_is_covered_by_the_start_bit_window():
+    t = PdiTarget(regs={0: 0x5A})              # CTRL = 0: guard time 128 bits
+    b, rx, _ = run_pdi(seq_bytes([0x80]) + [w_recv()], t, 1)
+    assert rx == [ok(0x5A)] and t.guard() == 128
 
 
 def test_no_target_start_bit_gives_0x1000():

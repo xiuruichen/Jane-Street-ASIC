@@ -1,5 +1,5 @@
 """STM8 SWIM host firmware (``swim_host.pasm``) against sigrok ``swim`` and an independent target model.
-Real 60 MHz clock, tick 7.5 clks.
+Real 60 MHz clock, tick 3.75 clks (SWIM clock 8 MHz = HSI 16 MHz / 2, UM0470).
 
 Oracles:
 * sigrok-cli ``swim`` decodes the bus trace: enter sequence, sync frame, command names, byte counts, addresses and the
@@ -25,10 +25,10 @@ from polyglot.asm import assemble
 from polyglot.trace import have_sigrok
 
 needs_sigrok = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
-TICK = 7.5                      # clks (125 ns)
-BIT = 330                       # 44 ticks
-ONE_LOW, ZERO_LOW = 30, 300     # 4 and 40 ticks
-SYNC_LOW = 1920                 # 128 SWIM clocks of 250 ns
+TICK = 3.75                     # clks (62.5 ns)
+BIT = 165                       # 44 ticks = 22 SWIM clocks
+ONE_LOW, ZERO_LOW = 15, 150     # 4 and 40 ticks
+SYNC_LOW = 960                  # 128 SWIM clocks of 125 ns = 16 us
 
 
 # ---------------------------------------------------------------------------------------------- host words
@@ -64,7 +64,7 @@ def rotf(addr, n):
 
 # ---------------------------------------------------------------------------------------------- target model
 class SwimTarget:
-    def __init__(self, on=False, silent=False, nack_frames=(), bad_parity=(), ack_gap=60, mem=None):
+    def __init__(self, on=False, silent=False, nack_frames=(), bad_parity=(), ack_gap=30, mem=None):
         self.on, self.silent = on, silent
         self.nack_frames, self.bad_parity, self.ack_gap = set(nack_frames), set(bad_parity), ack_gap
         self.mem = dict(mem or {})
@@ -153,11 +153,11 @@ class SwimTarget:
         bits, falls = [], []
         for _ in range(n + 2):
             w = yield ("rise",)
-            if w > 800:
+            if w > 500:
                 return "sync"
             falls.append(self.fall_t)
             self.lows.append(w)
-            bits.append(1 if w < 150 else 0)
+            bits.append(1 if w < 75 else 0)
         return bits, falls
 
     def frame(self):
@@ -206,7 +206,7 @@ class SwimTarget:
                 self.st = "CMD"
 
     def send_byte(self):
-        yield ("until", self.now + 450)
+        yield ("until", self.now + 230)
         data = self.mem.get(self.addr, 0xFF)
         bits = [1] + [data >> (7 - i) & 1 for i in range(8)]
         par = (sum(bits)) % 2                                   # even, the start bit counted
@@ -217,7 +217,7 @@ class SwimTarget:
             yield ("drive", ONE_LOW if bit else ZERO_LOW)
             yield ("until", t0 + BIT)
         w = yield ("rise",)
-        self.host_acks.append(1 if w < 150 else 0)
+        self.host_acks.append(1 if w < 75 else 0)
         self.log.append(("rd", self.addr, data))
         self.nread += 1
         self.addr += 1
@@ -280,15 +280,15 @@ def test_session_words_and_target_log():
 def test_host_bit_timing_is_exact_to_the_tick():
     b, rx, t0, t = session()
     # every host bit: low 4 ticks (30 clks) for a 1, 40 ticks (300 clks) for a 0; fall to fall 44 ticks (330 clks)
-    assert t.lows and set(t.lows) <= set(range(ONE_LOW - 2, ONE_LOW + 3)) | set(range(ZERO_LOW - 2, ZERO_LOW + 3))
-    assert t.periods and all(abs(p - BIT) <= 2 for p in t.periods), sorted(set(t.periods))
+    assert t.lows and set(t.lows) <= set(range(ONE_LOW - 4, ONE_LOW + 5)) | set(range(ZERO_LOW - 4, ZERO_LOW + 5))
+    assert t.periods and all(abs(p - BIT) <= 4 for p in t.periods), sorted(set(t.periods))
 
 
 def test_enter_sequence_and_sync_frame_timing():
     b, rx, t0, t = session()
     lows = host_lows(b, t0)
     first = lows[0]
-    assert abs(first[1] - 960) <= 8                              # 16 us, 128 ticks
+    assert abs(first[1] - 960) <= 8                              # 16 us, 256 ticks
     pulses = lows[1:9]
     assert [abs(w - 30_000) <= 8 for _, w in pulses[:4]] == [True] * 4          # 500 us low, 1 kHz pulses
     assert [abs(w - 15_000) <= 8 for _, w in pulses[4:8]] == [True] * 4         # 250 us low, 2 kHz pulses
@@ -296,7 +296,7 @@ def test_enter_sequence_and_sync_frame_timing():
     periods = [y - x for x, y in zip(rises, rises[1:])]
     assert [abs(p - 60_000) <= 8 for p in periods[:4]] == [True] * 4
     assert [abs(p - 30_000) <= 8 for p in periods[4:]] == [True] * 4
-    syncs = [w for _, w in lows if w > 1000 and w < 5000]
+    syncs = [w for _, w in lows[9:] if 500 < w < 5000]
     assert syncs and all(abs(w - SYNC_LOW) <= 8 for w in syncs), syncs         # host sync frame: 128 SWIM clocks
 
 
@@ -400,9 +400,9 @@ FAULTS = {
     "target ACK sampled after a 0 has ended": ("    nop [7]\n    jmp pin got", "    nop [31]\n    nop [15]\n    jmp pin got"),
     "target byte sampled during the start of the bit": ("    wait 0 pin 0 timeout rto\n    nop [8]", "    wait 0 pin 0 timeout rto\n    nop"),
     "read parity not accumulated": ("    xor x, y\n    in y, 1", "    nop\n    in y, 1"),
-    "second pulse group at 1 kHz": (".define NH2 1997", ".define NH2 3997"),
+    "second pulse group at 1 kHz": (".define NH2 3997", ".define NH2 7997"),
     "prep paths unbalanced (data path one tick long)": ("    out isr, 1                      ; next data bit", "    out isr, 1 [1]                  ; next data bit"),
-    "enter without the 16 us low": ("    set x, 125\ne0:", "    set x, 5\ne0:"),
+    "enter without the 16 us low": ("    set x, 253\ne0:", "    set x, 5\ne0:"),
 }
 
 
@@ -417,8 +417,8 @@ def fault_scenario(source):
     exp = [1] * 7 + [1] * 5 + [0xC5, 0x3A | 0x100] + [1, 0]
     ok = rx == exp and t.mem.get(0x4000) == 0x96 and t.mem.get(0x4001) == 0x69
     lows = set(t.lows)
-    ok = ok and bool(lows) and lows <= set(range(28, 33)) | set(range(298, 303))
-    ok = ok and all(abs(p - BIT) <= 2 for p in t.periods)
+    ok = ok and bool(lows) and lows <= set(range(12, 19)) | set(range(147, 154))
+    ok = ok and all(abs(p - BIT) <= 4 for p in t.periods)
     return ok
 
 

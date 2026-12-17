@@ -4,10 +4,10 @@
 ; Instructions : 125 (of 256)
 ; Engines/pins : 1 engine. SWIM = P0, open drain through SET PINDIRS (the pin value stays 0), read back with
 ;                WAIT PIN / JMP PIN / MOV PINS (in_base = jmp_pin = 0). An external pull-up makes the high level.
-; Protocol     : STM8 SWIM, UM0470. The target's SWIM clock is taken as 4 MHz (HSI/2), 250 ns. A bit is 22
+; Protocol     : STM8 SWIM, UM0470. The SWIM clock is HSI/2 = 8 MHz (UM0470 with the 16 MHz HSI), 125 ns. A bit is 22
 ;                SWIM clocks: a 1 is low for 2 clocks and high for 20, a 0 is low for 20 and high for 2.
 ;                Enter sequence: the host holds the line low for 16 us, then four pulses at 1 kHz and four at
-;                2 kHz; the target answers with a synchronisation frame (low for 128 SWIM clocks = 32 us).
+;                2 kHz; the target answers with a synchronisation frame (low for 128 SWIM clocks = 16 us).
 ;                A host synchronisation frame is a 128 clock low. A command frame is start 0, three command bits
 ;                MSB first, even parity, and a target ACK bit; a byte frame is start 0, eight data bits MSB first,
 ;                even parity, and a target ACK bit. A target byte (read on the fly) is start 1, eight data bits,
@@ -19,7 +19,7 @@
 ;                3 BYTE WRITE      : 3 << 29 | byte << 21; RX 1 ACK, 0 NACK, 2 no answer.
 ;                4 BYTE READ       : RX byte | parity_error << 8, or 0x200 if the target did not answer.
 ;                A frame of kind 5 to 7 is dropped without an answer word.
-; Timing       : tick = 125 ns (div 7.5 at 60 MHz), half a SWIM clock; a bit is 44 ticks. The ACK bit and every
+; Timing       : tick = 62.5 ns (div 3.75 at 60 MHz), half a SWIM clock; a bit is 44 ticks (2.75 us). The ACK bit and every
 ;                target bit is sampled 10 ticks (5 SWIM clocks) after its falling edge: a 1 is already high, a 0
 ;                is still low. Host bits are exact to the tick (the next bit is chosen and the parity computed
 ;                in the long phase of the current bit, on three code paths padded to the same length).
@@ -31,12 +31,12 @@
     in_base=0 jmp_pin=0
     in_shift_right=0 out_shift_right=0
     pull_thresh=11 push_thresh=10
-    div=7.5
+    div=3.75
 }
-.define NH1 3997                    ; 1 kHz pulses: high 4000 ticks
-.define NL1 3996                    ; low 4000 ticks (the loop counter instruction is inside the low)
-.define NH2 1997
-.define NL2 1996
+.define NH1 7997                    ; 1 kHz pulses: high 8000 ticks (500 us)
+.define NL1 7996                    ; low 4000 ticks (the loop counter instruction is inside the low)
+.define NH2 3997
+.define NL2 3996
 
 .macro prep
     jmp !y \@data                   ; y = 0: data bits (or the parity bit) come next
@@ -73,9 +73,9 @@ kinds:
 ; ---- entry sequence: 16 us low, 4 pulses at 1 kHz, 4 at 2 kHz, then the target's sync frame
 enter:
     set pindirs, 1
-    set x, 125
+    set x, 253
 e0:
-    jmp x-- e0                      ; low 1 + 1 + 126 = 128 ticks = 16 us
+    jmp x-- e0                      ; low 1 + 1 + 254 = 256 ticks = 16 us
     set y, 3
 g1:
     set pindirs, 0
@@ -100,7 +100,7 @@ g2l:
     jmp y-- g2
     set pindirs, 0
     set y, 1
-    setr tmr, 4000                  ; the target answers within 500 us
+    setr tmr, 8000                  ; the target answers within 500 us
     wait 0 pin 0 timeout noresp
     wait 1 pin 0 timeout noresp     ; its sync frame ends
     jmp answer

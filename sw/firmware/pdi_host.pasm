@@ -15,9 +15,11 @@
 ;                          if the parity over data and parity bit is odd (parity error), 0x1000 = no start bit.
 ;                2 BREAK : 12 clocks with DATA low, then 12 with DATA high. No RX word.
 ;                3 IDLE  : (n - 1) << 2: n clocks with DATA high (enable sequence, guard time). No RX word.
-; Timing       : tick = 4 clks. A bit is 4 ticks (PDI_CLK 3.75 MHz, 2 ticks low and 2 high) when sending; the
-;                host samples the target's bit 2 ticks after the rising edge, the target changes data after the
-;                falling edge.
+; Timing       : tick = 4 clks. A sent bit is 4 ticks (PDI_CLK 3.75 MHz, 2 ticks low and 2 high). While receiving,
+;                a bit is 8 ticks (1.875 MHz, 2 low and 6 high: the host samples 2 ticks after the rising edge and
+;                counts parity) and the start-bit search runs at 6 ticks per clock (2.5 MHz); PDI is synchronous, so
+;                only the minimum clock periods matter. The target changes data after the falling edge. The default
+;                guard time of the target is 128 bits, so the search window is 1040 clocks.
 ; Oracle       : sigrok-cli avr_pdi on CLK and DATA (UART framing with parity and stop checks, KEY, STCS, LDCS, LDS,
 ;                STS and REPEAT decoded, host and device data) plus a target model in the test that answers the
 ;                reads from a register file and a memory.

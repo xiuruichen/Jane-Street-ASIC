@@ -5,7 +5,7 @@
            its reason, and the per-shard load.
   weights  merge shard reports into shard_weights.json (measured seconds per node id, per mode).
 
-Usage: python tests/ci_tools.py gate --mode standard --collected ids.txt report-*.json
+Usage: python tests/ci_tools.py gate --mode standard --collected ids.txt [--all-collected ids-all.txt] report-*.json
        python tests/ci_tools.py weights --mode standard --out tests/shard_weights.json report-*.json
 """
 import argparse
@@ -49,8 +49,19 @@ def gate(a):
                 skips.append((nid, v["reason"]))
             if v["outcome"] == "failed":
                 bad.append(f"failed: {nid}")
+    desel = []
+    if a.all_collected:                      # collected with --div-min=1: the tests the hardware minimum divider takes out
+        allc = {x.strip() for x in Path(a.all_collected).read_text().splitlines() if "::" in x}
+        desel = sorted(allc - cset)
+        bad += [f"in the --div-min=2 set but not in the all-tests set: {m}" for m in sorted(cset - allc)]
     print(f"mode={a.mode} collected={len(cset)} ran={len(seen)} "
-          f"passed={res['passed']} failed={res['failed']} skipped={res['skipped']} xfailed={res['xfailed']}")
+          f"passed={res['passed']} failed={res['failed']} skipped={res['skipped']} xfailed={res['xfailed']} "
+          f"deselected={len(desel)}")
+    if desel:
+        print(f"deselected: {len(desel)} tests need divider 1, which the hardware does not have (docs/protocols.md, "
+              f"\"Tests that need divider 1\")")
+        for nid in desel:
+            print(f"  DESELECTED {nid}")
     print(f"remaining skips: {len(skips)}")
     for nid, why in skips:
         print(f"  SKIP {nid}: {why}")
@@ -77,6 +88,7 @@ def main():
     ap.add_argument("cmd", choices=["gate", "weights"])
     ap.add_argument("--mode", default="standard")
     ap.add_argument("--collected")
+    ap.add_argument("--all-collected", help="ids collected with --div-min=1, to count the deselected tests")
     ap.add_argument("--out")
     ap.add_argument("reports", nargs="+")
     a = ap.parse_args()

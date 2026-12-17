@@ -5,18 +5,15 @@ name: sw
 # Second mode "div2" (pytest --div-min=2, the divider-2 clock fallback) runs on dispatch and nightly only.
 on:
   push:
-    paths-ignore:
-      - "docs/*/**"
-      - "docs/env.md"
-      - "docs/ethernet.md"
-      - "docs/host.md"
-      - "docs/judge-replay.md"
-      - "docs/pasm.md"
-      - "docs/protocols.md"
-      - "docs/usb.md"
-      - "README.md"
-      - "CLAUDE.md"
-      - "AGENTS.md"
+    branches-ignore: [fw-next, 'backup/**']
+    paths:
+      - "sw/**"
+      - "rtl/**"
+      - "scripts/**"
+      - "docs/isa.md"
+      - "test/lockstep/*.txt"
+      - "test/lockstep/*.h"
+      - ".github/workflows/sw.yaml"
   workflow_dispatch:
   schedule:
     - cron: "23 3 * * *"
@@ -58,12 +55,15 @@ jobs:
         run: |
           cd sw
           python -m pytest --collect-only -q -p no:cacheprovider | grep '::' > "$RUNNER_TEMP/ids.txt"
+          python -m pytest --collect-only -q -p no:cacheprovider --div-min=1 | grep '::' > "$RUNNER_TEMP/ids-all.txt"
           wc -l "$RUNNER_TEMP/ids.txt"
           test "$(sort "$RUNNER_TEMP/ids.txt" | uniq -d | wc -l)" = 0
       - uses: actions/upload-artifact@v4
         with:
           name: collected-ids
-          path: ${{ runner.temp }}/ids.txt
+          path: |
+            ${{ runner.temp }}/ids.txt
+            ${{ runner.temp }}/ids-all.txt
 
   test:
     needs: plan
@@ -127,6 +127,6 @@ jobs:
           rc=0
           for mode in $(echo '${{ needs.plan.outputs.modes }}' | python3 -c 'import json,sys; print(*json.load(sys.stdin))'); do
             echo "== $mode =="
-            python3 sw/tests/ci_tools.py gate --mode "$mode" --collected ids/ids.txt reports/report-$mode-*.json || rc=1
+            python3 sw/tests/ci_tools.py gate --mode "$mode" --collected ids/ids.txt --all-collected ids/ids-all.txt reports/report-$mode-*.json || rc=1
           done
           exit $rc

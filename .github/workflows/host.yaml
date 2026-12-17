@@ -1,18 +1,13 @@
 name: host
 on:
   push:
-    paths-ignore:
-      - "docs/*/**"
-      - "docs/env.md"
-      - "docs/ethernet.md"
-      - "docs/host.md"
-      - "docs/judge-replay.md"
-      - "docs/pasm.md"
-      - "docs/protocols.md"
-      - "docs/usb.md"
-      - "README.md"
-      - "CLAUDE.md"
-      - "AGENTS.md"
+    branches-ignore: [fw-next, 'backup/**']
+    paths:
+      - "rtl/**"
+      - "test/lockstep/**"
+      - "sw/polyglot/**"
+      - "sw/pyproject.toml"
+      - ".github/workflows/host.yaml"
   workflow_dispatch:
 concurrency:
   group: "${{ github.workflow }}-${{ github.ref }}"

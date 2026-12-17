@@ -50,10 +50,9 @@ def test_fallback_build_no_setr_div_below_2(name):
     assert not bad, bad
 
 
+@pytest.mark.needs_div1
 def test_normal_mode_defaults_unchanged():
     """Fallback support must not slow normal mode: default builds keep divider 1."""
-    if div_floor() > 1:
-        pytest.skip("divider 1 not available")
     for name in ("spi_target.pasm", "spi_ctrl.pasm", "pdm_tx.pasm", "eeprom24_rw.pasm",
                  "smbus_pec_tx.pasm"):
         assert ticks_clks(build(name)) == 1, name

@@ -332,10 +332,9 @@ def run_freq(f_hz, gates=3):
     return b, t0
 
 
-@pytest.mark.parametrize("f_hz,exact", [(1_000_000, 1000), (2_500_000, 2500), (10_000_000, 10000)])
+@pytest.mark.parametrize("f_hz,exact", [(1_000_000, 1000), (2_500_000, 2500),
+                                         pytest.param(10_000_000, 10000, marks=pytest.mark.needs_div1)])   # 3 ticks per edge: 10 MHz needs 1-clk ticks
 def test_freq_counter_counts_edges_per_1ms_gate(f_hz, exact):
-    if f_hz > 5_000_000 and div_floor() > 1:
-        pytest.skip("divider 1 not available")     # 3 ticks per edge: 10 MHz needs 1-clk ticks
     b, _ = run_freq(f_hz)
     got = b.drain_rx(0, 3, limit=2000)
     for i, c in enumerate(got):

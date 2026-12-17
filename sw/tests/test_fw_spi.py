@@ -4,7 +4,7 @@ import random
 
 import pytest
 
-from fw_helpers import Bench, build, div_floor
+from fw_helpers import Bench, build
 from fw_models import SpiTargetModel
 from polyglot.trace import have_sigrok, sigrok, write_vcd
 
@@ -17,11 +17,14 @@ RATES = {"clk/4": (2, 1), "clk/8": (4, 1), "clk/16": (8, 1), "1MHz": (30, 1), "1
 needs_sigrok = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
 
 
+def D1(v):
+    """A parameter that needs a 1 clk divider (deselected under --div-min 2; its divider-2 twin has the same rate)."""
+    return pytest.param(*v if isinstance(v, tuple) else (v,), marks=pytest.mark.needs_div1)
+
+
 def run_spi(mode, bits, lsb, rate, n_words=6, seed=1):
     r = random.Random(seed)
     half, tick = RATES[rate]
-    if tick < div_floor():
-        pytest.skip("divider 1 not available")
     cpol, cpha = mode >> 1, mode & 1
     mask = (1 << bits) - 1
     tx = [r.randrange(mask + 1) for _ in range(n_words)]
@@ -49,7 +52,7 @@ def run_spi(mode, bits, lsb, rate, n_words=6, seed=1):
 @pytest.mark.parametrize("lsb", [False, True], ids=["msb", "lsb"])
 @pytest.mark.parametrize("bits", [8, 32])
 @pytest.mark.parametrize("mode", [0, 1, 2, 3])
-@pytest.mark.parametrize("rate", ["clk/4", "clk/8", "clk/6@2", "clk/8@2"])
+@pytest.mark.parametrize("rate", [D1("clk/4"), D1("clk/8"), "clk/6@2", "clk/8@2"])
 def test_spi_modes_bits_order(mode, bits, lsb, rate):
     b, prog, dev, tx, peer, got = run_spi(mode, bits, lsb, rate)
     assert dev.partial == []
@@ -57,7 +60,7 @@ def test_spi_modes_bits_order(mode, bits, lsb, rate):
     assert got == peer             # what the controller shifted in from MISO
 
 
-@pytest.mark.parametrize("rate", ["clk/16", "1MHz", "100kHz", "clk/16@2", "clk/32@2", "1MHz@2"])
+@pytest.mark.parametrize("rate", [D1("clk/16"), D1("1MHz"), "100kHz", "clk/16@2", "clk/32@2", "1MHz@2"])
 @pytest.mark.parametrize("mode", [0, 3])
 def test_spi_rates(mode, rate):
     b, prog, dev, tx, peer, got = run_spi(mode, 8, False, rate, n_words=4, seed=2)
@@ -66,8 +69,8 @@ def test_spi_rates(mode, rate):
 
 @needs_sigrok
 @pytest.mark.parametrize("mode,bits,lsb,rate", [
-    (0, 8, False, "clk/4"), (1, 8, True, "clk/4"), (2, 32, False, "clk/8"),
-    (3, 32, True, "clk/4"), (0, 8, False, "1MHz"),
+    D1((0, 8, False, "clk/4")), D1((1, 8, True, "clk/4")), D1((2, 32, False, "clk/8")),
+    D1((3, 32, True, "clk/4")), D1((0, 8, False, "1MHz")),
     (0, 8, False, "clk/6@2"), (1, 8, True, "clk/6@2"), (2, 32, False, "clk/8@2"),
     (3, 32, True, "clk/6@2"), (0, 8, False, "1MHz@2")])
 def test_spi_sigrok(tmp_path, mode, bits, lsb, rate):

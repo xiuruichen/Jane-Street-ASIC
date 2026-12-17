@@ -1,18 +1,24 @@
 name: hw
 on:
   push:
-    paths-ignore:
-      - "docs/*/**"
-      - "docs/env.md"
-      - "docs/ethernet.md"
-      - "docs/host.md"
-      - "docs/judge-replay.md"
-      - "docs/pasm.md"
-      - "docs/protocols.md"
-      - "docs/usb.md"
-      - "README.md"
-      - "CLAUDE.md"
-      - "AGENTS.md"
+    branches-ignore: [fw-next, 'backup/**']
+    paths:
+      - "rtl/**"
+      - "test/**"
+      - "scripts/**"
+      - "docs/isa.md"
+      - "sw/tests/test_gen_hw.py"
+      - "sw/tests/test_area_budget.py"
+      - "sw/tests/test_impl_boundary.py"
+      - "sw/tests/conftest.py"
+      - "sw/polyglot/**"
+      - "sw/pyproject.toml"
+      - "sw/firmware/uart_tx.pasm"
+      - "sw/firmware/spi_ctrl.pasm"
+      - "sw/firmware/ws2812_tx.pasm"
+      - "sw/firmware/uart_rx.pasm"
+      - "sw/firmware/spi_sink.pasm"
+      - ".github/workflows/hw.yaml"
   workflow_dispatch:
 concurrency:
   group: "${{ github.workflow }}-${{ github.ref }}"

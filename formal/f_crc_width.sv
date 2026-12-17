@@ -41,14 +41,17 @@ module f_crc_width (
   function automatic logic ok(input logic [5:0] w);
     ok = w >= 6'd1 && w <= 6'd32;
   endfunction
+  function automatic logic ok16(input logic [5:0] w);   // bank B is 16 bits wide (2026-12-15 ruling)
+    ok16 = w >= 6'd1 && w <= 6'd16;
+  endfunction
   wire [5:0] post_a = (off_d == isa_pkg::REG_E_CRC_A_CTL_OFF) ? wdata_d[5:0] : a_ctl[5:0];
   wire [5:0] post_b = (off_d == isa_pkg::REG_E_CRC_B_CTL_OFF) ? wdata_d[5:0] : b_ctl[5:0];
   always @* begin
     if (init) assume (clear);
     if (!init) begin
-      p1: assert (ok(a_ctl[5:0]) && ok(b_ctl[5:0]));
+      p1: assert (ok(a_ctl[5:0]) && ok16(b_ctl[5:0]));
       p2: assert (!a_chg || ok(post_a));
-      p3: assert (!b_chg || ok(post_b));
+      p3: assert (!b_chg || ok16(post_b));
     end
   end
 endmodule

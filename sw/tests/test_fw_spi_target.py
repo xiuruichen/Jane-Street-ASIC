@@ -5,9 +5,14 @@ import random
 
 import pytest
 
-from fw_helpers import Bench, build, div_floor
+from fw_helpers import Bench, build
 from fw_models import SpiMasterModel
 from polyglot.trace import have_sigrok, sigrok, write_vcd
+
+
+def D1(v):
+    """A parameter that needs a 1 clk divider (deselected under --div-min 2; every rate but h = 4 has a divider-2 twin)."""
+    return pytest.param(*v, marks=pytest.mark.needs_div1)
 
 
 def run_target(mode, bits, lsb, h, n_words=6, seed=1, gap=120, lead_cs=12, abort=None,
@@ -43,10 +48,8 @@ def run_target(mode, bits, lsb, h, n_words=6, seed=1, gap=120, lead_cs=12, abort
 @pytest.mark.parametrize("lsb", [False, True], ids=["msb", "lsb"])
 @pytest.mark.parametrize("bits", [8, 32])
 @pytest.mark.parametrize("mode", [0, 3])
-@pytest.mark.parametrize("div,h", [(2, 6), (2, 7), (2, 30), (1, 4), (1, 6), (1, 30)])
+@pytest.mark.parametrize("div,h", [(2, 6), (2, 7), (2, 30), D1((1, 4)), D1((1, 6)), D1((1, 30))])
 def test_spi_target(mode, bits, lsb, div, h):
-    if div < div_floor():
-        pytest.skip("divider 1 not available")
     b, mosi, reply, got, m = run_target(mode, bits, lsb, h, div=div)
     assert got == mosi
     assert m.miso_words() == reply
@@ -73,19 +76,17 @@ def test_min_cs_to_first_edge_boundary_div2():
     assert ok(3, lead_cs=8)
 
 
+@pytest.mark.needs_div1
 @pytest.mark.parametrize("mode", [0, 3])
 @pytest.mark.parametrize("cs_after,gap,good", [(1, 3, False), (1, 4, True), (2, 2, False),
                                                 (2, 3, True), (3, 1, False), (3, 2, True)])
 def test_min_cs_spacing_boundary_div1(mode, cs_after, gap, good):
     """DIV=1: next CS fall >= 4 clks after the last rising SCK edge (cs_after + gap)."""
-    if div_floor() > 1:
-        pytest.skip("divider 1 not available")
     assert ok(mode, div=1, cs_after=cs_after, gap=gap) is good
 
 
+@pytest.mark.needs_div1
 def test_min_cs_to_first_edge_boundary_div1():
-    if div_floor() > 1:
-        pytest.skip("divider 1 not available")
     assert not ok(0, div=1, lead_cs=4)
     assert ok(0, div=1, lead_cs=5)
     assert ok(3, div=1, lead_cs=5)
@@ -99,13 +100,11 @@ def test_max_rate_boundary_div2():
 
 
 @pytest.mark.parametrize("mode", [0, 3])
-@pytest.mark.parametrize("div,h", [(2, 12), (1, 6)])
+@pytest.mark.parametrize("div,h", [(2, 12), (2, 6), D1((1, 6))])
 def test_cs_abort_costs_two_frames_then_resyncs(mode, div, h):
     """No CS-abort detection: frame 2 is cut after 3 bits, the target is mid-frame
     when frame 3 starts and completes the word with its bits (garbled, one push),
     frame 4 onward is exact again."""
-    if div < div_floor():
-        pytest.skip("divider 1 not available")
     b, mosi, reply, got, m = run_target(mode, 8, False, h, n_words=8, abort={2: 3}, div=div)
     assert len(got) == 7
     assert got[:2] == mosi[:2]
@@ -114,11 +113,9 @@ def test_cs_abort_costs_two_frames_then_resyncs(mode, div, h):
 
 
 @pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
-@pytest.mark.parametrize("div,h", [(2, 6), (1, 4)])
+@pytest.mark.parametrize("div,h", [(2, 6), D1((1, 4))])
 @pytest.mark.parametrize("mode,bits,lsb", [(0, 8, False), (3, 32, True)])
 def test_spi_target_sigrok(tmp_path, mode, bits, lsb, div, h):
-    if div < div_floor():
-        pytest.skip("divider 1 not available")
     b, mosi, reply, got, m = run_target(mode, bits, lsb, h, n_words=4, seed=5, div=div)
     vcd = tmp_path / "t.vcd"
     write_vcd(vcd, b.rec, ["sck", "mosi", "miso", "cs"], start=1)

@@ -3,6 +3,7 @@ import pytest
 
 from dmem_helpers import (NS, I, jmp, out, pull, run, set_, setup, uart_tx_prog)  # noqa: F401
 from polyglot.chip import Chip
+from polyglot.dmem import HOSTQ_DEPTH
 from polyglot.engine import EngineConfig
 from polyglot.isa import Cond, InSrc, Instr, Op, OutDst, SetDst, encode  # noqa: F401
 
@@ -26,7 +27,7 @@ def test_ring_feeds_uart_tx_600_words_no_underrun(n):
     while len(starts) < 600:
         # (attribute access, not snapshot(): 400k clks)
         hq = c.dmem.hostq
-        if sent < 600 and c.dmem.tx[0].count + len(hq) < 256 and len(hq) < 4:
+        if sent < 600 and c.dmem.tx[0].count + len(hq) < 256 and len(hq) < HOSTQ_DEPTH:
             c.push_tx(0, data[sent])
             sent += 1
         uo, _, _ = c.step()

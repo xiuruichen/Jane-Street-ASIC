@@ -457,8 +457,8 @@ package isa_pkg;
   localparam int CHIP_MAX_ENGINES = 4;
   localparam int CHIP_NPINS = 16;
   localparam int CHIP_DMEM_WORDS = 512;
-  localparam int CHIP_HOSTQ_DEPTH = 4;
-  localparam int CHIP_HOSTRQ_DEPTH = 4;
+  localparam int CHIP_HOSTQ_DEPTH = 2;
+  localparam int CHIP_HOSTRQ_DEPTH = 2;
   localparam int CHIP_RX_DEST_NORMAL = 15;
 
 endpackage

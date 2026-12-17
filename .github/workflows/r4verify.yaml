@@ -5,18 +5,13 @@ name: r4verify
 on:
   push:
     branches: [r4-verify]
-    paths-ignore:
-      - "docs/*/**"
-      - "docs/env.md"
-      - "docs/ethernet.md"
-      - "docs/host.md"
-      - "docs/judge-replay.md"
-      - "docs/pasm.md"
-      - "docs/protocols.md"
-      - "docs/usb.md"
-      - "README.md"
-      - "CLAUDE.md"
-      - "AGENTS.md"
+    paths:
+      - "rtl/**"
+      - "test/**"
+      - "scripts/**"
+      - "sw/polyglot/**"
+      - "sw/pyproject.toml"
+      - ".github/workflows/r4verify.yaml"
   workflow_dispatch:
 jobs:
   lockstep-ci:

@@ -17,8 +17,9 @@ _FW_TESTS = re.compile(r"^(test_fw_|test_usb_|test_eth_)")
 
 
 def pytest_addoption(parser):
-    parser.addoption("--div-min", type=int, default=1,
-                     help="clamp every engine divider period to at least this many clks")
+    parser.addoption("--div-min", type=int, default=2,
+                     help="clamp every engine divider period to at least this many clks (2: the hardware minimum since "
+                          "the pipelined fetch; pass --div-min=1 to run the divider-1 tests of the golden model)")
     parser.addoption("--shard", default=None, metavar="I/N",
                      help="run shard I (1-based) of N: deterministic split of the collected tests "
                           "balanced by the durations in shard_weights.json")
@@ -104,7 +105,18 @@ def pytest_sessionstart(session):
                         returncode=3)
 
 
+def pytest_configure(config):
+    config.addinivalue_line("markers", "needs_div1: needs a divider period of 1 clk, which the pipelined-fetch hardware does not have; "
+                                       "deselected under --div-min >= 2 (the same behaviour is covered by a divider-2 twin, or the rate is "
+                                       "listed as a divider-2 limitation in docs/protocols.md)")
+
+
 def pytest_collection_modifyitems(config, items):
+    if config.getoption("--div-min") > 1:
+        gone = [it for it in items if it.get_closest_marker("needs_div1")]
+        if gone:
+            config.hook.pytest_deselected(items=gone)
+            items[:] = [it for it in items if not it.get_closest_marker("needs_div1")]
     spec = config.getoption("--shard")
     if not spec:
         return

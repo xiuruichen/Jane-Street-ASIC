@@ -4,18 +4,11 @@ on:
   push:
     # Comment out (or remove) the following line to run the FPGA workflow on every push:
     branches: none
-    paths-ignore:
-      - "docs/*/**"
-      - "docs/env.md"
-      - "docs/ethernet.md"
-      - "docs/host.md"
-      - "docs/judge-replay.md"
-      - "docs/pasm.md"
-      - "docs/protocols.md"
-      - "docs/usb.md"
-      - "README.md"
-      - "CLAUDE.md"
-      - "AGENTS.md"
+    paths:
+      - "src/**"
+      - "rtl/**"
+      - "info.yaml"
+      - ".github/workflows/fpga.yaml"
   workflow_dispatch:
 
 jobs:

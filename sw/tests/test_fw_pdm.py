@@ -2,15 +2,13 @@
 independent windowed-average decimator (self-oracle) for the audio content."""
 import pytest
 
-from fw_helpers import Bench, build, div_floor
+from fw_helpers import Bench, build
 
 F = 60_000_000
 
 
-@pytest.fixture(params=[2, 1], ids=["div2", "div1"])
+@pytest.fixture(params=[2, pytest.param(1, marks=pytest.mark.needs_div1)], ids=["div2", "div1"])
 def div(request):
-    if request.param < div_floor():
-        pytest.skip("divider 1 not available")
     return request.param
 
 

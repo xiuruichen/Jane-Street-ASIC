@@ -1115,6 +1115,19 @@ module engine #(
   assign crc_en_eff  = crc_ena_now ? 1'b1 : crc_dis_now ? 1'b0 : crc_en_q;
   assign rx_feed     = rx_dec_valid && crc_en_eff;
   assign crc_stp     = abs_v || rx_feed;
+  // Proof obligation of the registered step parameters (shared by simulation and formal, formal/f_pair.sv): in any clk
+  // where the CRC core steps or an instruction reads the CRC (CRC op, IN, JMP), the registered poly / width / refout
+  // equal the bank-selected values they were loaded from.
+  wire crc_use    = crc_stp || (adv && (is_crc || is_in || is_jmp));
+  wire crc_par_ok = !crc_use || (crc_poly_w == crc_poly_s && crc_width_w == crc_width_s && crc_refout_w == crc_refout_s);
+  wire unused_cp  = &{1'b0, crc_par_ok};
+`ifdef POLYGLOT_SIM
+`ifndef YOSYS
+  always_ff @(posedge clk) begin
+    if (armed_q && !clear && !crc_par_ok) $error("engine: CRC step parameters read in the clk after a bank or config change");
+  end
+`endif
+`endif
   assign tx_feed_crc = adv && is_out && out_dst == isa_pkg::OUTDST_LINE && crc_en_q;
   crc_core u_crc_core (
       .reg_in(crc_act), .width(crc_width_w), .poly(crc_poly_w), .xorout(crc_xor_w), .residue(crc_resid_w),

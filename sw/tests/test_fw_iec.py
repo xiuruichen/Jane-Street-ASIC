@@ -28,6 +28,9 @@ class Listener:
         self.byte_atn = False
         self.widths = []                   # CLK high widths of the bit pulses, in us
         self.rise_t = 0
+        self.setups = []                   # time DATA was stable before each rising CLK edge, in us
+        self.data_t = 0
+        self.prev_data = 0
 
     @staticmethod
     def chip_low(b, p):
@@ -43,6 +46,9 @@ class Listener:
         b.set_in(1, clk)
         b.set_in(2, atn)
         chip_data_low = self.chip_low(b, 0)
+        if chip_data_low != self.prev_data:
+            self.data_t = cycle
+            self.prev_data = chip_data_low
         rising = clk and not self.prev_clk
         falling = self.prev_clk and not clk
         self.prev_clk = clk
@@ -77,6 +83,7 @@ class Listener:
                 self.begin(atn)
         elif st == "bits":
             if rising:
+                self.setups.append((cycle - self.data_t) / US)
                 self.bits.append(0 if chip_data_low else 1)
                 self.rise_t = cycle
             if falling and self.bits:
@@ -162,7 +169,7 @@ def test_slow_ready_within_a_millisecond_is_accepted_and_beyond_is_not():
     b, lis, got = run([w(0x28, atn=True), w(0x41)], listener=Listener(ready_delay_us=700))
     assert got == [0, 0] and lis.log[1] == (0x41, False, False)
     b, lis, got = run([w(0x28, atn=True), w(0x41)], listener=Listener(ready_delay_us=1300))
-    assert got[0] == 0 and got[1] == 1
+    assert got[0] == 1                      # even the ATN command byte gets no ready within a millisecond
 
 
 @needs_sigrok
@@ -182,7 +189,7 @@ FAULTS = {
     "bits MSB first": ("    out_shift_right=1", "    out_shift_right=0"),
     "bit set up too late": ("    nop [6]                         ; setup 70 us", "    nop                             ; setup 70 us"),
     "CLK high too short": ("    nop [6]                         ; CLK high 70 us", "    nop [1]                         ; CLK high 70 us"),
-    "no EOI wait": ("    nop [24]                        ; 250 us: the listener answers with an EOI pulse", "    nop [2]                         ; 250 us: the listener answers with an EOI pulse"),
+    "EOI pulse not waited for": ("    setr tmr, 100                   ; EOI: the talker keeps CLK released; after 200 us the listener pulls DATA low for 60 us or more\n    wait 0 pin 0 timeout noack\n    setr tmr, 100\n    wait 1 pin 0 timeout noack\n    jmp go", "    jmp go"),
     "ATN never asserted": ("    or y, 4\n    mov pindirs, y                  ; ATN low", "    or y, 0\n    mov pindirs, y                  ; ATN low"),
     "1 and 0 swapped": ("    and y, 6                        ; a 1: release DATA", "    or y, 1                         ; a 1: release DATA"),
 }
@@ -195,7 +202,7 @@ def scenario_ok(source):
     except Exception:
         return False
     ok = lis.log == [(0x28, True, False), (0xA5, False, False), (0x5A, False, True)] and got == [0, 0, 0]
-    return ok and all(60 <= wd <= 100 for wd in lis.widths)
+    return ok and all(60 <= wd <= 100 for wd in lis.widths) and all(sp >= 60 for sp in lis.setups)
 
 
 def test_good_firmware_passes_the_fault_scenario():

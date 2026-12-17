@@ -1,12 +1,12 @@
 ; Commodore serial (IEC) bus controller / talker: ATN command bytes and data bytes with the full handshake, EOI and device-present checks.
 ;
-; Instructions : 146 (of 256)
+; Instructions : 145 (of 256)
 ; Engines/pins : 1 engine. DATA = P0, CLK = P1, ATN = P2, all open collector: a line is pulled low by making the pin an output that drives 0
 ;                and released by making it an input (the pull-ups are outside the chip). The firmware keeps the direction mask in Y
 ;                (bit 0 DATA, bit 1 CLK, bit 2 ATN; 1 = pulled low) and writes it with MOV PINDIRS.
 ; Protocol     : ATN low addresses the bus (command bytes such as LISTEN 0x28 and OPEN 0xF0, UNLISTEN 0x3F), ATN high sends data. For each
 ;                byte: the talker releases CLK; the listener releases DATA when it is ready; if the byte is the last one the talker
-;                waits 250 us so that the listener answers with the EOI pulse on DATA; the talker pulls CLK low, then for each bit
+;                keeps CLK released until the listener answers with the EOI pulse on DATA (DATA low, then released again); the talker pulls CLK low, then for each bit
 ;                (LSB first) sets DATA, releases CLK for 70 us and pulls it low again; after the 8th bit the talker releases DATA and the
 ;                listener acknowledges by pulling it low (within 1 ms).
 ; Host         : one TX word per byte: bit 0 = ATN asserted, bit 1 = EOI (last byte), bits 9:2 = the byte. One RX word per byte: 0 =
@@ -63,8 +63,7 @@ atnok:
     setr tmr, 100
     wait 1 pin 0 timeout noack      ; the listener is ready for data (DATA released)
     jmp !x noeoi
-    nop [24]                        ; 250 us: the listener answers with an EOI pulse
-    setr tmr, 100
+    setr tmr, 100                   ; EOI: the talker keeps CLK released; after 200 us the listener pulls DATA low for 60 us or more
     wait 0 pin 0 timeout noack
     setr tmr, 100
     wait 1 pin 0 timeout noack

@@ -24,7 +24,7 @@ def find_x(n, op, e, pred=lambda x: True):
     for x in range(4096):
         if x % n == e and pred(x):
             return x
-    raise AssertionError((n, op, e))
+    return None   # e.g. dest 0xF (x & 3 == 0) cannot name an odd engine when n is even: that engine keeps the default
 
 
 def packed(*ops):
@@ -47,7 +47,8 @@ def prefix(n, tx_sizes, rx_sizes, dests, bases):
         else:
             k = (dest - e - 1) % n
             x = find_x(n, 14, e, lambda x, k=k: (x & 3) != 0 and (x >> 2) % (n - 1) == k)
-        events.append((0, 0, packed((14, x)), 0))
+        if x is not None:
+            events.append((0, 0, packed((14, x)), 0))
     return events
 
 

@@ -38,6 +38,9 @@ jobs:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: work/tt/requirements.txt
+      - name: Sync src/ from rtl/ (the gds workflow does the same first)
+        working-directory: work
+        run: bash scripts/sync_tt_src.sh
       - name: Install tools
         working-directory: work
         run: |

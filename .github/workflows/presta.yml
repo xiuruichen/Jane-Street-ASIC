@@ -15,7 +15,6 @@ jobs:
     timeout-minutes: 60
     env:
       PDK: ihp-sg13cmos5l
-      PDK_ROOT: /home/runner/pdk
       TT_ARGS: --pdk ihp-sg13cmos5l
     steps:
       - uses: actions/checkout@v6
@@ -48,10 +47,9 @@ jobs:
       - name: Synthesis and pre-PNR STA
         working-directory: work
         env:
-          PDK_ROOT: /home/runner/pdk
-        run: |
+            run: |
           mkdir -p runs/wokwi
-          python -m librelane --pdk-root "$PDK_ROOT" --pdk ihp-sg13cmos5l --run-tag wokwi --force-run-dir runs/wokwi \
+          python -m librelane --pdk ihp-sg13cmos5l --run-tag wokwi --force-run-dir runs/wokwi \
             --docker-no-tty --dockerized --hide-progress-bar --to OpenROAD.STAPrePNR src/config_merged.json
       - name: Report
         if: always()

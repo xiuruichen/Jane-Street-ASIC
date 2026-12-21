@@ -155,10 +155,7 @@ module f_pair (
       // state: the other engine/IRQ traffic changed none (F_NI)
       assert (`F_STATE_EQ(a, b));
       // Carry the input restriction through the pending EXEC queue.
-      // the copies of exec_q behind the instruction mux equal it (else a byte mix of two IRQ-free words could read IRQ)
-      assert (a.exec_sel_q == {4{a.exec_q}} && b.exec_sel_q == {4{b.exec_q}});
-      // predecode (engine.pd_q): the registered flags are the predecode of the current instruction word, the EXEC
-      // copy that of the held EXEC word while an injection is active
+      // predecode (engine.pd_q): the registered flags are the predecode of the current instruction word
       assert (a.pd_q == a.pd_chk && b.pd_q == b.pd_chk);
       // CRC step pipeline flops (registered parameters, RX bit stage): equal between the copies. Not part of F_STATE_EQ:
       // they depend on pre-clear garbage in the first clear clk, which the reset check (one clear) cannot exclude.
@@ -171,11 +168,12 @@ module f_pair (
       assert (a.oln_q == b.oln_q && a.iln_q == b.iln_q && a.emq_q == b.emq_q);
       assert (a.oln_q == a.oln_chk && a.iln_q == a.iln_chk && a.emq_q == a.emq_chk);
       assert (b.oln_q == b.oln_chk && b.iln_q == b.iln_chk && b.emq_q == b.emq_chk);
+      // adv_nw drops the WAIT stall: for every op-gated enable (all ops but WAIT) it equals adv
+      assert ((a.is_wait || a.adv_nw == a.adv) && (b.is_wait || b.adv_nw == b.adv));
+      // registered delay_left == 0
       assert (a.dl_zero_q == (a.delay_left_q == '0) && b.dl_zero_q == (b.delay_left_q == '0));
       assert (a.ps_dup == {a.pd_chk[13], a.pd_chk[8], a.pd_chk[7]} && b.ps_dup == {b.pd_chk[13], b.pd_chk[8], b.pd_chk[7]});
-      assert ((!a.exec_q || a.pd_exec_q == a.pd_exec_chk) && (!b.exec_q || b.pd_exec_q == b.pd_exec_chk));
-      if (a.exec_q) assert (!reads_irq(a.exec_word_q));
-      // ... and through the registered fetch word: ir_q is the previous clk's imem_q, assumed IRQ-free above
+      // the current word is IRQ-free: ir_q is the previous clk's imem_q or the held EXEC word, both assumed so above
       assert (!reads_irq(a.u_fetch.ir_q) && !reads_irq(b.u_fetch.ir_q));
       assert (`F_FIFO_WORDS_EQ(a, b, u_txf, 0) && `F_FIFO_WORDS_EQ(a, b, u_txf, 1));
       assert (`F_FIFO_WORDS_EQ(a, b, u_rxf, 0) && `F_FIFO_WORDS_EQ(a, b, u_rxf, 1));

@@ -180,13 +180,10 @@ module engine #(
 
   // ---- state ----------------------------------------------------------------------------------------
   logic          running_q, step_pend_q, stalled_q, illegal_q;
-  // host EXEC injection (model Engine.inject): the word waits in exec_word_q until a tick that executes an
-  // instruction; `inj_started_q` marks that it has already run once (a stalling word is retried)
-  logic          exec_q, inj_started_q, exec_done, exec_acc, stalled_e;
-  // copies of exec_q for the instruction mux only (slow-corner fanout: exec_q drove the whole decode tree); same
-  // next-state value (exec_sel_d); each copy is its own kept module (sel_dup) so synthesis cannot merge them
-  logic [3:0] exec_sel_q, exec_sel_d;
-  logic [31:0]   exec_word_q;
+  // host EXEC injection (model Engine.inject): the word waits in the instruction register (u_fetch.ir_q, which holds it
+  // instead of following imem_q) until a tick that executes an instruction completes it; `inj_started_q` marks that it
+  // has already run once (a stalling word is retried). exec_sel_d is the next value of exec_q: it steers the instruction register and its predecode, so no mux sits behind those flops.
+  logic          exec_q, inj_started_q, exec_done, exec_acc, stalled_e, exec_sel_d;
   logic [DW-1:0] delay_left_q;
   logic [31:0]   x_q, y_q, isr_q, osr_q, x_n, y_n;
   logic [5:0]    isr_cnt_q, osr_cnt_q;
@@ -351,19 +348,17 @@ module engine #(
   endfunction
 
   // pd_q is the predecode of next clk's `f_instr`: the macro word, or the EXEC word while an injection is active.
-  // Both decodes are computed from early signals and only the final select (exec_sel_d / exec_acc, late) is a mux.
-  logic [PDW-1:0] pd_q, pd_d, pd_imem, pd_exh, pd_exec_q;
+  // It follows fetch.ir_q step by step: the same select, hold and load, so pd_q == pd_fn(ir_q) in every clk.
+  logic [PDW-1:0] pd_q, pd_d, pd_imem, pd_exh;
   assign pd_imem = pd_fn(imem_q);
   assign pd_exh  = pd_fn(host_exec_word);
-  assign pd_d    = exec_sel_d[0] ? (exec_acc ? pd_exh : pd_exec_q) : pd_imem;
-  // consistency probes for the formal invariants (formal/f_pair.sv): pd_q is the predecode of the current word, and
-  // pd_exec_q that of the held EXEC word while an injection is active; unused in synthesis
+  assign pd_d    = exec_sel_d ? (exec_acc ? pd_exh : pd_q) : pd_imem;
+  // consistency probe for the formal invariant (formal/f_pair.sv): pd_q is the predecode of the current word; unused in
+  // synthesis
   wire [PDW-1:0] pd_chk      = pd_fn(f_instr);
-  wire [PDW-1:0] pd_exec_chk = pd_fn(exec_word_q);
-  wire unused_pd = &{1'b0, pd_chk, pd_exec_chk, w_idx[4], c_imm[13:12], io_cnt};
+  wire unused_pd = &{1'b0, pd_chk, w_idx[4], c_imm[13:12], io_cnt};
   always_ff @(posedge clk) begin
     pd_q <= pd_d;
-    if (exec_acc) pd_exec_q <= pd_exh;
   end
 
   logic illegal, ok;
@@ -406,12 +401,15 @@ module engine #(
   wire unused_pd2 = &{1'b0, pp_block, is_crc, crc_op};
 
   // ---- tick, stall, side-set ---------------------------------------------------------------------------
-  logic go, execute, stall_now, adv, side_apply, fetch_ok;
+  logic go, execute, stall_nw, stall_now, adv, adv_nw, side_apply, fetch_ok;
   assign go      = running_q ? tick : ((step_pend_q || exec_q) && fetch_ok);   // halted: step/EXEC tick on every allowed clk
   // dl_zero_q == (delay_left_q == 0), registered from the next value (timing: `execute` fed every enable mux)
   logic dl_zero_q;
   assign execute = go && dl_zero_q;
   assign adv     = execute && !stall_now;
+  // `adv` without the WAIT stall, for enables gated by the class flag of any op other than WAIT: wait_stall is 0 there,
+  // so adv_nw && is_X == adv && is_X. It cuts the false path pin mux -> wait_stall -> adv -> datapath of another op.
+  assign adv_nw  = execute && !stall_nw;
   // the first execution of an injected word starts with `stalled` cleared (the interrupted instruction restarts later)
   assign stalled_e  = stalled_q && !(exec_q && !inj_started_q);
   assign side_apply = execute && (side_count_q != 5'd0) && !stalled_e;
@@ -566,8 +564,9 @@ module engine #(
   end
 `endif
 `endif
-  assign stall_now  = wait_stall || in_stall || out_stall || push_stall || pull_stall || irq_stall || obs_stall ||
+  assign stall_nw   = in_stall || out_stall || push_stall || pull_stall || irq_stall || obs_stall ||
                       out_line_stall || emit_stall || in_line_stall;
+  assign stall_now  = wait_stall || stall_nw;
 
   // ---- data path: shifter (JTAB, MOV REV, MOV src PINS), MOV, ALU --------------------------------------
   logic [15:0] oe_eff;
@@ -673,9 +672,9 @@ module engine #(
   logic [3:0]  wr_base;
   logic [4:0]  wr_n;
   assign wr_pins = (execute && ((is_set && s_dst == isa_pkg::SETDST_PINS) || (is_mov && m_dst == isa_pkg::MOVREG_PINS))) ||
-                   (adv && is_out && out_dst == isa_pkg::OUTDST_PINS);
+                   (adv_nw && is_out && out_dst == isa_pkg::OUTDST_PINS);
   assign wr_dirs = (execute && ((is_set && s_dst == isa_pkg::SETDST_PINDIRS) || (is_mov && m_dst == isa_pkg::MOVREG_PINDIRS))) ||
-                   (adv && is_out && out_dst == isa_pkg::OUTDST_PINDIRS);
+                   (adv_nw && is_out && out_dst == isa_pkg::OUTDST_PINDIRS);
   assign wr_val  = is_set ? s_imm : is_out ? out_val[15:0] : mov_val[15:0];   // OUT and MOV share out_base/out_count
   assign wr_base = is_set ? set_base_q : out_base_q;
   assign wr_n    = is_set ? set_count_q : out_count_q;
@@ -792,12 +791,12 @@ module engine #(
       else if (is_mov && m_dst == isa_pkg::MOVREG_X)               x_n = mov_val;
       else if (is_alu && !a_dst_y)                                 x_n = alu_r;
       else if (is_jmp && j_cond == isa_pkg::COND_X_DEC)            x_n = x_q - 32'd1;
-      else if (adv && is_out && out_dst == isa_pkg::OUTDST_X)      x_n = out_val;
+      else if (adv_nw && is_out && out_dst == isa_pkg::OUTDST_X)      x_n = out_val;
       if (is_set && s_dst == isa_pkg::SETDST_Y)                    y_n = {16'h0000, s_imm};
       else if (is_mov && m_dst == isa_pkg::MOVREG_Y)               y_n = mov_val;
       else if (is_alu && a_dst_y)                                  y_n = alu_r;
       else if (is_jmp && j_cond == isa_pkg::COND_Y_DEC)            y_n = y_q - 32'd1;
-      else if (adv && is_out && out_dst == isa_pkg::OUTDST_Y)      y_n = out_val;
+      else if (adv_nw && is_out && out_dst == isa_pkg::OUTDST_Y)      y_n = out_val;
     end
   end
 
@@ -885,23 +884,23 @@ module engine #(
         osr_q     <= mov_val;
         osr_cnt_q <= '0;
       end
-      if (adv && is_in) begin   // autopush leaves ISR empty, the pushed word went to the RX FIFO
+      if (adv_nw && is_in) begin   // autopush leaves ISR empty, the pushed word went to the RX FIFO
         isr_q     <= ap_fire ? 32'd0 : isr_new;
         isr_cnt_q <= ap_fire ? 6'd0 : isr_cnt_new;
       end
-      if (adv && is_pp && !pp_pull && !pp_skip) begin   // PUSH: pushed, or dropped with `overflow` (non-blocking)
+      if (adv_nw && is_pp && !pp_pull && !pp_skip) begin   // PUSH: pushed, or dropped with `overflow` (non-blocking)
         isr_q     <= 32'd0;
         isr_cnt_q <= 6'd0;
       end
-      if (adv && is_out && out_dst == isa_pkg::OUTDST_ISR) begin
+      if (adv_nw && is_out && out_dst == isa_pkg::OUTDST_ISR) begin
         isr_q     <= out_val;
         isr_cnt_q <= n6_dat;
       end
-      if (adv && is_out) begin
+      if (adv_nw && is_out) begin
         osr_q     <= osr_new;
         osr_cnt_q <= osr_cnt_new;
       end
-      if (adv && is_pp && pp_pull && !pp_skip) begin   // PULL: the FIFO word, or X when empty and non-blocking
+      if (adv_nw && is_pp && pp_pull && !pp_skip) begin   // PULL: the FIFO word, or X when empty and non-blocking
         osr_q     <= txf_empty ? x_q : txf_dout;
         osr_cnt_q <= 6'd0;
       end
@@ -972,7 +971,7 @@ module engine #(
 
   // EXEC pending state. A second EXEC is refused only if the first is still pending after this clk's tick
   // (`exec_pending`, what the host sees); the host op lands after the tick, a restart in the same clk clears it
-  // (Chip._apply_host: EXEC queue first, then ctrl). The word storage has no reset: `exec_q` gates it.
+  // (Chip._apply_host: EXEC queue first, then ctrl). The word itself is held by u_fetch.ir_q.
   assign exec_pending = exec_q && !exec_done;
   assign exec_acc     = host_exec_valid && !exec_pending;
   always_ff @(posedge clk) begin
@@ -987,14 +986,10 @@ module engine #(
       end
       if (exec_acc) exec_q <= 1'b1;
     end
-    if (exec_acc) exec_word_q <= host_exec_word;
   end
 
-  // the next value of exec_q, for the copies (same reset/restart/done/accept priority as the always_ff above)
-  assign exec_sel_d = {4{(clear || host_restart) ? 1'b0 : exec_acc ? 1'b1 : exec_done ? 1'b0 : exec_q}};
-  for (genvar k = 0; k < 4; k++) begin : g_sel
-    sel_dup u_sel (.clk(clk), .d(exec_sel_d[k]), .q(exec_sel_q[k]));
-  end
+  // the next value of exec_q (same reset/restart/done/accept priority as the always_ff above)
+  assign exec_sel_d = (clear || host_restart) ? 1'b0 : exec_acc ? 1'b1 : exec_done ? 1'b0 : exec_q;
 
   logic pc_load;
   logic [AW-1:0] pc_load_val;
@@ -1012,7 +1007,7 @@ module engine #(
       .clk(clk), .clear(clear), .run(running_q), .restart(host_restart),
       .advance(adv && (!exec_q || pc_load)),   // an injected word moves pc only when it jumps (no wrap, no +1)
       .pc_load(pc_load), .pc_load_val(pc_load_val), .wrap_en(wrap_en_q), .wrap_bottom(wrap_bottom_q),
-      .wrap_top(wrap_top_q), .exec_valid(exec_sel_q), .exec_word(exec_word_q), .imem_q(imem_q),
+      .wrap_top(wrap_top_q), .exec_hold(exec_sel_d), .exec_load(exec_acc), .exec_word(host_exec_word), .imem_q(imem_q),
       .imem_wr(imem_wr), .go(go), .ok(fetch_ok),
       .imem_addr(imem_addr), .pc(f_pc), .instr(f_instr));
 
@@ -1025,14 +1020,14 @@ module engine #(
   // config registers (host_eng_regs, single owner) only feed a rebuild. All line state changes happen in the clk
   // of the op that causes it: instructions are `adv` (completed), the host rebuild is `line_changed`.
   logic cfg_tx_we, cfg_rx_we, cfg_force_we, cfg_rs_we, cfg_crcctl_we, crc_rst_now, crc_ena_now, crc_dis_now;
-  assign cfg_tx_we     = adv && is_cfg && c_sel == isa_pkg::CFGSEL_CODER_TX;
-  assign cfg_rx_we     = adv && is_cfg && c_sel == isa_pkg::CFGSEL_CODER_RX;
-  assign cfg_force_we  = adv && is_cfg && c_sel == isa_pkg::CFGSEL_LINE_FORCE;
-  assign cfg_rs_we     = adv && is_cfg && c_sel == isa_pkg::CFGSEL_RESYNC;
-  assign cfg_crcctl_we = adv && is_cfg && c_sel == isa_pkg::CFGSEL_CRC_CTL;
-  assign crc_rst_now   = adv && is_crc_rst;
-  assign crc_ena_now   = adv && is_crc_ena;
-  assign crc_dis_now   = adv && is_crc_dis;
+  assign cfg_tx_we     = adv_nw && is_cfg && c_sel == isa_pkg::CFGSEL_CODER_TX;
+  assign cfg_rx_we     = adv_nw && is_cfg && c_sel == isa_pkg::CFGSEL_CODER_RX;
+  assign cfg_force_we  = adv_nw && is_cfg && c_sel == isa_pkg::CFGSEL_LINE_FORCE;
+  assign cfg_rs_we     = adv_nw && is_cfg && c_sel == isa_pkg::CFGSEL_RESYNC;
+  assign cfg_crcctl_we = adv_nw && is_cfg && c_sel == isa_pkg::CFGSEL_CRC_CTL;
+  assign crc_rst_now   = adv_nw && is_crc_rst;
+  assign crc_ena_now   = adv_nw && is_crc_ena;
+  assign crc_dis_now   = adv_nw && is_crc_dis;
 
   logic [10:0] lc_tx_cfg, lc_rx_cfg, lc_tx_cfg_nr, lc_tx_q, lc_rx_q;
   logic [4:0]  lc_rs_cfg, lc_rs_q;
@@ -1061,7 +1056,7 @@ module engine #(
   for (genvar k = 0; k < 32; k++) begin : g_osrrev
     assign osr_s_rev[k] = osr_s[31-k];
   end
-  assign tx_push_en   = adv && ((is_out && out_dst == isa_pkg::OUTDST_LINE) || is_emit);
+  assign tx_push_en   = adv_nw && ((is_out && out_dst == isa_pkg::OUTDST_LINE) || is_emit);
   assign tx_push_n    = is_emit ? crc_width_w : n6_ltx;
   assign tx_push_data = is_emit ? sh_y : (out_shr_q ? osr_s : osr_s_rev);
   logic ltx_rel_unused;
@@ -1083,7 +1078,7 @@ module engine #(
   logic [4:0]  rx_ones;
   line_rx u_lrx (
       .clk(clk), .clear(clear), .tick(go), .rebuild(line_changed), .cfg(lc_rx_cfg), .en(lc_rx_en), .ev_we(rx_ev_we),
-      .ev_rst(rx_ev_rst), .pop_en(adv && is_in && in_is_line), .pop_n(n6_rx), .p_in(cur_in),
+      .ev_rst(rx_ev_rst), .pop_en(adv_nw && is_in && in_is_line), .pop_n(n6_rx), .p_in(cur_in),
       .n_in(pins_in[4'(in_base_q + 4'd1)]),
       .flag_clr({flags_w1c && cfg_wdata[3], flags_w1c && cfg_wdata[2], flags_w1c && cfg_wdata[0]}),
       .dec_valid(rx_dec_valid), .dec_bit(rx_dec_bit), .rx_cnt(rx_cnt_w), .rx_cnt_nx(rx_cnt_nx_w), .rx_buf(rx_buf_w), .both_low(both_low_w),
@@ -1178,7 +1173,7 @@ module engine #(
   // Proof obligation of the registered step parameters (shared by simulation and formal, formal/f_pair.sv): in any clk
   // where the CRC core steps or an instruction reads the CRC (CRC op, IN, JMP), the registered poly / width / refout
   // equal the bank-selected values they were loaded from.
-  wire crc_use    = crc_stp || (adv && (is_crc || is_in || is_jmp));
+  wire crc_use    = crc_stp || (adv_nw && (is_crc || is_in || is_jmp));
   wire [31:0] exp_poly = stp_bank ? {16'd0, crc_b_poly[15:0]} : crc_a_poly;
   wire        exp_ok   = crc_poly_w == exp_poly && crc_width_w == (stp_bank ? crc_b_ctl[5:0] : crc_a_ctl[5:0]) &&
                          crc_refout_w == (stp_bank ? crc_b_ctl[7] : crc_a_ctl[7]);
@@ -1192,7 +1187,7 @@ module engine #(
   end
 `endif
 `endif
-  assign tx_feed_crc = adv && is_out && out_dst == isa_pkg::OUTDST_LINE && crc_en_q;
+  assign tx_feed_crc = adv_nw && is_out && out_dst == isa_pkg::OUTDST_LINE && crc_en_q;
   crc_core u_crc_core (
       .reg_in(crc_stp_reg), .width(crc_width_w), .poly(crc_poly_w), .xorout(crc_xor_w), .residue(crc_resid_w),
       .refout(crc_refout_w), .bit_in(abs_v ? abs_bit : rx_bit_q), .w_ld(host_ld ? hw_w : crc_width_w),
@@ -1254,9 +1249,9 @@ module engine #(
   // shifted ISR, PUSH the ISR as it is. TX: autopull (OUT) and PULL pop. Host ops (back door in sim) act on the
   // state after the engine's op of the same clk, see fifo.sv. A restart flushes both FIFOs.
   logic rx_push, tx_pop, pp_run;
-  assign pp_run  = adv && is_pp && !pp_skip;
-  assign rx_push = (adv && is_in && ap_fire) || (pp_run && !pp_pull && !rxf_full);
-  assign tx_pop  = (adv && is_out && pull_now) || (pp_run && pp_pull && !txf_empty);
+  assign pp_run  = adv_nw && is_pp && !pp_skip;
+  assign rx_push = (adv_nw && is_in && ap_fire) || (pp_run && !pp_pull && !rxf_full);
+  assign tx_pop  = (adv_nw && is_out && pull_now) || (pp_run && pp_pull && !txf_empty);
   assign ovf_set = pp_run && !pp_pull && rxf_full;   // blocking PUSH on a full FIFO stalls, so adv implies non-blocking
 
   assign host_rx_two = rxf_count >= 2;

@@ -32,6 +32,7 @@ module line_rx (
     output logic        dec_valid,
     output logic        dec_bit,
     output logic [5:0]  rx_cnt,
+    output logic [5:0]  rx_cnt_nx,     // the value `rx_cnt` takes at the next edge (timing: engine registers compares of it)
     output logic [31:0] rx_buf,
     output logic        both_low,
     output logic        flag_line_ovf,
@@ -196,6 +197,7 @@ module line_rx (
   end
 
   assign rx_cnt         = cnt_q;
+  assign rx_cnt_nx      = (clear || rebuild) ? 6'd0 : cnt_a;
   assign rx_buf         = buf_q;
   assign both_low       = bl_q;
   assign flag_line_ovf  = f_ovf_q;

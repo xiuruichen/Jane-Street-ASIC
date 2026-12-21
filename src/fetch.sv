@@ -3,7 +3,7 @@
 // restart to pc 0). IMEM is a synchronous SRAM macro outside this module (one read per clk): `imem_addr` is
 // the address presented this clk, `imem_q` the word returned for the previous one.
 // Pipelined fetch (docs/isa.md "Pipelined fetch", ruling 2026-12-16): the instruction register `ir_q` is loaded
-// from imem_q every clk, so an instruction executes from a flop and the macro clock-to-output delay is a cycle of
+// from imem_q every clk (except while it holds a pending EXEC word), so an instruction executes from a flop and the macro clock-to-output delay is a cycle of
 // its own. Every clk presents imem_addr: pc again (hold), the sequential next pc (advance, with the v1.2 wrap),
 // the jump target (advance with pc_load), or 0 (restart). pc <= imem_addr; the word of address A presented in
 // clk t is in imem_q in t+1 and in ir_q in t+2. `ok` says a tick is allowed in this clk: no tick in the previous
@@ -22,7 +22,8 @@ module fetch (
     input  logic                    wrap_en,
     input  logic [isa_pkg::ISA_IMEM_AW-1:0]  wrap_bottom,
     input  logic [isa_pkg::ISA_IMEM_AW-1:0]  wrap_top,
-    input  logic [3:0]              exec_valid,   // 4 copies of exec_q, one per byte of the instruction mux (fanout)
+    input  logic                    exec_hold,   // an EXEC word is pending after this edge: ir_q keeps it (or loads it)
+    input  logic                    exec_load,   // the pending word arrives in this clk
     input  logic [31:0]             exec_word,
     input  logic [31:0]             imem_q,
     input  logic                    imem_wr,   // host IMEM write to this engine in this clk
@@ -55,7 +56,8 @@ module fetch (
   logic [1:0]  blk_q;
   logic        go_q;
   always_ff @(posedge clk) begin
-    ir_q <= imem_q;
+    // the select sits before the flop: ir_q alone drives the decode tree (timing)
+    ir_q <= exec_hold ? (exec_load ? exec_word : ir_q) : imem_q;
     go_q <= go;
     if (clear)         blk_q <= 2'd2;
     else if (imem_wr)  blk_q <= 2'd2;
@@ -67,8 +69,6 @@ module fetch (
 
   assign pc    = pc_q;
   // an EXEC word replaces imem[pc] while it is pending; the engine holds `advance` low unless it jumps
-  for (genvar k = 0; k < 4; k++) begin : g_instr
-    assign instr[8*k+:8] = exec_valid[k] ? exec_word[8*k+:8] : ir_q[8*k+:8];
-  end
+  assign instr = ir_q;
   wire unused_ok = &{1'b0, run};
 endmodule

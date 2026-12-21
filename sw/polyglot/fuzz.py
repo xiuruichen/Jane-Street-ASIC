@@ -85,7 +85,7 @@ def _mov(draw) -> Instr:
     # bias towards registers that hold interesting values, and towards ISR/OSR as destinations (they are
     # otherwise written only by MOV in R3)
     dst = st.one_of(st.sampled_from(MovReg), st.sampled_from([MovReg.ISR, MovReg.OSR, MovReg.X, MovReg.Y]))
-    src = st.one_of(st.sampled_from(MovReg), st.sampled_from([MovReg.X, MovReg.Y, MovReg.PC, MovReg.PINDIRS]))
+    src = st.one_of(st.sampled_from(MovReg), st.sampled_from([MovReg.X, MovReg.Y, MovReg.PC, MovReg.PINDIRS, MovReg.PINS]))
     return _i(Op.MOV, draw, dst=draw(dst), op=draw(st.integers(0, 2)), src=draw(src))
 
 

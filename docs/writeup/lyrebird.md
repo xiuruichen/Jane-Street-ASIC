@@ -1,7 +1,7 @@
 # Lyrebird: protocols as firmware, with the protocol machinery in the engine
 
 <!--
-Truth pass 2026-12-16 (main 0d0f2c0). Rule: a claim is stated as done only if it is on main and in CI or a test.
+Truth pass 2026-12-16 (main 49d5fef). Rule: a claim is stated as done only if it is on main and in CI or a test.
 Work on branches (fetch-pipe, engine-coder, v0-real) is described as decided or in progress.
 Numbers cite a CI run, a commit or a test. Architecture figure: python docs/writeup/build_diagram.py
 Target length: 8-12 pages. The known-limitations section is mandatory; do not trim it.
@@ -21,7 +21,7 @@ A PIO program for a USB-style link spends most of its instructions on bit stuffi
 - **`WAIT ... timeout`**, **`MATCH`** (masked compare of the newest 16 received bits) and **`JTAB`** (jump table indexed by a bit field),
 - per-engine **DMEM rings** and **engine-to-engine chaining**, on a fixed TDM memory schedule so one engine's timing cannot depend on another's memory traffic.
 
-No block is named after a protocol. A program switches coder or CRC bank in the middle of a packet with one `CFG` instruction. The result, measured on the golden model: UART, SPI, I2C, 1-Wire, WS2812, low-speed USB endpoint zero, 10BASE-T transmit, CAN transmit, JTAG, SWD and more are all firmware, 82 counted programs (87 `.pasm` files; the counting rule is in [`docs/protocols.md`](../protocols.md)), and a 10BASE-T frame is a few `OUT LINE` loops instead of hand-timed Manchester.
+No block is named after a protocol. A program switches coder or CRC bank in the middle of a packet with one `CFG` instruction. The result, measured on the golden model: UART, SPI, I2C, 1-Wire, WS2812, low-speed USB endpoint zero, 10BASE-T transmit, CAN transmit, JTAG, SWD and more are all firmware, 96 counted programs (101 `.pasm` files, five excluded by the counting rule in [`docs/protocols.md`](../protocols.md)): 56 distinct protocol families (52 protocols and 4 signal utilities) in 75 programs, plus 21 device or framing variants, and 12 programs with only a self-written oracle, and a 10BASE-T frame is a few `OUT LINE` loops instead of hand-timed Manchester.
 
 What exists today, stated plainly: a binding ISA spec, a cycle-accurate Python golden model, an assembler, the firmware and its tests, a growing SystemVerilog RTL checked clock-by-clock against the model, formal proofs on the real engine RTL, and floorplan studies that show what routes. The real chip exists: tag `v0-safe` (Dec 16) is a 2-engine chip with the SPI host and SRAM macros. It closes 60 MHz at the slow corner (+1.154 ns), has DRT 0 and clean LVS, and passes the Tiny Tapeout precheck and gate-level test (CI run 49830924074; section 5A). What does not exist yet: the CRC and line coder inside the engine, and gate-level runs of the firmware. Section 9 lists every gap.
 
@@ -41,7 +41,7 @@ What exists today, stated plainly: a binding ISA spec, a cycle-accurate Python g
 
 **Pins.** A fixed map, no crossbar in v1: P0-P7 bidirectional, P8-P12 inputs, P13-P15 outputs. UART RX is P11 and TX is P14, matching the Tiny Tapeout convention.
 
-**Engine count and clock.** Baseline N = 2 at 60 MHz. On `main` the fetch is single-cycle (one instruction per clock). A pipelined fetch is decided and in progress: it needs at least 2 clks per tick, so the peak is 30 M instructions per second per engine. The reasoning is in sections 5 and 5A.
+**Engine count and clock.** Baseline N = 2 at 60 MHz. The fetch is pipelined (a registered instruction word, ISA v1.3, on `main` and in `v0-safe`): at least 2 clks per tick, so the peak is 30 M instructions per second per engine. The reasoning is in sections 5 and 5A.
 
 ## 3. The ISA story: why "PIO++"
 
@@ -69,13 +69,13 @@ The same AI team wrote the model and is writing the RTL, so correctness cannot r
 
 | Layer | What it proves | State |
 |---|---|---|
-| Executable spec | The Python model is the ISA's normative text, tagged `model-v1.1` | done; 1,903 tests collected, 1,808 passed, 0 failed, 91 skipped, 4 strict xfails (sw run [49830924054](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49830924054), `8955d69`, standard mode with `--div-min=2`). The 91 skips are the divider-1 tests; a port of them (47 twins plus 44 documented limits) is pending on a branch) |
+| Executable spec | The Python model is the ISA's normative text, tagged `model-v1.1` | done; 1,901 tests collected, 1,897 passed, 0 failed, 0 skipped, 4 strict xfails, 91 deselected (sw run [49893193685](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49893193685), `49d5fef`, standard mode with `--div-min=2`). The 91 deselected tests need divider 1; each has a divider-2 twin (47) or a documented limit (44), see "Tests that need divider 1" in `docs/protocols.md`) |
 | Property tests | Hypothesis properties on model, assembler, CRC, divider, coder, including a non-interference property | 29 properties, all pass (commit `5186efc`, `sw/tests/test_prop_*.py`) |
 | Independent oracles | sigrok decoders (uart, spi, i2c, rgb_led_ws281x, usb), `crcmod`, Scapy, in-repo decoders | per program; see section 6 |
 | Lockstep co-simulation | Every state element of the RTL equals `Chip.snapshot()` every clock, on random programs, random power-up state and mid-run host writes; mismatches shrink to a minimal pasm program | done for implemented operations ([`test/lockstep/`](../../test/lockstep)); a ratchet makes the not-yet-compared key list shrink only |
-| Mutation testing | Planted RTL bugs must be killed by the lockstep suite | 15 of 15 hand-planted engine mutants killed; generated mutants on seven modules: 1,790 of 1,881 killed (95.2% raw), all 91 survivors classified (82 equivalent unconditionally, 1 under an enforced contract, 8 under contracts pending the engine wiring), 0 unclassified (CI run [49595971735](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49595971735), [`docs/verification/mutations.md`](../verification/mutations.md)). The engine, host logic, FIFOs and rings are not covered yet |
+| Mutation testing | Planted RTL bugs must be killed by the lockstep suite | 22 of 22 hand-planted engine mutants killed (CI run 49893283065, `49d5fef`); generated mutants on seven modules: 1,790 of 1,881 killed (95.2% raw), all 91 survivors classified (82 equivalent unconditionally, 1 under an enforced contract, 8 under contracts pending the engine wiring), 0 unclassified (CI run [49595971735](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49595971735), [`docs/verification/mutations.md`](../verification/mutations.md)). The engine, host logic, FIFOs and rings are not covered yet |
 | Formal (SymbiYosys) | Unbounded proofs on the real engine RTL for any program: every instruction retires on exactly the (1 + delay)-th divider tick, a stall consumes no delay and holds the PC, reset makes all state independent of power-up values, engine-level non-interference | 29 of 29 planted bugs caught by the proofs (local run at `7c293ac`, `python3 formal/mutate.py`; [`docs/verification/formal.md`](../verification/formal.md)); FIFO/ring invariants and a chip-level non-interference miter are next |
-| Gate-level simulation | The same tests and protocol decodes on the synthesized netlist | the TT gate-level test is green on `v0-safe` (run 49830924074); the firmware suite on the netlist is planned |
+| Gate-level simulation | The same tests and protocol decodes on the synthesized netlist | `gl_test` (run [49830924074](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49830924074)) replays 63,366 model pin cycles on the `v0-safe` gate-level netlist: SPI boot of two engines, UART TX, an SPI-controller transfer and MISO readback, compared pin for pin with the golden model every clock. The simulation is zero-delay, with no SDF back-annotation. The cycle count is derived from `gatelevel_test_results/results.xml` (`sim_time_ns` 1,014,104 at a 16 ns clock, minus 16 reset clocks) and `test/test.py`; decoding on the netlist and the full firmware suite are planned |
 
 Two points a reader should weigh.
 
@@ -124,7 +124,7 @@ Each decision below lists what we measured, where the number lives, and what is 
 
 **Decision.** Register the instruction word coming out of the SRAM. This removes the 5 ns SRAM output from every path. The fallback was named in advance (`CLAUDE.md`, risk register) and the trigger was data, not preference.
 
-**What it costs.** At least 2 clks per tick. At 60 MHz that is 30 M instructions per second per engine at peak. The effective divider period is at least 2 clks. There is no tick on the clk right after a tick. Firmware cost, measured on `main`: with every divider clamped to 2 clks (`--div-min=2`), CI run 49830924054 (standard mode, which now runs at `--div-min=2`) shows 1,808 tests passed, 0 failed, 91 skipped and 4 strict xfails. The skips are the tests that need divider 1, which the mode removes by design. `KNOWN_FAIL` in `sw/tests/test_fw_div2.py` is empty. Registered-fetch edge cases are not modelled by this mode: it clamps the period only.
+**What it costs.** At least 2 clks per tick. At 60 MHz that is 30 M instructions per second per engine at peak. The effective divider period is at least 2 clks. There is no tick on the clk right after a tick. Firmware cost, measured on `main`: with every divider clamped to 2 clks (`--div-min=2`), CI run 49893193685 (standard mode, which now runs at `--div-min=2`) shows 1,897 tests passed, 0 failed, 0 skipped, 4 strict xfails and 91 deselected. The deselected tests are the ones that need divider 1: 47 have a divider-2 twin and 44 are documented limits (`docs/protocols.md`). `KNOWN_FAIL` in `sw/tests/test_fw_div2.py` is empty. Registered-fetch edge cases are not modelled by this mode: it clamps the period only.
 
 **Result.** CI run 49610252207 on `v0-real` at `1590875` (pipelined fetch alone): slow-corner setup -3.79 ns, TNS -408.6 ns, typical +3.86 ns, fast +8.22 ns. The SRAM path was gone from the top, but the worst path now started at the exec flag (`exec_q`), ran through about 8 ns of high-fanout buffers and decode, and ended in the ISR. Pipelining was necessary and not sufficient.
 
@@ -133,7 +133,7 @@ Each decision below lists what we measured, where the number lives, and what is 
 2. Four kept copies of the exec flag (`sel_dup`, `keep_hierarchy`), so one flop no longer feeds the whole decode tree.
 3. `GRT_ADJUSTMENT` 0.14 instead of 0.15. Run 49711531320 had one KLayout Metal2 spacing violation (M2.b, a 0.045 um notch inside one routed net) that failed precheck. Re-routing with 0.14 removed it and moved slow setup from +1.434 to +1.154 ns.
 
-**Final.** Tag `v0-safe` (annotated, on `main` 8955d69), CI run [49830924074](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49830924074): gds, precheck and gl_test green. Setup worst slack at 16.67 ns: slow +1.154, typical +6.805, fast +10.069 ns, TNS 0 in every corner. Hold: +0.699 slow, +0.345 typical, +0.127 fast. DRT 0, LVS clean, 1.15125M um2, utilisation 45.8 %. We read the PSM-0069 power-grid message as the known flow warning: LVS passes and `ERROR_ON_PDN_VIOLATIONS` is false.
+**Final.** Tag `v0-safe` (annotated, on `main` 8955d69), CI run [49830924074](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49830924074): gds, precheck and gl_test green. Setup worst slack at 16.67 ns: slow +1.154, typical +6.805, fast +10.069 ns, TNS 0 in every corner. Hold: +0.699 slow, +0.345 typical, +0.127 fast. DRT 0, LVS clean, instance area 1,151,250 um2 (178,697 um2 of SRAM macros and 597,319 um2 of fill included); standard cells 375,234 um2, utilisation 36.4 % (45.8 % with macros). We read the PSM-0069 power-grid message as the known flow warning: LVS passes and `ERROR_ON_PDN_VIOLATIONS` is false.
 
 **Margin and cost.** The slow-corner margin is +1.154 ns, above our +1.0 ns goal and not large. The cost is permanent: divider 1 no longer exists.
 
@@ -175,7 +175,7 @@ Considered: 16-bit TX and RX line buffers, to save flops. Rejected because `OUT 
 
 ## 6. Protocols and demo traces
 
-Only firmware that exists and passes its test is listed in the repository's matrix ([`docs/protocols.md`](../protocols.md)), with the oracle used for each. All runs are on the cycle-accurate chip model at 60 MHz, loaded and started through the SPI host path, **not on silicon or RTL yet**. 82 counted programs on `main` (`docs/protocols.md`); 1,808 tests passed at `8955d69` (CI run 49830924054)
+Only firmware that exists and passes its test is listed in the repository's matrix ([`docs/protocols.md`](../protocols.md)), with the oracle used for each. All runs are on the cycle-accurate chip model at 60 MHz, loaded and started through the SPI host path, **not on silicon or RTL yet**. 92 counted programs on `main` (`docs/protocols.md`); 1,897 tests passed at `49d5fef` (CI run 49893193685)
 
 | Protocol | Firmware | Independent check |
 |---|---|---|
@@ -187,7 +187,7 @@ Only firmware that exists and passes its test is listed in the repository's matr
 | Low-speed USB endpoint zero | `usb_ls_ep0.pasm` | sigrok `usb_signalling`, `usb_packet`, exact waveform comparison |
 | 10BASE-T transmit | `ethernet_tx.pasm` | scapy, tshark, `zlib.crc32` (below) |
 | 10BASE-T receive | `ethernet_rx.pasm` | scapy frames, FCS check; known hunting limitation (section 9) |
-| CAN, JTAG, SWD, PS/2, and the rest of the 82 | see matrix | per row |
+| CAN, JTAG, SWD, PS/2, and the rest of the 92 | see matrix | per row |
 
 **Demo 1, UART in the browser.** The playground runs the real model and assembler. Assemble `uart_tx_line.pasm`, run 95,000 clocks, and the decoder prints `Hello, Lyrebird!`; a VCD download decodes under sigrok with `sigrok-cli -i x.vcd -I vcd -P uart:rx=tx:baudrate=1920000` (115200 baud at one clock drawn as 1 ns). The README quick start does the same from the command line.
 
@@ -199,7 +199,7 @@ Only firmware that exists and passes its test is listed in the repository's matr
 
 The competition asks whether the chip can be reprogrammed for protocols it was not designed for. Our evidence has two parts.
 
-*Already true:* the 82 programs above ran on one fixed ISA and one set of generic peripherals, and several were written by contributors other than the architects (USB endpoint zero, Ethernet, CAN, I2C target, PS/2, JTAG, SWD). When a protocol needed something new we looked for a generic mechanism (the line force) rather than a protocol-named block.
+*Already true:* the 96 programs above ran on one fixed ISA and one set of generic peripherals, and several were written by contributors other than the architects (USB endpoint zero, Ethernet, CAN, I2C target, PS/2, JTAG, SWD). When a protocol needed something new we looked for a generic mechanism (the line force) rather than a protocol-named block.
 
 *To be done after the RTL freeze (Jan 12):* **outsiders choose protocols** we have not seen. We commit their choice with a timestamp and the GDS hash, implement each as firmware on the frozen design, check it with an independent oracle, and publish the programs, including any that fail or need an ISA feature we lack. A failure reported honestly is evidence about flexibility too. Nothing here is done yet; the results will go in `docs/writeup/post-freeze.md`, which does not exist yet.
 
@@ -226,7 +226,7 @@ This section lists what is not true or not done, so that nobody has to find it.
 - **Odd-period UART slow side.** The centred rule shrinks the slow-transmitter margin by 0.5 to 2.0 points at odd periods. We accepted it (section 5A).
 - **Mutation testing covers seven modules**, not the engine, host logic, FIFOs or rings. 8 survivors are equivalent only under contracts that stay pending until the engine wiring.
 - **Formal is partial.** Timing, reset, FIFO and engine-level non-interference are unbounded proofs on the engine. The chip-level non-interference miter is not done. CRC state is not yet in the miters.
-- **No gate-level run of the firmware** beyond the stub.
+- **Gate-level evidence is one pin replay**: 63,366 model pin cycles on the `v0-safe` netlist, zero-delay, no SDF. The full firmware suite and sigrok decodes on the netlist are not run.
 - **Pipelined fetch cost.** Divider 1 is gone: at least 2 clks per tick, 30 M instructions per second per engine at peak. Timing at 60 MHz is closed on `v0-safe` with +1.154 ns of slow-corner margin. Putting the CRC and line coder into the engine will need a new harden, and that margin is thin.
 - **N = 3 is unproven in a full flow**; N = 2 is the claim.
 - **IR drop is not signed off** (section 5).

@@ -614,7 +614,7 @@ Date 2026-12-15 to 12-16, branch `v0-real`, flow as in `docs/v0-flow.md`. Slow-c
 
 | Run | Commit | Change | Slow setup WS / TNS | Typ WS | Fast WS | Hold WS (min of corners) | DRT / LVS |
 |---|---|---|---|---|---|---|---|
-| 49543666042 | 85e535a+ | real chip, imem A_DOUT straight into the engines | -3.137 / -1456 | | | | 0 / clean |
+| 49543666042 | 8bd9971 | real chip, imem A_DOUT straight into the engines | -3.137 / -1456 | | | | 0 / clean |
 | 49557142055 | ad17f46 | DEFAULT_CORNER slow, slew/cap margins | -3.007 / -1318 | +4.42 | +8.68 | +0.117 | 0 / clean |
 | 49610252207 | 1590875 | pipelined fetch (ruling 2026-12-16) | -3.791 / -408.6 (364 endpoints) | +3.86 | +8.22 | +0.147 | 0 / clean |
 | 49711531320 | 1d69ca4 | resizer setup margin 5.0 ns plus 4 kept copies of exec_q | +1.434 / 0 | +7.02 | +10.29 | +0.146 | 0 / clean |
@@ -634,4 +634,18 @@ Shared-logic area for the registered host register write: +750 um2 with plain ab
 
 Run 49725967241 (2c905eb): gds, precheck and gl_test all green (gl_test needed one rerun of the failed job: an apt 403 from packages.microsoft.com on the runner, no test result existed). Instance area 1.15125M um2, utilisation 45.8 %. The M2.b notch of run 49711531320 was a routing artefact: the final route had a 0.045 um jog between a wire end and a via pad inside one routed Metal2 net, which KLayout reads as a spacing violation and detailed routing does not count. Changing `GRT_ADJUSTMENT` from 0.15 to 0.14 re-routed the design (placement is unchanged) and the notch is gone; slow setup moved from +1.434 to +1.154 ns. `v0-safe` candidate: v0-real 2c905eb.
 
-Tag `v0-safe` is annotated on main 8955d69 (the merge of v0-real 1506f89). Its gds run is 49830924074 (gds, precheck and gl_test green; hw 49830923879 green). Setup WS at 16.67 ns: slow +1.154, typ +6.805, fast +10.069 ns, TNS 0 in all corners. Hold WS: slow +0.699, typ +0.345, fast +0.127 ns. The GDS is in the artifact `tt_submission` of run 49830924074 (14.9 MB, expires 2027-03-16; the other retained artifacts are `GDS_logs`, `gds_render`, `precheck_reports` and `gatelevel_test_results`). Download the GDS before that date if it is still needed.
+Tag `v0-safe` is annotated on main 8955d69 (the merge of v0-real 1506f89). Its gds run is 49830924074 (gds, precheck and gl_test green; hw 49830923879 green). Setup WS at 16.67 ns: slow +1.154, typ +6.805, fast +10.069 ns, TNS 0 in all corners. Hold WS: slow +0.699, typ +0.345, fast +0.127 ns. The GDS is in the artifact `tt_submission` of run 49830924074 (14.9 MB, expires 2027-03-16; the other retained artifacts are `GDS_logs`, `gds_render`, `precheck_reports` and `gatelevel_test_results`). Download the GDS before that date if it is still needed (it is also attached to the GitHub Release `v0-safe`). Area (`metrics.json` in `GDS_logs`): instance area 1,151,250 um2, which includes 178,697 um2 of SRAM macros and 597,319 um2 of fill; standard cells 375,234 um2 (28,115 cells), 36.4 % stdcell utilisation, 45.8 % with macros.
+
+## IR drop (PSM-0038, PSM-0039, PSM-0069 on `v0-safe`)
+
+Question: are the 318 power grid violations that LibreLane 3.1.0rc1 reports, and the PSM-0069 abort that blocks `RUN_IRDROP_REPORT`, real unpowered metal or a tool artefact? Verdict: a tool artefact. The IR-drop figure itself is still unknown.
+
+Evidence, all from `v0-safe` (main 8955d69, gds run 49830924074):
+- **What PSM reports.** 312 PSM-0038 "unconnected shape" warnings (156 on VPWR, 156 on VGND), every one a Metal4 stripe fragment inside the three macro rows (core.imem0, core.imem1, core.dmem). Nine PSM-0039 "unconnected instance" warnings, one each for VDD!, VDDARRAY! and VSS! of the three macros. A standalone `analyze_power_grid` on the final ODB (LibreLane 3.1.0rc1 image, OpenROAD 26.4.post5) reproduces the same result: 51 PSM-0043 "shorted shape" warnings (17 per macro, all at y 77.355 to 83.475 um on Metal4), then PSM-0069 "Check connectivity failed on VPWR" and the command aborts before it reports any voltage. The command has no option to skip the connectivity check.
+- **The netlist powers the macros.** In the final powered netlist every macro instance has `.VDD!` and `.VDDARRAY!` on VPWR and `.VSS!` on VGND.
+- **LVS matches the layout to that netlist.** Netgen compares the layout extraction with it: 28,122 devices and 28,121 nets on both sides, "Circuits match uniquely". A macro supply pin that was floating in the layout would show up as a net or pin mismatch, so the macro rails are connected in the layout. The flow's "critical disconnected pins" check is also clear.
+- **Why PSM disagrees.** The macro supplies are connected by `ExtendPowerStripes`, not by pdngen (see `PDN_MACRO_CONNECTIONS` in `src/config.json`), so PSM's own grid model has the extended Metal4 stripe pieces and the macro power pins as separate islands.
+
+Not established: the worst IR drop. The only figure we have is the 1.2e-4 V of the dev4 run, which the artefact makes weak evidence. Also unexplained: 144 Magic "illegal overlap" errors in the same run (a warning in the flow, not a failure). Still open: a KLayout net trace of the released GDS; it is not planned.
+
+Options for an IR figure if the PM wants one: run the flow with LibreLane 3.1.0.dev4 (tt-gds-action has a `librelane-version` input; the PDK default is 3.1.0rc1 and there is no 3.1.0 final on PyPI), or post [`ir-drop-question.md`](ir-drop-question.md) to Tiny Tapeout.

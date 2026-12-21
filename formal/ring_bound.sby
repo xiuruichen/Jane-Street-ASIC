@@ -1,0 +1,27 @@
+# Ring bound (host_eng_regs): base + size <= 512 for the TX and RX rings, unbounded, under the write-spacing premise
+# (f_wr_spacing.sv: no register write strobe on two adjacent clks). Tasks: prove (abc pdr) and cover (non-vacuity).
+# Expected failure, not a task: with -DF_NO_SPACING (premise dropped) the bound fails at step 4, so adjacent
+# writes break it at block level and the premise is necessary. To reproduce: add -DF_NO_SPACING to read_slang
+# and run with the prove task; it reports FAIL (expected).
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+cover: mode cover
+cover: depth 12
+
+[engines]
+prove: abc pdr
+cover: smtbmc yices
+
+[script]
+plugin -i slang
+read_slang --top f_ring_bound -DFORMAL isa_pkg.sv host_eng_regs.sv f_ring_bound.sv
+prep -top f_ring_bound
+
+[files]
+../rtl/isa_pkg.sv
+../rtl/host_eng_regs.sv
+f_ring_bound.sv

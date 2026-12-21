@@ -36,6 +36,12 @@ jobs:
       - name: Engine non-interference miter (1-induction, unbounded) and cover
         timeout-minutes: 8
         run: cd formal && time sby -f -d work/ni ni.sby prove && sby -f -d work/ni_cover ni.sby cover
+      - name: Ring bound base+size<=512 and host register write spacing premise (abc pdr, unbounded) and covers
+        timeout-minutes: 8
+        run: cd formal && sby -f -d work/ring_bound ring_bound.sby prove && sby -f -d work/ring_bound_cover ring_bound.sby cover && sby -f -d work/wr_spacing wr_spacing.sby prove && sby -f -d work/wr_spacing_cover wr_spacing.sby cover
+      - name: dmem_rings mutant equivalence under the ring-size contract (abc pdr, unbounded)
+        timeout-minutes: 10
+        run: bash formal/dmem_eq/run.sh
       - name: Planted-bug kills
         timeout-minutes: 12
         run: python3 formal/mutate.py

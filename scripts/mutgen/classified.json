@@ -1272,5 +1272,33 @@
   "id": "dmem_rings:const_inc:926c807b5d",
   "class": "equivalent",
   "reason": "rtl/dmem_rings.sv:74 `1` -> `2`: yosys equiv_make/equiv_simple/equiv_induct proves the mutant and the original equivalent (scripts/mutgen/prove.py, {'N': 2}: equiv_induct proved; {'N': 3}: equiv_induct proved)."
+ },
+ {
+  "id": "dmem_rings:const_dec:1886eabbbd",
+  "class": "equivalent_under_contract",
+  "reason": "sby abc pdr (unbounded) miter of the mutant against the original, both N=2, all outputs equal every clk after reset (formal/dmem_eq/run.sh; miter formal/dmem_eq/f_eq_dmem.sv; mutant source formal/dmem_eq/<id>.sv). rx/tx pointer size compare operand narrowed from 10 to 9 bits (rtl/dmem_rings.sv:96, inc()). Same value for every size <= 512: at size 512 the wrap at i=511 yields 0 in both forms. CONTRACT ring_bound_512: per engine, base + size <= 512 for TX and RX on every clk. Enforced: formal/ring_bound.sby proves it on host_eng_regs (abc pdr, unbounded) under the write-spacing premise formal/wr_spacing.sby (no register write strobe on two adjacent clks, proven on host_if). The contract is necessary: ring_bound.sby with F_NO_SPACING fails at step 4, and the miter fails without the size assumption for 1886eabbbd.",
+  "contract": "ring_bound_512",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:const_inc:a4b2f4cb9b",
+  "class": "equivalent_under_contract",
+  "reason": "sby abc pdr (unbounded) miter of the mutant against the original, both N=2, all outputs equal every clk after reset (formal/dmem_eq/run.sh; miter formal/dmem_eq/f_eq_dmem.sv; mutant source formal/dmem_eq/<id>.sv). inc() size port declared [9:1] (rtl/dmem_rings.sv:96): a 9-bit port that receives the low 9 bits of the size, the same as 1886eabbbd, not a value missing bit 0. Same result for every size <= 512 under the bound. CONTRACT ring_bound_512: per engine, base + size <= 512 for TX and RX on every clk. Enforced: formal/ring_bound.sby proves it on host_eng_regs (abc pdr, unbounded) under the write-spacing premise formal/wr_spacing.sby (no register write strobe on two adjacent clks, proven on host_if). The contract is necessary: ring_bound.sby with F_NO_SPACING fails at step 4, and the miter fails without the size assumption for 1886eabbbd.",
+  "contract": "ring_bound_512",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:const_dec:4ba5121fb9",
+  "class": "equivalent_under_contract",
+  "reason": "sby abc pdr (unbounded) miter of the mutant against the original, both N=2, all outputs equal every clk after reset (formal/dmem_eq/run.sh; miter formal/dmem_eq/f_eq_dmem.sv; mutant source formal/dmem_eq/<id>.sv). TX pointer inc() receives tx_size as 9 bits (rtl/dmem_rings.sv:192). Same for every size <= 512 (size 512 wraps identically). CONTRACT ring_bound_512: per engine, base + size <= 512 for TX and RX on every clk. Enforced: formal/ring_bound.sby proves it on host_eng_regs (abc pdr, unbounded) under the write-spacing premise formal/wr_spacing.sby (no register write strobe on two adjacent clks, proven on host_if). The contract is necessary: ring_bound.sby with F_NO_SPACING fails at step 4, and the miter fails without the size assumption for 1886eabbbd.",
+  "contract": "ring_bound_512",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:const_dec:4031c368bd",
+  "class": "equivalent_under_contract",
+  "reason": "sby abc pdr (unbounded) miter of the mutant against the original, both N=2, all outputs equal every clk after reset (formal/dmem_eq/run.sh; miter formal/dmem_eq/f_eq_dmem.sv; mutant source formal/dmem_eq/<id>.sv). RX pointer inc() receives rx_size as 9 bits (rtl/dmem_rings.sv:212). Same for every size <= 512 (same argument as 4ba5121fb9). CONTRACT ring_bound_512: per engine, base + size <= 512 for TX and RX on every clk. Enforced: formal/ring_bound.sby proves it on host_eng_regs (abc pdr, unbounded) under the write-spacing premise formal/wr_spacing.sby (no register write strobe on two adjacent clks, proven on host_if). The contract is necessary: ring_bound.sby with F_NO_SPACING fails at step 4, and the miter fails without the size assumption for 1886eabbbd.",
+  "contract": "ring_bound_512",
+  "contract_status": "enforced"
  }
 ]

@@ -76,11 +76,11 @@ def crc_raw(c: CrcConfig) -> dict[str, int]:
                 init=c.init, xorout=c.xorout, residue=c.residue)
 
 
-def crc_cfg(raw: dict[str, int]) -> CrcConfig:
+def crc_cfg(raw: dict[str, int], bank: int = 0) -> CrcConfig:
     """Raw registers -> CrcConfig (parameters masked to the width)."""
     w = raw["ctl"] & 63
-    if not 1 <= w <= 32:
-        raise ValueError("CRC width must be 1..32")
+    if not 1 <= w <= (16 if bank else 32):
+        raise ValueError("CRC width must be 1..32 (bank B: 1..16)")
     m = (1 << w) - 1
     return CrcConfig(w, raw["poly"] & m, raw["init"] & m, bool(raw["ctl"] >> 8 & 1),
                      bool(raw["ctl"] >> 9 & 1), raw["xorout"] & m, raw["residue"] & m)
@@ -213,8 +213,8 @@ class Regmap:
         elif name.startswith("CRC_"):
             bank = 0 if name[4] == "A" else 1
             raw = dict(self.crc[e][bank])
-            raw[name.split("_", 2)[2].lower()] = val & (0x33F if name.endswith("CTL") else M32)
-            new = crc_cfg(raw)
+            raw[name.split("_", 2)[2].lower()] = val & (0x33F if name.endswith("CTL") else (0xFFFF if bank else M32))
+            new = crc_cfg(raw, bank)
             eng.reconfigure(replace(cfg, **{"crc_a" if bank == 0 else "crc_b": new}))
             self.crc[e][bank] = raw
         elif name == "RX_DEST":

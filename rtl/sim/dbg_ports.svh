@@ -8,6 +8,39 @@
 , output logic [7:0] sync_ui_1
 , output logic host_ovf_0
 , output logic host_ovf_1
+, output logic [1:0] slot
+, output logic host_unf_0
+, output logic host_unf_1
+, output logic hostq_ovf
+, output logic [3:0] rx_dest_0
+, output logic [3:0] rx_dest_1
+, output logic slot_prio_0
+, output logic slot_prio_1
+, output logic [2:0] hostq_n
+, output logic [2:0] host_rq_n
+, output logic [2:0] host_rq_ok_n
+, output logic host_rvalid
+, output logic [31:0] host_rdata
+, output logic [9:0] rings_0_0_0
+, output logic [9:0] rings_0_0_1
+, output logic [8:0] rings_0_0_2
+, output logic [8:0] rings_0_0_3
+, output logic [9:0] rings_0_0_4
+, output logic [9:0] rings_0_1_0
+, output logic [9:0] rings_0_1_1
+, output logic [8:0] rings_0_1_2
+, output logic [8:0] rings_0_1_3
+, output logic [9:0] rings_0_1_4
+, output logic [9:0] rings_1_0_0
+, output logic [9:0] rings_1_0_1
+, output logic [8:0] rings_1_0_2
+, output logic [8:0] rings_1_0_3
+, output logic [9:0] rings_1_0_4
+, output logic [9:0] rings_1_1_0
+, output logic [9:0] rings_1_1_1
+, output logic [8:0] rings_1_1_2
+, output logic [8:0] rings_1_1_3
+, output logic [9:0] rings_1_1_4
 , output logic [7:0] e0_pc
 , output logic [4:0] e0_delay_left
 , output logic [23:0] e0_acc
@@ -42,6 +75,45 @@
 , output logic [31:0] e0_rx_fifo_d0
 , output logic [31:0] e0_rx_fifo_d1
 , output logic e0_flags_overflow
+, output logic [5:0] e0_ltx_cnt
+, output logic [5:0] e0_lrx_cnt
+, output logic [31:0] e0_crc_reg_a
+, output logic [31:0] e0_crc_reg_b
+, output logic e0_flags_line_ovf
+, output logic e0_flags_line_unf
+, output logic e0_flags_stuff_err
+, output logic e0_flags_line_err
+, output logic e0_crc_en
+, output logic e0_crc_bank
+, output logic [5:0] e0_crc_pend
+, output logic [10:0] e0_coder_tx_imm
+, output logic [10:0] e0_coder_rx_imm
+, output logic [4:0] e0_resync_imm
+, output logic e0_line_tx_en
+, output logic [3:0] e0_force_imm
+, output logic e0_line_rx_en
+, output logic [5:0] e0_ltx_buf_n
+, output logic [5:0] e0_lrx_buf_n
+, output logic [31:0] e0_ltx_buf_v
+, output logic [31:0] e0_lrx_buf_v
+, output logic e0_tx_sent
+, output logic e0_line_out_0
+, output logic e0_line_out_1
+, output logic e0_force_pending
+, output logic e0_force_active
+, output logic e0_prev_in
+, output logic e0_rs_prev
+, output logic e0_tx_state_0
+, output logic [4:0] e0_tx_state_1
+, output logic e0_tx_state_2
+, output logic e0_tx_state_3
+, output logic e0_tx_state_4
+, output logic e0_rx_state_0
+, output logic [4:0] e0_rx_state_1
+, output logic e0_rx_state_2
+, output logic e0_rx_state_3
+, output logic e0_rx_state_4
+, output logic e0_rx_state_5
 , output logic [7:0] e1_pc
 , output logic [4:0] e1_delay_left
 , output logic [23:0] e1_acc
@@ -76,6 +148,45 @@
 , output logic [31:0] e1_rx_fifo_d0
 , output logic [31:0] e1_rx_fifo_d1
 , output logic e1_flags_overflow
+, output logic [5:0] e1_ltx_cnt
+, output logic [5:0] e1_lrx_cnt
+, output logic [31:0] e1_crc_reg_a
+, output logic [31:0] e1_crc_reg_b
+, output logic e1_flags_line_ovf
+, output logic e1_flags_line_unf
+, output logic e1_flags_stuff_err
+, output logic e1_flags_line_err
+, output logic e1_crc_en
+, output logic e1_crc_bank
+, output logic [5:0] e1_crc_pend
+, output logic [10:0] e1_coder_tx_imm
+, output logic [10:0] e1_coder_rx_imm
+, output logic [4:0] e1_resync_imm
+, output logic e1_line_tx_en
+, output logic [3:0] e1_force_imm
+, output logic e1_line_rx_en
+, output logic [5:0] e1_ltx_buf_n
+, output logic [5:0] e1_lrx_buf_n
+, output logic [31:0] e1_ltx_buf_v
+, output logic [31:0] e1_lrx_buf_v
+, output logic e1_tx_sent
+, output logic e1_line_out_0
+, output logic e1_line_out_1
+, output logic e1_force_pending
+, output logic e1_force_active
+, output logic e1_prev_in
+, output logic e1_rs_prev
+, output logic e1_tx_state_0
+, output logic [4:0] e1_tx_state_1
+, output logic e1_tx_state_2
+, output logic e1_tx_state_3
+, output logic e1_tx_state_4
+, output logic e1_rx_state_0
+, output logic [4:0] e1_rx_state_1
+, output logic e1_rx_state_2
+, output logic e1_rx_state_3
+, output logic e1_rx_state_4
+, output logic e1_rx_state_5
 , output logic [7:0] out_uo
 , output logic [7:0] out_uio
 , output logic [7:0] out_uio_oe

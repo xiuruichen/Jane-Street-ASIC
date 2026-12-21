@@ -78,6 +78,6 @@ jobs:
           if [ -n "$PYTEST_ARGS" ]; then read -r -a extra <<< "$PYTEST_ARGS"; args+=("${extra[@]}"); fi
           case "$TARGET" in
             sw/*)   cd sw && python -m pytest "${args[@]}" "${TARGET#sw/}" ;;
-            test/lockstep/*) cd test/lockstep && HYPOTHESIS_PROFILE=ci python -m pytest "${args[@]}" "${TARGET#test/lockstep/}" ;;
+            test/lockstep/*) cd test/lockstep && HYPOTHESIS_PROFILE=ci /usr/bin/time -v python -m pytest "${args[@]}" "${TARGET#test/lockstep/}" ;;
             *)      python -m pytest "${args[@]}" "$TARGET" ;;
           esac

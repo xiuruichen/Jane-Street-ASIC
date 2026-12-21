@@ -272,17 +272,17 @@ def test_read_request_with_full_hostq_is_a_noop_without_flags():
     c = Chip(n_engines=2)
     c.set_ring(0, "rx", 10, 8)
     c.step()
-    for i in range(4):
+    for i in range(2):
         c.dmem_write(i, i)
     c.host_peek(0, 1)
     c.dmem_read(3)
     c.step()
-    assert len(c.dmem.hostq) == 4
+    assert len(c.dmem.hostq) == 2
     assert not c.hostq_ovf and not c.wr_err and not any(c.host_unf)
     assert list(c.dmem.rq) == [0, 0] and list(c.dmem.rqok) == [False, False]
     # a dropped *write* still reports (a committed op that could not be queued)
     c2 = Chip(n_engines=2)
-    for i in range(5):
+    for i in range(3):
         c2.dmem_write(i, i)
     c2.step()
     assert c2.hostq_ovf

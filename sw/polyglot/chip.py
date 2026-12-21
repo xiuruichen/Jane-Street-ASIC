@@ -174,9 +174,9 @@ class Chip:
                 elif not self.dmem.rq_room():
                     pass                  # SPI lookahead with no room: no-op, no flag
                 elif word < len(e.rx_fifo):
-                    self.dmem.rq_push(e.rx_fifo[word])
+                    self.dmem.pk_pend = (e.rx_fifo[word], True)   # FIFO-mode peek lands one clk later
                 else:
-                    self.dmem.rq_push(0, False)
+                    self.dmem.pk_pend = (0, False)
             elif op == "push":
                 if self.dmem.tx[engine].enabled:  # served in the host slot
                     if not self.dmem.enqueue(("push", engine, word & 0xFFFFFFFF)):

@@ -81,6 +81,9 @@ def crc_bytes(cfg: CrcConfig, data: bytes) -> int:
 # Library presets: used by tests and firmware (host-loaded into a bank). They are
 # NOT the EngineConfig defaults; the default banks are INERT_CRC.
 INERT_CRC = CrcConfig(32, 0, 0, False, False, 0, 0)
+# Bank B is at most 16 bits wide (2026-12-15 ruling), so its inert default is width 16.
+INERT_CRC_B = CrcConfig(16, 0, 0, False, False, 0, 0)
+CRC_B_MAX_WIDTH = 16
 CRC5_USB = CrcConfig(5, 0x05, 0x1F, True, True, 0x1F, 0x0C)
 CRC16_USB = CrcConfig(16, 0x8005, 0xFFFF, True, True, 0xFFFF, 0x800D)
 CRC32_ETH = CrcConfig(32, 0x04C11DB7, 0xFFFFFFFF, True, True, 0xFFFFFFFF, 0xC704DD7B)

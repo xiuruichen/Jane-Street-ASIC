@@ -18,8 +18,8 @@ from collections import deque
 from dataclasses import dataclass
 
 DMEM_WORDS = 512
-HOSTQ_DEPTH = 4     # global host request queue
-HOSTRQ_DEPTH = 4    # global host read-result queue
+HOSTQ_DEPTH = 2     # global host request queue
+HOSTRQ_DEPTH = 2    # global host read-result queue
 RX_DEST_NORMAL = 0xF
 M32 = 0xFFFFFFFF
 
@@ -60,6 +60,7 @@ class Dmem:
         self.whash = 0                                # CRC32 chain over all writes
         self.host_pend: int | None = None            # host read data, lands next clk
         self.host_pend_ok = True                     # False: no valid data (empty/out of range)
+        self.pk_pend: tuple[int, bool] | None = None  # FIFO-mode peek result, lands next clk
         self.rq: deque[int] = deque()                # host read-result queue
         self.rqok: deque[bool] = deque()             # parallel valid flags
 
@@ -158,6 +159,9 @@ class Dmem:
             self.rq_push(self.host_pend, self.host_pend_ok)
             self.host_pend = None
             self.host_pend_ok = True
+        if self.pk_pend is not None:  # FIFO-mode peek lands one clk after the op
+            self.rq_push(*self.pk_pend)
+            self.pk_pend = None
         if self.rd_pend:  # registered read lands at the end of this clk
             e, w = self.rd_pend
             self.chip.engines[e].tx_fifo.append(w)

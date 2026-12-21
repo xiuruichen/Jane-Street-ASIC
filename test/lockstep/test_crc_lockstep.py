@@ -23,7 +23,7 @@ def streams(draw):
     val = st.one_of(st.integers(0, M32), st.integers(0, mask), st.sampled_from([0, mask, 1, mask >> 1]))
     first = []
     for bank in (0, 1):
-        w = width if bank == 0 else draw(st.integers(1, 32))
+        w = width if bank == 0 else draw(st.integers(1, 16))
         first += [
             ("write", bank, 0, w | draw(st.integers(0, 1)) << 8 | draw(st.integers(0, 1)) << 9 | draw(st.integers(0, 3)) << 6),
             ("write", bank, 1, draw(val)), ("write", bank, 2, draw(val)), ("write", bank, 3, draw(val)),
@@ -38,7 +38,7 @@ def streams(draw):
             ev.append(("step", 0, 0, draw(st.integers(0, 1))))
         elif k == "write":
             sel = draw(st.integers(0, 4))
-            v = draw(st.integers(1, 32)) | draw(st.integers(0, 3)) << 8 if sel == 0 else draw(val)
+            v = draw(st.integers(1, 16 if bank else 32)) | draw(st.integers(0, 3)) << 8 if sel == 0 else draw(val)
             ev.append(("write", bank, sel, v))
         elif k in ("rewrite", "rewrite_hi"):
             ev.append((k, bank, draw(st.integers(0, 4)), draw(st.integers(0, M32))))
@@ -50,7 +50,7 @@ def streams(draw):
 
 
 def run_stream(events, seed):
-    refs = [CrcRef(), CrcRef()]
+    refs = [CrcRef(0), CrcRef(1)]
     ins = [dict(clear=1)] * 2
     plan = []
     sel, abank, wbank = 0, 0, 0

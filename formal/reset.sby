@@ -14,7 +14,7 @@ cover: smtbmc yices
 
 [script]
 plugin -i slang
-read_slang --top f_pair -DF_RESET isa_pkg.sv fetch.sv divider.sv crc_bank.sv fifo.sv ks_adder.sv rot16.sv pin_spread.sv sel_dup.sv shifter.sv engine.sv f_pair.sv
+read_slang --top f_pair -DF_RESET isa_pkg.sv fetch.sv divider.sv crc_core.sv crc_reg.sv crc_actmux.sv line_cfg.sv line_tx.sv line_rx.sv fifo.sv fifo_tx2.sv alu_add.sv rot16.sv pin_spread.sv sel_dup.sv shifter.sv engine.sv f_pair.sv
 prep -top f_pair
 memory_map
 
@@ -22,9 +22,15 @@ memory_map
 ../rtl/isa_pkg.sv
 ../rtl/fetch.sv
 ../rtl/divider.sv
-../rtl/crc_bank.sv
+../rtl/crc_core.sv
+../rtl/crc_reg.sv
+../rtl/crc_actmux.sv
+../rtl/line_cfg.sv
+../rtl/line_tx.sv
+../rtl/line_rx.sv
 ../rtl/fifo.sv
-../rtl/ks_adder.sv
+../rtl/fifo_tx2.sv
+../rtl/alu_add.sv
 ../rtl/rot16.sv
 ../rtl/pin_spread.sv
 ../rtl/sel_dup.sv

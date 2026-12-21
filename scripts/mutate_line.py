@@ -24,10 +24,9 @@ E, D = "rtl/engine.sv", "rtl/divider.sv"
 
 MUTATIONS = [
     M("resync old formula", "RESYNC loads period/2 for every period (the pre-ruling rule, no 128 offset)", D,
-      [("(period > 25'd256) ? (period[24:1] + 24'd128) : 24'd0", "period[24:1]")]),
-    # not a mutation: at period 256 (div 1, the only period <= 256) every clk ticks, so the initial acc never shows
+      [("acc_q <= period[24:1] + 24'd128;", "acc_q <= period[24:1];")]),
     M("resync clk ticks", "the divider still ticks on a resync clk", D,
-      [("assign tick   = run && hit && !resync_edge;", "assign tick   = run && hit;")]),
+      [("assign tick   = run && hit && allow && !resync_edge;", "assign tick   = run && hit && allow;")]),
     M("CRC absorbs newest first", "pending bit index counts from the top of the buffer", E,
       [("assign abs_idx     = 5'(ltx_cnt_w - cp_cnt_q);", "assign abs_idx     = 5'(ltx_cnt_w - 6'd1);")]),
     M("CRC lost-bit skid off", "a pending bit that left the buffer is read from the wrong place", E,

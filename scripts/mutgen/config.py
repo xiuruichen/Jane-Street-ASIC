@@ -40,7 +40,7 @@ STAGES = {
                     args=["-k", "not depth4"], guard="build4", timeout=3600),
     "host": dict(kind="pytest", build=["bash", "-c", "make -C test/lockstep/host N=2 && make -C test/lockstep/host N=3"],
                  tests=HOST_TESTS, timeout=1800),
-    "dmem": dict(kind="pytest", build=["make", "-C", "test/lockstep/dmem"], tests=["test/lockstep/test_dmem_lockstep.py", "test/lockstep/test_dmem_gaps.py", "test/lockstep/test_dmem_deep.py"],
+    "dmem": dict(kind="pytest", build=["make", "-C", "test/lockstep/dmem"], tests=["test/lockstep/test_dmem_lockstep.py", "test/lockstep/test_dmem_gaps.py", "test/lockstep/test_dmem_deep.py", "test/lockstep/test_dmem_wrap.py"],
                  timeout=1800),
     "chip_d4": dict(kind="pytest", build=["make", "-C", "test/lockstep", "all4"], tests=["test/lockstep/test_chip_spi_d4.py"], timeout=1800),
     "sby_fifo": dict(kind="sby", sby="fifo.sby", task="prove", timeout=600),

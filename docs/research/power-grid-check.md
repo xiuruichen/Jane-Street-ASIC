@@ -20,6 +20,12 @@ About half of the shapes have a stripe because the grid uses every second positi
 
 All of them are in one place: the 6.6 um gap between the `VDD!` and `VDDARRAY!` pins, where the LEF marks Metal4 as blocked and our VPWR stripes cross from one pin to the other. `scripts/sram_gap_check.py` reads the macro GDS. In both macro sizes the only Metal4 in that gap belongs to the full-height `VDD!` and `VSS!` columns, and none is in the 32 columns where the two pins face each other. The stripes therefore join two pins of the same net and touch nothing else.
 
+## 142 illegal overlaps in `v3-closes`
+
+Layout run 51013766937 (tag `v3-closes`) reports 142. `scripts/overlap_check.py` compares every marker with the final DEF and the macro LEF: 48 are in the data memory, 46 and 48 in the two instruction memories. Each one lies in the same pin gap, in a column where both pins exist, under a VPWR stripe that crosses the whole gap, with no Metal4 stripe of another net over it. None is unexplained. The macros are the same, so the macro GDS result above still applies.
+
+TT precheck (KLayout DRC, main rule table) passes on this layout.
+
 ## Not covered
 
 This is a connectivity check. It does not measure IR drop, which is still blocked by the tool issue in `ir-drop-question.md`.

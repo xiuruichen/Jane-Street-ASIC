@@ -45,7 +45,7 @@ Updated 2026-12-22 (main). Plan: `docs/superpowers/plans/2026-12-10-phase2-rtl.m
   - Known in that build, not blocking: 48 slow-corner slew violations, among them 6 SRAM input pins over the macro slew limit (worst `dmem/A_DIN[10]`, 0.713 against 0.5952, measured on `v2-closes`; the count is the same in `v3-closes`).
   - `DRT_ANTENNA_REPAIR_ITERS` 10 removed the last antenna violation. It costs time: the GDS job took 3 h 8 min instead of 2 h 25 min.
 - **Branches:** `fullchip-close` and `mutation5` are merged to main. `fw-breadth` is merged too. Before any merge to main, compare the files with the path filter in `gds.yaml`, so that it does not start a second harden. `timing-cuts` is parked. Do not merge `mutation4`: one commit holds 249 MB of generated files.
-- **Programs:** 101 counted programs in 59 families (106 `.pasm` files), target 125.
+- **Programs:** 102 counted programs in 60 families (107 `.pasm` files), target 125.
 - **Verification:** formal contracts and mutation results are in `docs/verification/mutations.md`. The `dmem_rings` and `divider` campaign (CI run 50964208448: all shards passed, the summary job is red because 32 survivors were proven equivalent only afterwards) kills 1,330 of 1,481 mutants and the other 151 are proven equivalent.
 - **Open risks:**
   - **Routing:** Metal3 is the only horizontal signal layer and N=3 is unproven in a full flow, so N=2. Metal1 routing breaks LVS: do not use.

@@ -139,7 +139,12 @@ module host_spi #(
   wire pre_ok = sck_prev_q || pre_q == pre_c;
   wire unused_pre = &{1'b0, pre_ok};
 `ifdef POLYGLOT_SIM
-  always_ff @(posedge clk) if (!clear) assert (pre_ok);
+  // armed by the first clear: the lockstep process randomizes every flop before it (same as engine.sv armed_q)
+  logic pre_armed_q = 1'b0;
+  always_ff @(posedge clk) begin
+    if (clear) pre_armed_q <= 1'b1;
+    else if (pre_armed_q) assert (pre_ok);
+  end
 `endif
 
   always_comb begin

@@ -160,7 +160,8 @@ module f_pair (
       // CRC step pipeline flops (registered parameters, RX bit stage): equal between the copies. Not part of F_STATE_EQ:
       // they depend on pre-clear garbage in the first clear clk, which the reset check (one clear) cannot exclude.
       assert (a.rx_pend_q == b.rx_pend_q && a.rx_bit_q == b.rx_bit_q && a.rx_bank_q == b.rx_bank_q);
-      assert (a.crc_poly_w == b.crc_poly_w && a.crc_width_w == b.crc_width_w && a.crc_refout_w == b.crc_refout_w);
+      assert (a.crc_poly_w == b.crc_poly_w && a.crc_width_w == b.crc_width_w && a.crc_refout_w == b.crc_refout_w &&
+              a.crc_refin_w == b.crc_refin_w);
       // registered stall compares (engine oln_q/iln_q/emq_q): equal between the copies; their equality with the live
       // compares is checked in simulation (engine.sv $error), the chk wires being too heavy for the 1-induction proof
       assert (a.n6_dat == a.n6 && a.n6_ltx == a.n6 && a.n6_rx == a.n6 && a.n6_cp == a.n6);

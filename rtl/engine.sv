@@ -1130,7 +1130,7 @@ module engine #(
       .init_a(crc_a_init), .init_b(crc_b_init[15:0]), .xorout_a(crc_a_xorout), .xorout_b(crc_b_xorout[15:0]),
       .residue_a(crc_a_residue), .residue_b(crc_b_residue[15:0]), .crc(crc_act), .poly(crc_poly_s), .init(crc_init_w),
       .xorout(crc_xor_w), .residue(crc_resid_w), .width(crc_width_s), .refout(crc_refout_s));
-  // timing (presta 2026-12-17): the bank-selected step parameters (poly, width, refout) are registered, so the absorb datapath (mask, MSB index,
+  // timing (presta 2026-12-17): the bank-selected step parameters (poly, width, refin, refout) are registered, so the absorb datapath (mask, MSB index,
   // feedback, step) starts at flops instead of crc_bank_q through the bank mux and its fanout. They follow a change
   // of crc_bank_q or of the bank configuration one clk later; nothing reads them in that clk: CFG CRC_CTL stalls
   // while bits are pending, ticks are at least 2 clks apart, and a host config write needs a halted engine.
@@ -1139,8 +1139,8 @@ module engine #(
     crc_poly_w     <= clear ? crc_a_poly : crc_poly_s;
     crc_width_w    <= clear ? crc_a_ctl[5:0] : crc_width_s;
     crc_refout_w   <= clear ? crc_a_ctl[7] : crc_refout_s;
+    crc_refin_w    <= (!clear && crc_bank_q) ? crc_b_ctl[6] : crc_a_ctl[6];
   end
-  assign crc_refin_w = crc_bank_q ? crc_b_ctl[6] : crc_a_ctl[6];
 
   // pending bits are the newest `cp_cnt_q` bits of the TX line buffer; absorb the oldest one per clk
   assign abs_v       = cp_cnt_q != 6'd0;
@@ -1171,12 +1171,13 @@ module engine #(
   logic [31:0] crc_stp_reg;
   assign crc_stp_reg = (stp_bank == crc_bank_q) ? crc_act : (crc_bank_q ? crc_a_q : {16'd0, crc_b_q});
   // Proof obligation of the registered step parameters (shared by simulation and formal, formal/f_pair.sv): in any clk
-  // where the CRC core steps or an instruction reads the CRC (CRC op, IN, JMP), the registered poly / width / refout
-  // equal the bank-selected values they were loaded from.
-  wire crc_use    = crc_stp || (adv_nw && (is_crc || is_in || is_jmp));
+  // where the CRC core steps or an instruction reads the CRC (CRC op, EMIT, IN, JMP), the registered poly / width / refin /
+  // refout equal the bank-selected values they were loaded from.
+  wire crc_use    = crc_stp || (adv_nw && (is_crc || is_emit || is_in || is_jmp));
   wire [31:0] exp_poly = stp_bank ? {16'd0, crc_b_poly[15:0]} : crc_a_poly;
   wire        exp_ok   = crc_poly_w == exp_poly && crc_width_w == (stp_bank ? crc_b_ctl[5:0] : crc_a_ctl[5:0]) &&
-                         crc_refout_w == (stp_bank ? crc_b_ctl[7] : crc_a_ctl[7]);
+                         crc_refout_w == (stp_bank ? crc_b_ctl[7] : crc_a_ctl[7]) &&
+                         crc_refin_w == (stp_bank ? crc_b_ctl[6] : crc_a_ctl[6]);
   wire crc_par_ok = !crc_use || exp_ok;
   wire unused_cp  = &{1'b0, crc_par_ok};
 `ifdef POLYGLOT_SIM

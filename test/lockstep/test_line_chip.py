@@ -238,6 +238,44 @@ def test_bank_b_emit_room_and_lrx_avail():
 
 
 @pytest.mark.parametrize("div", [1, 2, 5])
+@pytest.mark.parametrize("refin_b", [False, True])
+def test_crc_emit_bit_order_follows_the_bank(refin_b, div):
+    """The two banks have opposite refin: CRC EMIT right behind a bank switch must use the bit order of the new bank
+    (refin is registered one clk behind the bank select, engine.sv crc_refin_w)."""
+    words, cfg = prog(f"""
+        .config {{ out_base=14 out_count=1 set_base=14 set_count=1 div={div} fifo_depth=4 }}
+        set pins, 1
+        set pindirs, 1
+        cfg coder_tx mode=nrz idle en
+        cfg crc_ctl bank=1
+        crc reset
+        crc enable
+        pull block
+        out line, 13
+        crc disable
+        cfg crc_ctl bank=0
+        crc reset
+        crc enable
+        out line, 11
+        crc disable
+        cfg crc_ctl bank=1
+        crc emit
+        cfg crc_ctl bank=0
+        crc emit
+        cfg crc_ctl bank=1
+        crc emit
+    end: jmp end
+    """, crc_a=replace(CRC32_ETH, refin=not refin_b), crc_b=replace(CRC16_USB, refin=refin_b))
+    tap, h = bench()
+    h.configure(0, cfg)
+    h.load_program(0, words)
+    h.ctrl(run=1)
+    feed(h, tap, 0, [0x1A2B3C4D])
+    h.idle(2500)
+    go(tap, 8, 1000)
+
+
+@pytest.mark.parametrize("div", [1, 2, 5])
 def test_crc_observers_stall_while_bits_pend(div):
     """Serial CRC absorption (docs/isa.md): CRC DISABLE, IN CRC, JMP CRC_OK and CRC EMIT right behind an OUT LINE wait
     for the pending bits, at any tick period; the model counts the same stall clks, so this is exact."""

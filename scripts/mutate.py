@@ -230,10 +230,16 @@ def write_report(results: list[dict], random_only: bool = False) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", help="comma-separated 1-based mutation numbers")
+    ap.add_argument("--part", metavar="I/N", help="run every N-th mutation starting at I (1-based): the CI split")
     ap.add_argument("--check", action="store_true", help="only verify the patches apply exactly once")
     ap.add_argument("--random-only", action="store_true", help="skip the directed tests: random stimulus alone must kill")
     args = ap.parse_args()
     chosen = [int(x) for x in args.only.split(",")] if args.only else list(range(1, len(MUTATIONS) + 1))
+    if args.part:
+        part, parts = (int(x) for x in args.part.split("/"))
+        if not 1 <= part <= parts:
+            ap.error(f"--part {args.part}: I must be in 1..N")
+        chosen = chosen[part - 1::parts]
     bad = 0
     for i, m in enumerate(MUTATIONS, 1):
         text = (ROOT / m.file).read_text()
@@ -257,7 +263,7 @@ def main() -> int:
             results.append(r)
     finally:
         build()  # leave a vproc built from the clean tree
-    if not args.only:
+    if not args.only and not args.part:
         write_report(results, args.random_only)
     survivors = [r for r in results if not r["killed"]]
     for r in survivors:

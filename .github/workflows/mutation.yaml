@@ -1,6 +1,6 @@
 name: mutation
 # RTL mutation campaign. Nightly (gated set), weekly (full set) and on demand, never per push.
-#  mutate : the 15 scripted mutants (scripts/mutate.py), unchanged.
+#  mutate : the scripted mutants (scripts/mutate.py, about 11 min each), split over 4 jobs.
 #  plan   : generates and lint-validates the mutants once (scripts/mutgen), uploads plan.json.
 #  shard  : 40 matrix shards (6 at a time) check their slice (clean-tree baseline first, then each mutant, restored after).
 #  summary: aggregates the kill table (markdown in the job summary and as an artifact).
@@ -24,7 +24,11 @@ concurrency:
 jobs:
   mutate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 240
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v5
@@ -39,13 +43,7 @@ jobs:
       - name: Install python deps
         run: pip install -e "sw[dev]"
       - name: Mutation suite (every mutation must be killed)
-        run: python3 scripts/mutate.py
-      - name: Keep the table
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: mutations
-          path: docs/verification/mutations.md
+        run: python3 scripts/mutate.py --part ${{ matrix.part }}/4
 
   plan:
     runs-on: ubuntu-24.04

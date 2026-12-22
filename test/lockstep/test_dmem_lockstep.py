@@ -74,7 +74,8 @@ def one_hot(n, es):
     return sum(1 << e for e in es)
 
 
-def run(n, events, depths, rates, seed):
+def run(n, events, depths, rates, seed, peek_max=6):
+    """peek_max: peek index is x % peek_max (default 6, the random stream); directed sweeps pass 512."""
     chip = Chip(n, depths)
     dm = D(chip)
     ins, exp = [dict(clear=1)] * 2, []
@@ -140,7 +141,7 @@ def run(n, events, depths, rates, seed):
             elif op == 6:
                 dm.enqueue(("drd", d % 600))
             elif op == 7:
-                dm.enqueue(("peek", e, x % 6))
+                dm.enqueue(("peek", e, x % peek_max))
             elif op == 8:
                 dm.enqueue(("push", e, word(d, 2)))
             elif op == 9:

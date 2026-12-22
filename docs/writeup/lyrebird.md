@@ -112,11 +112,14 @@ The proof has four rules, and each one names a deliberate way for engines to tal
 
 **The proofs are tested too.** 46 bugs planted in the RTL must each make a proof fail, and all 46 do ([`formal/mutate.py`](../../formal/mutate.py)). Seven of them open a hidden path between the engines, such as a memory rota that skips a slot nobody needs. That one is a tempting optimisation, and it would break the isolation.
 
-**What this found.** Four examples, and section 5 adds a fifth:
+**Signals we did not make.** A test that generates its own input can share a misunderstanding with the program. So we also replay 30 public logic-analyzer recordings of real devices into the chip's pins: RFID cards, remote controls, a PC keyboard, lighting controllers, a CAN board and the CAN bus of a boat. For the 15 RFID cards, one engine reads the card while the other listens to the serial port of the commercial reader that was reading it at the time, and the two agree on every card. All results, including the frames we lose, are in [`real-captures.md`](../verification/real-captures.md).
+
+**What this found.** Five examples, and section 5 adds a sixth:
 
 - *A bug in the specification.* The clock-recovery rule placed the sampling point one clock off centre at odd divider settings. Nothing disagreed with the model, because the model was the thing that was wrong. A sweep of transmitter frequency error found it: 10BASE-T reception failed at -100 ppm. After the fix it works over the whole range that we sweep, 15 % slow to 15 % fast.
 - *A receiver that depended on luck.* The Manchester decoder assumed that the first pulse it saw was the first half of a bit. A frame that lost an odd number of preamble bits vanished. The fix needed no new state: two equal half-bits in a row can only straddle a bit boundary, so the decoder shifts by one half-bit when it sees them.
 - *A hole that mutation testing found.* When the host writes a program word, the fetch pipeline must wait 2 clocks for the memory. We deleted that wait, and the lockstep tests still passed: the RTL was right, but nothing checked it, because an SPI host is too slow to hit the 2-clock window. A proof now shows that no engine ever runs a stale instruction, and that the wait is exactly as long as the ISA says.
+- *Two bugs that only real cards showed.* Our RFID reader passed all its synthetic tests. On the recordings it read nothing at first: the real reader module drives its line with the opposite polarity. Once that was fixed, it still lost every second frame, because it gave up its lock after each one. Both fixes are in the program only and need no extra instruction, and the good frames went from 82 to 160.
 - *A gap in our own tests.* One planted bug in `MATCH` survived the random tests in one run and died in the next, with no change to the RTL. Random programs used `MATCH` too rarely. The suite now aims at it on purpose.
 
 Details: [`mutations.md`](../verification/mutations.md), [`formal.md`](../verification/formal.md), and the mismatch log in the [`notebook`](notebook.md).
@@ -207,7 +210,7 @@ The main lesson: AI writes plausible RTL and plausible tests quickly, and both c
 - **48 pins exceed the slew limit** in the slow corner, 6 in the typical corner and 3 in the fast corner (`metrics.json` of the layout run). Setup and hold are met.
 - **Mutation testing** covers the coders, CRC, shifter, fetch, divider and memory rings with every mutant that our tool generates, but the engine control logic only with 22 hand-planted bugs. Eight of the 242 equivalents rest on rules about how the engine uses the line coder; the lockstep tests exercise those rules, but no proof covers them.
 - **13 programs have only a reference that we wrote**, because no public decoder exists for them or we found none.
-- **Ethernet and USB are checked as digital signals.** Voltage levels, pulse shapes and real peers are not tested. A real connection needs an external transceiver or magnetics.
+- **Ethernet and USB are checked as digital signals.** Voltage levels and pulse shapes are not tested, and no live device has been connected. The recordings of real devices in section 4 cover listening only, and not these two protocols. A real connection needs an external transceiver or magnetics.
 - **FlexRay is a frame transmitter only**: no slot schedule and no clock synchronisation. Its layout was checked against sigrok's decoder, not against the specification text.
 
 ## 10. Where to look

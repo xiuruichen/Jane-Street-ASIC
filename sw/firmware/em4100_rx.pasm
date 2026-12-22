@@ -16,7 +16,11 @@
 ; Oracle       : sigrok-cli em4100 on the tag waveform the test generates, plus an independent parity
 ;                checker (self-written, labelled in docs/protocols.md); planted faults are caught there.
 ; Spec         : EM Microelectronic EM4100 (64-bit, RF/64) data sheet.
+; Polarity     : INVERT=0 takes a rising mid-bit edge as a 1, INVERT=1 a falling one. Front ends differ: the RDM630
+;                reader module drives the line inverted (found by replaying recordings of it, test_fw_captures.py).
+;                With INVERT=1 the captured bits also arrive inverted, and the host complements the two words.
 .define DIV 1920
+.define INVERT 0
 
 .config {
     in_base=11 jmp_pin=11
@@ -24,7 +28,6 @@
     autopush=1 push_thresh=32
     div=DIV
 }
-.wrap_target
 acquire:
     set y, 8
     mov isr, null
@@ -49,12 +52,14 @@ l_hi:
     setr tmr, 8
     wait 0 pin 0 timeout acquire
 sbit:                               ; at a mid-bit edge; the level after it is the bit
-    jmp pin s1
-    set y, 8                        ; a 0: restart the ones run
-    jmp snext
+    jmp pin s1 + (s0 - s1) * INVERT ; high: s1, or s0 for an inverted signal
+    jmp s0 + (s1 - s0) * INVERT     ; low: the other one
 s1:
     jmp y-- snext                   ; count ones; the ninth one ends the header
     jmp cap
+s0:
+.wrap_target
+    set y, 8                        ; a 0: restart the ones run
 snext:
     nop [4]
     jmp pin sh
@@ -79,5 +84,5 @@ ch:
 cbit:
     in pins, 1
     jmp x-- cnext
-    push block                      ; the last 23 bits
+    push block                      ; the last 23 bits; still in lock, so look for the next header
 .wrap

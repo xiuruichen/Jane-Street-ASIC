@@ -24,6 +24,7 @@ If you have five minutes, read sections 1, 2 and 5 of the [write-up](docs/writeu
 | Chip layout | ✅ | Tag `v3-closes`: slow-corner setup slack +1.105 ns at 60 MHz, no routing, antenna or LVS errors, precheck and gate-level test pass ([run 51013766937](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51013766937)) |
 | Protocol firmware | ✅ | 102 programs in 60 families (56 protocols and 4 signal utilities); 89 programs are checked by an outside tool or library, 13 by a reference written here ([matrix](docs/protocols.md)) |
 | Firmware on the gate-level netlist | ✅ | 1,054 firmware tests replayed on the netlist of `v3-closes`: every output pin equals the model on every one of 553 million clocks. No gate delays; timing is checked separately ([method and results](docs/verification/gate-level.md)) |
+| Real devices | ✅ | 30 public logic-analyzer recordings replayed into the chip model: 15 RFID cards, 9 remote-control recordings, 3 CAN, a keyboard and 2 lighting controllers. Every card number matches what a commercial reader reported ([results and losses](docs/verification/real-captures.md)) |
 | Model and assembler | ✅ | `sw/lyrebird/`: 2,168 tests pass, none skipped ([run 51087757937](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51087757937)) |
 | RTL equals model | ✅ | Lockstep on random programs: 534 tests pass ([run 51093054106](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51093054106)) |
 | Formal proofs | ✅ | Timing contract, instruction fetch, reset, FIFOs, chip-level engine isolation, ring bounds; 46 of 46 planted bugs caught ([formal](docs/verification/formal.md)) |
@@ -107,6 +108,7 @@ AI tools wrote both the model and the RTL, so agreement between the two is not e
 | Layer | Question | Where |
 |---|---|---|
 | Outside decoders (sigrok, scapy, tshark, crcmod) | Is the protocol right? | [`sw/tests/`](sw/tests) |
+| Recordings of real devices | Does it read signals that we did not generate? | [`real-captures.md`](docs/verification/real-captures.md) |
 | Lockstep with random programs | Does the RTL equal the model, clock by clock? | [`test/lockstep/`](test/lockstep) |
 | Unbounded formal proofs | Does it hold for all programs? | [`formal/`](formal) |
 | Firmware on the netlist | Do the gates equal the model? | [`test/gl/`](test/gl) |
@@ -114,7 +116,7 @@ AI tools wrote both the model and the RTL, so agreement between the two is not e
 
 ## Known limitations
 
-- There is no silicon and no FPGA run. USB and Ethernet are checked as digital signals, without electrical levels or real peers.
+- There is no silicon and no FPGA run. USB and Ethernet are checked as digital signals, without electrical levels or live peers.
 - Voltage drop is computed as an average (15 mV at the default activity, 67 mV if every signal toggles on every clock), not as a dynamic dip ([method](docs/verification/voltage-drop.md)).
 - 48 pins exceed the slew limit in the slow corner. Setup and hold are met.
 - Full-speed USB is not implemented.

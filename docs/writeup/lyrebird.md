@@ -148,8 +148,9 @@ Method and full table: [`docs/verification/gate-level.md`](../verification/gate-
 | Setup slack at 60 MHz: slow / typical / fast corner | +1.585 / +6.949 / +10.049 ns |
 | Hold slack: slow / typical / fast corner | +0.814 / +0.497 / +0.232 ns |
 | Routing violations, antenna violations, LVS errors | 0, 0, 0 |
-| Largest voltage drop to any cell, supply and ground added: default activity / every signal toggling every clock | 15 mV / 67 mV, of the 120 mV between the nominal supply and the slow corner |
-| Tiny Tapeout precheck and gate-level test | pass |
+| Largest voltage drop to any cell, supply and ground added: default activity / every signal toggling every clock | 15 mV / 66 mV, of the 120 mV between the nominal supply and the slow corner |
+| Tiny Tapeout precheck, with the full KLayout design rule check on the final GDS | pass |
+| Tiny Tapeout gate-level test | pass |
 | Logic cells / SRAM / core area | 0.605 / 0.179 / 1.208 mm² |
 
 Five lessons may help others on this process.
@@ -162,7 +163,7 @@ A second default hurt in the same way. The cell library asks for at most 8 loads
 
 **Area-first synthesis turns fast adders back into slow ones.** The option that made the logic small enough to route also rebuilt our 32-bit adder as a ripple chain, 4.17 ns long. Writing a prefix adder out by hand and marking each node `keep` cut that to 1.76 ns.
 
-**The repair tool can build the critical path itself.** After one RTL change the slack fell to +0.667 ns. The worst path ran through 47 buffers in a row, all inserted by timing repair, each driving only the next. OpenROAD adds such buffers but does not remove them again. We wrote a replacement step that repairs, removes the chains, and repairs once more. With the same RTL, the longest chain went from 49 buffers to 9 and the slow corner from +0.667 to **+1.585 ns** ([method and comparison](timing-history.md#collapsing-the-repair-tools-own-buffer-chains)).
+**The repair tool can build the critical path itself.** After one RTL change the slack fell to +0.667 ns. The worst path ran through 48 buffers in a row, 46 of them inserted by timing repair, each driving only the next. OpenROAD adds such buffers but does not remove them again. We wrote a replacement step that repairs, removes the chains, and repairs once more. With the same RTL, the longest chain went from 49 buffers to 9 and the slow corner from +0.667 to **+1.585 ns** ([method and comparison](timing-history.md#collapsing-the-repair-tools-own-buffer-chains)).
 
 **When the voltage-drop tool fails, solve the grid yourself.** The flow's own step stops on a false short at the SRAM macros, in our chip and in the unmodified Tiny Tapeout SRAM example. We extract the power grid and the power of every cell from the layout, and a script of about 150 lines solves the resistor network. It works on any layout run ([`voltage-drop.md`](../verification/voltage-drop.md)).
 

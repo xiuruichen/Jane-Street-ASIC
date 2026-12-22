@@ -1,6 +1,6 @@
 # Voltage drop on the power grid
 
-**Result for `v5-closes`: at the flow's default activity a cell sees at most 15 mV less than the chip's supply, and at most 67 mV less if every signal in the chip changes on every clock.** Timing is signed off at 1.08 V, which is 120 mV below the nominal 1.2 V. The drop uses 12 % and 55 % of that margin; the rest is left for the board supply and the package.
+**Result for `v5-closes`: at the flow's default activity a cell sees at most 14.9 mV less than the chip's supply, and at most 66.4 mV less if every signal in the chip changes on every clock.** Timing is signed off at 1.08 V, which is 120 mV below the nominal 1.2 V. The drop uses 12 % and 55 % of that margin; the rest is left for the board supply and the package.
 
 ## Why we wrote our own solver
 

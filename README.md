@@ -21,7 +21,7 @@ If you have five minutes, read sections 1, 2 and 5 of the [write-up](docs/writeu
 
 | Deliverable | State | Evidence |
 |---|---|---|
-| Chip layout | ✅ | Tag `v5-closes`: slow-corner setup slack +1.585 ns at 60 MHz, no routing, antenna or LVS errors, precheck and gate-level test pass ([run 51162158236](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51162158236)) |
+| Chip layout | ✅ | Tag `v5-closes`: slow-corner setup slack +1.585 ns at 60 MHz, no routing, antenna or LVS errors, Tiny Tapeout precheck (with the full KLayout DRC) and gate-level test pass ([run 51162158236](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51162158236)) |
 | Protocol firmware | ✅ | 102 programs in 60 families (56 protocols and 4 signal utilities); 89 programs are checked by an outside tool or library, 13 by a reference written here ([matrix](docs/protocols.md)) |
 | Firmware on the gate-level netlist | ✅ | 1,118 firmware tests, including 31 recordings of real devices, replayed on the netlist of `v5-closes`: every output pin equals the model on every one of 571 million clocks. All 107 program files ran. No gate delays; timing is checked separately ([method and results](docs/verification/gate-level.md)) |
 | Real devices | ✅ | 31 public logic-analyzer recordings replayed into the chip model and the netlist: 15 RFID cards, 9 remote-control recordings, 3 CAN, 2 of a keyboard and 2 of lighting controllers. Every card number matches what a commercial reader reported ([results and losses](docs/verification/real-captures.md)) |
@@ -29,7 +29,6 @@ If you have five minutes, read sections 1, 2 and 5 of the [write-up](docs/writeu
 | RTL equals model | ✅ | Lockstep on random programs: 534 tests pass ([run 51093054106](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51093054106)) |
 | Formal proofs | ✅ | Timing contract, instruction fetch, reset, FIFOs, chip-level engine isolation, ring bounds; 46 of 46 planted bugs caught ([formal](docs/verification/formal.md)) |
 | Mutation testing | ✅ | 3,120 of 3,362 mutants killed; all 242 survivors classified as equivalent ([mutations](docs/verification/mutations.md)) |
-| Final layout with the newest receiver fix | 🚧 | The Manchester alignment fix is in the RTL, not yet in a tagged layout |
 | FPGA or silicon | ⏳ | None yet. All results come from simulation, proof and layout analysis |
 
 The RTL freezes by Jan 12, 2027. After that, only firmware and documents change.
@@ -117,7 +116,7 @@ AI tools wrote both the model and the RTL, so agreement between the two is not e
 ## Known limitations
 
 - There is no silicon and no FPGA run. USB and Ethernet are checked as digital signals, without electrical levels or live peers.
-- Voltage drop is computed as an average (15 mV at the default activity, 67 mV if every signal toggles on every clock), not as a dynamic dip ([method](docs/verification/voltage-drop.md)).
+- Voltage drop is computed as an average (15 mV at the default activity, 66 mV if every signal toggles on every clock), not as a dynamic dip ([method](docs/verification/voltage-drop.md)).
 - 113 pins exceed the slew limit in the slow corner, and one memory output its capacitance limit by 2 % in the other two. Setup and hold are met.
 - Full-speed USB is not implemented.
 

@@ -4,6 +4,7 @@ import pytest
 
 from fw_helpers import Bench, build, fw_source, stim_device
 from lyrebird.asm import assemble
+from lyrebird.regmap import E_REGS
 from lyrebird.trace import have_sigrok
 
 needs_sigrok = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
@@ -128,6 +129,43 @@ def test_sigrok_em4100_accepts_the_waveform_and_the_firmware_agrees(tmp_path, ta
     write_vcd(vcd, b.rec, ["tag"], f_clk=f_clk, real=True, start=0)
     out = sigrok(vcd, "em4100:polarity=active-low", "em4100", downsample=1)
     assert any(t_ == f"Tag: {tag:010X}" for _, t_ in out), out
+
+
+def card_pulled(cut, invert, source=None):
+    """Card A gives the end of a frame, a whole one and ``cut`` bits of the next; then card B arrives. Returns the raw RX words."""
+    a, bb, div = frame_bits(0x0123456789), frame_bits(0xDEADBEEF42), 60
+    defs = {"DIV": div, "INVERT": invert}
+    b = Bench()
+    b.load(0, assemble(source or fw_source("em4100_rx.pasm"), defines=defs), rx_ring=(0, 64))
+    b.set_in(PIN, 1 ^ invert)
+    b.host.start(1)
+    one, end1 = waveform(a[40:] + a + a[:cut], 16 * div, frames=1)
+    two, end2 = waveform(bb, 16 * div, frames=4)
+    ev = one + [(end1, 1)] + [(end1 + 20 * div + c, v) for c, v in two]
+    b.devices.append(stim_device([(c + b.host.cycle, v ^ invert) for c, v in ev], PIN))
+    b.run(end1 + end2 + 40 * div)
+    words = [b.host.rx_pop(0, 1)[0] for _ in range(b.host.read_reg(0x100 + E_REGS["RX_RING_COUNT"]))]
+    return [w ^ (0xFFFFFFFF if i % 2 == 0 else 0x7FFFFF) if invert else w for i, w in enumerate(words)]
+
+
+@pytest.mark.parametrize("invert", [0, 1])
+@pytest.mark.parametrize("cut", [10, 30, 41, 42, 50, 63])
+def test_em4100_card_pulled_inside_a_frame(cut, invert):
+    """The host takes words in pairs, so a frame that is cut off must not leave a single word behind."""
+    words = card_pulled(cut, invert)
+    assert len(words) % 2 == 0
+    tags = [check_frame(words_to_bits(words[i:i + 2])) for i in range(0, len(words), 2)]
+    good = [t for t in tags if isinstance(t, int)]
+    assert good[-3:] == [0xDEADBEEF42] * 3 and set(good) == {0x0123456789, 0xDEADBEEF42}
+
+
+def test_planted_fault_orphan_word_is_detected():
+    """Without the fill, a cut after the first word shifts every later pair, and card B is never read."""
+    src = fw_source("em4100_rx.pasm")
+    assert src.count("timeout cut") == 2
+    words = card_pulled(50, 0, src.replace("timeout cut", "timeout acquire"))
+    assert len(words) % 2 == 1
+    assert 0xDEADBEEF42 not in [check_frame(words_to_bits(words[i:i + 2])) for i in range(0, len(words) - 1, 2)]
 
 
 # ---- planted faults ------------------------------------------------------------------------------

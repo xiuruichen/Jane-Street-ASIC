@@ -112,14 +112,14 @@ The proof has four rules, and each one names a deliberate way for engines to tal
 
 **The proofs are tested too.** 46 bugs planted in the RTL must each make a proof fail, and all 46 do ([`formal/mutate.py`](../../formal/mutate.py)). Seven of them open a hidden path between the engines, such as a memory rota that skips a slot nobody needs. That one is a tempting optimisation, and it would break the isolation.
 
-**Signals we did not make.** A test that generates its own input can share a misunderstanding with the program. So we also replay 30 public logic-analyzer recordings of real devices into the chip's pins: RFID cards, remote controls, a PC keyboard, lighting controllers, a CAN board and the CAN bus of a boat. For the 15 RFID cards, one engine reads the card while the other listens to the serial port of the commercial reader that was reading it at the time, and the two agree on every card. All results, including the frames we lose, are in [`real-captures.md`](../verification/real-captures.md).
+**Signals we did not make.** A test that generates its own input can share a misunderstanding with the program. So we also replay 31 public logic-analyzer recordings of real devices into the chip's pins: RFID cards, remote controls, a PC keyboard, lighting controllers, a CAN board and the CAN bus of a boat. For the 15 RFID cards, one engine reads the card while the other listens to the serial port of the commercial reader that was reading it at the time, and the two agree on every card. All results, including the frames we lose, are in [`real-captures.md`](../verification/real-captures.md).
 
 **What this found.** Five examples, and section 5 adds a sixth:
 
 - *A bug in the specification.* The clock-recovery rule placed the sampling point one clock off centre at odd divider settings. Nothing disagreed with the model, because the model was the thing that was wrong. A sweep of transmitter frequency error found it: 10BASE-T reception failed at -100 ppm. After the fix it works over the whole range that we sweep, 15 % slow to 15 % fast.
 - *A receiver that depended on luck.* The Manchester decoder assumed that the first pulse it saw was the first half of a bit. A frame that lost an odd number of preamble bits vanished. The fix needed no new state: two equal half-bits in a row can only straddle a bit boundary, so the decoder shifts by one half-bit when it sees them.
 - *A hole that mutation testing found.* When the host writes a program word, the fetch pipeline must wait 2 clocks for the memory. We deleted that wait, and the lockstep tests still passed: the RTL was right, but nothing checked it, because an SPI host is too slow to hit the 2-clock window. A proof now shows that no engine ever runs a stale instruction, and that the wait is exactly as long as the ISA says.
-- *Two bugs that only real cards showed.* Our RFID reader passed all its synthetic tests. On the recordings it read nothing at first: the real reader module drives its line with the opposite polarity. Once that was fixed, it still lost every second frame, because it gave up its lock after each one. Both fixes are in the program only and need no extra instruction, and the good frames went from 82 to 160.
+- *Three bugs that only real devices showed.* Our RFID reader passed all its synthetic tests, but on the recordings it read nothing: we had assumed the wrong polarity. Once that was fixed, it still lost every second frame, because it gave up its lock after each one. Our keyboard receiver took a busy PC, which holds the clock line low, for a broken keyboard, and lost 10 of 18 bytes. All three fixes are in the programs only and added no instructions.
 - *A gap in our own tests.* One planted bug in `MATCH` survived the random tests in one run and died in the next, with no change to the RTL. Random programs used `MATCH` too rarely. The suite now aims at it on purpose.
 
 Details: [`mutations.md`](../verification/mutations.md), [`formal.md`](../verification/formal.md), and the mismatch log in the [`notebook`](notebook.md).
@@ -142,17 +142,17 @@ Method and full table: [`docs/verification/gate-level.md`](../verification/gate-
 
 ## 6. Physical design
 
-| Tag `v3-closes`, [run 51013766937](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51013766937) | |
+| Tag `v5-closes`, [run 51162158236](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51162158236) | |
 |---|---|
 | Contents | 2 engines, line coders, CRC units, SPI host, 3 SRAM macros |
-| Setup slack at 60 MHz: slow / typical / fast corner | +1.105 / +6.622 / +9.809 ns |
-| Hold slack: slow / typical / fast corner | +0.806 / +0.479 / +0.234 ns |
+| Setup slack at 60 MHz: slow / typical / fast corner | +1.585 / +6.949 / +10.049 ns |
+| Hold slack: slow / typical / fast corner | +0.814 / +0.497 / +0.232 ns |
 | Routing violations, antenna violations, LVS errors | 0, 0, 0 |
 | Largest voltage drop to any cell, supply and ground added: default activity / every signal toggling every clock | 15 mV / 67 mV, of the 120 mV between the nominal supply and the slow corner |
 | Tiny Tapeout precheck and gate-level test | pass |
-| Logic cells / SRAM / core area | 0.602 / 0.179 / 1.208 mm² |
+| Logic cells / SRAM / core area | 0.605 / 0.179 / 1.208 mm² |
 
-Four lessons may help others on this process.
+Five lessons may help others on this process.
 
 **Routing is the limit, not area.** Signals may use Metal2 to Metal4 only, so Metal3 is the only horizontal layer. Our first three-engine floorplan filled 63 % of the free area, as predicted, and could not be routed: Metal3 was at 95 to 100 % of its usable capacity. That result set the engine count to two.
 
@@ -161,6 +161,8 @@ Four lessons may help others on this process.
 A second default hurt in the same way. The cell library asks for at most 8 loads per output, and that silently overrides the flow's own setting. Raising it to 32 improved the estimated slack before routing from +0.26 to +1.50 ns.
 
 **Area-first synthesis turns fast adders back into slow ones.** The option that made the logic small enough to route also rebuilt our 32-bit adder as a ripple chain, 4.17 ns long. Writing a prefix adder out by hand and marking each node `keep` cut that to 1.76 ns.
+
+**The repair tool can build the critical path itself.** After one RTL change the slack fell to +0.667 ns. The worst path ran through 47 buffers in a row, all inserted by timing repair, each driving only the next. OpenROAD adds such buffers but does not remove them again. We wrote a replacement step that repairs, removes the chains, and repairs once more. With the same RTL, the longest chain went from 49 buffers to 9 and the slow corner from +0.667 to **+1.585 ns** ([method and comparison](timing-history.md#collapsing-the-repair-tools-own-buffer-chains)).
 
 **When the voltage-drop tool fails, solve the grid yourself.** The flow's own step stops on a false short at the SRAM macros, in our chip and in the unmodified Tiny Tapeout SRAM example. We extract the power grid and the power of every cell from the layout, and a script of about 150 lines solves the resistor network. It works on any layout run ([`voltage-drop.md`](../verification/voltage-drop.md)).
 
@@ -203,11 +205,10 @@ The main lesson: AI writes plausible RTL and plausible tests quickly, and both c
 ## 9. Known limitations
 
 - **No silicon and no FPGA run yet.** All results are from simulation, formal proof and layout analysis.
-- **The Manchester alignment fix is newer than the `v3-closes` layout.** That layout still needs an undamaged preamble. The fix is in the RTL and needs a new layout run.
 - **Gate-level simulation has no gate delays**, and it proves equality on the waveforms we ran, not on all of them.
 - **Isolation holds under the four rules in section 4.** The step that joins its two halves is an argument on paper, not a third machine proof.
 - **Voltage drop is an average figure.** It does not cover the short dip when many cells switch at once, or the resistance outside our tile.
-- **48 pins exceed the slew limit** in the slow corner, 6 in the typical corner and 3 in the fast corner (`metrics.json` of the layout run). Setup and hold are met.
+- **113 pins exceed the slew limit** in the slow corner, 2 in the typical corner and 3 in the fast corner (`metrics.json` of the layout run). One output of an instruction memory carries 2 % more capacitance than its limit in the typical and fast corners. Setup and hold are met.
 - **Mutation testing** covers the coders, CRC, shifter, fetch, divider and memory rings with every mutant that our tool generates, but the engine control logic only with 22 hand-planted bugs. Eight of the 242 equivalents rest on rules about how the engine uses the line coder; the lockstep tests exercise those rules, but no proof covers them.
 - **13 programs have only a reference that we wrote**, because no public decoder exists for them or we found none.
 - **Ethernet and USB are checked as digital signals.** Voltage levels and pulse shapes are not tested, and no live device has been connected. The recordings of real devices in section 4 cover listening only, and not these two protocols. A real connection needs an external transceiver or magnetics.

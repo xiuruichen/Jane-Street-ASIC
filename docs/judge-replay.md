@@ -34,7 +34,7 @@ proof passed, and the lockstep build plus directed test passed.
 ## What it does not prove
 
 - **No GDS is rebuilt.** The GDS, precheck and gate-level test are CI artifacts of run
-  [51013766937](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51013766937) (tag `v3-closes`).
+  [51162158236](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51162158236) (tag `v5-closes`).
 - **No gate-level run.** The firmware replay on the netlist runs in CI; see
   [`gate-level.md`](verification/gate-level.md).
 - **No board.** There is no FPGA bench result in this repository.
@@ -45,7 +45,7 @@ All known gaps are listed in section 9 of the [write-up](writeup/lyrebird.md).
 
 | What | Run |
 |---|---|
-| Layout, precheck, gate-level test (`v3-closes`) | [51013766937](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51013766937) |
+| Layout, precheck, gate-level test (`v5-closes`) | [51162158236](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51162158236) |
 | Full Python suite | [51087757937](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51087757937) |
 | Lint, synthesis, area budget and lockstep | [51093054106](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51093054106) |
-| Formal proofs and 34 planted bugs | [51060971422](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51060971422) |
+| Formal proofs and 46 planted bugs | [51168559325](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51168559325) |

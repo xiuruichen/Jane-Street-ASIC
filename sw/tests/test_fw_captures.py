@@ -243,8 +243,8 @@ def can_from_edges(cap, bitrate):
 
 
 def test_can_boat_bus():
-    """The first 88 ms of idle-trimmed traffic between a GPS receiver and a fuel-flow sensor on a boat (NMEA 2000,
-    250 kbit/s). It was recorded at 500 kHz, two samples per bit, so every edge is off by up to half a bit: 4 of the
+    """Two seconds of traffic between a GPS receiver and a fuel-flow sensor on a boat (NMEA 2000, 250 kbit/s), 88 ms
+    without the idle time. It was recorded at 500 kHz, two samples per bit, so every edge is off by up to half a bit: 4 of the
     113 frames cannot be decoded from the recording at all, and the chip loses one of the other 109."""
     ref = can_from_edges(capture("can_nmea2000_boat"), 250_000)
     want = [f for f in ref if "error" not in f]
@@ -256,45 +256,32 @@ def test_can_boat_bus():
 
 
 # ---- PS/2 keyboard and DMX512 lighting desks --------------------------------------------------------------------
-def test_ps2_keyboard_typing():
-    """a s d f g h typed on a PC keyboard, fast enough that the keys overlap. The scan codes are the published set 2;
-    every key must go down once and come up (F0 prefix) once. (The packaged sigrok decoder loses bit sync here.)"""
+@pytest.mark.parametrize("name, overlap", [("ps2_keyboard", True), ("ps2_keyboard_inhibit", False)])
+def test_ps2_keyboard_typing(name, overlap):
+    """a s d f g h typed on a PC keyboard. In one recording the keys overlap. In the other the PC holds the clock low
+    after every byte, for about 0.5 ms, which starts less than 1 us after the last clock pulse. The scan codes are the
+    published set 2; every key must go down once and come up (F0 prefix) once. (The packaged sigrok decoder loses bit
+    sync on the first recording, so it is not the reference here.)"""
     f = 1_000_000
-    words = replay("ps2_keyboard", f, [build("ps2_host_rx.pasm", FCLK=f)], {"clk": 0, "data": 1})[0]
+    words = replay(name, f, [build("ps2_host_rx.pasm", FCLK=f)], {"clk": 0, "data": 1})[0]
     assert all(w >> 9 == 1 and (w & 0x1FF).bit_count() % 2 for w in words)     # stop bit 1, no error flag, odd parity
+    keys = [0x1C, 0x1B, 0x23, 0x2B, 0x34, 0x33]                                # a s d f g h
     data, down, up, i = [w & 0xFF for w in words], [], [], 0
+    if not overlap:
+        assert data == [x for k in keys for x in (k, 0xF0, k)]
     while i < len(data):
         (up if data[i] == 0xF0 else down).append(data[i + 1] if data[i] == 0xF0 else data[i])
         i += 2 if data[i] == 0xF0 else 1
-    assert down == up == [0x1C, 0x1B, 0x23, 0x2B, 0x34, 0x33]                  # a s d f g h
-
-
-def dmx_from_edges(cap):
-    """Slots of the first whole packet, read from the recording at the middle of each 4 us bit."""
-    s, us = cap["signals"]["dmx"], cap["samplerate"] // 1_000_000
-    lane, v = [], s["first"]
-    for g in s["gaps"]:
-        lane += [v] * g
-        v = 1 - v
-    lane += [v] * (cap["samples"] - len(lane))
-    t = next(i for i in range(len(lane)) if not any(lane[i:i + 88 * us]) and (i == 0 or lane[i - 1]))
-    t = lane.index(1, t)
-    slots = []
-    while len(slots) < 513:
-        t = lane.index(0, t)
-        slots.append(sum(lane[t + (6 + 4 * k) * us] << k for k in range(8)))
-        t += 38 * us
-        assert lane[t]
-    return slots
+    assert down == up == keys
 
 
 @pytest.mark.parametrize("name", ["dmx_udmx_ramp", "dmx_ma_dot2_ramp"])
 def test_dmx_lighting_controllers(name):
-    """A USB-DMX adapter and a professional lighting desk, each with its first 256 of 512 channels set to a ramp. (The
-    desk was still being set when it was recorded: a few of its channels are one step off or out of order.)"""
+    """A USB-DMX adapter and a professional lighting desk, sending levels 0 to 255 on the first channels and 0 on the
+    rest. The reference is sigrok's UART decoder at 250 kbit/s; its DMX512 decoder loses bit sync on these files."""
     f = 6_000_000
     words = replay(name, f, [build("dmx512_rx.pasm", FCLK=f)], {"dmx": 8})[0]
     first = words.index(0x100) + 1
     slots = words[first:first + 513]
-    assert slots == dmx_from_edges(capture(name))
+    assert bytes(slots) == bytes.fromhex(capture(name)["sigrok"]["says"][0]) and len(slots) == 513
     assert slots[0] == 0 and not any(slots[257:]) and (name != "dmx_udmx_ramp" or slots[1:257] == list(range(256)))

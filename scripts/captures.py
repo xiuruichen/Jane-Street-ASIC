@@ -25,6 +25,8 @@ import zipfile
 from pathlib import Path
 
 COMMIT = "0ad13477abc959d37fc9a5acbd23901c371c9c76"
+DMX = dict(sigrok="uart:rx=DMX+:baudrate=250000:stop_bits=2.0:format=hex", ann="uart=rx-data:rx-break",
+           keep=r"^([0-9A-F]{2}|Break condition)$")
 OUT = Path(__file__).resolve().parents[1] / "sw" / "tests" / "captures"
 UNITS = {"hz": 1, "khz": 1000, "mhz": 1_000_000}
 
@@ -39,10 +41,10 @@ CARDS = [f"rfid/{d}/rdm630/{d}_{t}" for d, t in (
     ("em4102", "24003e8ad1_card"), ("fk4100", "29004e292a_card"), ("fk4100", "29004f72fb_card"))]
 
 
-def spec(src, channels, idle_ms=None, window_ms=None, sigrok=None, keep=None):
-    """channels: name -> bit number. sigrok: decoder string; keep: regex of the annotations to store."""
+def spec(src, channels, idle_ms=None, window_ms=None, sigrok=None, keep=None, ann=None):
+    """channels: name -> bit number. sigrok: decoder string; ann: its annotation filter; keep: regex of what to store."""
     return {"src": src + ".sr", "channels": channels, "idle_ms": idle_ms, "window_ms": window_ms,
-            "sigrok": sigrok, "keep": keep}
+            "sigrok": sigrok, "keep": keep, "ann": ann}
 
 
 SPECS = {
@@ -65,8 +67,9 @@ SPECS = {
     "can_nmea2000_boat": spec("can/nmea2000/lowrance_ep_60r_garmin_gps_17x/nmea2000_fuel_flow_gps_snippet", {"can": 0},
                               0.3),
     "ps2_keyboard": spec("ps2/keyboard/ps2_keyboard_asdfgh_no_inhibit", {"clk": 0, "data": 1}, 2),
-    "dmx_udmx_ramp": spec("dmx512/u_dmx/u-dmx_0-255", {"dmx": 0}, window_ms=(0, 60)),
-    "dmx_ma_dot2_ramp": spec("dmx512/ma_lighting/dot2_0-255", {"dmx": 0}, window_ms=(0, 60)),
+    "ps2_keyboard_inhibit": spec("ps2/keyboard/ps2_keyboard_asdfgh", {"clk": 3, "data": 2}, 2),
+    "dmx_udmx_ramp": spec("dmx512/u_dmx/u-dmx_0-255", {"dmx": 0}, window_ms=(0, 60), **DMX),
+    "dmx_ma_dot2_ramp": spec("dmx512/ma_lighting/dot2_0-255", {"dmx": 0}, window_ms=(0, 60), **DMX),
 }
 
 
@@ -111,10 +114,14 @@ def extract(dumps: Path, s: dict) -> dict:
     out = {"source": "sigrok-dumps/" + s["src"], "commit": COMMIT, "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
            "samplerate": rate, "samples": n, "window_ms": s["window_ms"], "idle_max": idle}
     if s["sigrok"]:
-        r = subprocess.run(["sigrok-cli", "-i", str(path), "-P", s["sigrok"]], capture_output=True, text=True, check=True)
+        cmd = ["sigrok-cli", "-i", str(path), "-P", s["sigrok"], *(["-A", s["ann"]] if s["ann"] else [])]
+        r = subprocess.run(cmd, capture_output=True, text=True, check=True)
         text = [ln.split(": ", 1)[1] for ln in r.stdout.splitlines() if ": " in ln]
-        out["sigrok"] = {"decoder": s["sigrok"], "on": "the whole original capture",
-                         "says": [t for t in text if re.search(s["keep"], t)]}
+        says = [t for t in text if re.search(s["keep"], t)]
+        if "Break condition" in says:                  # DMX: the 513 bytes of the first whole packet
+            k = says.index("Break condition") + 1
+            says = [" ".join(says[k:k + 513])]
+        out["sigrok"] = {"decoder": s["sigrok"], "on": "the whole original capture", "says": says}
     out["signals"] = {k: {"first": e[0][1], "gaps": [b[0] - a[0] for a, b in zip(e, e[1:])]} for k, e in ch.items()}
     return out
 

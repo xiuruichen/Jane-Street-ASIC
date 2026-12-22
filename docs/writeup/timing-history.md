@@ -92,3 +92,25 @@ Considered: 16-bit TX and RX line buffers, to save flops. Rejected because `OUT 
 | `v1-closes` | line coders, CRC units and memory rings; wire capacitance fitted to our own extraction ([`rc-correlation.md`](../research/rc-correlation.md)) instead of the 5 ns margins | +0.097 ns ([run 50912969841](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/50912969841)) |
 | `v2-closes` | library fanout limit 32 instead of 8 ([`src/lib`](../../src/lib/README.md)), wider repair margins | +1.105 ns ([run 50986491465](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/50986491465)), one antenna violation |
 | `v3-closes` | more antenna repair after detailed routing | +1.105 ns, no antenna violation ([run 51013766937](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51013766937)) |
+| `v4-closes` | the Manchester receiver corrects its own bit alignment | +0.667 ns ([run 51095223336](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51095223336)) |
+| `v5-closes` | same RTL; buffer chains collapsed during repair ([`rsz_postcts_collapse.tcl`](../../rsz_postcts_collapse.tcl)) | **+1.585 ns** ([run 51162158236](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51162158236)) |
+
+### Collapsing the repair tool's own buffer chains
+
+**The problem.** OpenROAD's `repair_timing` inserts buffers named `rebuffer`. It can place one behind another, each driving only the next, and it does not take them out again. In `v4-closes` the worst path of the chip ran through 47 of them in a row. Slower logic was not the cause: the tool had built the critical path itself.
+
+**The change.** Our replacement for LibreLane's repair step after clock-tree synthesis runs setup repair, removes every `rebuffer` whose only load is another buffer, and runs setup repair again on the shortened paths. The last buffer of a chain stays, because it drives the real loads. Then hold repair runs as before.
+
+**The measurement.** Both layouts have the same RTL, and the only change in the flow is this step.
+
+| | Stock step (`v4-closes`) | With collapse (`v5-closes`) |
+|---|---|---|
+| Setup slack, slow / typical / fast corner | +0.667 / +6.342 / +9.636 ns | **+1.585 / +6.949 / +10.049 ns** |
+| Hold slack, slow / typical / fast corner | +0.835 / +0.524 / +0.203 ns | +0.814 / +0.497 / +0.232 ns |
+| Longest buffer chain after the last repair | 49 | 9 |
+| `rebuffer` cells after this step | 347 | 283 |
+| Logic cell area | 602,308 um2 | 604,533 um2 |
+| Slew violations, slow / typical / fast corner | 114 / 1 / 2 | 113 / 2 / 3 |
+| Capacitance violations | 0 | 1 pin, 2 % over its limit |
+
+This is one pair of layouts, not a statistic: placement noise is part of the 0.92 ns. The chain length is the direct effect. The step does not depend on our design, only on the `rebuffer` name and the cell library's buffer prefix, so other designs that use this flow can try it.

@@ -21,10 +21,10 @@ If you have five minutes, read sections 1, 2 and 5 of the [write-up](docs/writeu
 
 | Deliverable | State | Evidence |
 |---|---|---|
-| Chip layout | ✅ | Tag `v3-closes`: slow-corner setup slack +1.105 ns at 60 MHz, no routing, antenna or LVS errors, precheck and gate-level test pass ([run 51013766937](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51013766937)) |
+| Chip layout | ✅ | Tag `v5-closes`: slow-corner setup slack +1.585 ns at 60 MHz, no routing, antenna or LVS errors, precheck and gate-level test pass ([run 51162158236](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51162158236)) |
 | Protocol firmware | ✅ | 102 programs in 60 families (56 protocols and 4 signal utilities); 89 programs are checked by an outside tool or library, 13 by a reference written here ([matrix](docs/protocols.md)) |
 | Firmware on the gate-level netlist | ✅ | 1,054 firmware tests replayed on the netlist of `v3-closes`: every output pin equals the model on every one of 553 million clocks. No gate delays; timing is checked separately ([method and results](docs/verification/gate-level.md)) |
-| Real devices | ✅ | 30 public logic-analyzer recordings replayed into the chip model: 15 RFID cards, 9 remote-control recordings, 3 CAN, a keyboard and 2 lighting controllers. Every card number matches what a commercial reader reported ([results and losses](docs/verification/real-captures.md)) |
+| Real devices | ✅ | 31 public logic-analyzer recordings replayed into the chip model: 15 RFID cards, 9 remote-control recordings, 3 CAN, 2 of a keyboard and 2 of lighting controllers. Every card number matches what a commercial reader reported ([results and losses](docs/verification/real-captures.md)) |
 | Model and assembler | ✅ | `sw/lyrebird/`: 2,168 tests pass, none skipped ([run 51087757937](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51087757937)) |
 | RTL equals model | ✅ | Lockstep on random programs: 534 tests pass ([run 51093054106](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51093054106)) |
 | Formal proofs | ✅ | Timing contract, instruction fetch, reset, FIFOs, chip-level engine isolation, ring bounds; 46 of 46 planted bugs caught ([formal](docs/verification/formal.md)) |
@@ -118,7 +118,7 @@ AI tools wrote both the model and the RTL, so agreement between the two is not e
 
 - There is no silicon and no FPGA run. USB and Ethernet are checked as digital signals, without electrical levels or live peers.
 - Voltage drop is computed as an average (15 mV at the default activity, 67 mV if every signal toggles on every clock), not as a dynamic dip ([method](docs/verification/voltage-drop.md)).
-- 48 pins exceed the slew limit in the slow corner. Setup and hold are met.
+- 113 pins exceed the slew limit in the slow corner, and one memory output its capacitance limit by 2 % in the other two. Setup and hold are met.
 - Full-speed USB is not implemented.
 
 The write-up has the [full list](docs/writeup/lyrebird.md#9-known-limitations).
@@ -156,7 +156,7 @@ Every tool version is pinned in [`docs/env.md`](docs/env.md): LibreLane 3.1.0rc1
 | Date | Milestone |
 |---|---|
 | Dec 16, 2026 | `v0-safe`: first complete chip through precheck |
-| Dec 22, 2026 | `v3-closes`: coders, CRC and memory rings in the chip, timing closed |
+| Dec 22, 2026 | `v5-closes`: coders, CRC and memory rings in the chip, timing closed with 1.585 ns to spare |
 | by Jan 12, 2027 | RTL freeze. Then people outside the project pick protocols for the frozen chip ([rules](docs/process/outsider-challenge.md)) |
 | Jan 17, 2027 | Submission, one day before the deadline |
 

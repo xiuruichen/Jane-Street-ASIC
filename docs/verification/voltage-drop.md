@@ -1,6 +1,6 @@
 # Voltage drop on the power grid
 
-**Result for `v3-closes`: at the flow's default activity a cell sees at most 15 mV less than the chip's supply, and at most 67 mV less if every signal in the chip changes on every clock.** Timing is signed off at 1.08 V, which is 120 mV below the nominal 1.2 V. The drop uses 12 % and 55 % of that margin; the rest is left for the board supply and the package.
+**Result for `v5-closes`: at the flow's default activity a cell sees at most 15 mV less than the chip's supply, and at most 67 mV less if every signal in the chip changes on every clock.** Timing is signed off at 1.08 V, which is 120 mV below the nominal 1.2 V. The drop uses 12 % and 55 % of that margin; the rest is left for the board supply and the package.
 
 ## Why we wrote our own solver
 
@@ -18,12 +18,14 @@ We do not know how the shuttle feeds the tile, so we solve three cases: supply a
 
 | Activity | Power | Supply enters from | VPWR | VGND | Total, share of the 120 mV margin |
 |---|---|---|---|---|---|
-| flow default | 20.0 mW | both ends | 2.0 mV | 2.0 mV | 4.0 mV, 3 % |
-| flow default | 20.0 mW | bottom end only | 5.5 mV | 5.5 mV | 11.0 mV, 9 % |
-| flow default | 20.0 mW | top end only | 7.4 mV | 7.5 mV | 14.9 mV, 12 % |
-| every signal, every clock | 98.0 mW | both ends | 9.9 mV | 9.9 mV | 19.8 mV, 16 % |
-| every signal, every clock | 98.0 mW | bottom end only | 30.1 mV | 30.3 mV | 60.4 mV, 50 % |
-| every signal, every clock | 98.0 mW | top end only | 33.2 mV | 33.4 mV | 66.6 mV, 55 % |
+| flow default | 20.1 mW | both ends | 2.0 mV | 2.0 mV | 4.1 mV, 3 % |
+| flow default | 20.1 mW | bottom end only | 5.5 mV | 5.5 mV | 11.0 mV, 9 % |
+| flow default | 20.1 mW | top end only | 7.5 mV | 7.5 mV | 14.9 mV, 12 % |
+| every signal, every clock | 98.6 mW | both ends | 9.9 mV | 9.9 mV | 19.8 mV, 17 % |
+| every signal, every clock | 98.6 mW | bottom end only | 30.9 mV | 31.1 mV | 62.0 mV, 52 % |
+| every signal, every clock | 98.6 mW | top end only | 33.1 mV | 33.3 mV | 66.4 mV, 55 % |
+
+Layout: `v5-closes`. Solver run: [51190458033](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51190458033).
 
 ## Checks inside the script
 

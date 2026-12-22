@@ -140,7 +140,9 @@ module host_spi #(
   wire unused_pre = &{1'b0, pre_ok};
 `ifdef POLYGLOT_SIM
   // armed by the first clear: the lockstep process randomizes every flop before it (same as engine.sv armed_q)
+  /* verilator lint_off PROCASSINIT */
   logic pre_armed_q = 1'b0;
+  /* verilator lint_on PROCASSINIT */
   always_ff @(posedge clk) begin
     if (clear) pre_armed_q <= 1'b1;
     else if (pre_armed_q) assert (pre_ok);

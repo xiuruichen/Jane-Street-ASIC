@@ -13,7 +13,7 @@ What is different from a PIO-style engine:
 - **Engines that do not disturb each other.** Shared memory runs on a fixed rota. Load any program into one engine, and no edge of the other moves, unless the two are told to talk. This is proven on the RTL of the whole chip ([scope](docs/verification/formal.md#isolation-between-the-engines)).
 - **Decisions at packet speed.** Waits have timeouts, `MATCH` compares the newest 16 bits under a mask, and `JTAB` jumps through a table in the program.
 
-No block in the chip belongs to a protocol. USB, Ethernet, CAN, FlexRay, I2C and the rest are programs.
+No block in the chip is dedicated to one protocol. USB, Ethernet, CAN, FlexRay, I2C and the rest are programs.
 
 If you have five minutes, read sections 1, 2 and 5 of the [write-up](docs/writeup/lyrebird.md).
 
@@ -25,7 +25,7 @@ If you have five minutes, read sections 1, 2 and 5 of the [write-up](docs/writeu
 | Protocol firmware | ✅ | 102 programs in 60 families (56 protocols and 4 signal utilities); 89 programs are checked by an outside tool or library, 13 by a reference written here ([matrix](docs/protocols.md)) |
 | Firmware on the gate-level netlist | ✅ | 1,054 firmware tests replayed on the netlist of `v3-closes`: every output pin equals the model on every one of 553 million clocks. No gate delays; timing is checked separately ([method and results](docs/verification/gate-level.md)) |
 | Model and assembler | ✅ | `sw/lyrebird/`: 2,168 tests pass, none skipped ([run 51087757937](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51087757937)) |
-| RTL equals model | ✅ | Lockstep on random programs: 534 tests pass ([run 51034039534](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51034039534)) |
+| RTL equals model | ✅ | Lockstep on random programs: 534 tests pass ([run 51093054106](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51093054106)) |
 | Formal proofs | ✅ | Timing contract, reset, FIFOs, chip-level engine isolation, ring bounds; 41 of 41 planted bugs caught ([formal](docs/verification/formal.md)) |
 | Mutation testing | ✅ | 3,120 of 3,362 mutants killed; all 242 survivors classified as equivalent ([mutations](docs/verification/mutations.md)) |
 | Final layout with the newest receiver fix | 🚧 | The Manchester alignment fix is in the RTL, not yet in a tagged layout |

@@ -89,7 +89,7 @@ AI tools wrote both the reference model and the RTL (section 8). Agreement betwe
 | Question | Method | Result |
 |---|---|---|
 | Is the model right? | Every program is checked by a decoder or reference: sigrok, scapy, tshark or a CRC library for 89 of them, and a reference written here from the public specification for 13 | 2,168 tests pass, none skipped, no expected failures ([run 51087757937](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51087757937)) |
-| Does the RTL equal the model? | Lockstep: random programs, random power-up state and random host traffic. 179 of the model's 206 state elements are compared on every clock; the other 27 sit inside the SPI and memory ports and are checked through the pins | 534 tests pass ([run 51034039534](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51034039534)) |
+| Does the RTL equal the model? | Lockstep: random programs, random power-up state and random host traffic. 179 of the model's 206 state elements are compared on every clock; the other 27 sit inside the SPI and memory ports and are checked through the pins | 534 tests pass ([run 51093054106](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51093054106)) |
 | Do the *gates* equal the model? | The firmware tests replayed on the netlist of the layout | section 5 |
 | Does it hold for *all* programs? | Unbounded formal proofs on the RTL | timing contract, reset, FIFOs, engine isolation, ring bounds |
 | Would we notice a bug? | Mutation testing: change the RTL in every way the tool knows, and require a test to fail (coders, CRC, shifter, fetch, divider and memory rings) | 3,120 of 3,362 mutants killed; each of the 242 survivors is classified as equivalent ([tables and runs](../verification/mutations.md#generated-campaigns-in-total)) |
@@ -164,7 +164,7 @@ Every layout run, including the ones that failed, is in [`spike-results.md`](../
 
 ## 7. Protocols
 
-102 programs: 79 of them cover 60 families (56 protocols and 4 signal utilities), and 23 are device or framing variants. The [protocol matrix](../protocols.md) lists each one with its instruction count, rates, decoder and limits.
+102 programs in `sw/firmware/`, plus five files there that repeat or support a counted one (`uart_tx`, `uart_rx`, `ws2811_tx`, `spdif_line`, `spi_sink`). Of the 102, 79 cover 60 families (56 protocols and 4 signal utilities), and 23 are device or framing variants. The [protocol matrix](../protocols.md) lists each one with its instruction count, rates, decoder and limits.
 
 | Group | Examples | Checked by |
 |---|---|---|

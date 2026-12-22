@@ -11,6 +11,9 @@ The "fast" busy time is a test assumption, not a datasheet value.
 
 Initialisation: "Initializing by Instruction" (wait more than 15 ms, 0x3, wait more than 4.1 ms, 0x3, wait more than
 100 us, 0x3, 0x2). The model treats the three 8-bit 0x3 writes and the 0x2 switch as init operations.
+
+Speed: each distinct case is simulated once (``run`` caches by case) and stops as soon as the checked events have
+happened, so the 25 ms of datasheet init is paid once per distinct firmware or bus case.
 """
 import pytest
 
@@ -22,6 +25,7 @@ from polyglot.trace import F_CLK, have_sigrok
 needs_sigrok = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
 
 US = F_CLK // 1_000_000             # clocks per microsecond
+MS = 1000 * US
 
 
 def clk_ns(ns: int) -> int:
@@ -39,6 +43,8 @@ CLEAR_BUSY_SLOW = 1520 * US         # Table 6: clear / home, 1.52 ms at fosc 270
 OTHER_BUSY = 37 * US                # Table 6: other instructions, 37 us
 CLEAR_BUSY_FAST = 400 * US          # test assumption
 INIT_CMDS = [(0, 0x28), (0, 0x08), (0, 0x01), (0, 0x06), (0, 0x0C)]
+POLL_LIMIT = 2 * MS + 500 * US      # firmware BF poll limit (2 ms) plus margin
+GOOD = [(1, ord("H")), (1, ord("i")), (0, 0xC0), (1, ord("!")), (0, 0x01)]
 
 
 class HD44780Bus:
@@ -49,6 +55,7 @@ class HD44780Bus:
         self.other_busy = other_busy
         self.stuck = stuck                    # BF stays 1 once the init commands are done
         self.busy_until = 0
+        self.last = 0
         self.violations: list[str] = []
         self.executed: list[tuple[int, int]] = []
         self.bf_reads: list[int] = []
@@ -69,6 +76,7 @@ class HD44780Bus:
         return cycle < self.busy_until or (self.stuck and len(self.executed) >= len(INIT_CMDS))
 
     def __call__(self, b: Bench, cycle: int) -> None:
+        self.last = cycle
         e, rs, rw = b.pin(4), b.pin(5), b.pin(6)
         d_drv = all(b.driven(i) for i in range(4))
         d_val = sum(b.pin(i) << i for i in range(4)) if d_drv else None
@@ -162,7 +170,18 @@ def words_for(items):
     return [rs << 31 | byte << 23 for rs, byte in items]
 
 
-def run(items, clear_busy=CLEAR_BUSY_SLOW, stuck=False, source=None, clks=None):
+_CACHE: dict = {}
+
+
+def run(items, clear_busy=CLEAR_BUSY_SLOW, stuck=False, source=None):
+    """Simulate one case and return ``{"b": bench, "bus": bus, "rx": words}``. Cached per case.
+
+    Stops at the first point where every checked event has happened: all writes executed (GOOD), or the
+    bounded poll has run out (stuck: the marker is due ``POLL_LIMIT`` after the last init command).
+    """
+    key = (tuple(items), clear_busy, stuck, source)
+    if key in _CACHE:
+        return _CACHE[key]
     prog = assemble(source) if source is not None else build("hd44780_busy.pasm")
     bus = HD44780Bus(clear_busy=clear_busy, stuck=stuck)
     b = Bench()
@@ -175,37 +194,53 @@ def run(items, clear_busy=CLEAR_BUSY_SLOW, stuck=False, source=None, clks=None):
     b.load(0, prog, tx_ring=(0, 32), rx_ring=(32, 32))
     b.host.tx_push(0, words_for(items))
     b.host.start(1)
-    if clks is None:
-        clks = 30 * 1000 * US + len(items) * 3 * 1500 * US   # init ~28 ms, then up to 1.5 ms of busy per byte
-    b.run(clks)
-    return b, bus
+    chunk = 50 * US
+    if stuck:
+        def done():
+            return bool(bus.violations) or (len(bus.executed) >= len(INIT_CMDS) and bus.last >= bus.busy_until + POLL_LIMIT)
+        limit = 60 * MS
+    else:
+        def done():
+            return bool(bus.violations) or len(bus.executed) >= len(INIT_CMDS) + len(items)
+        limit = 80 * MS
+    while not done() and bus.last < limit:
+        b.run(chunk)
+    n_rx = 1 if stuck else len(items)
+    rx = b.drain_rx(0, n_rx, limit=200_000)
+    _CACHE[key] = {"b": b, "bus": bus, "rx": rx}
+    return _CACHE[key]
 
 
-GOOD = [(1, ord("H")), (1, ord("i")), (0, 0xC0), (1, ord("!")), (0, 0x01)]
+def test_busy_poll_then_write_slow_clear():
+    r = run(GOOD, clear_busy=CLEAR_BUSY_SLOW)
+    bus = r["bus"]
+    assert r["rx"] == [0] * len(GOOD)
+    assert bus.executed == INIT_CMDS + [(rs, byte) for rs, byte in GOOD]
+    assert bus.violations == []
+    assert any(bus.bf_reads), "the busy flag was never seen high"
 
 
-@pytest.mark.parametrize("clear_busy", [CLEAR_BUSY_SLOW, CLEAR_BUSY_FAST], ids=["slow-1.52ms", "fast-0.4ms"])
-def test_busy_poll_then_write(clear_busy):
-    b, bus = run(GOOD, clear_busy=clear_busy)
-    got = b.drain_rx(0, len(GOOD), limit=200_000)
-    assert got == [0] * len(GOOD)
+def test_busy_poll_then_write_fast_clear():
+    r = run(GOOD, clear_busy=CLEAR_BUSY_FAST)
+    bus = r["bus"]
+    assert r["rx"] == [0] * len(GOOD)
     assert bus.executed == INIT_CMDS + [(rs, byte) for rs, byte in GOOD]
     assert bus.violations == []
     assert any(bus.bf_reads), "the busy flag was never seen high"
 
 
 def test_stuck_busy_flag_times_out_and_drops_the_byte():
-    b, bus = run([(1, ord("A"))], stuck=True, clks=40 * 1000 * US + 3 * 2000 * US)
-    assert b.drain_rx(0, 1, limit=200_000) == [0xFFFFFFFF]
-    assert bus.executed == INIT_CMDS
-    assert bus.violations == []
+    r = run([(1, ord("A"))], stuck=True)
+    assert r["rx"] == [0xFFFFFFFF]
+    assert r["bus"].executed == INIT_CMDS
+    assert r["bus"].violations == []
 
 
 @needs_sigrok
 def test_sigrok_parallel_sees_the_write_nibbles(tmp_path):
-    b, bus = run(GOOD)
+    r = run(GOOD)
     nets = ["d4", "d5", "d6", "d7", "rs", "e"]
-    out = sigrok_run(tmp_path, b, nets,
+    out = sigrok_run(tmp_path, r["b"], nets,
                      "parallel:clk=e:d0=d4:d1=d5:d2=d6:d3=d7:d4=rs:clock_edge=falling", "parallel",
                      downsample=10)
     vals = [int(t, 16) for d, t in out]
@@ -233,13 +268,12 @@ FAULTS = {
 
 
 def scenario(source):
-    b, bus = run(GOOD, source=source)
-    got = b.drain_rx(0, len(GOOD), limit=200_000)
-    return got == [0] * len(GOOD) and bus.violations == [] and bus.executed == INIT_CMDS + GOOD
+    r = run(GOOD, source=source)
+    return r["rx"] == [0] * len(GOOD) and r["bus"].violations == [] and r["bus"].executed == INIT_CMDS + GOOD
 
 
 def test_good_firmware_passes_the_fault_scenario():
-    assert scenario(fw_source("hd44780_busy.pasm"))
+    assert scenario(None)
 
 
 @pytest.mark.parametrize("name", list(FAULTS))

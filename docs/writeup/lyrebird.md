@@ -21,7 +21,7 @@ A PIO program for a USB-style link spends most of its instructions on bit stuffi
 - **`WAIT ... timeout`**, **`MATCH`** (masked compare of the newest 16 received bits) and **`JTAB`** (jump table indexed by a bit field),
 - per-engine **DMEM rings** and **engine-to-engine chaining**, on a fixed TDM memory schedule so one engine's timing cannot depend on another's memory traffic.
 
-No block is named after a protocol. A program switches coder or CRC bank in the middle of a packet with one `CFG` instruction. The result, measured on the golden model: UART, SPI, I2C, 1-Wire, WS2812, low-speed USB endpoint zero, 10BASE-T transmit, CAN transmit, JTAG, SWD and more are all firmware, 96 counted programs (101 `.pasm` files, five excluded by the counting rule in [`docs/protocols.md`](../protocols.md)): 56 distinct protocol families (52 protocols and 4 signal utilities) in 75 programs, plus 21 device or framing variants, and 12 programs with only a self-written oracle, and a 10BASE-T frame is a few `OUT LINE` loops instead of hand-timed Manchester.
+No block is named after a protocol. A program switches coder or CRC bank in the middle of a packet with one `CFG` instruction. The result, measured on the golden model: UART, SPI, I2C, 1-Wire, WS2812, low-speed USB endpoint zero, 10BASE-T transmit, CAN transmit, JTAG, SWD and more are all firmware, 99 counted programs (104 `.pasm` files, five excluded by the counting rule in [`docs/protocols.md`](../protocols.md)): 59 distinct protocol families (55 protocols and 4 signal utilities) in 78 programs, plus 21 device or framing variants, and 12 programs with only a self-written oracle, and a 10BASE-T frame is a few `OUT LINE` loops instead of hand-timed Manchester.
 
 What exists today, stated plainly: a binding ISA spec, a cycle-accurate Python golden model, an assembler, the firmware and its tests, a growing SystemVerilog RTL checked clock-by-clock against the model, formal proofs on the real engine RTL, and floorplan studies that show what routes. The real chip exists: tag `v0-safe` (Dec 16) is a 2-engine chip with the SPI host and SRAM macros. It closes 60 MHz at the slow corner (+1.154 ns), has DRT 0 and clean LVS, and passes the Tiny Tapeout precheck and gate-level test (CI run 49830924074; section 5A). What does not exist yet: the CRC and line coder inside the engine, and gate-level runs of the firmware. Section 9 lists every gap.
 
@@ -69,7 +69,7 @@ The same AI team wrote the model and is writing the RTL, so correctness cannot r
 
 | Layer | What it proves | State |
 |---|---|---|
-| Executable spec | The Python model is the ISA's normative text, tagged `model-v1.1` | done; 1,901 tests collected, 1,897 passed, 0 failed, 0 skipped, 4 strict xfails, 91 deselected (sw run [49893193685](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49893193685), `49d5fef`, standard mode with `--div-min=2`). The 91 deselected tests need divider 1; each has a divider-2 twin (47) or a documented limit (44), see "Tests that need divider 1" in `docs/protocols.md`) |
+| Executable spec | The Python model is the ISA's normative text, tagged `model-v1.1` | done; 2,117 tests collected, 2,113 passed, 0 failed, 0 skipped, 4 strict xfails, 91 deselected (sw run [49893193685](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49893193685), `49d5fef`, standard mode with `--div-min=2`). The 91 deselected tests need divider 1; each has a divider-2 twin (47) or a documented limit (44), see "Tests that need divider 1" in `docs/protocols.md`) |
 | Property tests | Hypothesis properties on model, assembler, CRC, divider, coder, including a non-interference property | 29 properties, all pass (commit `5186efc`, `sw/tests/test_prop_*.py`) |
 | Independent oracles | sigrok decoders (uart, spi, i2c, rgb_led_ws281x, usb), `crcmod`, Scapy, in-repo decoders | per program; see section 6 |
 | Lockstep co-simulation | Every state element of the RTL equals `Chip.snapshot()` every clock, on random programs, random power-up state and mid-run host writes; mismatches shrink to a minimal pasm program | done for implemented operations ([`test/lockstep/`](../../test/lockstep)); a ratchet makes the not-yet-compared key list shrink only |
@@ -175,7 +175,7 @@ Considered: 16-bit TX and RX line buffers, to save flops. Rejected because `OUT 
 
 ## 6. Protocols and demo traces
 
-Only firmware that exists and passes its test is listed in the repository's matrix ([`docs/protocols.md`](../protocols.md)), with the oracle used for each. All runs are on the cycle-accurate chip model at 60 MHz, loaded and started through the SPI host path, **not on silicon or RTL yet**. 92 counted programs on `main` (`docs/protocols.md`); 1,897 tests passed at `49d5fef` (CI run 49893193685)
+Only firmware that exists and passes its test is listed in the repository's matrix ([`docs/protocols.md`](../protocols.md)), with the oracle used for each. All runs are on the cycle-accurate chip model at 60 MHz, loaded and started through the SPI host path, **not on silicon or RTL yet**. 99 counted programs on `main` (`docs/protocols.md`); 1,897 tests passed at `49d5fef` (CI run 49893193685)
 
 | Protocol | Firmware | Independent check |
 |---|---|---|
@@ -199,7 +199,7 @@ Only firmware that exists and passes its test is listed in the repository's matr
 
 The competition asks whether the chip can be reprogrammed for protocols it was not designed for. Our evidence has two parts.
 
-*Already true:* the 96 programs above ran on one fixed ISA and one set of generic peripherals, and several were written by contributors other than the architects (USB endpoint zero, Ethernet, CAN, I2C target, PS/2, JTAG, SWD). When a protocol needed something new we looked for a generic mechanism (the line force) rather than a protocol-named block.
+*Already true:* the 99 programs above ran on one fixed ISA and one set of generic peripherals, and several were written by contributors other than the architects (USB endpoint zero, Ethernet, CAN, I2C target, PS/2, JTAG, SWD). When a protocol needed something new we looked for a generic mechanism (the line force) rather than a protocol-named block.
 
 *To be done after the RTL freeze (Jan 12):* **outsiders choose protocols** we have not seen. We commit their choice with a timestamp and the GDS hash, implement each as firmware on the frozen design, check it with an independent oracle, and publish the programs, including any that fail or need an ISA feature we lack. A failure reported honestly is evidence about flexibility too. Nothing here is done yet; the results will go in `docs/writeup/post-freeze.md`, which does not exist yet.
 

@@ -1305,5 +1305,229 @@
   "id": "divider:stuck1:920efc94a0",
   "class": "equivalent",
   "reason": "rtl/divider.sv:40 `&{1'b0, rest[24], sum[24]}` -> `'1`: the elaborated, flattened and cleaned netlists (yosys-slang `prep; flatten; opt_clean -purge`, `write_verilog -noattr`) are byte identical to the original's (scripts/mutgen/prove.py, defaults: netlist md5 gold=f44fb91cc618f220674adc442e1eb2ca mutant=f44fb91cc618f220674adc442e1eb2ca)."
+ },
+ {
+  "id": "dmem_rings:stuck0:fdd160ff1c",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:106 `rdp_e_q` -> `'0`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:stuck1:2afe2ef7a3",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:106 `rdp_e_q` -> `'1`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:use0:45d2849a3b",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:106 `rdp_e_q` -> `1'b0`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:use1:1bf4c4a10a",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:106 `rdp_e_q` -> `1'b1`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:const_inc:d846572f49",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:107 `1'b0` -> `1'b1`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:const_inc:a66bf3ab9e",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:107 `'0` -> `'1`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:const_inc:868429738b",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:107 `'0` -> `'1`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:cond_true:6f33af2a24",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:122 `host_a < 16'd512` -> `1'b1`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:use0:66ca8dfd42",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:122 `host_a` -> `1'b0`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:use1:16295f6c95",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:122 `host_a` -> `1'b1`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:binop:ff2766baad",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:122 `<` -> `<=`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:const_inc:ca14b54c39",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:122 `16'd512` -> `16'd513`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:const_flip:e4cb731bf2",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:122 `16'd512` -> `16'd33280`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:const_dec:532fa7bb31",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:127 `9` -> `8`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:use1:0d76f9574b",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:128 `size_r` -> `1'b1`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:cond_true:c4f84b6b51",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:129 `hp_ok_a` -> `1'b1`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:use1:dfa14efece",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:146 `size_r` -> `1'b1`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:use1:77c7d3eb14",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:162 `e` -> `1'b1`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:use0:c492157eca",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:170 `rdp_v_q` -> `1'b0`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:use1:71556f11f9",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:170 `rdp_e_q` -> `1'b1`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:use0:3151281f95",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:170 `dj` -> `1'b0`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:use0:fa7003cf77",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:170 `tx_room2[dj]` -> `1'b0`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:use1:069813fef3",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:170 `tx_room2[dj]` -> `1'b1`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:use0:7249ca7a3d",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:170 `dj` -> `1'b0`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:use1:72792cd449",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:170 `dj` -> `1'b1`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:use1:cd12cfd2a4",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:176 `size_t` -> `1'b1`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:drop:9bc34fcce9",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:227 `rdp_e_q <= '0;` -> `;`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:const_inc:45d02d1905",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:227 `'0` -> `'1`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:drop:92e361832e",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:227 `hp_ok_q <= 1'b1;` -> `;`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:const_dec:881e666ceb",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:227 `1'b1` -> `1'b0`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:stuck1:66dff6ff69",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:248 `en_a` -> `'1`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
+ },
+ {
+  "id": "dmem_rings:use1:d669de49a7",
+  "class": "equivalent_under_contract",
+  "reason": "rtl/dmem_rings.sv:248 `en_a` -> `1'b1`: sby abc pdr (unbounded) observational miter, N=2 (formal/dmem_eq/run_obs.py, f_obs_dmem.sv). Control outputs are equal on every clk; RAM address, RAM write data and host result data are equal whenever their valid signal is high; the mutant never adds a write. CONTRACT dmem_ring_inputs: base + size <= 512 (ring_bound.sby), size changes only after its set pulse and rx_dest is 15 or another engine (ring_set.sby), host request engine < N (host_e.sby). Each is proven on the RTL. Ten killed mutants on the same lines fail the same miter.",
+  "contract": "dmem_ring_inputs",
+  "contract_status": "enforced"
  }
 ]

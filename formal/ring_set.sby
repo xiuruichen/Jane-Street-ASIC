@@ -1,0 +1,24 @@
+# Set-pulse contract (host_eng_regs): ring base and size change only on the clk after their set pulse,
+# and RX_DEST never names the engine itself or one >= N, unbounded. Premises of dmem_eq/f_obs_dmem.sv. Tasks: prove (abc pdr) and cover (non-vacuity).
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+cover: mode cover
+cover: depth 12
+
+[engines]
+prove: abc pdr
+cover: smtbmc yices
+
+[script]
+plugin -i slang
+read_slang --top f_ring_set -DFORMAL isa_pkg.sv host_eng_regs.sv f_ring_set.sv
+prep -top f_ring_set
+
+[files]
+../rtl/isa_pkg.sv
+../rtl/host_eng_regs.sv
+f_ring_set.sv

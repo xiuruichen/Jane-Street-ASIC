@@ -13,4 +13,9 @@ sby -f -d work/ring_bound ring_bound.sby prove
 sby -f -d work/ring_bound_cover ring_bound.sby cover
 sby -f -d work/wr_spacing wr_spacing.sby prove
 sby -f -d work/wr_spacing_cover wr_spacing.sby cover
+for t in ring_set host_e; do
+  sby -f -d work/$t $t.sby prove
+  sby -f -d work/${t}_cover $t.sby cover
+done
 bash dmem_eq/run.sh
+python3 dmem_eq/run_obs.py   # 42 proofs, about 8 min on 6 cores

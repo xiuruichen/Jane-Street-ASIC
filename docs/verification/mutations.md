@@ -84,3 +84,25 @@ Engine campaign plan: exhaustive (no sampling), weekly, after branch `engine-cod
 Not yet in the campaign: engine, host_if, host_eng_regs (being reworked on branch `engine-coder`), chip.sv and
 polyglot_chip.sv (rewritten by open PR #5). The nightly run covers the 7 modules above; the weekly run covers
 `config.WEEKLY`.
+
+## Memory rings and divider campaign
+
+CI run 50964208448 (branch `mutation5` at e27a1c9), exhaustive over `rtl/dmem_rings.sv` and `rtl/divider.sv`:
+
+| module | valid | killed | survived | equiv (unconditional) | equiv (enforced contract) | unclassified | raw kill rate | adjusted |
+|---|---|---|---|---|---|---|---|---|
+| dmem_rings | 1367 | 1221 | 146 | 110 | 36 | 0 | 89.3% | 100.0% |
+| divider | 114 | 109 | 5 | 5 | 0 | 0 | 95.6% | 100.0% |
+| **total** | 1481 | 1330 | 151 | 115 | 36 | 0 | **89.8%** | **100.0%** |
+
+2 mutants were rejected by lint and are not counted. The run itself left 32 `dmem_rings` survivors unclassified; they were
+proven afterwards, so its own gate shows them as open.
+
+Those 32 change a signal that no consumer reads at that moment, for example the RAM address while the RAM is not enabled, or
+they need an input the chip cannot produce. `formal/dmem_eq/run_obs.py` proves each one with an unbounded miter against the
+original (N=2). Control outputs must match on every clk, and a payload must match whenever its valid signal is high. Ten
+mutants that the lockstep tests kill go through the same miter and must fail; all ten do.
+
+The miter assumes four rules about its inputs, and each is proven on the RTL: base + size <= 512 (`formal/ring_bound.sby`),
+a ring size changes only after its set pulse and RX_DEST never names the engine itself (`formal/ring_set.sby`), and a host
+request always names an existing engine, even when the SPI host sends an index that does not exist (`formal/host_e.sby`).

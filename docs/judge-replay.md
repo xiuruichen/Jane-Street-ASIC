@@ -33,33 +33,19 @@ proof passed, and the lockstep build plus directed test passed.
 
 ## What it does not prove
 
-- **No GDS is rebuilt.** The committed `src/` is a copy of `rtl/` (the `v0-safe`
-  chip). The GDS, precheck and gate-level runs are CI artifacts of run 49830924074
-  (also attached to the GitHub Release `v0-safe`), not local outputs.
-- **Gate-level evidence is one pin replay.** `gl_test` in CI replays 63,366 model
-  pin cycles on the `v0-safe` netlist (zero-delay, no SDF). The full firmware
-  suite and sigrok decodes on the netlist are not run.
+- **No GDS is rebuilt.** The GDS, precheck and gate-level test are CI artifacts of run
+  [51013766937](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51013766937) (tag `v3-closes`).
+- **No gate-level run.** The firmware replay on the netlist runs in CI; see
+  [`gate-level.md`](verification/gate-level.md).
 - **No board.** There is no FPGA bench result in this repository.
 
-Those gaps are stated in `README.md`. The competitive audit log is kept privately.
+All known gaps are listed in section 9 of the [write-up](writeup/lyrebird.md).
 
-## CI evidence (do not take the local replay as the whole story)
+## CI evidence
 
-At the time of writing (`0eb72f1`):
-
-- `v0-safe` GDS, precheck and gate-level: run
-  [49830924074](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49830924074)
-  (green).
-- Full `hw` workflow (lint, synthesis, area budget, STA floor, lockstep):
-  run [48915415262](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/48915415262)
-  (green, 24m39s).
-- `formal` at `171c88f`:
-  run [48920270303](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/48920270303)
-  (green, 2m2s).
-- `r4verify` after the mutation retarget:
-  run [48919814741](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/48919814741)
-  (manual dispatch; the all-mutant job is long).
-
-The real-engine GDS landed with `v0-safe` (run 49830924074 above). The replay
-script does not rebuild it and has no gate-level waveform step; it says so in
-its output.
+| What | Run |
+|---|---|
+| Layout, precheck, gate-level test (`v3-closes`) | [51013766937](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51013766937) |
+| Full Python suite | [51055101990](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51055101990) |
+| Lint, synthesis, area budget and lockstep | [51034039534](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51034039534) |
+| Formal proofs and 34 planted bugs | [51060971422](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51060971422) |

@@ -3,7 +3,7 @@ project:
   title:        "Lyrebird"      # Project title
   author:       "xiuruichen"      # Your name
   discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
-  description:  "Dual programmable protocol engines with SPI loading, FIFO chaining and SRAM instruction memories"      # One line description of what your project does
+  description:  "Two programmable engines that speak serial protocols as firmware, with line coding, CRC and clock recovery in hardware"      # One line description of what your project does
   language:     "SystemVerilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
   clock_hz:     60000000       # Clock frequency in Hz (or 0 if not applicable)
 

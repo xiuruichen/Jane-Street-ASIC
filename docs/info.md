@@ -9,23 +9,43 @@ You can also include images in this folder and reference them in the markdown. E
 
 ## How it works
 
-The project contains one IHP `RM_IHPSG13_1P_256x16_c2_bm_bist` SRAM macro (256 words of 16 bits) and a small command interface around it. On every rising clock edge, `ui_in[7:6]` selects a command:
+Lyrebird speaks serial protocols from small programs. A microcontroller loads a program over SPI, and the chip then drives and samples its pins to the exact clock without further help.
 
-| `ui_in[7:6]` | Command | `uio_in` |
-| ------------ | ------- | -------- |
-| `00` | read: the SRAM reads the word at the address register | - |
-| `01` | set the address register | address |
-| `10` | write the low byte of the addressed word | data |
-| `11` | write the high byte of the addressed word | data |
+The chip has two independent engines. Each engine has its own 256-word instruction memory, two shift registers, two counters, a timer and FIFOs. An instruction takes one tick plus a delay written in the instruction, so you can read the timing of a program from its text.
 
-The inputs are registered before they reach the SRAM, so a command takes effect one clock cycle after it is sampled. `uo_out` shows the low byte (`ui_in[0]` = 0) or the high byte (`ui_in[0]` = 1) of the last word the SRAM read. After a set address command, the word appears on `uo_out` three clock cycles later.
+Each engine also has hardware that other programmable I/O blocks leave to software:
+
+- a line coder for NRZ, NRZI and Manchester, with bit stuffing and differential outputs
+- a CRC unit for any polynomial up to 32 bits, with two banks
+- a clock divider that re-centres its sampling point on input edges
+- waits with a timeout, masked compare and jump tables
+
+None of this hardware belongs to one protocol. The repository has 102 tested programs in 60 protocol families, among them UART, SPI, I2C, 1-Wire, low-speed USB, 10BASE-T Ethernet, CAN, JTAG, SWD, DMX512 and WS2812.
+
+The engines share a 512-word data memory on a fixed rota, so the memory traffic of one engine cannot change the timing of the other.
+
+Documentation: the write-up (`docs/writeup/lyrebird.md`), the instruction set (`docs/isa.md`), the host interface (`docs/host.md`) and the assembler (`docs/pasm.md`) are in the project repository. A browser playground runs the programs on the chip model: https://xiuruichen.github.io/Jane-Street-ASIC/playground.html
+
+### Pins
+
+| Pins | Function |
+| ---- | -------- |
+| `ui_in[7]`, `ui_in[6]`, `ui_in[5]`, `uo_out[7]` | SPI host: SCK, CS_n, MOSI, MISO (mode 0) |
+| `uio[0]` to `uio[7]` | protocol pins P0 to P7, bidirectional |
+| `ui_in[0]` to `ui_in[4]` | protocol pins P8 to P12, inputs |
+| `uo_out[3]` to `uo_out[5]` | protocol pins P13 to P15, outputs |
+| `uo_out[6]` | interrupt to the host |
+| `uo_out[0]` to `uo_out[2]` | always 0 |
 
 ## How to test
 
-1. Reset the design.
-2. Write a word: set the address (`ui_in` = `0x40`, address on `uio_in`), then write the low byte (`ui_in` = `0x80`, data on `uio_in`) and the high byte (`ui_in` = `0xC0`, data on `uio_in`), one clock cycle each.
-3. Read it back: set the address, then keep `ui_in` at `0x00` for three clock cycles and read the low byte on `uo_out`. Set `ui_in` to `0x01` to see the high byte.
+1. Set the clock to 60 MHz and reset the design.
+2. Connect a microcontroller to the SPI host pins. SCK must be at most a quarter of the chip clock; 10 MHz or less is recommended.
+3. Read register `0x0000` with the bytes `02 00 00 00`, then clock in four more bytes. The chip answers `50 4C 59 47` ("PLYG"). This confirms the wiring.
+4. Assemble a program, for example the UART transmitter: `python -m lyrebird.asm sw/firmware/uart_tx_line.pasm -D BAUD=115200 -o uart_tx.json`.
+5. Load the program and its configuration, start engine 0 and send bytes to its transmit FIFO. The Python host driver `sw/lyrebird/host.py` shows each SPI transfer.
+6. The bytes appear at 115200 baud on `uo_out[4]` (P14). Connect a USB serial adapter or a logic analyser there.
 
 ## External hardware
 
-None.
+A microcontroller with SPI, such as the RP2350 on the Tiny Tapeout demo board. Each protocol also needs its usual electrical parts: pull-up resistors for I2C and 1-Wire, a transceiver for CAN, RS-485 or USB, and a line driver with magnetics for Ethernet. The pins are not 5 V tolerant.

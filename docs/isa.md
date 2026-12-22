@@ -1,6 +1,6 @@
-# Lyrebird ISA v1.2
+# Lyrebird ISA v1.3
 
-Executable spec. Source of truth for values: `sw/lyrebird/isa.py`. Revisable only at the Dec 12 gate. v1.1 is the Dec 12 gate revision; v1.2 adds hardware wrap (see Changelog).
+Executable spec. Source of truth for values: `sw/lyrebird/isa.py`. v1.1 is the Dec 12 revision, v1.2 adds hardware wrap and v1.3 pipelines the fetch (see Changelog). The VERSION register reads 1.2, because v1.3 changes timing and no encoding.
 
 ## Word format (32 bits)
 

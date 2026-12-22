@@ -74,16 +74,13 @@ Equivalents by class, over the whole `classified.json` (107 entries, a superset 
   planted-bug kills in `formal/crc_width_bug.sh`).
 - `equivalent_under_contract`, pending: 10. The contracts are `dont_care_outputs` (dec_bit only with dec_valid, buffer bits
   at or above the count), `port_operand_limits` (a TX push fits the 32-bit buffer, an RX pop is at most rx_cnt) and their
-  combination. They are pending because the line coder is not wired into the engine yet, so nothing checks that the
-  consumers honour them. They become enforced or fail when the coder is wired (branch `engine-coder`).
+  combination. They are rules about how the engine uses the coder. The coder is in the engine now, and lockstep exercises the
+  rules, but no proof enforces them yet, so these 10 stay marked as pending.
 - A dropped combinational default (a latch) and an out-of-range bit select are not accepted as equivalent: they are real
   hardware faults and are killed by the lint stage.
 
-Engine campaign plan: exhaustive (no sampling), weekly, after branch `engine-coder` merges; speed comes only from stage order (cheapest stage that can bite first, stop at the first kill). `engine-coder` replaces ks_adder with alu_add.sv: drop ks_adder and add alu_add in `scripts/mutgen/config.py` when it merges.
-
-Not yet in the campaign: engine, host_if, host_eng_regs (being reworked on branch `engine-coder`), chip.sv and
-lyrebird_chip.sv (rewritten by open PR #5). The nightly run covers the 7 modules above; the weekly run covers
-`config.WEEKLY`.
+Not in the generated campaign: the engine control logic, the host interface and the chip top. The engine is covered by the 22
+planted mutations in the first table.
 
 ## Memory rings and divider campaign
 

@@ -5,8 +5,8 @@
 #   ./scripts/judge_replay.sh full       # adds the full model suite and the full lockstep suite
 #
 # The script does not harden the chip. The committed src/ is a copy of rtl/ (the
-# v0-safe chip); the GDS, precheck and gate-level evidence are CI artifacts of
-# run 49830924074, linked in docs/judge-replay.md. Everything this script reports
+# current chip); the GDS, precheck and gate-level evidence are CI artifacts of
+# run 51013766937, linked in docs/judge-replay.md. Everything this script reports
 # is run locally, from this checkout, with the Python environment and the
 # open-source tools named in the output.
 set -uo pipefail
@@ -147,10 +147,10 @@ fi
 
 step "GDS, precheck and gate-level evidence (CI, not rebuilt here)"
 if [ -d src ]; then
-  printf '    committed src/: a copy of rtl/ (the v0-safe chip)\n'
+  printf '    committed src/: a copy of rtl/ (generated)\n'
 fi
 printf '    gds + precheck + gl_test: see the Actions runs linked in docs/judge-replay.md\n'
-printf '    v0-safe (tag): GDS, precheck and gl_test green in run 49830924074; gl_test replays 63,366 pin cycles (zero-delay, no SDF)\n'
+printf '    v3-closes (tag): GDS, precheck and gl_test green in run 51013766937; gl_test replays 63,366 pin cycles (zero-delay, no SDF)\n'
 skp "GDS/GL not rebuilt locally; use the linked CI artifacts"
 
 printf '\nSummary: %d passed, %d failed, %d skipped.\n' "$PASS" "$FAIL" "$SKIP"

@@ -22,6 +22,6 @@ def test_unimplemented_ratchet():
                             f"(ratchet): {sorted(base - cur)}")
 
 
-@pytest.mark.xfail(strict=True, reason="phase 2 is not done: keys get implemented by R3-R7; remove the marker at R7")
+@pytest.mark.xfail(strict=True, reason="27 keys inside the SPI and DMEM ports have no debug tap; they are checked through the pins")
 def test_phase_end_all_keys_implemented():
     assert gen_hw.unimplemented_keys() == []

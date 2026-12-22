@@ -1,6 +1,8 @@
 # Lyrebird write-up notebook
 
-Running notebook. The final write-up is built from this file. Started 2026-12-10 (judge review #2 flagged the write-up as missing). Rule for this file: state only what was measured or is written in the ISA; anything else is marked "to verify". Status as of 2026-12-10: the ISA (v1.1) and a cycle-accurate Python golden model exist, with a chip model, DMEM rings and a `pasm` assembler. The only RTL is spike code (a Hardcaml fetch-loop stub, and Verilog skeletons used for floorplan and routing studies). The real SystemVerilog engine RTL does not exist yet, so nothing below about the chip is measured on real engine RTL.
+**This is a dated working log. The finished write-up is [`lyrebird.md`](lyrebird.md); where the two differ, the write-up is right.**
+
+Running notebook. Started 2026-12-10 (judge review #2 flagged the write-up as missing). Rule for this file: state only what was measured or is written in the ISA; anything else is marked "to verify". Status as of 2026-12-10: the ISA (v1.1) and a cycle-accurate Python golden model exist, with a chip model, DMEM rings and a `pasm` assembler. The only RTL is spike code (a Hardcaml fetch-loop stub, and Verilog skeletons used for floorplan and routing studies). The real SystemVerilog engine RTL does not exist yet, so nothing below about the chip is measured on real engine RTL.
 
 ## 1. What Lyrebird is
 

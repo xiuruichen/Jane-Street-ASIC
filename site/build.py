@@ -45,8 +45,12 @@ PAGE_FOR = {
     "docs/protocols.md": "protocols.html",
     "docs/verification/mutations.md": "verification-mutations.html",
     "docs/verification/formal.md": "verification-formal.html",
+    "docs/verification/gate-level.md": "verification-gates.html",
+    "docs/verification/voltage-drop.md": "voltage-drop.html",
+    "docs/writeup/lyrebird.md": "writeup.html",
+    "docs/writeup/timing-history.md": "timing-history.html",
 }
-NAV = [("index.html", "Home"), ("isa.html", "ISA"), ("assembler.html", "Assembler"),
+NAV = [("index.html", "Home"), ("writeup.html", "Write-up"), ("isa.html", "ISA"), ("assembler.html", "Assembler"),
        ("protocols.html", "Protocols"), ("verification.html", "Verification"),
        ("playground.html", "Playground")]
 
@@ -86,6 +90,7 @@ def fix_links(page_html: str, src_rel: str) -> str:
         kind = "tree" if (ROOT / full).is_dir() or full.endswith("/") else "blob"
         return f'href="{GH}/{kind}/main/{full}{frag}"'
 
+    page_html = re.sub(r'src="img/', 'src="', page_html)       # docs/writeup/img is copied next to the pages
     return re.sub(r'href="([^"]*)"', sub, page_html)
 
 
@@ -157,7 +162,7 @@ def page(name: str, title: str, body: str, *, active: str = "", wide: bool = Fal
 </main>
 <footer><div class="bar">
 <span>{edit}Built from <a href="{GH}/commit/{META['sha']}"><code>{META['sha'][:7]}</code></a> on {META['date']}.
-Numbers on this site are generated from the repository and describe the golden model unless a page says otherwise.</span>
+Every number on this site comes from a file in the repository.</span>
 </div></footer>
 <script src="sw-register.js"></script>
 {scripts}
@@ -193,9 +198,9 @@ def build_home(readme: str) -> None:
 <div class="lede">{tag_h}</div>
 <p class="sub">{entry_h[3:-4] if entry_h.startswith('<p>') else entry_h}</p>
 <p class="cta"><a class="btn primary" href="playground.html">Open the playground</a>
-<a class="btn" href="isa.html">ISA reference</a>
+<a class="btn" href="writeup.html">Read the write-up</a>
 <a class="btn" href="{GH}">Repository</a></p>
-<p class="small muted">The playground runs the repository's own golden model and assembler in your browser (Python via Pyodide). Nothing here is a mock-up. RTL is in progress: see the status table below for what is real today.</p>
+<p class="small muted">The playground runs the repository's own golden model and assembler in your browser (Python via Pyodide). Nothing here is a mock-up. The status table below shows what is done and what is not.</p>
 </section>
 
 <section>
@@ -249,7 +254,7 @@ def build_protocols(fw_names: set[str]) -> None:
     rows = len(re.findall(r"<tr>", h.split('id="ptable"', 1)[1].split("</table>", 1)[0])) - 1
     intro = (f'<p class="muted small">Table generated from <a href="{GH}/blob/main/docs/protocols.md">docs/protocols.md</a> '
              f'({rows} rows). Rows with a <span class="try">run</span> link open that firmware in the playground. '
-             f'"pass" means the test in the repo passes on the chip <em>model</em>; none of this is silicon yet.</p>'
+             f'"pass" means the test in the repo passes on the chip model. The same tests are replayed on the gate-level netlist; none of this is silicon yet.</p>'
              '<p><input id="pfilter" type="search" placeholder="Filter protocols (uart, i2c, usb, ...)" aria-label="Filter protocols"></p>')
     body = f"""<div class="doc"><aside class="toc"><div class="tochead">On this page</div>{toc}</aside>
 <article class="prose">{intro}{badges(h)}</article></div>"""
@@ -286,10 +291,9 @@ def build_verification(readme: str) -> None:
 <h2>Lockstep co-simulation</h2>
 <div class="prose">
 <p>A persistent Verilator process, driven by Hypothesis, runs random pasm programs on the RTL and on the Python model and compares
-every state element to <code>Chip.snapshot()</code> every clock. Mismatches shrink to a minimal program plus a VCD excerpt.
+179 of the model's 206 state elements every clock. The other 27 sit inside the SPI and memory ports and are checked through the pins. Mismatches shrink to a minimal program plus a VCD excerpt.
 Code: <a href="{GH}/tree/main/test/lockstep">test/lockstep/</a>; the model side is the same package the
-<a href="playground.html">playground</a> runs. Coverage is for implemented operations only; a ratchet makes the list of not-yet-compared
-state keys shrink only.</p>
+<a href="playground.html">playground</a> runs.</p>
 </div>
 </section>
 
@@ -309,7 +313,7 @@ state keys shrink only.</p>
 
 <section>
 <h2>Independent oracles</h2>
-<div class="prose"><p>The same AI team wrote the model and is writing the RTL, so firmware is checked against things we did not write:
+<div class="prose"><p>The same AI team wrote the model and the RTL, so firmware is checked against things we did not write:
 sigrok decoders, <code>crcmod</code>, Scapy, and in-repo reference decoders (<code>lyrebird.refdec</code>, also used by the playground). See the
 <a href="protocols.html">protocol table</a> for the oracle used per program.</p></div>
 </section>
@@ -406,6 +410,12 @@ def main() -> None:
               "verification.html")
     build_doc("verification-formal.html", "Formal verification", "docs/verification/formal.md",
               "verification.html")
+    build_doc("verification-gates.html", "Firmware on the gates", "docs/verification/gate-level.md", "verification.html")
+    build_doc("voltage-drop.html", "Voltage drop", "docs/verification/voltage-drop.md", "verification.html")
+    build_doc("writeup.html", "Write-up", "docs/writeup/lyrebird.md", "writeup.html")
+    build_doc("timing-history.html", "How the layout closed", "docs/writeup/timing-history.md", "writeup.html")
+    for f in (ROOT / "docs/writeup/img").glob("*.svg"):
+        shutil.copyfile(f, OUT / f.name)
     pg = (HERE / "playground.html").read_text(encoding="utf-8")
     body = pg
     page("playground.html", "Playground", body, active="playground.html", wide=True,

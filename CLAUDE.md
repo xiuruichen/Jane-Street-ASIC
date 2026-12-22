@@ -40,7 +40,7 @@ Polyglot is our entry to the Jane Street protocol-emulator ASIC competition: IHP
 - Line endings are LF, enforced by `.gitattributes`.
 
 ## Current state
-Updated 2026-12-22 (main). Plan: `docs/superpowers/plans/2026-12-10-phase2-rtl.md`. The README "Roadmap and key dates" and "Rulings and known limitations" sections are the public source of truth; keep them in sync.
+Updated 2026-12-22 (main). Plan: `docs/superpowers/plans/2026-12-10-phase2-rtl.md`. The README status table and section 9 of the write-up are the public source of truth; keep them in sync.
 - **The full chip closes.** Tag `v3-closes` (d77ea9c, CI run 51013766937) is the best finished build and the fallback for submission: slow-corner setup +1.105 ns at 16.67 ns, holds clean, DRT 0, LVS clean, antenna 0, precheck and gate-level test green. `v2-closes` (90f6e7e, same RTL, 1 antenna violation) and `v1-closes` (6f89c71) are older fallbacks.
   - Known in that build, not blocking: 48 slow-corner slew violations, among them 6 SRAM input pins over the macro slew limit (worst `dmem/A_DIN[10]`, 0.713 against 0.5952, measured on `v2-closes`; the count is the same in `v3-closes`).
   - `DRT_ANTENNA_REPAIR_ITERS` 10 removed the last antenna violation. It costs time: the GDS job took 3 h 8 min instead of 2 h 25 min.
@@ -51,7 +51,7 @@ Updated 2026-12-22 (main). Plan: `docs/superpowers/plans/2026-12-10-phase2-rtl.m
   - **Routing:** Metal3 is the only horizontal signal layer and N=3 is unproven in a full flow, so N=2. Metal1 routing breaks LVS: do not use.
   - **Area:** the engine limit is 145,200 um2 for N=2 (`scripts/area_budget.py`), set from a build that closes. The engine is at 144,919 um2, so new engine logic needs a matching cut.
   - **Formal and mutation coverage:** chip-level miter not done. Re-run `bash formal/run.sh` and `python3 formal/mutate.py` after engine interface changes.
-  - **IR drop:** not measured. `RUN_IRDROP_REPORT` is 0 (PSM-0043, PSM-0069; looks like a flow-version issue). See `docs/research/ir-drop-question.md`; posting it is a PM action, not done.
+  - **IR drop:** the flow step stays off (`RUN_IRDROP_REPORT` 0, false short at the SRAM macros). Use the `ir-drop` workflow with the gds run id instead: `v3-closes` has 1.1 % worst static drop at default activity and 5.0 % with every signal toggling (`docs/verification/voltage-drop.md`).
   - **Disk and RAM:** C: has about 36 GB free, but Windows RAM often drops to about 2 GB and background jobs then get killed. Run heavy local jobs in the foreground, one at a time, and harden only in CI.
 - **Rulings made during execution** (also recorded in `docs/isa.md`):
   - SET imm is 16 bits; SETR writes TMR, MATCHV, MATCHM and DIV. MATCH tests the newest 16 ISR bits. Two host-loaded CRC banks, each with its own register (one bank was rejected).
@@ -66,9 +66,9 @@ Updated 2026-12-22 (main). Plan: `docs/superpowers/plans/2026-12-10-phase2-rtl.m
   - WSL (`~/polyglot`) is the primary clone. `gh` is at `"/c/Program Files/GitHub CLI/gh.exe"` on the Windows side.
   - Running `wsl.exe bash -lc "..."` from Git Bash mangles `$`. Write a script file and run it: `MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-24.04 -- bash -l /mnt/c/.../script.sh`.
   - Never two hardens at once.
+- **Documents:** the write-up is `docs/writeup/lyrebird.md`; decision and timing detail is in `docs/writeup/timing-history.md`; the notebook is only a dated log. Check every number against its CI run before changing it.
 - **Next steps:**
-  1. Check that the harden started by the merge to main reproduces `v3-closes`. Then do the Lyrebird rename and harden it next: the top module name changes, so the final GDS must come from a renamed build.
-  2. Protocol breadth toward 125 programs, each with an independent oracle (Max Sun owns part of this lane via PRs).
-  3. Headline protocols on the gate-level netlist of the final GDS.
-  4. Refresh the write-up with the timing-closure findings.
-  5. FPGA bench (optional, never on the RTL critical path) and the post-freeze outsider challenge (PM recruits outsiders). RTL freeze is Jan 12.
+  1. Harden the `final` branch (Manchester alignment fix, gate-level replay, FlexRay, new documents). Accept it if slow-corner setup is at least +1.0 ns and precheck and gl_test are green. Then merge, tag, and run `gl-firmware` with the new gds run id.
+  2. Classify the `line_rx` mutants again after the alignment fix, then freeze the RTL early (limit Jan 12).
+  3. Run `ir-drop` on the final layout. A chip-level isolation proof is optional.
+  4. FPGA bench (needs the board, never on the RTL critical path) and the post-freeze outsider challenge (the PM recruits outsiders).

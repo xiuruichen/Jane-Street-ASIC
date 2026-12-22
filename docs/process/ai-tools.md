@@ -40,8 +40,8 @@ independent evidence. The project therefore uses:
    is its executable form. RTL bugs are judged against the spec, not against
    the model alone.
 2. **Lockstep co-simulation with Hypothesis shrinking.** Verilator runs as a
-   persistent process; every state element is compared to the model every
-   clock; failing random programs shrink to a minimal reproducer.
+   persistent process; 179 of the 206 model state elements are compared every
+   clock, and the rest are checked through the pins; failing random programs shrink to a minimal reproducer.
 3. **Unbounded formal proofs on the RTL.** Any-program retire timing, reset
    independence, FIFO invariants and engine-level non-interference, all in CI.
 4. **Mutation testing.** Planted bugs in the RTL and in the formal harnesses
@@ -50,8 +50,8 @@ independent evidence. The project therefore uses:
 5. **Independent oracles.** sigrok decoders for UART, SPI and WS2812, `crcmod`
    for CRCs, Scapy for Ethernet, and an independent USB host model. These do
    not share code with the model or the RTL.
-6. **Gate-level simulation** of the hardened netlist, with SDF timing where the
-   flow provides it.
+6. **Gate-level simulation** of the hardened netlist: the firmware tests are
+   replayed on it pin for pin, without gate delays (`docs/verification/gate-level.md`).
 7. **Fresh-context reviews.** The judge reviews in `docs/process/judge-log.md`
    were run by agents that did not write the code under review, against the
    published rubric. Their criticisms and the resulting actions are public.

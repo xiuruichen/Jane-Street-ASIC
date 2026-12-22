@@ -1,7 +1,7 @@
 name: r4verify
 # R4 verification on CI (the dev VM is too small for these): the Hypothesis ci profile lockstep (500 examples,
 # 20k-clk long runs) and the two mutation suites (all mutants; random stimulus only). Runs on the r4-verify
-# branch and on demand. The result tables are uploaded as artifacts.
+# branch and on demand. Each mutation suite is split over 4 jobs; the job logs hold the results.
 on:
   push:
     branches: [r4-verify]
@@ -36,7 +36,11 @@ jobs:
         run: HYPOTHESIS_PROFILE=ci python -m pytest -q test/lockstep --durations=10
   mutants-all:
     runs-on: ubuntu-24.04
-    timeout-minutes: 340
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     env:
       OSS_CAD_DATE: "2026-12-09"
     steps:
@@ -50,15 +54,14 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - run: pip install -e "sw[dev]"
       - name: All mutants (directed and random tests; every one must be killed)
-        run: python3 scripts/mutate.py
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: mutations-all
-          path: docs/verification/mutations.md
+        run: python3 scripts/mutate.py --part ${{ matrix.part }}/4
   mutants-random:
     runs-on: ubuntu-24.04
-    timeout-minutes: 340
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     env:
       OSS_CAD_DATE: "2026-12-09"
     steps:
@@ -72,9 +75,4 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - run: pip install -e "sw[dev]"
       - name: Mutants killed by random stimulus alone (directed tests excluded)
-        run: python3 scripts/mutate.py --random-only
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: mutations-random
-          path: docs/verification/mutations_random.md
+        run: python3 scripts/mutate.py --random-only --part ${{ matrix.part }}/4

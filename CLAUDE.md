@@ -41,18 +41,19 @@ Polyglot is our entry to the Jane Street protocol-emulator ASIC competition: IHP
 
 ## Current state
 Updated 2026-12-22 (main). Plan: `docs/superpowers/plans/2026-12-10-phase2-rtl.md`. The README status table and section 9 of the write-up are the public source of truth; keep them in sync.
-- **The full chip closes.** Tag `v3-closes` (d77ea9c, CI run 51013766937) is the best finished build and the fallback for submission: slow-corner setup +1.105 ns at 16.67 ns, holds clean, DRT 0, LVS clean, antenna 0, precheck and gate-level test green. `v2-closes` (90f6e7e, same RTL, 1 antenna violation) and `v1-closes` (6f89c71) are older fallbacks.
-  - Known in that build, not blocking: 48 slow-corner slew violations, among them 6 SRAM input pins over the macro slew limit (worst `dmem/A_DIN[10]`, 0.713 against 0.5952, measured on `v2-closes`; the count is the same in `v3-closes`).
-  - `DRT_ANTENNA_REPAIR_ITERS` 10 removed the last antenna violation. It costs time: the GDS job took 3 h 8 min instead of 2 h 25 min.
-- **Branches:** `fullchip-close` and `mutation5` are merged to main. `fw-breadth` is merged too. Before any merge to main, compare the files with the path filter in `gds.yaml`, so that it does not start a second harden. `timing-cuts` is parked. Do not merge `mutation4`: one commit holds 249 MB of generated files.
+- **The full chip closes and is accepted.** Tag `v5-closes` (layout of 194abea, CI run 51162158236) is the build to submit: slow-corner setup +1.585 ns at 16.67 ns, holds clean, DRT 0, LVS clean, antenna 0, precheck and gate-level test green. Fallbacks: `v4-closes` (610c87b, run 51095223336) and `v3-closes` (d77ea9c, run 51013766937).
+  - Known in that build, not blocking: 113 slow-corner slew violations and 1 maximum-capacitance violation (`imem0` `A_DOUT[16]`, 65.3 fF against 64). See write-up section 9.
+  - Timing work is over. `rsz_postcts_collapse.tcl` removes the repair tool's own buffer chains; the history is in `docs/writeup/timing-history.md`.
+  - All 107 program files replay on that netlist without a difference: 1,252 runs, 571 million clocks (`gl-firmware` run 51195103422).
+- **Branches:** `final` is the integration branch for the submission. Before any merge to main, compare the files with the path filter in `gds.yaml`, so that it does not start a second harden. `timing-cuts` is parked. Do not merge `mutation4`: one commit holds 249 MB of generated files.
 - **Programs:** 102 counted programs in 60 families (107 `.pasm` files), target 125.
 - **Verification:** formal contracts and mutation results are in `docs/verification/mutations.md`. The `dmem_rings` and `divider` campaign (CI run 50964208448: all shards passed, the summary job is red because 32 survivors were proven equivalent only afterwards) kills 1,330 of 1,481 mutants and the other 151 are proven equivalent.
 - **Open risks:**
   - **Routing:** Metal3 is the only horizontal signal layer and N=3 is unproven in a full flow, so N=2. Metal1 routing breaks LVS: do not use.
   - **Area:** the engine limit is 145,200 um2 for N=2 (`scripts/area_budget.py`), set from a build that closes. The engine is at 144,919 um2, so new engine logic needs a matching cut.
   - **Formal and mutation coverage:** chip-level miter not done. Re-run `bash formal/run.sh` and `python3 formal/mutate.py` after engine interface changes.
-  - **IR drop:** the flow step stays off (`RUN_IRDROP_REPORT` 0, false short at the SRAM macros). Use the `ir-drop` workflow with the gds run id instead: `v3-closes` has 1.1 % worst static drop at default activity and 5.0 % with every signal toggling (`docs/verification/voltage-drop.md`).
-  - **Disk and RAM:** C: has about 36 GB free, but Windows RAM often drops to about 2 GB and background jobs then get killed. Run heavy local jobs in the foreground, one at a time, and harden only in CI.
+  - **IR drop:** the flow step stays off (`RUN_IRDROP_REPORT` 0, false short at the SRAM macros). Use the `ir-drop` workflow with the gds run id instead: `v5-closes` drops 14.9 mV at default activity and 66.4 mV with every signal toggling, against a limit of 120 mV (`docs/verification/voltage-drop.md`).
+  - **Disk and RAM:** C: has about 25 GB free, but Windows RAM often drops to about 1 GB and background jobs then get killed. Run heavy local jobs in the foreground, one at a time, and harden only in CI.
 - **Rulings made during execution** (also recorded in `docs/isa.md`):
   - SET imm is 16 bits; SETR writes TMR, MATCHV, MATCHM and DIV. MATCH tests the newest 16 ISR bits. Two host-loaded CRC banks, each with its own register (one bank was rejected).
   - RESYNC acc is `(period >> 1) + 128` for period > 256, else 0.
@@ -68,7 +69,8 @@ Updated 2026-12-22 (main). Plan: `docs/superpowers/plans/2026-12-10-phase2-rtl.m
   - Never two hardens at once.
 - **Documents:** the write-up is `docs/writeup/lyrebird.md`; decision and timing detail is in `docs/writeup/timing-history.md`; the notebook is only a dated log. Check every number against its CI run before changing it.
 - **Next steps:**
-  1. Harden the `final` branch (Manchester alignment fix, gate-level replay, FlexRay, new documents). Accept it if slow-corner setup is at least +1.0 ns and precheck and gl_test are green. Then merge, tag, and run `gl-firmware` with the new gds run id.
-  2. Classify the `line_rx` mutants again after the alignment fix, then freeze the RTL early (limit Jan 12).
-  3. Run `ir-drop` on the final layout. A chip-level isolation proof is optional.
-  4. FPGA bench (needs the board, never on the RTL critical path) and the post-freeze outsider challenge (the PM recruits outsiders).
+  1. Publish one mutation table from CI run 51169400944 (current RTL): classify the survivors, then update `docs/verification/mutations.md`, the README and the write-up.
+  2. The RTL is frozen. Change it only for a real bug, and then harden and replay again.
+  3. Rename the files in PRs #2 and #4 to the Lyrebird names, then merge them.
+  4. More programs toward 125, each with an independent check. Prefer recordings of real devices (`docs/verification/real-captures.md`): they found three receiver bugs that generated signals did not.
+  5. FPGA bench (needs the board) and the outsider challenge (the PM recruits outsiders).

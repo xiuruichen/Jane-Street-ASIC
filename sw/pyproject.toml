@@ -10,7 +10,8 @@ requires-python = ">=3.12"
 dependencies = ["crcmod"]
 
 [project.optional-dependencies]
-dev = ["pytest", "hypothesis"]
+# Hypothesis is pinned: the derandomized ci profile draws the same examples only on the same version.
+dev = ["pytest", "hypothesis==6.177.1"]
 
 [tool.setuptools.packages.find]
 include = ["polyglot*"]

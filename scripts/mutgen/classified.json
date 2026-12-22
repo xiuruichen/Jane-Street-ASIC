@@ -859,11 +859,6 @@
   "reason": "rtl/dmem_rings.sv:275 `clear` -> `'0`: the elaborated, flattened and cleaned netlists (yosys-slang `prep; flatten; opt_clean -purge`, `write_verilog -noattr`) are byte identical to the original's (scripts/mutgen/prove.py, {'N': 2}: netlist md5 gold=6fe47460e9378d1db90f60a9706395a9 mutant=6fe47460e9378d1db90f60a9706395a9; {'N': 3}: netlist md5 gold=33c4c05087ff22ff4b43bce045989a05 mutant=33c4c05087ff22ff4b43bce045989a05)."
  },
  {
-  "id": "divider:const_inc:133fdf40be",
-  "class": "equivalent",
-  "reason": "rtl/divider.sv:32 `23` -> `24`: the elaborated, flattened and cleaned netlists (yosys-slang `prep; flatten; opt_clean -purge`, `write_verilog -noattr`) are byte identical to the original's (scripts/mutgen/prove.py, defaults: netlist md5 gold=69e4868de4289eb089bc3fc3a2f9e2c0 mutant=69e4868de4289eb089bc3fc3a2f9e2c0)."
- },
- {
   "id": "dmem_rings:const_inc:82d80ea069",
   "class": "equivalent",
   "reason": "rtl/dmem_rings.sv:96 `8` -> `9`: the elaborated, flattened and cleaned netlists (yosys-slang `prep; flatten; opt_clean -purge`, `write_verilog -noattr`) are byte identical to the original's (scripts/mutgen/prove.py, {'N': 2}: netlist md5 gold=6fe47460e9378d1db90f60a9706395a9 mutant=6fe47460e9378d1db90f60a9706395a9; {'N': 3}: netlist md5 gold=33c4c05087ff22ff4b43bce045989a05 mutant=33c4c05087ff22ff4b43bce045989a05)."
@@ -877,11 +872,6 @@
   "id": "dmem_rings:stuck1:041781df84",
   "class": "equivalent",
   "reason": "rtl/dmem_rings.sv:108 `0` -> `'1`: the elaborated, flattened and cleaned netlists (yosys-slang `prep; flatten; opt_clean -purge`, `write_verilog -noattr`) are byte identical to the original's (scripts/mutgen/prove.py, {'N': 2}: netlist md5 gold=6fe47460e9378d1db90f60a9706395a9 mutant=6fe47460e9378d1db90f60a9706395a9; {'N': 3}: netlist md5 gold=33c4c05087ff22ff4b43bce045989a05 mutant=33c4c05087ff22ff4b43bce045989a05)."
- },
- {
-  "id": "divider:const_inc:c16d6d3473",
-  "class": "equivalent",
-  "reason": "rtl/divider.sv:32 `23` -> `24`: the elaborated, flattened and cleaned netlists (yosys-slang `prep; flatten; opt_clean -purge`, `write_verilog -noattr`) are byte identical to the original's (scripts/mutgen/prove.py, defaults: netlist md5 gold=69e4868de4289eb089bc3fc3a2f9e2c0 mutant=69e4868de4289eb089bc3fc3a2f9e2c0)."
  },
  {
   "id": "dmem_rings:use1:7e6ee96654",
@@ -902,11 +892,6 @@
   "id": "rot16:stuck0:0c9d9312e2",
   "class": "equivalent",
   "reason": "rtl/rot16.sv:15 `&{1'b0, dbl[31:16]}` -> `'0`: the elaborated, flattened and cleaned netlists (yosys-slang `prep; flatten; opt_clean -purge`, `write_verilog -noattr`) are byte identical to the original's (scripts/mutgen/prove.py, defaults: netlist md5 gold=16bf9e1261d654d368b42b1f5f5b8056 mutant=16bf9e1261d654d368b42b1f5f5b8056)."
- },
- {
-  "id": "divider:stuck1:ecb69dec79",
-  "class": "equivalent",
-  "reason": "rtl/divider.sv:36 `&{1'b0, resync_edge, rest[24], sum[24]}` -> `'1`: the elaborated, flattened and cleaned netlists (yosys-slang `prep; flatten; opt_clean -purge`, `write_verilog -noattr`) are byte identical to the original's (scripts/mutgen/prove.py, defaults: netlist md5 gold=69e4868de4289eb089bc3fc3a2f9e2c0 mutant=69e4868de4289eb089bc3fc3a2f9e2c0)."
  },
  {
   "id": "fifo:const_dec:e9001c1667",
@@ -1264,11 +1249,6 @@
   "reason": "rtl/dmem_rings.sv:137 `9` -> `10`: the elaborated, flattened and cleaned netlists (yosys-slang `prep; flatten; opt_clean -purge`, `write_verilog -noattr`) are byte identical to the original's (scripts/mutgen/prove.py, {'N': 2}: netlist md5 gold=6fe47460e9378d1db90f60a9706395a9 mutant=6fe47460e9378d1db90f60a9706395a9; {'N': 3}: netlist md5 gold=33c4c05087ff22ff4b43bce045989a05 mutant=33c4c05087ff22ff4b43bce045989a05)."
  },
  {
-  "id": "divider:stuck0:29366a8b32",
-  "class": "equivalent",
-  "reason": "rtl/divider.sv:36 `&{1'b0, resync_edge, rest[24], sum[24]}` -> `'0`: the elaborated, flattened and cleaned netlists (yosys-slang `prep; flatten; opt_clean -purge`, `write_verilog -noattr`) are byte identical to the original's (scripts/mutgen/prove.py, defaults: netlist md5 gold=69e4868de4289eb089bc3fc3a2f9e2c0 mutant=69e4868de4289eb089bc3fc3a2f9e2c0)."
- },
- {
   "id": "dmem_rings:const_inc:926c807b5d",
   "class": "equivalent",
   "reason": "rtl/dmem_rings.sv:74 `1` -> `2`: yosys equiv_make/equiv_simple/equiv_induct proves the mutant and the original equivalent (scripts/mutgen/prove.py, {'N': 2}: equiv_induct proved; {'N': 3}: equiv_induct proved)."
@@ -1300,5 +1280,30 @@
   "reason": "sby abc pdr (unbounded) miter of the mutant against the original, both N=2, all outputs equal every clk after reset (formal/dmem_eq/run.sh; miter formal/dmem_eq/f_eq_dmem.sv; mutant source formal/dmem_eq/<id>.sv). RX pointer inc() receives rx_size as 9 bits (rtl/dmem_rings.sv:212). Same for every size <= 512 (same argument as 4ba5121fb9). CONTRACT ring_bound_512: per engine, base + size <= 512 for TX and RX on every clk. Enforced: formal/ring_bound.sby proves it on host_eng_regs (abc pdr, unbounded) under the write-spacing premise formal/wr_spacing.sby (no register write strobe on two adjacent clks, proven on host_if). The contract is necessary: ring_bound.sby with F_NO_SPACING fails at step 4, and the miter fails without the size assumption for 1886eabbbd.",
   "contract": "ring_bound_512",
   "contract_status": "enforced"
+ },
+ {
+  "id": "divider:const_inc:7dd128ef29",
+  "class": "equivalent",
+  "reason": "rtl/divider.sv:36 `23` -> `24`: the elaborated, flattened and cleaned netlists (yosys-slang `prep; flatten; opt_clean -purge`, `write_verilog -noattr`) are byte identical to the original's (scripts/mutgen/prove.py, defaults: netlist md5 gold=f44fb91cc618f220674adc442e1eb2ca mutant=f44fb91cc618f220674adc442e1eb2ca)."
+ },
+ {
+  "id": "divider:const_dec:3dbbf7bdcc",
+  "class": "equivalent",
+  "reason": "rtl/divider.sv:35 `24` -> `23`: the elaborated, flattened and cleaned netlists (yosys-slang `prep; flatten; opt_clean -purge`, `write_verilog -noattr`) are byte identical to the original's (scripts/mutgen/prove.py, defaults: netlist md5 gold=f44fb91cc618f220674adc442e1eb2ca mutant=f44fb91cc618f220674adc442e1eb2ca)."
+ },
+ {
+  "id": "divider:const_inc:a64cf00da4",
+  "class": "equivalent",
+  "reason": "rtl/divider.sv:36 `23` -> `24`: the elaborated, flattened and cleaned netlists (yosys-slang `prep; flatten; opt_clean -purge`, `write_verilog -noattr`) are byte identical to the original's (scripts/mutgen/prove.py, defaults: netlist md5 gold=f44fb91cc618f220674adc442e1eb2ca mutant=f44fb91cc618f220674adc442e1eb2ca)."
+ },
+ {
+  "id": "divider:stuck0:f44184eeea",
+  "class": "equivalent",
+  "reason": "rtl/divider.sv:40 `&{1'b0, rest[24], sum[24]}` -> `'0`: the elaborated, flattened and cleaned netlists (yosys-slang `prep; flatten; opt_clean -purge`, `write_verilog -noattr`) are byte identical to the original's (scripts/mutgen/prove.py, defaults: netlist md5 gold=f44fb91cc618f220674adc442e1eb2ca mutant=f44fb91cc618f220674adc442e1eb2ca)."
+ },
+ {
+  "id": "divider:stuck1:920efc94a0",
+  "class": "equivalent",
+  "reason": "rtl/divider.sv:40 `&{1'b0, rest[24], sum[24]}` -> `'1`: the elaborated, flattened and cleaned netlists (yosys-slang `prep; flatten; opt_clean -purge`, `write_verilog -noattr`) are byte identical to the original's (scripts/mutgen/prove.py, defaults: netlist md5 gold=f44fb91cc618f220674adc442e1eb2ca mutant=f44fb91cc618f220674adc442e1eb2ca)."
  }
 ]

@@ -341,6 +341,10 @@ def cmd_report(a) -> int:
     skip = set(filter(None, (a.gate_skip or "").split(",")))
     bad = {m: n for m, n in un_by_mod.items() if n and m not in skip}
     gaps = sum(1 for r in recs if r["status"] == "survived" and cls.get(r["id"], {}).get("class") == "gap" and r["module"] not in skip)
+    dropped = [(m, s) for m, s in base_fail if m not in skip]
+    if a.gate and dropped:   # survivors of a module that lost an oracle say nothing about the tests
+        print("MUTATION GATE FAILED: stages fail on the clean tree: " + ", ".join(f"{m}/{s}" for m, s in dropped), file=sys.stderr)
+        return 1
     if a.gate and (bad or gaps):
         print(f"MUTATION GATE FAILED: unclassified survivors {bad}, classified gaps {gaps}", file=sys.stderr)
         return 1

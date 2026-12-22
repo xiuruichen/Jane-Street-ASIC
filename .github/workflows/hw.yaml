@@ -93,7 +93,7 @@ jobs:
 
   lockstep:
     runs-on: ubuntu-24.04
-    needs: rtl
+    # No `needs: rtl`: a red area gate must not skip the co-simulation.
     env:
       OSS_CAD_DATE: "2026-12-09"
       VERILATOR_PIN: "Verilator 5.055 devel rev v5.054-582-g3b026d650"

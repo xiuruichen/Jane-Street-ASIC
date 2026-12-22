@@ -6,7 +6,7 @@ No device was connected to hardware of ours. The recordings are digital logic-an
 
 ## Results
 
-31 recordings, all in [`test_fw_captures.py`](../../sw/tests/test_fw_captures.py). They run on the cycle-exact model through the pins and the SPI host.
+31 recordings, all in [`test_fw_captures.py`](../../sw/tests/test_fw_captures.py). They run on the cycle-exact model through the pins and the SPI host. All 31 are also replayed on the gate-level netlist of the final layout, which matches the model on every output pin at every clock ([`gate-level.md`](gate-level.md)).
 
 | Recorded device | Program | What the chip read | Checked against |
 |---|---|---|---|

@@ -67,128 +67,139 @@ cd sw && PYTHONPATH=../test/gl:$PWD python -m pytest -p gl_shadow --div-min=2 --
 
 ## Result
 
-Layout: tag `v3-closes`. Replay: [run 51082727962](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51082727962).
+Layout: tag `v5-closes`. Replay: [run 51195103422](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51195103422).
 
-The layout and the test code are from different commits. The netlist is the one of `v3-closes` (`d77ea9c`); the tests and the model are from `2bcd3ce`, which has the same RTL behaviour and newer replay scripts.
+The netlist comes from layout run 51162158236 (`194abea`). The tests and the model are from `557464d`, which has the same RTL and newer programs and tests. All 31 [recordings of real devices](real-captures.md) are among the replayed tests.
 
-- Netlist: sha256 `3398f77859b97153acf08db6e86a58fe751abc57023ea5c7954c8b7ef9c43249`, built from commit `d77ea9cc3cab078415988962b46892e19f2ccfce`.
-- 1185 chip runs from 1054 tests match the golden model on every output pin at every clock: 553,374,427 clocks (9.22 s of chip time at 60 MHz).
-- 103 of 106 firmware files ran.
-- 0 runs differ. 0 runs could not be replayed (the test changes the model behind its pins, or uses another engine count).
+- Netlist: sha256 `ba8c7c1f37e345870432d82c82a242378a9912abd039a88f871b28aaa8519c4c`, built from commit `194abea925ff6b8be7499186a9eafb2f3deaf225`.
+- 1252 chip runs from 1118 tests match the golden model on every output pin at every clock: 571,276,746 clocks (9.52 s of chip time at 60 MHz).
+- 107 of 107 firmware files ran.
+- 0 runs differ. 3 runs could not be replayed (the test changes the model behind its pins, or uses another engine count).
 - 1 control runs with a fault planted in the model: the netlist differs, as it must.
 
 | Firmware | Tests | Chip runs | Clocks |
 |---|---:|---:|---:|
 | `am230x_read.pasm` | 10 | 10 | 3,081,642 |
 | `apa102_tx.pasm` | 2 | 2 | 55,752 |
-| `biss_c.pasm` | 7 | 8 | 1,043,552 |
-| `can_ack_node.pasm` | 32 | 32 | 3,154,261 |
-| `can_rx.pasm` | 18 | 18 | 1,033,164 |
+| `biss_c.pasm` | 12 | 14 | 1,942,136 |
+| `can_ack_node.pasm` | 43 | 44 | 4,644,065 |
+| `can_rx.pasm` | 21 | 21 | 2,044,967 |
 | `can_tx.pasm` | 4 | 4 | 241,928 |
-| `cec_initiator.pasm` | 7 | 7 | 3,777,602 |
+| `cec_initiator.pasm` | 12 | 12 | 4,672,012 |
 | `dali_tx.pasm` | 2 | 2 | 3,799,528 |
-| `dcc_tx.pasm` | 11 | 11 | 13,058,276 |
-| `dcf77_tx.pasm` | 3 | 3 | 3,821,052 |
-| `dmx512_rx.pasm` | 8 | 8 | 552,938 |
+| `dcc_tx.pasm` | 18 | 18 | 24,433,944 |
+| `dcf77_tx.pasm` | 7 | 7 | 8,916,812 |
+| `dmx512_rx.pasm` | 18 | 18 | 1,884,964 |
 | `dmx512_tx.pasm` | 5 | 5 | 612,716 |
-| `ds1302_rtc.pasm` | 6 | 6 | 1,948,652 |
-| `ds1307_rtc.pasm` | 5 | 5 | 1,002,634 |
+| `ds1302_rtc.pasm` | 13 | 13 | 3,203,528 |
+| `ds1307_rtc.pasm` | 12 | 12 | 3,103,760 |
 | `dshot600_tx.pasm` | 1 | 1 | 97,732 |
-| `edid_read.pasm` | 7 | 7 | 8,619,810 |
+| `edid_read.pasm` | 14 | 14 | 15,307,656 |
 | `eeprom24_rw.pasm` | 2 | 2 | 403,232 |
-| `em4100_rx.pasm` | 27 | 28 | 7,638,208 |
-| `ethernet_rx.pasm` | 51 | 59 | 3,684,468 |
+| `em4100_rx.pasm` | 60 | 61 | 20,405,745 |
+| `ethernet_rx.pasm` | 64 | 75 | 4,320,522 |
 | `ethernet_tx.pasm` | 4 | 4 | 4,352,174 |
+| `flexray_tx.pasm` | 8 | 8 | 291,064 |
 | `freq_counter.pasm` | 4 | 5 | 864,856 |
 | `hd44780_4bit.pasm` | 3 | 3 | 4,651,440 |
-| `hd44780_busy.pasm` | 5 | 5 | 8,810,852 |
+| `hd44780_busy.pasm` | 9 | 9 | 15,723,846 |
 | `hdlc_tx.pasm` | 2 | 2 | 1,482,884 |
 | `hx711_read.pasm` | 4 | 4 | 317,992 |
 | `i2c_ctrl.pasm` | 108 | 111 | 47,674,212 |
-| `i2c_multimaster.pasm` | 21 | 23 | 1,603,942 |
+| `i2c_multimaster.pasm` | 28 | 36 | 7,577,272 |
 | `i2c_target.pasm` | 2 | 2 | 283,086 |
 | `i2s_tx.pasm` | 2 | 2 | 47,368 |
-| `iec_talker.pasm` | 8 | 9 | 5,140,750 |
-| `ir_nec_rx.pasm` | 8 | 8 | 29,832,249 |
+| `iec_talker.pasm` | 13 | 14 | 7,597,826 |
+| `ir_nec_rx.pasm` | 12 | 12 | 32,049,007 |
 | `ir_nec_tx.pasm` | 3 | 3 | 7,154,756 |
-| `ir_rc5_rx.pasm` | 7 | 7 | 4,019,546 |
+| `ir_rc5_rx.pasm` | 17 | 17 | 5,904,758 |
 | `ir_rc5_tx.pasm` | 3 | 3 | 2,226,720 |
-| `ir_rc6_tx.pasm` | 9 | 9 | 1,804,970 |
-| `ir_sirc_rx.pasm` | 9 | 9 | 3,670,818 |
+| `ir_rc6_tx.pasm` | 15 | 15 | 1,975,786 |
+| `ir_sirc_rx.pasm` | 18 | 18 | 5,124,110 |
 | `ir_sirc_tx.pasm` | 7 | 7 | 6,137,516 |
 | `irda_sir_tx.pasm` | 3 | 3 | 786,230 |
 | `j1708_tx.pasm` | 6 | 6 | 3,363,892 |
 | `jtag_ctrl.pasm` | 1 | 1 | 21,802 |
-| `jtag_idcode_scan.pasm` | 8 | 8 | 213,288 |
+| `jtag_idcode_scan.pasm` | 13 | 13 | 495,036 |
 | `lin_master.pasm` | 6 | 7 | 14,673,974 |
-| `lm75_ctl.pasm` | 13 | 15 | 2,820,018 |
-| `lpc_host.pasm` | 11 | 11 | 817,788 |
-| `maple_tx.pasm` | 7 | 7 | 811,348 |
+| `lm75_ctl.pasm` | 20 | 22 | 6,319,492 |
+| `lpc_host.pasm` | 18 | 18 | 1,436,396 |
+| `maple_tx.pasm` | 12 | 12 | 1,400,252 |
 | `max7219_display.pasm` | 2 | 2 | 61,512 |
 | `mcp3008_adc.pasm` | 4 | 4 | 149,648 |
 | `mdio_mgmt_write.pasm` | 2 | 2 | 51,784 |
 | `microwire_93xx.pasm` | 6 | 6 | 1,635,732 |
 | `midi_tx.pasm` | 2 | 2 | 2,791,384 |
-| `miller_pcd_tx.pasm` | 15 | 15 | 6,362,249 |
+| `miller_pcd_tx.pasm` | 21 | 21 | 8,920,307 |
 | `modbus_rtu_master.pasm` | 6 | 6 | 14,041,470 |
-| `nes_gamepad_read.pasm` | 10 | 10 | 257,698 |
+| `nes_gamepad_read.pasm` | 15 | 15 | 383,328 |
 | `nmea_tx.pasm` | 4 | 4 | 9,326,157 |
 | `nrf24l01_xfer.pasm` | 3 | 3 | 219,060 |
-| `nunchuk_poll.pasm` | 5 | 5 | 3,704,462 |
+| `nunchuk_poll.pasm` | 11 | 11 | 8,858,698 |
 | `onewire_ctrl.pasm` | 12 | 12 | 3,541,824 |
-| `onewire_search.pasm` | 9 | 9 | 15,154,626 |
-| `oregon_v3_tx.pasm` | 10 | 10 | 65,441,978 |
-| `pcf8563_rtc.pasm` | 5 | 5 | 1,174,122 |
-| `pdi_host.pasm` | 12 | 12 | 1,155,860 |
+| `onewire_search.pasm` | 15 | 15 | 20,656,296 |
+| `oregon_v3_tx.pasm` | 16 | 16 | 100,698,738 |
+| `pcf8563_rtc.pasm` | 12 | 12 | 3,737,744 |
+| `pdi_host.pasm` | 19 | 19 | 1,863,094 |
 | `pdm_tx.pasm` | 7 | 7 | 494,968 |
 | `ps2_device_tx.pasm` | 2 | 2 | 1,106,744 |
-| `ps2_host_rx.pasm` | 4 | 4 | 1,044,072 |
+| `ps2_host_rx.pasm` | 6 | 6 | 1,229,081 |
 | `ps2_host_tx.pasm` | 4 | 4 | 2,014,160 |
 | `ps2_rx.pasm` | 2 | 2 | 590,644 |
-| `pt2262_tx.pasm` | 6 | 6 | 234,328 |
+| `pt2262_tx.pasm` | 11 | 11 | 423,188 |
 | `pwm_capture.pasm` | 6 | 6 | 717,764 |
 | `pwm_servo.pasm` | 3 | 3 | 4,616,420 |
-| `qi_tx.pasm` | 8 | 8 | 326,264 |
-| `quadrature_dec.pasm` | 7 | 8 | 745,780 |
+| `qi_tx.pasm` | 12 | 12 | 478,984 |
+| `quadrature_dec.pasm` | 14 | 15 | 1,576,290 |
 | `quadrature_gen.pasm` | 3 | 3 | 243,268 |
-| `sd_native_cmd.pasm` | 4 | 4 | 775,412 |
+| `sd_native_cmd.pasm` | 11 | 11 | 3,313,568 |
 | `sd_spi_init.pasm` | 4 | 5 | 1,498,828 |
 | `sent_tx.pasm` | 2 | 2 | 163,256 |
 | `sk6812_rgbw_tx.pasm` | 1 | 1 | 57,692 |
-| `smbus_host.pasm` | 10 | 10 | 8,151,986 |
+| `smbus_host.pasm` | 17 | 22 | 15,598,836 |
 | `smbus_pec_tx.pasm` | 5 | 5 | 629,366 |
-| `spdif_line.pasm` | 6 | 6 | 723,610 |
-| `spdif_tx.pasm` | 3 | 3 | 535,560 |
+| `spdif_line.pasm` | 13 | 13 | 1,158,272 |
+| `spdif_tx.pasm` | 13 | 13 | 1,158,272 |
 | `spi_ctrl.pasm` | 47 | 47 | 1,222,328 |
+| `spi_sink.pasm` | 1 | 1 | 28,520 |
 | `spi_target.pasm` | 40 | 44 | 1,063,956 |
 | `spiflash_cmd.pasm` | 2 | 2 | 54,968 |
-| `ssi_encoder.pasm` | 4 | 4 | 339,084 |
+| `ssi_encoder.pasm` | 9 | 9 | 827,252 |
 | `stepper_stepdir.pasm` | 3 | 3 | 1,257,572 |
 | `swd_ctrl.pasm` | 1 | 1 | 48,580 |
-| `swim_host.pasm` | 8 | 9 | 2,181,182 |
-| `t55xx_write.pasm` | 7 | 7 | 11,391,714 |
-| `tca6408a_gpio.pasm` | 4 | 4 | 1,396,484 |
-| `tdm_audio_tx.pasm` | 4 | 4 | 108,856 |
+| `swim_host.pasm` | 17 | 18 | 3,870,054 |
+| `t55xx_write.pasm` | 13 | 13 | 19,666,602 |
+| `tca6408a_gpio.pasm` | 12 | 12 | 7,555,924 |
+| `tdm_audio_tx.pasm` | 9 | 9 | 244,926 |
 | `tlc5620_dac.pasm` | 2 | 2 | 68,568 |
 | `tm1637_display.pasm` | 2 | 2 | 177,772 |
 | `uart_i2c_bridge.pasm` | 2 | 2 | 252,504 |
 | `uart_rs485_tx.pasm` | 3 | 3 | 287,590 |
-| `uart_rx_line.pasm` | 33 | 112 | 32,869,019 |
+| `uart_rx.pasm` | 2 | 2 | 49,208 |
+| `uart_rx_line.pasm` | 48 | 127 | 39,354,004 |
+| `uart_tx.pasm` | 3 | 3 | 48,194 |
 | `uart_tx_line.pasm` | 19 | 19 | 19,884,064 |
 | `usb_ls_ep0.pasm` | 18 | 28 | 10,276,946 |
-| `usbpd_bmc_tx.pasm` | 11 | 11 | 2,194,116 |
+| `usbpd_bmc_tx.pasm` | 16 | 16 | 3,089,616 |
 | `wiegand_rx.pasm` | 4 | 4 | 15,496,840 |
 | `wiegand_tx.pasm` | 3 | 3 | 2,262,596 |
-| `ws2801_tx.pasm` | 7 | 7 | 465,790 |
+| `ws2801_tx.pasm` | 11 | 11 | 844,254 |
 | `ws2811_tx.pasm` | 2 | 2 | 167,486 |
 | `ws2812_tx.pasm` | 4 | 4 | 215,852 |
-| programs a test builds from changed source: planted faults and their controls | 215 | 232 | 109,903,712 |
+| programs a test builds from changed source: planted faults and their controls | 4 | 8 | 334,912 |
 
-A run with a different program on each engine counts in two rows, so the rows add up to more than the totals above: 59 such runs add 21,164,458 clocks. A planted fault must show the same wrong waveform on the netlist as on the model.
+A run with a different program on each engine counts in two rows, so the rows add up to more than the totals above.
 
-Not run on the netlist: `spi_sink.pasm`, `uart_rx.pasm`, `uart_tx.pasm`.
+A planted fault must show the same wrong waveform on the netlist as on the model.
+
+### Not replayable
+
+- `tests/test_spi_e2e.py::test_uart_tx_load_configure_start_run_over_spi[8-3]`: backdoor: 3 engines
+- `tests/test_spi_e2e.py::test_uart_tx_load_configure_start_run_over_spi[4-3]`: backdoor: 3 engines
+- `tests/test_spi_e2e.py::test_two_engine_uart_bridge_over_spi_with_tx_ring[3]`: backdoor: 3 engines
+
+These three tests build a chip with three engines. The layout has two.
 
 ### Controls
 
 - `tests/test_fw_ethernet_rx.py::test_old_resync_rule_would_lose_the_fast_frame`: control: differs as it must, clk 29180: uo_out 80 want 00, uio_out 00 want 00, uio_oe 00 want 00
-

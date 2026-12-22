@@ -30,7 +30,7 @@ def packet(*data):
 
 def run(packets, clks, source=None):
     prog = build("dcc_tx.pasm") if source is None else assemble(source)
-    b = Bench(n=1)
+    b = Bench()
     b.add_net("p0", lambda b: b.pin(0))
     b.add_net("p1", lambda b: b.pin(1))
     b.load(0, prog, tx_ring=(0, 64))

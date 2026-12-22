@@ -69,7 +69,7 @@ def clk_changes(b):
 
 def run(reads, enc, source=None, clks=None):
     prog = build("ssi_encoder.pasm") if source is None else assemble(source)
-    b = Bench(n=1)
+    b = Bench()
     b.devices.append(enc)
     b.add_net("clk", lambda b: b.pin(0))
     b.load(0, prog, tx_ring=(0, 32), rx_ring=(32, 32))

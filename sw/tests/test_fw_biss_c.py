@@ -125,7 +125,7 @@ class BissEncoder:
 def run(frames, start_delay=0, line_delay=0, source=None, ack=True, reads=None):
     prog = build("biss_c.pasm") if source is None else assemble(source)
     enc = BissEncoder(frames, start_delay, line_delay, ack)
-    b = Bench(n=1)
+    b = Bench()
     b.devices.append(enc)
     b.add_net("ma", lambda b: b.pin(0))
     b.load(0, prog, tx_ring=(0, 32), rx_ring=(32, 32))

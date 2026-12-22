@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..engine import EngineConfig
-from ..isa import DELAY_BITS, IMEM_DEPTH, Instr, encode
+from ..isa import DELAY_BITS, IMEM_DEPTH, Instr, Op, encode
 from .expr import evaluate
 from .lexer import AsmError, Token
 from .operands import HANDLERS, Args
@@ -42,7 +42,7 @@ def _split_suffix(toks: list[Token], line: int):
     return toks[:first], side, delay
 
 
-def _instruction(st: Stmt, lookup, side_count: int) -> int:
+def _instruction(st: Stmt, lookup, side_count: int, past_end: dict[str, int]) -> int:
     mn = st.mnemonic
     ops, side_t, delay_t = _split_suffix(st.toks, st.line)
     a = Args(ops, lookup, st.line, mn.low, mn.col)
@@ -63,6 +63,12 @@ def _instruction(st: Stmt, lookup, side_count: int) -> int:
         if not 0 <= side < limit:
             raise AsmError(f"side {side} out of range 0..{limit - 1} "
                            f"(side_count={side_count})", st.line, side_t[0].col)
+    if op in (Op.JMP, Op.WAIT, Op.JTAB):
+        for t in ops:
+            if t.text in past_end and past_end[t.text] in (args.get("target"), args.get("alt"), args.get("base")):
+                raise AsmError(f"label {t.text!r} is after the last instruction, so this jumps into unwritten "
+                               "memory; .wrap does not apply to a jump: jump to the .wrap_target instead",
+                               st.line, t.col)
     try:
         return encode(Instr(op, delay=delay, side=side, args=args))
     except (ValueError, TypeError) as e:
@@ -87,12 +93,13 @@ def assemble(src: str, *, origin: int = 0, defines: dict[str, int] | None = None
 
     cfg = p.config.cfg
     words, smap = [], []
+    past_end = {n: a for n, a in p.labels.items() if a == p.origin + len(p.stmts)}
     for st in p.stmts:
         try:
             if st.kind == "word":
                 words.append(_word(st, lookup))
             else:
-                words.append(_instruction(st, lookup, cfg.side_count))
+                words.append(_instruction(st, lookup, cfg.side_count, past_end))
         except AsmError as e:
             raise e.with_note(st.ctx) from None
         smap.append(st.line)

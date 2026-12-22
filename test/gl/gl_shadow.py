@@ -9,6 +9,8 @@ clock. The independent decoders have already accepted that waveform, so their ve
 
 A chip that a test changes behind its pins cannot be replayed. It is counted as "backdoor" and reported, never
 silently passed over.
+
+Tests in MODEL_FAULTS put a fault into the model itself. There the netlist must differ, or the comparison is blind.
 """
 import functools
 import hashlib
@@ -27,6 +29,7 @@ from lyrebird import host as host_mod  # noqa: E402
 Chip = chip_mod.Chip
 BACKDOORS = ("ctrl", "exec", "write_imem", "set_ring", "set_rx_dest", "push_tx", "pop_rx", "host_reg_write",
              "host_reg_write_direct", "dmem_write", "clear_err", "reset_state")
+MODEL_FAULTS = ("test_fw_ethernet_rx.py::test_old_resync_rule_would_lose_the_fast_frame",)
 _live: list = []      # chips built by the running test
 _names: dict = {}     # program words -> firmware file
 
@@ -119,6 +122,10 @@ def pytest_runtest_call(item):
             if row["result"] != "ok":
                 bad.append(f"chip {i} {row['firmware']} seed {seed}: {row['result']}")
         rows.append(row)
+    if item.nodeid.endswith(MODEL_FAULTS):
+        for row in rows:
+            row["result"] = row["result"].replace("FAIL MISMATCH", "control: differs as it must,")
+        bad = [] if bad else ["the model has a planted fault and the netlist did not differ"]
     path = item.config.getoption("--gl-report")
     if path:
         with open(path, "a") as f:

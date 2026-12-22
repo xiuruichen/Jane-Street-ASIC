@@ -11,6 +11,7 @@
     "substituting_steps": {
       "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes",
       "+OpenROAD.TapEndcapInsertion": "Project.PlacementBlockage",
+      "OpenROAD.ResizerTimingPostCTS": "Project.ResizerTimingPostCTSCollapse",
       "OpenROAD.GlobalRouting": "Project.GlobalRoutingCongestion"
     }
   },

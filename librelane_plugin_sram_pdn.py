@@ -16,7 +16,7 @@ from typing import List
 from librelane.config import Variable
 from librelane.steps import Step
 from librelane.steps.odb import OdbpyStep
-from librelane.steps.openroad import GlobalRouting
+from librelane.steps.openroad import GlobalRouting, ResizerTimingPostCTS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -55,6 +55,16 @@ class GlobalRoutingCongestion(GlobalRouting):
 
     def get_script_path(self):
         return os.path.join(HERE, "grt_cong.tcl")
+
+
+@Step.factory.register()
+class ResizerTimingPostCTSCollapse(ResizerTimingPostCTS):
+    """Stock post-CTS timing repair, plus removal of the buffer chains it leaves behind (see the Tcl file)."""
+    id = "Project.ResizerTimingPostCTSCollapse"
+    name = "Resizer Timing Optimizations (Post-CTS, buffer chains collapsed)"
+
+    def get_script_path(self):
+        return os.path.join(HERE, "rsz_postcts_collapse.tcl")
 
 
 @Step.factory.register()

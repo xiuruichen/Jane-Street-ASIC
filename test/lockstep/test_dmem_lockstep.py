@@ -19,7 +19,7 @@ from polyglot.dmem import Dmem  # noqa: E402
 from dmem_proc import proc  # noqa: E402
 
 M32 = 0xFFFFFFFF
-SIZES = [0, 1, 2, 3, 4, 5, 8, 16, 33, 512]
+SIZES = [0, 1, 2, 3, 4, 5, 8, 16, 33, 255, 256, 257, 300, 511, 512]  # must match test_dmem_deep.SIZES (prefix encodes with it)
 KIND = {"dwr": 1, "drd": 2, "peek": 3, "push": 4, "pop": 5}
 
 

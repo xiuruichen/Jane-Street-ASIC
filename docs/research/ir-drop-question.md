@@ -2,6 +2,8 @@
 
 Target: TT Discord (#ihp / sram channel) or asic-competition@janestreet.com. Draft only; not sent.
 
+The voltage drop itself is no longer unknown: see [`voltage-drop.md`](../verification/voltage-drop.md).
+
 ---
 
 Hi, we use the IHP SG13CMOS5L SRAM macro through `ttihp-cmos5l-sram-example` (8x4 tile in our design, 2x2 in the unmodified example) and want the `OpenROAD.IRDropReport` step to run.

@@ -1,0 +1,50 @@
+name: ir-drop
+# Static voltage drop on the power grid of a gds run (docs/verification/voltage-drop.md).
+on:
+  push:
+    branches-ignore: ['backup/**']
+    paths:
+      - "scripts/ir_drop/**"
+      - ".github/workflows/ir-drop.yaml"
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "gds run whose layout is analysed"
+        required: false
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+env:
+  GDS_RUN: ${{ inputs.run_id || '51013766937' }}   # default: tag v3-closes
+  PDK_ROOT: ${{ github.workspace }}/pdk
+  PDK_HASH: e73adb4045731ddec21634146d536380057f6a26
+
+jobs:
+  ir-drop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: GDS_logs
+          run-id: ${{ env.GDS_RUN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: logs
+      - run: pip install ciel numpy scipy && ciel enable --pdk-family ihp-sg13 --pdk-root "$PDK_ROOT" "$PDK_HASH"
+      - name: Solve the grid
+        run: |
+          set -o pipefail
+          scripts/ir_drop/run.sh logs/runs/wokwi "$PDK_ROOT/ihp-sg13cmos5l/libs.ref/sg13cmos5l_sram/lib" work | tee ir-drop.md
+          { echo "Layout: gds run $GDS_RUN"; echo; cat ir-drop.md; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ir-drop
+          path: ir-drop.md

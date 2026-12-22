@@ -68,6 +68,18 @@ def test_stuff_err_on_seven_ones():
     assert not rx.stuff_err
 
 
+def test_manchester_rx_aligns_from_every_arm_point_of_a_preamble():
+    """Armed at any slot of an alternating preamble the decoder yields the rest of the frame, starting with a 1."""
+    cfg = CoderConfig(enc=Enc.MANCH, idle=1, diff=True)
+    data = [1, 1, 0, 1, 0, 0, 0, 1, 1, 1, 0]
+    bits = [1, 0] * 20 + data
+    wave = tx_run(cfg, bits)
+    for arm in range(40):
+        got, _ = rx_run(cfg, [(0, 0)] + wave[arm:])
+        assert got[0] == 1 and len(got) >= len(data) + 18
+        assert got == bits[len(bits) - len(got):], arm
+
+
 def test_manchester_ieee_polarity():
     cfg = CoderConfig(enc=Enc.MANCH)
     assert tx_run(cfg, [1, 0]) == [(0, 0), (1, 0), (1, 0), (0, 0)]

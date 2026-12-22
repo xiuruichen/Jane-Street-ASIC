@@ -30,8 +30,9 @@ and resumes decoding at the first slot that differs from idle; that slot's
 NRZI reference is the idle level (so a both-low slot then idle gives no bits; e.g. USB EOP then J).
 Diff mode: a non-complementary (1,1) pair returns None and sets sticky
 ``line_err`` (cleared by ``clear_line_err()``); (0,0) is both-low.
-Manchester alignment (which slot is first) is the caller's job: the first
-slot after reset/both-low is treated as the first half. ``both_low`` mirrors the latest
+Manchester alignment: every bit has an edge in its middle, so two equal slots in a row can only span a bit
+boundary. The second of them is then taken as the first half of the next bit. A decoder that starts on the wrong
+half corrects itself at the first bit that differs from the one before it. ``both_low`` mirrors the latest
 slot ((0,0) in diff mode, else False). ``stuff_err`` is set when stuff_len+1
 consecutive 1s are seen and stays set until ``clear_stuff_err()``.
 
@@ -187,9 +188,9 @@ class RxCoder:
             if self.slot == 0:
                 self.first, self.slot = lg, 1
                 return None
-            self.slot = 0
             if lg == self.first:
-                return None
+                return None  # two equal slots span a bit boundary: this one is the first half of the next bit
+            self.slot = 0
             bit = lg ^ int(c.manch_inv)
         elif c.enc is Enc.NRZI:
             bit = int(lg == self.prev)

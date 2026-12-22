@@ -207,10 +207,10 @@ The divider accumulator on a resync clk is now `(period >> 1) + 128` for `period
 - `ethernet_rx` at period 3: from -50 ppm to +150,000 ppm (a fast transmitter at -100 ppm fails) to -150,000 ppm to +150,000 ppm.
 - `uart_rx_line` at odd periods becomes symmetric (-5.0 % to +5.5 % at every period tested) where it was skewed (P = 5: -2.0 % to +7.5 %). The worse side improves at every period. The slow side shrinks by 0.5 to 2.0 points at odd periods; we accept that. The +-4 % spec now holds at every period.
 - Even periods, USB, CAN and the UART-I2C bridge are unchanged. `ethernet_rx` at DIV 5 and DIV 7 is unchanged. Sign: + means a slow transmitter.
-- The RTL has no resync yet, so the rule is a spec that the RTL must implement. It is not RTL-verified.
+- The rule is implemented in `rtl/divider.sv` and compared with the model in lockstep.
 
-### Manchester hunting limitation (known, pinned by 4 strict xfails)
-The RX coder takes the first non-idle slot as the first half of a bit. Every 10BASE-T preamble starts with a 1, so an intact frame aligns. If the receive path eats an odd number of leading preamble bits, or the pair polarity is reversed, the first slot is the second half of a bit and the frame yields no bits. An even number of lost bits works. The tests are in [`test_fw_ethernet_rx.py`](sw/tests/test_fw_ethernet_rx.py): three odd-loss cases and one reversed-polarity case, all `xfail(strict=True)`, so CI fails the day the limitation disappears. Ruling: the hardware fix (the first edge after idle is a mid-bit edge) comes after the engine timing work; no firmware workaround is built.
+### Manchester receive alignment
+The RX coder finds the bit boundary itself. Every Manchester bit has an edge in its middle, so two equal slots in a row can only span a boundary, and the decoder corrects its alignment there. A 10BASE-T frame that has lost any number of leading preamble bits is received. A pair with P and N swapped needs the `invert` option in the coder configuration. The netlist of tag `v3-closes` still has the earlier rule, which lost a frame after an odd number of missing bits. Tests: [`test_fw_ethernet_rx.py`](sw/tests/test_fw_ethernet_rx.py) and [`test_coder.py`](sw/tests/test_coder.py).
 
 ### Decided or in progress, not on main
 | Item | Status | Where |

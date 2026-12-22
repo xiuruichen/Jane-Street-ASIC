@@ -123,10 +123,11 @@ module line_rx (
               first_a = lg;
               slot_a  = 1'b1;
             end else begin
-              slot_a = 1'b0;
+              // two equal slots span a bit boundary: this one is the first half of the next bit, so slot_a stays 1
               if (lg != first_a) begin
-                bit_v = 1'b1;
-                bit_x = lg ^ cfg_a[0];
+                slot_a = 1'b0;
+                bit_v  = 1'b1;
+                bit_x  = lg ^ cfg_a[0];
               end
             end
           end else if (cfg_a[0]) begin  // NRZI: 1 = no transition

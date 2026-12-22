@@ -243,6 +243,8 @@ There are no generic `Src`/`Dst` enums.
 
 ## Changelog / open questions
 
+- **2026-12-22 ruling: Manchester receive alignment.** When the two slots of a bit are equal, the RX coder yields no bit and keeps the second slot as the first half of the next bit (`slot` stays 1); before, it discarded both. No encoding change, no new state, VERSION unchanged. Reason: every Manchester bit has an edge in its middle, so equal slots mean the decoder is half a bit off. It now corrects itself instead of losing the frame (see docs/protocols.md).
+
 - **2026-12-15 ruling (area): CRC bank B is at most 16 bits wide.** Bank B width is 1..16 (reset 16, inert default `INERT_CRC_B`); its `poly`, `init`, `xorout` and `residue` registers are 16 bits (host writes keep bits 15:0, readback shows the upper bits as 0). A host write of a bank B `CTL` width above 16 is invalid (`wr_err`, no change), `EngineConfig(crc_b=...)` with width above 16 raises `ValueError`, and `pasm` rejects a `crc_b=` preset wider than 16 (`CRC32_ETH`). Bank A is unchanged (1..32). Saving: about 13.6k um2 for N=2 (shared host registers 11.3k, engines 2.3k). Reason: `usb_ls_ep0` (CRC5 + CRC16) and `wiegand_rx` need two banks but nothing needs a second 32-bit bank.
 
 - **R3 (illegal flag, FIFO depth default 2).** Two model changes made with the first RTL engine core:

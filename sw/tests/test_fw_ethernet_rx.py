@@ -229,33 +229,24 @@ def test_old_resync_rule_would_lose_the_fast_frame(monkeypatch):
     assert not clean(words, full)
 
 
-# ---- known limitation: Manchester hunting aligns only on the first slot of a "1" bit ------------------------
-# The RX coder takes the first slot that is not idle as the first half of a bit. Every preamble starts with a 1
-# (p low, then high), so an intact frame aligns. When the receive path has eaten an odd number of leading preamble
-# bits, or the pair is reversed, the first non-idle slot is the second half of a bit and the frame yields no bits.
-# Ruling (2026-12-15): the hardware fix is "the first edge after idle is a mid-bit edge", to be built later; no
-# firmware workaround is built. The strict xfails below fail the day the hardware fixes it and must then be flipped.
-@pytest.mark.parametrize("lost_bits", [2, 4, 6])
-def test_preamble_short_by_an_even_number_of_bits_is_received(lost_bits):
+# ---- alignment: the first decoded bit of a preamble is always a 1 ------------------------------------------------
+# Two equal slots in a row span a bit boundary, and the RX coder uses that to correct its alignment. In an alternating
+# preamble it therefore starts with a 1 whatever was lost, which also keeps the SFD on an even decoded-bit position.
+@pytest.mark.parametrize("lost_bits", [1, 2, 3, 4, 5, 6, 31, 32])
+def test_shortened_preamble_is_received(lost_bits):
     full = full_frame(100)
     b, words = run([full], skip_bits=lost_bits)
     assert clean(words, full)
 
 
-@pytest.mark.xfail(strict=True, reason="known limitation: hunting aligns only on the first slot of a 1 bit; hardware fix "
-                   "(first edge after idle is a mid-bit edge) is planned, no firmware workaround")
-@pytest.mark.parametrize("lost_bits", [1, 3, 5])
-def test_preamble_short_by_an_odd_number_of_bits_is_received(lost_bits):
+@pytest.mark.parametrize("lost_bits", [0, 1, 2])
+def test_reversed_pair_polarity_is_received_with_the_invert_option(lost_bits):
+    """P and N swapped on the board: one option in the coder configuration, no hardware change."""
+    src = fw_source("ethernet_rx.pasm")
     full = full_frame(100)
-    b, words = run([full], skip_bits=lost_bits)
-    assert clean(words, full)
-
-
-@pytest.mark.xfail(strict=True, reason="known limitation: reversed pair polarity starts on the second half of a bit; "
-                   "hardware fix is planned, no firmware workaround")
-def test_reversed_pair_polarity_is_received():
-    full = full_frame(100)
-    b, words = run([full], swap=True)
+    b, words = run([full], swap=True, skip_bits=lost_bits)
+    assert not clean(words, full)                      # as shipped, every bit is inverted and the SFD never matches
+    b, words = run([full], swap=True, skip_bits=lost_bits, source=src.replace("mode=manch diff idle", "mode=manch diff idle invert"))
     assert clean(words, full)
 
 
@@ -293,7 +284,8 @@ def test_planted_fault_is_detected(name):
     assert old in src, name
     frame = scapy_frame(bytes(range(150)))
     full = frame + fcs(frame)
-    ppm, div = (5000, 6) if name == "no resync" else (0, None)
+    # a fast transmitter: at +5000 ppm the slips happen to fall where the decoder realigns itself
+    ppm, div = (-5000, 6) if name == "no resync" else (0, None)
     b, words = run([full], ppm=ppm, source=src.replace(old, new, 1), div=div)
     try:
         data, ok = parse(words, len(full))

@@ -10,9 +10,9 @@
 ;                The divider runs at 3 clks per tick (2 slots per 100 ns bit) and resynchronises on every line
 ;                edge (CFG RESYNC, centred rule of 2026-12-12); the tick then lands 1 clk after the edge, so slots of 2, 3 and 4 clks
 ;                are all sampled inside themselves: tested at +-100, +-1000 and +-150000 ppm at the real rate (positive
-;                ppm = a slow transmitter) and in both directions at half rate. Limit: the decoder aligns on the first
-;                slot that is not idle, so a frame whose first preamble bit is lost (odd count) or whose P/N inputs
-;                are swapped is lost whole (see docs/protocols.md). The SFD is found by MATCH on the newest
+;                ppm = a slow transmitter) and in both directions at half rate. The decoder finds
+;                the bit boundary itself, so a preamble that lost any number of leading bits still aligns. For a pair
+;                with P and N swapped, add `invert` to both `cfg coder_rx` lines. The SFD is found by MATCH on the newest
 ;                16 bits (0xD5 after 0x55), two decoded bits per pass of a 4-tick loop. The CRC unit taps the decoded
 ;                bits at DECODE time, not when IN LINE reads them, so it is enabled during the preamble and reset
 ;                by the pass that completes the SFD: that reset lands in the same tick as the first frame bit is

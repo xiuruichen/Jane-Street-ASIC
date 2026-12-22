@@ -41,9 +41,9 @@ Polyglot is our entry to the Jane Street protocol-emulator ASIC competition: IHP
 
 ## Current state
 Updated 2026-12-22 (branch `mutation5`, on top of `fullchip-close` 3c89e79). Plan: `docs/superpowers/plans/2026-12-10-phase2-rtl.md`. The README "Roadmap and key dates" and "Rulings and known limitations" sections are the public source of truth; keep them in sync.
-- **The full chip closes.** Tag `v2-closes` (90f6e7e, CI run 50986491465) is the best finished build and the fallback for submission: slow-corner setup +1.105 ns at 16.67 ns, holds clean, DRT 0, LVS clean, precheck and gate-level test green. `v1-closes` (6f89c71) is the older fallback.
-  - Known in that build, not blocking: 1 antenna violation (net2272, ratio 1.40) and 6 SRAM input pins over the macro slew limit (worst `dmem/A_DIN[10]`, 0.713 against 0.5952).
-  - Harden 51013766937 (d77ea9c, `DRT_ANTENNA_REPAIR_ITERS` 10) tries to remove the antenna violation. It replaces the tag only if antenna is 0 and slow setup stays at or above +1.0 ns.
+- **The full chip closes.** Tag `v3-closes` (d77ea9c, CI run 51013766937) is the best finished build and the fallback for submission: slow-corner setup +1.105 ns at 16.67 ns, holds clean, DRT 0, LVS clean, antenna 0, precheck and gate-level test green. `v2-closes` (90f6e7e, same RTL, 1 antenna violation) and `v1-closes` (6f89c71) are older fallbacks.
+  - Known in that build, not blocking: 48 slow-corner slew violations, among them 6 SRAM input pins over the macro slew limit (worst `dmem/A_DIN[10]`, 0.713 against 0.5952, measured on `v2-closes`; the count is the same in `v3-closes`).
+  - `DRT_ANTENNA_REPAIR_ITERS` 10 removed the last antenna violation. It costs time: the GDS job took 3 h 8 min instead of 2 h 25 min.
 - **Branches:** `fullchip-close` merges to main (fast-forward) once its hw, sw and r4verify runs are green; `mutation5` follows. `timing-cuts` is parked. Do not merge `mutation4`: one commit holds 249 MB of generated files.
 - **Programs:** 99 counted programs in 59 families (104 `.pasm` files), target 125.
 - **Verification:** formal contracts and mutation results are in `docs/verification/mutations.md`. The `dmem_rings` and `divider` campaign (CI run 50964208448) kills 1,330 of 1,481 mutants and the other 151 are proven equivalent.
@@ -67,7 +67,7 @@ Updated 2026-12-22 (branch `mutation5`, on top of `fullchip-close` 3c89e79). Pla
   - Running `wsl.exe bash -lc "..."` from Git Bash mangles `$`. Write a script file and run it: `MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-24.04 -- bash -l /mnt/c/.../script.sh`.
   - Never two hardens at once.
 - **Next steps:**
-  1. Merge `fullchip-close`, then `mutation5`, to main when CI is green. Tag the antenna-fix build if it is better.
+  1. `fullchip-close` and `mutation5` go to main as one fast-forward. The merge starts a harden on main; check that it reproduces `v3-closes`.
   2. Protocol breadth toward 125 programs, each with an independent oracle (Max Sun owns part of this lane via PRs).
   3. Headline protocols on the gate-level netlist of the final GDS.
   4. Refresh the write-up with the timing-closure findings, then the Lyrebird rename (PM-approved): one atomic rename (package, top module, docs, CI).

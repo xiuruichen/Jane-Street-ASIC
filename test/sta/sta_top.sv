@@ -1,5 +1,5 @@
 // Timing wrapper for scripts/sta_engine.sh: one engine plus its IMEM macro (a black box in the netlist, timed
-// from the macro's own liberty), exactly as polyglot_chip connects them. Every other engine port is a top port so
+// from the macro's own liberty), exactly as lyrebird_chip connects them. Every other engine port is a top port so
 // the paths into and out of the engine are constrained by the SDC. Not part of any flow.
 module sta_top (
     input  logic        clk,

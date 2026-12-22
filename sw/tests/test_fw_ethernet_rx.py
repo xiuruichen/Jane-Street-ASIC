@@ -6,8 +6,8 @@ import struct
 import pytest
 
 from fw_helpers import Bench, build, fw_source, stim_device
-from polyglot.asm import assemble
-from polyglot.regmap import E_REGS
+from lyrebird.asm import assemble
+from lyrebird.regmap import E_REGS
 
 PIN_P, PIN_N = 8, 9
 CLK_PER_BIT = 6          # 10 Mbit/s at the 60 MHz clock (div 3)
@@ -210,7 +210,7 @@ def test_real_rate_two_clk_slots_anywhere_are_tolerated():
 def test_old_resync_rule_would_lose_the_fast_frame(monkeypatch):
     """The sweep above has teeth: put the old rule (acc = period // 2) back and a transmitter that is fast by 100 ppm
     loses the frame, as measured before the centred rule."""
-    from polyglot.divider import Divider
+    from lyrebird.divider import Divider
 
     def old_step(self, resync_edge=False, allow=True):
         p = self.period
@@ -261,7 +261,7 @@ def test_reversed_pair_polarity_is_received():
 
 def test_receives_the_waveform_of_the_transmit_firmware():
     """Loop the 10BASE-T transmitter's P13/P14 outputs into the receiver on a second engine of the chip."""
-    from polyglot.firmware import ethernet_tx_words
+    from lyrebird.firmware import ethernet_tx_words
     frame = scapy_frame(b"loopback")
     full = frame + fcs(frame)
     b = Bench()

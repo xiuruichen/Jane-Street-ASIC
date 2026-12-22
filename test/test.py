@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Gate-level pin replay of a real SPI boot (idea from codex's test/test_real.py on real-tt).
 
-The golden model (sw/polyglot) drives the chip through its pins only: SPI host boots two engines, loads a UART
+The golden model (sw/lyrebird) drives the chip through its pins only: SPI host boots two engines, loads a UART
 and an SPI-controller program, runs them, reads status back and re-programs an engine live. test/pin_boot/boot.py
 --vectors writes the stimulus and the expected pin outputs per clk; this test replays them on the gate-level
 netlist (GATES=yes) and compares uo_out, uio_out and uio_oe on every clk, which includes the MISO read-back.

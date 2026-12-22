@@ -39,7 +39,7 @@ jobs:
       K_EXPR: ${{ inputs.k_expr }}
       PYTEST_ARGS: ${{ inputs.pytest_args }}
       MAKE_TARGET: ${{ inputs.lockstep_target }}
-      POLYGLOT_REQUIRE_ORACLES: "1"
+      LYREBIRD_REQUIRE_ORACLES: "1"
     steps:
       - uses: actions/checkout@v6
         with:

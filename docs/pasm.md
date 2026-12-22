@@ -1,15 +1,15 @@
-# pasm: the Polyglot assembler
+# pasm: the Lyrebird assembler
 
-`pasm` assembles PIO-style source into ISA v1.1 words (`docs/isa.md` is the binding spec; every word is built by `polyglot.isa.encode`, so the assembler can never disagree with the golden model). Code lives in `sw/polyglot/asm/`.
+`pasm` assembles PIO-style source into ISA v1.1 words (`docs/isa.md` is the binding spec; every word is built by `lyrebird.isa.encode`, so the assembler can never disagree with the golden model). Code lives in `sw/lyrebird/asm/`.
 
 ```
-python -m polyglot.asm prog.pasm -o prog.json      # assemble (JSON: words, config, labels, origin)
-python -m polyglot.asm --disasm prog.json          # disassemble to stdout
-python -m polyglot.asm prog.pasm -D PIN=13 -o p.json   # -D overrides .define PIN
+python -m lyrebird.asm prog.pasm -o prog.json      # assemble (JSON: words, config, labels, origin)
+python -m lyrebird.asm --disasm prog.json          # disassemble to stdout
+python -m lyrebird.asm prog.pasm -D PIN=13 -o p.json   # -D overrides .define PIN
 ```
 
 ```python
-from polyglot.asm import assemble, disassemble, AsmError
+from lyrebird.asm import assemble, disassemble, AsmError
 prog = assemble(src, origin=0, defines={"PIN": 13})   # Program(words, config, labels, source_map, origin)
 chip = Chip([prog.config], [prog.words])
 text = disassemble(prog.words, labels=prog.labels)   # re-assembles to the identical words
@@ -46,14 +46,14 @@ Keys are the `EngineConfig` field names: `div_int div_frac side_count in_base ou
 
 - `div=<float>`: clks per tick, stored as 16.8 fixed point (16-bit integer part, 8-bit fraction), rounded: `div=520.83` gives `div_int=520 div_frac=212`. The period is `div_int*256 + div_frac`. A `div` below 1.0 is an error (the divider cannot tick faster than every clk). A `div` below 2.0 assembles but the chip clamps it to 2 clks per tick (pipelined fetch); `--timing` warns and uses 2.
 - `baud=<int>` with `fclk=<int>` (default 60 000 000) and `ticks_per_bit=<int>` (default 1): `div = fclk / (baud * ticks_per_bit)`, computed in exact integer arithmetic and rounded half up. `baud=115200 fclk=60000000` gives 520 + 213/256; `baud=1000000 ticks_per_bit=2` gives 30. `div` and `baud` are mutually exclusive, and `ticks_per_bit` needs `baud`.
-- `crc_a=NAME`, `crc_b=NAME`: a preset from `polyglot.crc` (`CRC5_USB CRC16_USB CRC32_ETH CRC15_CAN CRC8_MAXIM INERT_CRC`).
+- `crc_a=NAME`, `crc_b=NAME`: a preset from `lyrebird.crc` (`CRC5_USB CRC16_USB CRC32_ETH CRC15_CAN CRC8_MAXIM INERT_CRC`).
 - Initial coder state: `coder_tx.enc=NRZI`, `coder_tx.stuff_len=6`, `coder_rx.diff=1` (fields `stuff_len enc manch_inv diff invert idle`; `enc` is `NRZ`, `NRZI` or `MANCH`).
 
 An unknown key is an error that lists the valid keys. A key may be set once.
 
 ## Instructions
 
-Mnemonics and operand keywords are the lowercase names of the enums in `polyglot.isa`; a new enum value is accepted automatically. `x`/`y` are the scratch registers.
+Mnemonics and operand keywords are the lowercase names of the enums in `lyrebird.isa`; a new enum value is accepted automatically. `x`/`y` are the scratch registers.
 
 | Mnemonic | Syntax | Example |
 |---|---|---|
@@ -176,11 +176,11 @@ bit:
 ## Timing analysis (`--timing`)
 
 ```
-python -m polyglot.asm prog.pasm --timing [-D NAME=INT] [--fclk HZ]   # text report
-python -m polyglot.asm prog.pasm --timing-json                        # same data as JSON
+python -m lyrebird.asm prog.pasm --timing [-D NAME=INT] [--fclk HZ]   # text report
+python -m lyrebird.asm prog.pasm --timing-json                        # same data as JSON
 ```
 
-A static analyzer for the rule in [isa.md](isa.md#timing): every instruction costs `1 + delay` ticks, and a stall repeats a tick without consuming `delay`. It works on the assembled words (`sw/polyglot/asm/timing.py`) and reports:
+A static analyzer for the rule in [isa.md](isa.md#timing): every instruction costs `1 + delay` ticks, and a stall repeats a tick without consuming `delay`. It works on the assembled words (`sw/lyrebird/asm/timing.py`) and reports:
 
 - **Blocks**: start/end pc, labels, ticks (sum of `1 + delay`, no stalls) and clks, successors (`jmp`, `fall`, `wrap`, `jtab`, `timeout`). Every label starts a block. `OUT PC` / `MOV PC` end a block with unknown successors (warning).
 - **Clks.** The divider period is `P = max(div_int*256 + div_frac, 256)` (1/256 clk units). N ticks take `N*P/256` clks on average. For an integer divider this is exact. For a fractional one, N ticks measured tick to tick span `floor(N*P/256)` to `ceil(N*P/256)` clks, so jitter is at most 1 clk and never accumulates; the report shows `mean [min..max, jitter]`. A `SETR DIV`, `CFG DIV_FRAC` or enabled resync invalidates the `.config` divider and prints a warning.

@@ -1,4 +1,4 @@
-"""pasm: assembler and disassembler for the Polyglot ISA (docs/pasm.md)."""
+"""pasm: assembler and disassembler for the Lyrebird ISA (docs/pasm.md)."""
 
 from .assembler import Program, assemble
 from .disasm import disassemble

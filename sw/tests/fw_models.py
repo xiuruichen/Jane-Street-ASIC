@@ -340,7 +340,7 @@ def sigrok_run(tmp_path, b, nets, decoder, ann, *, start=None, f_clk=60_000_000,
     """Write the recorded nets to a VCD and run one sigrok decoder chain.
     ``f_clk`` stretches/shrinks the time base (a "pretend" clock) so that a
     time-scaled run is seen by the decoder with the real protocol timing."""
-    from polyglot.trace import sigrok, write_vcd
+    from lyrebird.trace import sigrok, write_vcd
     vcd = tmp_path / name
     write_vcd(vcd, b.rec, list(nets), f_clk=f_clk, real=real, start=start or 0)
     return sigrok(vcd, decoder, ann, downsample=downsample)
@@ -368,7 +368,7 @@ def slice_rec(rec, nets, a: int, b: int):
     """New Recorder holding only the changes of ``nets`` in clks ``(a, b]``
     (the level at ``a`` becomes the initial value). Used to feed a decoder one
     frame at a time."""
-    from polyglot.trace import Recorder
+    from lyrebird.trace import Recorder
     r = Recorder(list(nets))
     for n in nets:
         r.changes[n] = [(a, rec.level_at(n, a))] + [(c, v) for c, v in rec.changes[n] if a < c <= b]

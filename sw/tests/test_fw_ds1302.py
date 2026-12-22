@@ -11,7 +11,7 @@ setup under 800 ns (the 2 V figures of the data sheet)."""
 import pytest
 
 from fw_helpers import Bench, build, fw_source
-from polyglot.asm import assemble
+from lyrebird.asm import assemble
 
 US = 60
 

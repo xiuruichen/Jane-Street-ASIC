@@ -102,5 +102,5 @@ WEEKLY = list(ENABLED)
 
 # crc_bank.sv is deliberately absent: it is a tied-off legacy shell (every output constant), so any mutant of it is
 # trivially equivalent. The CRC logic lives in crc_core / crc_reg / crc_actmux, which the coder lockstep builds.
-# chip.sv and polyglot_chip.sv are absent on purpose for now: open PR #5 rewrites them.
+# chip.sv and lyrebird_chip.sv are absent on purpose for now: open PR #5 rewrites them.
 SEED = 1

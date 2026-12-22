@@ -15,12 +15,12 @@ import pytest
 from hypothesis import given, settings, strategies as st
 
 from harness import LockstepMismatch, Stimulus, run_lockstep
-from polyglot import gen_hw
-from polyglot.asm import disassemble
-from polyglot.chip import Chip
-from polyglot.engine import EngineConfig
-from polyglot.fuzz import ALL_OPS, MIDRUN_REGS, _probe, configs, programs, words
-from polyglot.isa import Cond, InSrc, Instr, MovOp, MovReg, Op, OutDst, SetDst, SetrDst, WaitSrc
+from lyrebird import gen_hw
+from lyrebird.asm import disassemble
+from lyrebird.chip import Chip
+from lyrebird.engine import EngineConfig
+from lyrebird.fuzz import ALL_OPS, MIDRUN_REGS, _probe, configs, programs, words
+from lyrebird.isa import Cond, InSrc, Instr, MovOp, MovReg, Op, OutDst, SetDst, SetrDst, WaitSrc
 from test_jmp_lockstep import stimuli
 from test_r3_lockstep import I, jmp, mov, rev32, setx, sety, wait
 
@@ -64,7 +64,7 @@ def test_long_run_r4_lockstep(progs, cfgs, stim):
 # jump or a slow divider comes first), so whether the general tests kill a probe-class bug depends on the example
 # stream. The stream is not fixed by `derandomize` alone: Hypothesis also draws from the integer constants of the
 # local modules that happen to be imported. Programs made of probes only, at a fast tick, remove that luck. The
-# strategy lives here and not in polyglot.fuzz because constants added there would shift every other random test.
+# strategy lives here and not in lyrebird.fuzz because constants added there would shift every other random test.
 _probe_programs = st.lists(_probe(), min_size=1, max_size=6).map(lambda ss: [i for s in ss for i in s])
 _fast_configs = st.builds(lambda c, d: replace(c, div_int=d), configs(), st.integers(1, 3))
 
@@ -453,7 +453,7 @@ def test_random_r4_lockstep_div_shadow(body, cfg, live, same, t0, eng, stim):
     the shadow (same=True: nothing is reloaded, the live period stays) or equals the live period (same=False: it is
     a change against the shadow, so the divider is re-created and its accumulator cleared)."""
     from dataclasses import replace
-    from polyglot import regmap
+    from lyrebird import regmap
     cfg = replace(cfg, div_int=3, div_frac=0)
     prog = [I(Op.SETR, dst=SetrDst.DIV, imm=live)] + body
     val = regmap.pack(cfg, regmap.SIMPLE[regmap.E_REGS["DIV"]]) if same else live

@@ -5,7 +5,7 @@ Everything factual is generated from the repo at build time so the site cannot
 drift from it: the home page status table and pitch come from README.md, the ISA
 and assembler pages from docs/isa.md and docs/pasm.md, the protocol table from
 docs/protocols.md, the verification pages from README.md and docs/verification/.
-The playground bundles the real `sw/polyglot` package (plus the unmodified test
+The playground bundles the real `sw/lyrebird` package (plus the unmodified test
 bench `sw/tests/fw_helpers.py` and every `sw/firmware/*.pasm`) as one zip that
 Pyodide unpacks in the browser.
 
@@ -64,8 +64,8 @@ def read(rel: str) -> str:
 
 
 def rename(md: str) -> str:
-    """Prose 'Polyglot' -> 'Lyrebird'. Code spans, fences and paths keep the old
-    identifiers, which are still correct until the rename commit."""
+    """Prose 'Polyglot' -> 'Lyrebird'. Code spans, fences and paths are left alone:
+    dated records keep the identifiers that were correct when they were written."""
     parts = re.split(r"(```.*?```|`[^`\n]*`)", md, flags=re.S)
     return "".join(p if i % 2 else re.sub(r"\bPolyglot\b", "Lyrebird", p) for i, p in enumerate(parts))
 
@@ -310,7 +310,7 @@ state keys shrink only.</p>
 <section>
 <h2>Independent oracles</h2>
 <div class="prose"><p>The same AI team wrote the model and is writing the RTL, so firmware is checked against things we did not write:
-sigrok decoders, <code>crcmod</code>, Scapy, and in-repo reference decoders (<code>polyglot.refdec</code>, also used by the playground). See the
+sigrok decoders, <code>crcmod</code>, Scapy, and in-repo reference decoders (<code>lyrebird.refdec</code>, also used by the playground). See the
 <a href="protocols.html">protocol table</a> for the oracle used per program.</p></div>
 </section>
 """
@@ -340,8 +340,8 @@ def parse_fw(path: Path) -> dict:
 
 def build_bundle() -> None:
     skip = {"fuzz.py", "gen_hw.py"}       # fuzz needs hypothesis; gen_hw is a hardware generator
-    with zipfile.ZipFile(OUT / "polyglot-bundle.zip", "w", zipfile.ZIP_DEFLATED) as z:
-        for f in sorted((ROOT / "sw/polyglot").rglob("*.py")):
+    with zipfile.ZipFile(OUT / "lyrebird-bundle.zip", "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted((ROOT / "sw/lyrebird").rglob("*.py")):
             if f.name not in skip and "__pycache__" not in f.parts:
                 z.write(f, f"sw/{f.relative_to(ROOT / 'sw').as_posix()}")
         z.write(ROOT / "sw/tests/fw_helpers.py", "sw/tests/fw_helpers.py")
@@ -397,8 +397,7 @@ def main() -> None:
     fws = build_firmware_index()
     build_bundle()
     build_home(readme)
-    isa_intro = ('<p class="muted small">Rendered from <code>docs/isa.md</code>, the binding executable spec. '
-                 'Code identifiers (<code>polyglot.isa</code> etc.) keep their old names until the rename commit.</p>')
+    isa_intro = ('<p class="muted small">Rendered from <code>docs/isa.md</code>, the binding executable spec.</p>')
     build_doc("isa.html", "ISA reference", "docs/isa.md", "isa.html", isa_intro)
     build_doc("assembler.html", "Assembler (pasm)", "docs/pasm.md", "assembler.html")
     build_protocols({f["name"] for f in fws})

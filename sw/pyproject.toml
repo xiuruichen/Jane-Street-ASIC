@@ -3,9 +3,9 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "polyglot"
+name = "lyrebird"
 version = "0.1.0"
-description = "Polyglot protocol-emulator ASIC: assembler, golden model, ISA tables"
+description = "Lyrebird protocol-emulator ASIC: assembler, golden model, ISA tables"
 requires-python = ">=3.12"
 dependencies = ["crcmod"]
 
@@ -14,7 +14,7 @@ dependencies = ["crcmod"]
 dev = ["pytest", "hypothesis==6.177.1"]
 
 [tool.setuptools.packages.find]
-include = ["polyglot*"]
+include = ["lyrebird*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -9,10 +9,10 @@ from fw_helpers import FW, fw_source
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from polyglot.asm import assemble
-from polyglot.asm.__main__ import main
-from polyglot.asm.timing import Timing
-from polyglot.engine import Engine
+from lyrebird.asm import assemble
+from lyrebird.asm.__main__ import main
+from lyrebird.asm.timing import Timing
+from lyrebird.engine import Engine
 
 SET = settings(max_examples=60, deadline=None,
                suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large])

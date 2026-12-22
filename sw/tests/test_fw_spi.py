@@ -6,7 +6,7 @@ import pytest
 
 from fw_helpers import Bench, build
 from fw_models import SpiTargetModel
-from polyglot.trace import have_sigrok, sigrok, write_vcd
+from lyrebird.trace import have_sigrok, sigrok, write_vcd
 
 # name -> (HALF ticks, TICK clks per tick); SCK = 60 MHz / (2 * HALF * TICK), except HALF = 1
 # (3 ticks per bit, duty 2:1): SCK = 60 MHz / (3 * TICK). Rates with TICK 1 need divider 1 and are

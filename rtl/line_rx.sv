@@ -1,5 +1,5 @@
 // Line coder RX: slot decoder (NRZ/NRZI/Manchester, +inv, diff pair, bit-stuff removal, idle hunt) and the 32-bit
-// RX line buffer. Mirrors sw/polyglot/coder.py RxCoder and the RX half of sw/polyglot/engine_line.py LinePort.
+// RX line buffer. Mirrors sw/lyrebird/coder.py RxCoder and the RX half of sw/lyrebird/engine_line.py LinePort.
 //
 // Configuration is owned by the regmap: `cfg`/`en` are the EFFECTIVE values of this clk (post-write); `ev_we` (any
 // CFG CODER_RX write) and `ev_rst` (mode change or en 0->1) are one-clk pulses computed at write time. `rebuild`
@@ -210,11 +210,11 @@ module line_rx (
   assign st_hunting     = hunt_q;
   wire unused_ok = &{1'b0, cfg_a[3:2]};  // mode bits 3:2 are reserved
   // Port contract the engine must keep (docs/isa.md IN LINE): never pop more bits than the buffer holds. Simulation and
-  // formal only (POLYGLOT_SIM / FORMAL); absent from the synthesized design. scripts/mutgen/classified.json relies on it.
+  // formal only (LYREBIRD_SIM / FORMAL); absent from the synthesized design. scripts/mutgen/classified.json relies on it.
 `ifdef FORMAL
 `define LINE_RX_CHECKS
 `endif
-`ifdef POLYGLOT_SIM
+`ifdef LYREBIRD_SIM
 `define LINE_RX_CHECKS
 `endif
 `ifdef LINE_RX_CHECKS

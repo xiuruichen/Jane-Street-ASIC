@@ -15,7 +15,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import test_line_chip as t
-from polyglot.asm import assemble
+from lyrebird.asm import assemble
 
 SINK = """.config { div=1 }
 l:  pull block

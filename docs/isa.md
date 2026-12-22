@@ -1,6 +1,6 @@
-# Polyglot ISA v1.2
+# Lyrebird ISA v1.2
 
-Executable spec. Source of truth for values: `sw/polyglot/isa.py`. Revisable only at the Dec 12 gate. v1.1 is the Dec 12 gate revision; v1.2 adds hardware wrap (see Changelog).
+Executable spec. Source of truth for values: `sw/lyrebird/isa.py`. Revisable only at the Dec 12 gate. v1.1 is the Dec 12 gate revision; v1.2 adds hardware wrap (see Changelog).
 
 ## Word format (32 bits)
 
@@ -36,7 +36,7 @@ Per-engine `EngineConfig` fields used by instructions:
 - `in_shift_right`, `out_shift_right`: shift directions (see IN / OUT).
 - `side_count`: number of side-set pins.
 - `fifo_depth` (2 or 4, default 2): words held by each of `tx_fifo` and `rx_fifo`. It mirrors a build-time hardware parameter (default 2 after the R0 area ruling; DMEM rings provide the buffering). Any other value raises `ValueError`.
-- Two host-loaded CRC banks, `crc_a` and `crc_b`. Each bank has its own parameters (`width`, `poly`, `init`, `refin`, `refout`, `xorout`, `residue`) AND its own CRC register (`crc_reg_a`, `crc_reg_b`). This lets one program switch CRC parameters (for example USB CRC5 for tokens and CRC16 for data) with no protocol-named hardware and no lossy state sharing. CFG CRC_CTL selects the active bank. CRC ops and CRC_OK act on the active bank. CRC_OK is true when the active bank's `poly` is nonzero and its raw register equals its `residue`; an inert bank (`poly` == 0) never reports CRC_OK. The default `EngineConfig` banks are inert: width 32, poly 0, init 0, xorout 0, residue 0, refin and refout false. The protocol presets (`CRC5_USB`, `CRC16_USB`, `CRC32_ETH`, `CRC15_CAN`, `CRC8_MAXIM`) live in `sw/polyglot/crc.py` as library constants for tests and firmware; they are not defaults.
+- Two host-loaded CRC banks, `crc_a` and `crc_b`. Each bank has its own parameters (`width`, `poly`, `init`, `refin`, `refout`, `xorout`, `residue`) AND its own CRC register (`crc_reg_a`, `crc_reg_b`). This lets one program switch CRC parameters (for example USB CRC5 for tokens and CRC16 for data) with no protocol-named hardware and no lossy state sharing. CFG CRC_CTL selects the active bank. CRC ops and CRC_OK act on the active bank. CRC_OK is true when the active bank's `poly` is nonzero and its raw register equals its `residue`; an inert bank (`poly` == 0) never reports CRC_OK. The default `EngineConfig` banks are inert: width 32, poly 0, init 0, xorout 0, residue 0, refin and refout false. The protocol presets (`CRC5_USB`, `CRC16_USB`, `CRC32_ETH`, `CRC15_CAN`, `CRC8_MAXIM`) live in `sw/lyrebird/crc.py` as library constants for tests and firmware; they are not defaults.
 
 ## Reserved encodings
 
@@ -225,7 +225,7 @@ CRC_CTL only selects the active bank. The bank switch takes effect on the next b
 ### ADD / SUB / AND / OR / XOR
 `dst` 0=X, 1=Y. Operand is `imm` (zero-extended 16 bits) if `use_reg`=0, else the other register (Y if dst=X, X if dst=Y) and `imm` is ignored. `dst = dst OP operand`, 32-bit wrap for ADD/SUB.
 
-## Enums (all in `polyglot.isa`)
+## Enums (all in `lyrebird.isa`)
 
 - `Op`: JMP=0 ... XOR=15, SETR=16.
 - `Cond`: ALWAYS=0 ... RX_BOTH_LOW=14 ... IRQ_SET=17, LTX_EMPTY=18, LRX_AVAIL=19, NOT_LTX_EMPTY=20.
@@ -258,8 +258,8 @@ There are no generic `Src`/`Dst` enums.
 - **RESYNC centring ruling (2026-12-12; no version bump, the VERSION register stays 0x00010200).** The divider accumulator on a resync clk is `(period >> 1) + 128` if `period > 256`, else 0; it was `period // 2`. No encoding change, no new state; the RTL divider (which ignores resync until the line coder lands) must implement this rule. Reason: for a 3-clk period (10BASE-T at 60 MHz, one tick per Manchester half-bit) the old rule ticked 2 clks after the edge. A transmitter that is fast by even 100 ppm shows 2-clk slots at 60 MHz, so the next edge fell on that tick clk, and a resync clk never ticks: the slot was lost and the pairing slipped. The new rule ticks 1 clk after the edge for P = 3 and `ceil((P-1)/2)` in general, so the sample sits in the middle of 2-, 3- and 4-clk slots. Measured before and after on every CFG RESYNC user: table in `docs/protocols.md` ("RESYNC rule change, measured bands"). Band result: the measure of a tolerance band is its worse side, and that improves at every period. Even periods are unchanged. At odd periods the old rule sampled late, which gave extra slow-transmitter margin and cost fast-transmitter margin (`uart_rx_line` at P = 5: -2.0 % to +7.5 % before, -5.0 % to +5.5 % after); the slow side shrinks by 0.5 to 2.0 points, the minimum side goes from 2.0 to 5.0 points at P = 5, and the +-4 % spec holds at every period. Accepted by ruling of 2026-12-15. `ethernet_rx` at P = 3 widens from about -50 ppm to +-15 %.
 - **ISA v1.2 (hardware wrap, P7c).** `EngineConfig` gains `wrap_bottom`, `wrap_top`, `wrap_en` (PIO parity, zero-cycle loops); rule in "Model decisions". pasm accepts `.wrap_target`/`.wrap`. `VERSION` register = 0x00010200. No encoding change.
 - **P7c (SPI host interface, register map, host driver).** `spi_target.py`, `regmap.py`, `host.py` added; contract in `docs/host.md`. Engine: `reconfigure()` (host config writes reload derived live state), `exec_pending`. DMEM: `hostq` gains `peek`, `drd`, `dwr` requests and `commit_rx`; the result queue carries a valid flag per word (`host_rq_ok`). Chip snapshot gains `irq_out_mask`, `host_rq_ok`, `spi`. MISO launches on the synced rising edge, one bit ahead (clk/4 needs it); see host.md.
-- **P7a (chip model core).** `sw/polyglot/chip.py` added. Engine changes: CRC_OK is false for an inert bank (`poly` == 0); the "CRC_OK true at reset" model decision is removed; `restart()`, `inject()` (host EXEC) and `request_tick()` (host step) added; snapshot gains `exec_valid` and `exec_word`. Host TX FIFO bound lives in the chip layer (see FIFOs). Chip snapshot contract added under "Chip model". Pin map is in `docs/host.md`.
-- **P7b (DMEM, rings, TDM, chaining).** `sw/polyglot/dmem.py` added; chip snapshot gains `slot`, `rings`, `rx_dest`, `slot_prio`, `dmem_rd_pend`, `dmem_wr`, `hostq`. Slot rule is `cycle mod (N+1)` (slot N = host; P7c ruling). Host FIFO ops now check room including an in-flight DMEM read. Host op order gains a config step (ring, `rx_dest`) after IMEM writes. See "DMEM, rings and chaining".
+- **P7a (chip model core).** `sw/lyrebird/chip.py` added. Engine changes: CRC_OK is false for an inert bank (`poly` == 0); the "CRC_OK true at reset" model decision is removed; `restart()`, `inject()` (host EXEC) and `request_tick()` (host step) added; snapshot gains `exec_valid` and `exec_word`. Host TX FIFO bound lives in the chip layer (see FIFOs). Chip snapshot contract added under "Chip model". Pin map is in `docs/host.md`.
+- **P7b (DMEM, rings, TDM, chaining).** `sw/lyrebird/dmem.py` added; chip snapshot gains `slot`, `rings`, `rx_dest`, `slot_prio`, `dmem_rd_pend`, `dmem_wr`, `hostq`. Slot rule is `cycle mod (N+1)` (slot N = host; P7c ruling). Host FIFO ops now check room including an in-flight DMEM read. Host op order gains a config step (ring, `rx_dest`) after IMEM writes. See "DMEM, rings and chaining".
 - **P7b fix round 1.** Host read path made RTL-reproducible: no call-time peek; `pop_rx` returns nothing and all host reads go through a global result queue (`host_rq`, `host_rdata`, `host_rvalid`, `host_rd_pend`, `Chip.host_read_result()`). `restart` now flushes the engine's own TX ring (RX ring kept). `set_ring`/`set_rx_dest` ignored with `wr_err` while the engine runs; `set_ring` drops in-flight reads. New sticky `hostq_ovf` for a pop dropped because the global request queue is full. `dmem_hash` (CRC32 over all writes) added; all writes go through `Dmem._store`. Priority rule stated as "toggle on conflict".
 - **P7a fix round 1.** `restart()` now resets the divider `acc` to 0, so engines restarted together stay tick-phase aligned (before, a restarted engine kept its frozen phase). `rs_prev` (the RESYNC previous-clk sample of `in_base`) is now tracked every clk, also while the engine is halted (before, it kept a stale value and the first clk after run saw a false edge). Host-op timing unified (see Chip model). Snapshot gains `step_pend` and `inj_started`. `EngineOps` split into `engine_ops.py` (no semantic change).
 - v1: the original brief gave SET `imm(16)`, but dst(3)+imm(16) = 19 bits exceeded the 18-bit operand, so SET used `imm(15)`. Superseded by v1.1 (dst is 2 bits, imm is 16 bits, TMR/MATCH*/DIV moved to SETR).
@@ -268,7 +268,7 @@ There are no generic `Src`/`Dst` enums.
 - Round 2: CRC_CTL is now only a bank select between host-loaded `crc_a` and `crc_b` (each now with its own register in v1.1); the poly-select, reflect, init_ones and xorout_ones fields were removed.
 - Round 3 (P6a): Cond 18 LTX_EMPTY and 19 LRX_AVAIL; CODER_TX bits [11] line_tx_en and [12] force_se0 (removed in v1.1); CODER_RX bit [11] line_rx_en; STUFF_ERR is now cleared by CFG CODER_RX writes (the controller ruling overrides the earlier "sticky until read by this cond" text); engine rulings folded into the "Engine model" section.
 
-## Engine model (normative; `sw/polyglot/engine.py`)
+## Engine model (normative; `sw/lyrebird/engine.py`)
 
 The golden model is the cycle-accurate spec. The RTL is compared against `Engine.snapshot()` every clk.
 
@@ -402,7 +402,7 @@ Reason: with the SRAM macro in the fetch loop the slow corner failed by 3 ns at 
 ### RX CRC bit and same-tick CFG/CRC ops (ruling 2026-12-17)
 An RX bit decoded in a tick is fed to the CRC bank that was active before that tick's instruction, on the register as the instruction left it. A CFG CRC_CTL bank switch in the same tick does not redirect the bit. A CRC RST in the same tick resets first and then absorbs the bit. RTL: the bit, its enable and the bank are registered and absorbed one clk later; ticks are never adjacent and no instruction reads the CRC in that clk, so the lag is invisible.
 
-## Chip model (normative; `sw/polyglot/chip.py`, P7a)
+## Chip model (normative; `sw/lyrebird/chip.py`, P7a)
 
 Halted engines still sample `rs_prev` every clk. The `Engine` op semantics live in `engine_ops.py` (mixin); `engine.py` holds the clock model.
 
@@ -437,7 +437,7 @@ step(ui_in, uio_in):
 - `engines`: list of `Engine.snapshot()` dicts.
 `irq_out_mask` is a host register (P7c adds it to the register map and the snapshot).
 
-## DMEM, rings and chaining (normative; `sw/polyglot/dmem.py`, P7b)
+## DMEM, rings and chaining (normative; `sw/lyrebird/dmem.py`, P7b)
 
 One shared DMEM, `DMEM_WORDS` = 512 x 32 (`Chip(dmem_words=...)`). One access per clk, registered read (1 clk latency).
 

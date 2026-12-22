@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Seal the submitted design: hash the GDS and info.yaml and write a manifest.
 
-    python scripts/challenge/seal_gds.py seal --gds tt_um_polyglot.gds --info info.yaml \
+    python scripts/challenge/seal_gds.py seal --gds tt_um_lyrebird.gds --info info.yaml \
         --tag rtl-freeze --out seal.json
-    python scripts/challenge/seal_gds.py verify seal.json --gds tt_um_polyglot.gds --info info.yaml
+    python scripts/challenge/seal_gds.py verify seal.json --gds tt_um_lyrebird.gds --info info.yaml
 
 The manifest records SHA-256 of both files, the git commit and tag, and the git tree
 hashes of rtl/ and src/ at that commit, so `verify_no_rtl_change.sh` can later prove

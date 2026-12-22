@@ -6,7 +6,7 @@ a jump over a state is not counted. The firmware words must equal that list exac
 import pytest
 
 from fw_helpers import Bench, build, fw_source, stim_device
-from polyglot.asm import assemble
+from lyrebird.asm import assemble
 
 US = 60
 FWD = [0, 1, 3, 2]                       # B<<1|A

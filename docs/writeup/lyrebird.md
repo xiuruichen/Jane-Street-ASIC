@@ -193,7 +193,7 @@ Only firmware that exists and passes its test is listed in the repository's matr
 
 **Demo 2, a 10BASE-T frame, proven with decoders we did not write** ([`docs/ethernet.md`](../ethernet.md), sample capture [`docs/ethernet/lyrebird-udp.pcap`](../ethernet/lyrebird-udp.pcap)). The firmware sends a UDP/IPv4 frame with payload `Hello from Lyrebird`; Manchester coding at 10 Mb/s and the FCS come from the coder and the on-chip CRC32 bank. The test decodes the *line trace* edge by edge, requires every transition on the 50 ns grid, checks the FCS against `zlib.crc32`, recomputes the IP and UDP checksums by hand, writes a pcap that scapy and tshark parse with checksums verified, and asserts timing from the trace: 100 ns bit cell, TP_IDL 350 ns (source: docs/ethernet.md) end-of-frame idle, 96-bit interframe gap, normal link pulses 16.001 ms apart, 100 ns wide (source: sw/tests/test_eth_e1.py). Two honesty notes live in the doc: the first version had zero TP_IDL margin and was lengthened, and the standard's idle waveform is a voltage-time template that a digital model cannot check.
 
-**Demo 3, WS2812 and SPI in the playground**, each with its own decoder overlay (WS2812 from `polyglot.refdec`, SPI from the playground glue because `refdec` has none).
+**Demo 3, WS2812 and SPI in the playground**, each with its own decoder overlay (WS2812 from `lyrebird.refdec`, SPI from the playground glue because `refdec` has none).
 
 ## 7. Post-freeze flexibility: the claim that matters most
 

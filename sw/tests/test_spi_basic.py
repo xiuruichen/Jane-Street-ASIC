@@ -1,10 +1,10 @@
 """P7c: SPI pins, framing, commands, abort."""
 import pytest
 
-from polyglot.chip import Chip
-from polyglot.engine import EngineConfig
-from polyglot.regmap import ID, VERSION
-from polyglot.host import SpiHost
+from lyrebird.chip import Chip
+from lyrebird.engine import EngineConfig
+from lyrebird.regmap import ID, VERSION
+from lyrebird.host import SpiHost
 from spi_helpers import DIVS, NS, make
 
 
@@ -49,7 +49,7 @@ def test_miso_is_zero_when_cs_high_and_outside_reads(n):
 def test_two_flop_sync_latency_exact():
     """Every SPI input has the 2-flop sync: an edge driven in clk t is acted on in
     clk t+2 (state visible after that step)."""
-    from polyglot.chip import Chip
+    from lyrebird.chip import Chip
     c = Chip()
     c.step(ui_in=0x40)
     c.step(ui_in=0x40)
@@ -180,7 +180,7 @@ def test_rx_pop_does_not_lose_lookahead_word(n):
 @NS
 def test_exec_over_spi_and_ctrl_step(n):
     from dmem_helpers import jmp, set_
-    from polyglot.isa import Cond, SetDst
+    from lyrebird.isa import Cond, SetDst
     c, h = make(n)
     h.load_program(0, [set_(SetDst.X, 9), set_(SetDst.Y, 3)])
     h.step_engines(1)
@@ -268,7 +268,7 @@ def test_abort_rx_pop_ring_mode_keeps_exact_data(n, extra):
 def test_read_request_with_full_hostq_is_a_noop_without_flags():
     """An SPI read lookahead that finds hostq full leaves no trace (an aborted read
     must have no side effects): no hostq_ovf, an invalid 0 result instead."""
-    from polyglot.chip import Chip
+    from lyrebird.chip import Chip
     c = Chip(n_engines=2)
     c.set_ring(0, "rx", 10, 8)
     c.step()
@@ -292,8 +292,8 @@ def test_cs_hold_after_last_sck_rise():
     """CS_n and SCK have the same sync delay. CS_n rising in the SAME clk as the last
     SCK rise masks the edge (dropped, no effect); 1 clk later keeps it. Documented
     minimum hold: 1 clk (SpiHost always gives >= div/2 = 2)."""
-    from polyglot.chip import Chip
-    from polyglot.host import SpiHost
+    from lyrebird.chip import Chip
+    from lyrebird.host import SpiHost
 
     def frame(hold):
         c = Chip(n_engines=2)

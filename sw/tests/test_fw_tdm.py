@@ -8,8 +8,8 @@ import pytest
 
 from fw_helpers import Bench, build, fw_source
 from fw_models import first_change, sigrok_run
-from polyglot.asm import assemble
-from polyglot.trace import have_sigrok
+from lyrebird.asm import assemble
+from lyrebird.trace import have_sigrok
 
 needs_sigrok = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
 F = 60_000_000

@@ -5,8 +5,8 @@ import random
 import pytest
 
 from fw_helpers import Bench, build
-from polyglot.refdec import ws2812_decode, ws2812_pulses
-from polyglot.trace import F_CLK, have_sigrok, sigrok, write_vcd
+from lyrebird.refdec import ws2812_decode, ws2812_pulses
+from lyrebird.trace import F_CLK, have_sigrok, sigrok, write_vcd
 
 SPEC = {"t0h": (400, 150), "t0l": (850, 150), "t1h": (800, 150), "t1l": (450, 150)}
 

@@ -1,10 +1,10 @@
 """P7a chip model core: pins, sync, merge, IRQ, control, EXEC, host edges."""
 import pytest
 
-from polyglot.chip import Chip
-from polyglot.crc import CRC16_USB, INERT_CRC, Crc
-from polyglot.engine import Engine, EngineConfig
-from polyglot.isa import Cond, Instr, Op, SetDst, WaitSrc, encode
+from lyrebird.chip import Chip
+from lyrebird.crc import CRC16_USB, INERT_CRC, Crc
+from lyrebird.engine import Engine, EngineConfig
+from lyrebird.isa import Cond, Instr, Op, SetDst, WaitSrc, encode
 
 NS = pytest.mark.parametrize("n", [2, 3])
 

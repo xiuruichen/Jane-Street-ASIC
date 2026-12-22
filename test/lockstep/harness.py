@@ -1,7 +1,7 @@
 """Lockstep co-simulation harness: a persistent Verilator process against the Python ``Chip`` model.
 
 ``run_lockstep(...)`` drives the RTL (``build/vproc``, built once by ``make -C test/lockstep``) and
-``polyglot.chip.Chip`` with identical pins, host ops and register writes every clk and compares the
+``lyrebird.chip.Chip`` with identical pins, host ops and register writes every clk and compares the
 implemented debug keys after every clk. The first mismatch raises ``LockstepMismatch`` with a table
 (cycle, key, RTL, model) and the last 8 clks.
 
@@ -41,10 +41,10 @@ from collections import defaultdict, deque
 from dataclasses import dataclass
 from pathlib import Path
 
-from polyglot import gen_hw, regmap
-from polyglot.chip import Chip
-from polyglot.engine import EngineConfig
-from polyglot.isa import IMEM_DEPTH
+from lyrebird import gen_hw, regmap
+from lyrebird.chip import Chip
+from lyrebird.engine import EngineConfig
+from lyrebird.isa import IMEM_DEPTH
 
 HERE = Path(__file__).resolve().parent
 VPROC = HERE / "build" / "vproc"            # FIFO depth 2 (the default build)

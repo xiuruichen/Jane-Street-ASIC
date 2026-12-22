@@ -2,10 +2,10 @@
 import pytest
 
 from dmem_helpers import (NS, I, jmp, out, pull, run, set_, setup, uart_tx_prog)  # noqa: F401
-from polyglot.chip import Chip
-from polyglot.dmem import HOSTQ_DEPTH
-from polyglot.engine import EngineConfig
-from polyglot.isa import Cond, InSrc, Instr, Op, OutDst, SetDst, encode  # noqa: F401
+from lyrebird.chip import Chip
+from lyrebird.dmem import HOSTQ_DEPTH
+from lyrebird.engine import EngineConfig
+from lyrebird.isa import Cond, InSrc, Instr, Op, OutDst, SetDst, encode  # noqa: F401
 
 
 # -- UART TX fed from a ring --------------------------------------------------

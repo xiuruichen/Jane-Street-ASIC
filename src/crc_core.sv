@@ -1,5 +1,5 @@
 // Shared CRC logic of one engine (both banks): serial step, reload value, value() and CRC_OK for the ACTIVE bank.
-// Mirrors sw/polyglot/crc.py Crc (feed_bit, reset, value, ok). Parameters are inputs (regmap owns them):
+// Mirrors sw/lyrebird/crc.py Crc (feed_bit, reset, value, ok). Parameters are inputs (regmap owns them):
 // `width/poly/xorout/residue/refout` are the active bank's; `w_ld/init_ld` are whatever is being loaded into a
 // register this clk: the active bank's init for CRC RESET, or the written bank's EFFECTIVE (post-write) values
 // for a host reload (Engine.reconfigure). refin is not needed here: it only orders bits fed/emitted by the engine.

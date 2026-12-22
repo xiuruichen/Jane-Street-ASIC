@@ -1,8 +1,8 @@
-#include "Vpolyglot_top.h"
+#include "Vlyrebird_top.h"
 #include <cstdio>
 
 int main() {
-    Vpolyglot_top dut;
+    Vlyrebird_top dut;
     dut.ena = 1;
     dut.uio_in = 0;
     auto tick = [&](int ui) {

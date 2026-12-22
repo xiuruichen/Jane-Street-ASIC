@@ -1,5 +1,5 @@
 from fw_helpers import Bench, build
-from polyglot.firmware import jtag_scan_words
+from lyrebird.firmware import jtag_scan_words
 
 
 def test_jtag_tap_reset_idcode_and_tdi():

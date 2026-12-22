@@ -8,8 +8,8 @@ import random
 import pytest
 
 from fw_helpers import Bench, build, stim_device, ticks_clks
-from polyglot.refdec import uart_decode, uart_wave
-from polyglot.trace import have_sigrok, scaled_rate, sigrok, write_vcd
+from lyrebird.refdec import uart_decode, uart_wave
+from lyrebird.trace import have_sigrok, scaled_rate, sigrok, write_vcd
 
 F = 60_000_000
 FMTS = {   # name -> (data_bits, parity, stop)

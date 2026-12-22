@@ -1,6 +1,6 @@
 // Runtime configuration of the LINE port of one engine: CODER_TX, CODER_RX, LINE_FORCE and RESYNC as a program
 // sets them with CFG instructions, the effective (post-write) values of this clk for line_tx / line_rx, and the
-// one-clk event pulses they expect (docs/isa.md "CFG", "LINE port"). Mirrors sw/polyglot/engine_line.py
+// one-clk event pulses they expect (docs/isa.md "CFG", "LINE port"). Mirrors sw/lyrebird/engine_line.py
 // LinePort.set_tx / set_rx / set_force and Engine.reconfigure.
 //
 // A host config write that changes CODER_TX, CODER_RX or RESYNC rebuilds the whole LINE port (`rebuild`): both

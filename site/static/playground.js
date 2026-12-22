@@ -274,7 +274,7 @@
   sel.value = first; loadExample(first);
   if (navigator.serviceWorker && navigator.serviceWorker.controller) $("pg-offline").textContent = "offline-ready after this load";
   try {
-    const info = await rpc({ type: "init", base: cfg.pyodide_base, bundle: "polyglot-bundle.zip", glue: "playground.py" });
+    const info = await rpc({ type: "init", base: cfg.pyodide_base, bundle: "lyrebird-bundle.zip", glue: "playground.py" });
     $("btn-assemble").disabled = false; $("btn-run").disabled = false;
     setStatus("ready", `Ready. Python ${info.python} (Pyodide ${cfg.pyodide}) with the Lyrebird model from commit ${cfg.built_from.slice(0, 7)}.`);
     window.__lyrebird = { ready: true };

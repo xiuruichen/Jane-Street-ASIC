@@ -24,12 +24,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sw" / "tests"))
 
 import harness
 from harness import LockstepMismatch, _diff, _report, shared_proc
-from polyglot import gen_hw
-from polyglot.asm import assemble
-from polyglot.crc import CRC16_USB, CRC32_ETH, CrcConfig
-from polyglot.coder import CoderConfig, Enc
-from polyglot.engine import EngineConfig
-from polyglot.host import SpiHost
+from lyrebird import gen_hw
+from lyrebird.asm import assemble
+from lyrebird.crc import CRC16_USB, CRC32_ETH, CrcConfig
+from lyrebird.coder import CoderConfig, Enc
+from lyrebird.engine import EngineConfig
+from lyrebird.host import SpiHost
 from test_chip_spi import CHUNK, LogChip, Tap
 
 PROFILE = os.environ.get("HYPOTHESIS_PROFILE", "default")
@@ -320,7 +320,7 @@ def test_config_change_while_halted():
     h.ctrl(halt=1)
     h.idle(10)
     base = 0x100
-    from polyglot.regmap import E_REGS
+    from lyrebird.regmap import E_REGS
     h.write_reg(base + E_REGS["CRC_A_POLY"], 0x8005)          # changes the config: reload to init
     h.idle(3)
     h.write_reg(base + E_REGS["CRC_A_INIT"], 0x1234)
@@ -336,7 +336,7 @@ def test_config_change_while_halted():
 
 
 def _model_has_new_resync():
-    from polyglot.divider import Divider
+    from lyrebird.divider import Divider
     d = Divider(11, 0)
     d.step(resync_edge=True)
     return d.acc == (11 * 256 >> 1) + 128
@@ -494,9 +494,9 @@ def test_fw_hdlc_tx():
 
 
 # ---- random -----------------------------------------------------------------------------------------------------
-from polyglot import crc as crcm
-from polyglot.fuzz import line_programs, words
-from polyglot.regmap import E_REGS, config_words
+from lyrebird import crc as crcm
+from lyrebird.fuzz import line_programs, words
+from lyrebird.regmap import E_REGS, config_words
 
 CRCS = [crcm.CRC16_USB, crcm.CRC5_USB, crcm.CRC32_ETH, crcm.CRC15_CAN, crcm.CRC8_MAXIM, crcm.CRC1_PARITY, X25]
 CRCS_B = [c for c in CRCS if c is not crcm.CRC32_ETH]   # bank B is at most 16 bits wide (engine config check)

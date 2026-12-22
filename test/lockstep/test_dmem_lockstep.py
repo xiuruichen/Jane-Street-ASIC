@@ -1,4 +1,4 @@
-"""dmem_rings RTL vs the model Dmem (sw/polyglot/dmem.py), cycle by cycle, at N=2 and N=3.
+"""dmem_rings RTL vs the model Dmem (sw/lyrebird/dmem.py), cycle by cycle, at N=2 and N=3.
 
 The engines' FIFOs are fake (deques the test mutates before each serve, like the engines would); the RTL sees the same
 post-step views. Random ring configs (small sizes for wraparound/full/empty, bases anywhere), rx_dest chaining, engine
@@ -15,7 +15,7 @@ import pytest
 from hypothesis import given, settings, strategies as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "dmem"))
-from polyglot.dmem import Dmem  # noqa: E402
+from lyrebird.dmem import Dmem  # noqa: E402
 from dmem_proc import proc  # noqa: E402
 
 M32 = 0xFFFFFFFF

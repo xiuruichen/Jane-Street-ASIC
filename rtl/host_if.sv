@@ -1,4 +1,4 @@
-// Mirrors: the host side of sw/polyglot/chip.py (Chip.status via Regmap.status_word, clear_err, ctrl masks,
+// Mirrors: the host side of sw/lyrebird/chip.py (Chip.status via Regmap.status_word, clear_err, ctrl masks,
 // IMEM/EXEC/DMEM/TX host ops) as driven by SpiTarget: the one block the chip assembly instantiates for the
 // whole SPI host interface. It wires `host_spi` (frame decoder) to `host_regs` (register map) and adds the
 // chip-level pieces both need: the STATUS word, the sticky error flags (wr_err, host_ovf, host_unf, hostq_ovf)

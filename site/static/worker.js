@@ -1,5 +1,5 @@
 /* Pyodide worker. Loads the pinned Pyodide from jsDelivr, unpacks the repo bundle
-   (sw/polyglot, sw/tests/fw_helpers.py, sw/firmware) and drives playground.py. */
+   (sw/lyrebird, sw/tests/fw_helpers.py, sw/firmware) and drives playground.py. */
 let py = null, g = null, cancel = false;
 const send = (m) => postMessage(m);
 

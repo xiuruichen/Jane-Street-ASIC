@@ -1,4 +1,4 @@
-// Mirrors: EngineOps._spread (sw/polyglot/engine_ops.py) and the mask it implies (`_write_pins`, `_calc_smask`):
+// Mirrors: EngineOps._spread (sw/lyrebird/engine_ops.py) and the mask it implies (`_write_pins`, `_calc_smask`):
 // the low `n` bits of `val` (n = 0..16) land on pins (base + k) mod 16. `bits` is the spread value (zero outside
 // the mask), `mask` the 16-bit pin mask. Used for SET/OUT/MOV pin writes (n = set_count / out_count) and for
 // side-set (n = side_count); a rotate left of the thermometer-masked value by `base`.

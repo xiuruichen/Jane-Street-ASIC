@@ -11,7 +11,7 @@ on:
       - "sw/tests/test_area_budget.py"
       - "sw/tests/test_impl_boundary.py"
       - "sw/tests/conftest.py"
-      - "sw/polyglot/**"
+      - "sw/lyrebird/**"
       - "sw/pyproject.toml"
       - "sw/firmware/uart_tx.pasm"
       - "sw/firmware/spi_ctrl.pasm"
@@ -50,14 +50,14 @@ jobs:
         run: pip install -e "sw[dev]" ciel
       - name: Generated files are fresh (isa_pkg.sv, docs/isa.md tables)
         run: |
-          cd sw && python -m polyglot.gen_hw && cd ..
+          cd sw && python -m lyrebird.gen_hw && cd ..
           git diff --exit-code -- rtl/isa_pkg.sv docs/isa.md rtl/sim/dbg_ports.svh test/lockstep/dbg_map.h test/lockstep/unimplemented_keys.txt
       - name: Generator and budget-script tests
         run: cd sw && python -m pytest -q tests/test_gen_hw.py tests/test_area_budget.py tests/test_impl_boundary.py
       - name: Verilator lint (-Wall)
         run: |
-          verilator --lint-only -Wall --top-module polyglot_top rtl/isa_pkg.sv $(ls rtl/*.sv | grep -v isa_pkg) rtl/stubs/*.sv
-          verilator --lint-only -Wall -DPOLYGLOT_SIM --top-module polyglot_dbg -Irtl/sim rtl/isa_pkg.sv $(ls rtl/*.sv | grep -v isa_pkg) rtl/sim/*.sv
+          verilator --lint-only -Wall --top-module lyrebird_top rtl/isa_pkg.sv $(ls rtl/*.sv | grep -v isa_pkg) rtl/stubs/*.sv
+          verilator --lint-only -Wall -DLYREBIRD_SIM --top-module lyrebird_dbg -Irtl/sim rtl/isa_pkg.sv $(ls rtl/*.sv | grep -v isa_pkg) rtl/sim/*.sv
       - name: Unit tests of single modules (shifter modes and widths, rot16)
         run: test/unit/run.sh
       - name: Boot both engines over SPI without simulation hooks
@@ -80,7 +80,7 @@ jobs:
             test/lockstep/build/pin_boot/mapped.v
             test/lockstep/build/pin_boot/vectors.hex
           if-no-files-found: error
-      - name: Sim back door costs nothing in silicon (cells identical with and without POLYGLOT_SIM)
+      - name: Sim back door costs nothing in silicon (cells identical with and without LYREBIRD_SIM)
         run: scripts/check_no_dbg.sh
       - name: Area budget (engine and shared limits are ratchets, see scripts/area_budget.py; empty shells skipped)
         run: python3 scripts/area_budget.py "$RUNNER_TEMP/rtl_stat.json" --n 2
@@ -113,7 +113,7 @@ jobs:
       - name: Install python deps
         run: pip install -e "sw[dev]"
       - name: Generated files are fresh (gen_hw --check)
-        run: cd sw && python -m polyglot.gen_hw --check
+        run: cd sw && python -m lyrebird.gen_hw --check
       - name: Build the Verilator processes (FIFO depth 2 and depth 4; make -j2)
         run: make -C test/lockstep all4
       - name: Lockstep co-sim vs the golden model (Hypothesis ci profile, derandomized)

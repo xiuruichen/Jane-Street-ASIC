@@ -6,13 +6,13 @@ Base: branch `engine-coder` (the tree as of this note; `test_fw_lockstep.py`, `t
 
 ## How the firmware tests build the Chip
 
-- All firmware tests go through `sw/tests/fw_helpers.py` (`Bench`, `build`, `SpiHost`). The bench creates `polyglot.chip.Chip` through the module-level name `fw_helpers.Chip` and drives only chip pins: programs and config are loaded over the SPI host (`polyglot.host.SpiHost`), data goes through the DMEM rings, and Python peer models read the outputs and drive `ui_in[4:0]` and `uio_in` every clk.
+- All firmware tests go through `sw/tests/fw_helpers.py` (`Bench`, `build`, `SpiHost`). The bench creates `lyrebird.chip.Chip` through the module-level name `fw_helpers.Chip` and drives only chip pins: programs and config are loaded over the SPI host (`lyrebird.host.SpiHost`), data goes through the DMEM rings, and Python peer models read the outputs and drive `ui_in[4:0]` and `uio_in` every clk.
 - `sw/tests/conftest.py` already has per-test plumbing: `--div-min`, `--shard I/N` (weights in `shard_weights.json`, keyed by mode then node id), `--report-json`. A new flag fits here.
 - `test_fw_lockstep.py` already shows the mechanism: monkeypatch `fw_helpers.Chip` with `RecChip`, which records `(ui_in, uio_in)` and the flat snapshot (`gen_hw.flatten_snapshot` plus `out_uo`, `out_uio`, `out_uio_oe`) of every clk. After the scenario, `test_line_chip.replay(chip, seed)` sends `R <seed>`, zeroes IMEM, then feeds the recorded pins with `P`/`S` in chunks of 64 clks and compares every implemented debug key after every clk.
 
 ## Design
 
-1. Autouse fixture in `sw/tests/conftest.py`, active only with `--rtl-shadow` and only for the firmware modules (`test_fw_*`, `test_usb_*`, `test_eth_*`, same regex as `_FW_TESTS`). It patches `fw_helpers.Chip` (and `polyglot.chip.Chip` for tests that construct it directly) with `RecChip`, then at teardown calls `replay()` for every recorded chip (a test may build several).
+1. Autouse fixture in `sw/tests/conftest.py`, active only with `--rtl-shadow` and only for the firmware modules (`test_fw_*`, `test_usb_*`, `test_eth_*`, same regex as `_FW_TESTS`). It patches `fw_helpers.Chip` (and `lyrebird.chip.Chip` for tests that construct it directly) with `RecChip`, then at teardown calls `replay()` for every recorded chip (a test may build several).
 2. Stimulus equivalence: the pin stream is the only input. Host ops are already pin activity (SPI), so no separate host channel is needed. Preload of IMEM through the back door is not used (the program arrives over SPI), which also checks the host path.
 3. Comparison: all implemented dbg keys every clk (as `replay` does today). This is the strong form: it catches a one-clk skew and internal-state differences that never reach a pin. A pins-only mode (`out_uo`, `out_uio`, `out_uio_oe` plus host reads) is a cheap fallback if the full compare is too slow; it would miss state that stays internal during a short test.
 4. Failure report: first mismatch with the `LockstepMismatch` table (clk, key, RTL, model, last 8 clks) plus the host ops of the last 40 clks, already produced by `replay`.

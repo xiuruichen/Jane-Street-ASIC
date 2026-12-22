@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 from fw_helpers import FW, build, div_floor, fallback_defines, fw_source, ticks_clks
-from polyglot.asm import assemble
+from lyrebird.asm import assemble
 
 # test ids (file::name prefix) that fail under --div-min 2 because the spec timing is out of reach
 KNOWN_FAIL: dict[str, str] = {}

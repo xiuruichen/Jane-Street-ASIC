@@ -5,10 +5,10 @@
 
 `default_nettype none
 
-// Tiny Tapeout wrapper around the real chip (rtl/polyglot_chip.sv, copied to src/ by scripts/sync_tt_src.sh).
+// Tiny Tapeout wrapper around the real chip (rtl/lyrebird_chip.sv, copied to src/ by scripts/sync_tt_src.sh).
 // Pinout: docs/host.md "Chip pins". The instance name "core" is part of the SRAM macro paths in src/config.json
-// (core.imem0, core.imem1, core.dmem), which are the explicit macro instances inside polyglot_chip.
-module tt_um_polyglot (
+// (core.imem0, core.imem1, core.dmem), which are the explicit macro instances inside lyrebird_chip.
+module tt_um_lyrebird (
     input  wire [7:0] ui_in,    // Dedicated inputs
     output wire [7:0] uo_out,   // Dedicated outputs
     input  wire [7:0] uio_in,   // IOs: Input path
@@ -19,7 +19,7 @@ module tt_um_polyglot (
     input  wire       rst_n     // reset_n - low to reset
 );
 
-  polyglot_chip #(.N_ENGINES(2)) core (
+  lyrebird_chip #(.N_ENGINES(2)) core (
       .clk    (clk),
       .rst_n  (rst_n),
       .ena    (ena),

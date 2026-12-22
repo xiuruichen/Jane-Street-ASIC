@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from polyglot.asm import assemble
-from polyglot.host import SpiHost
+from lyrebird.asm import assemble
+from lyrebird.host import SpiHost
 from spi_helpers import NS, make
 
 FW = Path(__file__).resolve().parents[1] / "firmware"

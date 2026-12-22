@@ -2,7 +2,7 @@ import random
 
 import pytest
 
-from polyglot.isa import (
+from lyrebird.isa import (
     FIELDS,
     IMEM_DEPTH,
     TARGET_BITS,
@@ -131,7 +131,7 @@ def _bad(opcode, **args):
 
 
 def test_reserved_encodings_raise_decode_passes():
-    from polyglot.isa import CfgSel, WaitSrc
+    from lyrebird.isa import CfgSel, WaitSrc
 
     cases = [
         (Op.JMP, dict(cond=21, target=0)),
@@ -153,7 +153,7 @@ def test_reserved_encodings_raise_decode_passes():
         _bad(op, **args)
         # decode returns reserved words as-is
         w = (int(op) << 27)
-        from polyglot.isa import FIELDS as F
+        from lyrebird.isa import FIELDS as F
 
         pos = 18
         for n, wd in F[op]:
@@ -163,7 +163,7 @@ def test_reserved_encodings_raise_decode_passes():
 
 
 def test_cfg_undefined_imm_bits_raise():
-    from polyglot.isa import CfgSel
+    from lyrebird.isa import CfgSel
 
     _bad(Op.CFG, sel=CfgSel.CODER_TX, imm=1 << 13)
     _bad(Op.CFG, sel=CfgSel.CODER_RX, imm=1 << 12)
@@ -184,7 +184,7 @@ def test_cfg_undefined_imm_bits_raise():
 
 
 def test_wait_alt_range_and_edge_ok():
-    from polyglot.isa import WaitSrc
+    from lyrebird.isa import WaitSrc
 
     _bad(Op.WAIT, pol=1, src=WaitSrc.PIN, idx=0, timeout_en=1, alt=256)
     encode(Instr(Op.WAIT, args=dict(src=WaitSrc.EDGE, idx=2, alt=255)))
@@ -200,7 +200,7 @@ def test_non_int_and_bool_raise_typeerror():
 
 
 def test_set_setr_layout_and_widths():
-    from polyglot.isa import SetDst, SetrDst
+    from lyrebird.isa import SetDst, SetrDst
 
     assert FIELDS[Op.SET] == (("dst", 2), ("imm", 16))
     assert FIELDS[Op.SETR] == (("dst", 2), ("imm", 16))

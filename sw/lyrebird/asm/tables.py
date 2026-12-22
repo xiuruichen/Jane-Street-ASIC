@@ -1,4 +1,4 @@
-"""Mnemonic and operand-keyword tables, derived from ``polyglot.isa`` enums so a
+"""Mnemonic and operand-keyword tables, derived from ``lyrebird.isa`` enums so a
 new enum value is accepted automatically (lowercase enum name)."""
 
 from __future__ import annotations

@@ -9,8 +9,8 @@ import pytest
 
 from fw_helpers import Bench, build, fw_source
 from fw_models import I2cTarget
-from polyglot.asm import assemble
-from polyglot.trace import have_sigrok, sigrok, write_vcd
+from lyrebird.asm import assemble
+from lyrebird.trace import have_sigrok, sigrok, write_vcd
 from test_fw_i2c import SPEC, measure
 
 START, WRITE, RACK, RNACK, STOP = 0, 1, 2, 3, 4

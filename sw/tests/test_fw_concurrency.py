@@ -6,8 +6,8 @@ import pytest
 
 from fw_helpers import Bench, build, stim_device, div_floor
 from fw_models import I2cBus, I2cTarget, SpiTargetModel
-from polyglot.refdec import uart_decode, uart_wave
-from polyglot.trace import have_sigrok, sigrok, write_vcd
+from lyrebird.refdec import uart_decode, uart_wave
+from lyrebird.trace import have_sigrok, sigrok, write_vcd
 
 F = 60_000_000
 

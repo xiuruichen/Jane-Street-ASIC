@@ -2,7 +2,7 @@
 
 Website and playground: https://xiuruichen.github.io/Jane-Street-ASIC/
 
-> **Name change:** this project was called *Polyglot* until Dec 11, 2026. It is now **Lyrebird**, after the bird that imitates any sound it hears. Code identifiers (`sw/polyglot/`, `tt_um_polyglot`, `polyglot_chip`) are renamed in one atomic commit during the current RTL fix round; until then the old names in paths and commands are correct.
+> **Name change:** this project was called *Polyglot* until Dec 11, 2026. It is now **Lyrebird**, after the bird that imitates any sound it hears. The code follows since Dec 22, 2026 (`sw/lyrebird/`, `tt_um_lyrebird`, `lyrebird_chip`). Dated records (`docs/superpowers/`, `docs/research/`, `docs/process/`) and tags up to `v3-closes` keep the old name.
 
 **A small array of cycle-exact bit engines that speaks any serial protocol as firmware, with the line coding, CRC and clock recovery in hardware instead of in the program.**
 
@@ -21,7 +21,7 @@ No block is named after a protocol. UART, SPI, I2C, 1-Wire, WS2812, low-speed US
 | Deliverable | State | Evidence |
 |---|---|---|
 | ISA spec | ✅ | [`docs/isa.md`](docs/isa.md), v1.2, executable and binding; changelog in the file. Operand layouts, engine/chip model and DMEM rules are normative. |
-| Golden model (engine, chip, SPI target, DMEM) | ✅ | `sw/polyglot/`; cycle-accurate, snapshot of every state element per clk. The whole Python suite, slow tests included, runs in CI on every push that touches code, filtered by path (docs-only pushes skip it). At `49d5fef` (CI run [49893193685](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49893193685)) the standard job, which runs with `--div-min=2` (the hardware minimum divider since the pipelined fetch), collected 2,117 tests: 2,113 passed, 0 failed, 0 skipped, 4 strict xfails (known limitations, see below), 91 deselected. The 91 deselected tests need divider 1; each has a divider-2 twin (47) or a documented limit (44), see "Tests that need divider 1" in [`docs/protocols.md`](docs/protocols.md). A missing oracle fails the job. Tagged `model-v1.1`. |
+| Golden model (engine, chip, SPI target, DMEM) | ✅ | `sw/lyrebird/`; cycle-accurate, snapshot of every state element per clk. The whole Python suite, slow tests included, runs in CI on every push that touches code, filtered by path (docs-only pushes skip it). At `49d5fef` (CI run [49893193685](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49893193685)) the standard job, which runs with `--div-min=2` (the hardware minimum divider since the pipelined fetch), collected 2,117 tests: 2,113 passed, 0 failed, 0 skipped, 4 strict xfails (known limitations, see below), 91 deselected. The 91 deselected tests need divider 1; each has a divider-2 twin (47) or a documented limit (44), see "Tests that need divider 1" in [`docs/protocols.md`](docs/protocols.md). A missing oracle fails the job. Tagged `model-v1.1`. |
 | Assembler (`pasm`) | ✅ | [`docs/pasm.md`](docs/pasm.md); words come from the same `isa.encode` the model decodes, round-trip tested. Macros, `.wrap`, `.config`, `baud=`. `--timing` analysis implemented and checked against the model. |
 | Protocol firmware | 🚧 | **101 programs on the golden model: 59 distinct protocol families (55 protocols and 4 signal utilities) in 78 programs, plus 23 device or framing variants.** 13 programs have only a self-written oracle. Split table and lists: [`docs/protocols.md`](docs/protocols.md) "Breadth split" (one counting rule, stated in the matrix), model-tested at the real 60 MHz clock with spec timing asserted on the trace: UART, SPI (controller and target), I2C (controller and target), SMBus with PEC, 24xx EEPROM, 1-Wire, WS2812, SK6812, APA102, low-speed USB endpoint zero, 10BASE-T transmit, CAN transmit, JTAG, SWD, PS/2 (device and host), IR NEC and RC-5, DMX512, MIDI, LIN, Modbus RTU, DALI, Wiegand, I2S, PDM, DShot, SENT, HDLC, MDIO, SPI flash, MAX7219, HD44780 LCD, servo, stepper, quadrature, I2C multi-master with arbitration, CAN ACK node, SMBus host, 1-Wire ROM search, S/PDIF transmit (two engines), DS1307 RTC access, Sony SIRC and RC-5 receivers, DMX512 receiver, SSI absolute encoder, STM8 SWIM, AVR PDI, DS1302, SD native command line and more. Most are checked by sigrok decoders or crcmod; self-checked ones are labelled. Full list: [protocol matrix](docs/protocols.md). 10BASE-T receive exists on the model (`ethernet_rx.pasm`) with a known hunting limitation (see [Known limitations](#known-limitations)). Low-speed USB worst-case handshake turnaround at divider 2 is 198 clks, 2.55 bit times of margin to the 300-clk limit (it was 262 clks; `docs/usb.md`, `test_usb_ls_turnaround_margin_with_stuffed_data`). Low-speed USB enumeration completes against an independent host model, and still does with the host clock off by ±5% (spec ±1.5%). |
 | RTL (SystemVerilog) | 🚧 | `rtl/`. Done: fetch, 16.8 divider, wrap, all JMP conditions that need no I/O, SET/SETR, MOV (NONE/INV/REV via one shared funnel shifter), ALU, JTAB, timer, side-set, illegal-instruction flag, IN/OUT, FIFOs, WAIT and IRQ (tasks R2 to R4). The chip top (`rtl/chip.sv`: 2 engines, SPI host, SRAM macros) is on `main` and tagged `v0-safe`. Built and tested as separate blocks, not yet wired into the engine: line coder and CRC (the engine still has a tied-off CRC bank shell). Engine area is not quoted here: the figures for the engine with CRC and line coder live on branches, not on `main` (see [Decided or in progress, not on main](#decided-or-in-progress-not-on-main)). The H7 test harden gives about 120k µm² per engine at synthesis ([`spike-results.md`](docs/research/spike-results.md), "FP4 harden 7"). Mutation results: see the Mutation testing row below. Plan: [`docs/superpowers/plans/2026-12-10-phase2-rtl.md`](docs/superpowers/plans/2026-12-10-phase2-rtl.md). |
@@ -47,15 +47,15 @@ pip install -e "sw[dev]"                      # golden model, pasm, tests (pytes
 ./scripts/judge_replay.sh                     # one command: model demo, model tests, formal, lockstep build
 
 # 1. assemble a firmware file (UART TX, 115200 baud) and look at it
-python -m polyglot.asm sw/firmware/uart_tx_line.pasm -D BAUD=115200 -o uart_tx.json
-python -m polyglot.asm --disasm uart_tx.json | head
+python -m lyrebird.asm sw/firmware/uart_tx_line.pasm -D BAUD=115200 -o uart_tx.json
+python -m lyrebird.asm --disasm uart_tx.json | head
 
 # 2. run it on the cycle-exact chip model, loaded over the SPI host pins, and decode the TX pin
 python - <<'PY'
 import sys; sys.path.insert(0, "sw/tests")
 from fw_helpers import Bench, build            # chip + SPI host driver + pin recorder
-from polyglot.refdec import uart_decode
-from polyglot.trace import write_vcd
+from lyrebird.refdec import uart_decode
+from lyrebird.trace import write_vcd
 prog = build("uart_tx_line.pasm", BAUD=115200)
 b = Bench(n=2); b.add_net("tx", lambda b: b.pin(14))
 b.load(0, prog, tx_ring=(0, 32)); b.host.start(1)   # IMEM + config over SPI, then run
@@ -252,7 +252,7 @@ docs/writeup/            running write-up notebook
 docs/research/           competition notes, spike results, IR-drop question
 docs/process/            judge log and rubric, risk register
 docs/superpowers/        design spec and implementation plans
-sw/polyglot/             golden model, chip model, pasm, host driver, decoders
+sw/lyrebird/             golden model, chip model, pasm, host driver, decoders
 sw/firmware/             protocol firmware (.pasm)
 sw/tests/                unit, property and firmware tests
 rtl/                     SystemVerilog chip (engine, shifter, pin merge; generated isa_pkg.sv)
@@ -326,7 +326,7 @@ Several people and agents push to `main`, so each area has one owner at a time:
 
 | Lane | Paths | Owner |
 |---|---|---|
-| RTL and lockstep | `rtl/`, `test/lockstep/`, `sw/polyglot/{engine,engine_ops,chip,fuzz,gen_hw}.py`, `.github/workflows/hw.yaml` | RTL task in progress (one at a time) |
+| RTL and lockstep | `rtl/`, `test/lockstep/`, `sw/lyrebird/{engine,engine_ops,chip,fuzz,gen_hw}.py`, `.github/workflows/hw.yaml` | RTL task in progress (one at a time) |
 | Protocol firmware | `sw/firmware/`, `sw/tests/test_fw_*.py`, `sw/tests/fw_models.py`, `docs/protocols.md` | Firmware contributors (Max Sun, protocol agent) |
 | Physical design | `src/`, `info.yaml`, floorplan spikes | Harden task (never two hardens at once) |
 | Docs and process | `README.md`, `docs/writeup/`, `docs/process/`, plans | Principal engineer (Claude) |

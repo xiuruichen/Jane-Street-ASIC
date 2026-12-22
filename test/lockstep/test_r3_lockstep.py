@@ -13,12 +13,12 @@ import pytest
 from hypothesis import given, settings, strategies as st
 
 from harness import LockstepMismatch, Stimulus, run_lockstep
-from polyglot import gen_hw
-from polyglot.asm import disassemble
-from polyglot.chip import Chip
-from polyglot.engine import EngineConfig
-from polyglot.fuzz import ALL_OPS, MIDRUN_REGS, configs, programs, raw_word, words
-from polyglot.isa import Cond, Instr, MovOp, MovReg, Op, SetDst, SetrDst, WaitSrc, encode
+from lyrebird import gen_hw
+from lyrebird.asm import disassemble
+from lyrebird.chip import Chip
+from lyrebird.engine import EngineConfig
+from lyrebird.fuzz import ALL_OPS, MIDRUN_REGS, configs, programs, raw_word, words
+from lyrebird.isa import Cond, Instr, MovOp, MovReg, Op, SetDst, SetrDst, WaitSrc, encode
 from test_jmp_lockstep import stimuli
 
 M32 = 0xFFFFFFFF

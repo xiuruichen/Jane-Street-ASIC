@@ -4,8 +4,8 @@ import pytest
 
 from fw_helpers import Bench, build
 from fw_models import OneWireSlave, PulledUpLine
-from polyglot.crc import CRC8_MAXIM, crc_bytes
-from polyglot.trace import F_CLK, have_sigrok, sigrok, write_vcd
+from lyrebird.crc import CRC8_MAXIM, crc_bytes
+from lyrebird.trace import F_CLK, have_sigrok, sigrok, write_vcd
 
 RESET, WRITE8, READ8, WRITE1, READ1 = 0, 1, 2, 3, 4
 US = F_CLK // 1_000_000

@@ -8,7 +8,7 @@ import pytest
 
 from fw_helpers import Bench, build, stim_device
 from fw_models import first_change, sigrok_run
-from polyglot.trace import have_sigrok
+from lyrebird.trace import have_sigrok
 from test_fw_ir import nec_word, nec_wave, run_nec, run_nec_rx, run_rc5, rc5_word
 from test_fw_sensors import (ODD_PARITY_1BIT, run_prog, wiegand_frame, wiegand_pulses, CARDS,
                              dali_decode, quad_count)

@@ -4,7 +4,7 @@ import pytest
 
 from fw_helpers import Bench, build
 from fw_models import first_change, sigrok_run
-from polyglot.trace import have_sigrok, scaled_rate
+from lyrebird.trace import have_sigrok, scaled_rate
 
 needs_sigrok = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
 F = 60_000_000
@@ -111,7 +111,7 @@ RUNNING_WIRE = [0x90, 60, 100, 62, 100, 64, 0, 0x80, 64, 0, 60, 0, 0xC1, 5, 6, 0
 
 
 def test_midi_running_status_wire_bytes():
-    from polyglot.refdec import uart_decode
+    from lyrebird.refdec import uart_decode
     b, prog = run_midi(RUNNING)
     ch = [(c, v) for c, v in b.rec.changes["tx"] if c > 3000]
     got = uart_decode(ch, F / 31250, b.rec.end)
@@ -171,7 +171,7 @@ def run_lin(frames, **defs):
 
 
 def lin_wire(b):
-    from polyglot.refdec import uart_decode
+    from lyrebird.refdec import uart_decode
     ch = [(c, v) for c, v in b.rec.changes["tx"] if c > 3000]
     return uart_decode(ch, F / 19200, b.rec.end)
 

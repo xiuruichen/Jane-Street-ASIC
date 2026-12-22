@@ -1,4 +1,4 @@
-"""Polyglot ISA v1.1: single source of truth for the instruction encoding.
+"""Lyrebird ISA v1.1: single source of truth for the instruction encoding.
 
 32-bit word: [31:27] op, [26:22] delay, [21:18] side, [17:0] operand.
 Operand fields are packed MSB-first in FIELDS order, left-justified in the

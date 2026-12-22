@@ -8,7 +8,7 @@ import pytest
 
 from fw_helpers import Bench, build, fw_source, ticks_clks
 
-from polyglot.asm import assemble
+from lyrebird.asm import assemble
 
 
 

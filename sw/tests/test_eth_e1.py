@@ -20,8 +20,8 @@ import zlib
 import pytest
 
 from fw_helpers import Bench, build
-from polyglot.firmware import ethernet_tx_words
-from polyglot.refdec import level
+from lyrebird.firmware import ethernet_tx_words
+from lyrebird.refdec import level
 
 scapy = pytest.importorskip("scapy.all")
 

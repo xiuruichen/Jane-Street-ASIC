@@ -1,4 +1,4 @@
-// Mirrors: the engine tx_fifo / rx_fifo (sw/polyglot/engine.py, "FIFOs, autopush, autopull" in docs/isa.md;
+// Mirrors: the engine tx_fifo / rx_fifo (sw/lyrebird/engine.py, "FIFOs, autopush, autopull" in docs/isa.md;
 // `fifo_depth` is a build-time parameter, 2 or 4). Pointer FIFO, one producer and one consumer, DEPTH a power of
 // two. The model applies the engine's own op first and the host op of the clk afterwards, so the two port rules
 // follow the state AFTER the other side's op of the same clk:

@@ -7,7 +7,7 @@ import pytest
 
 from fw_helpers import Bench, build
 from fw_models import SpiMasterModel
-from polyglot.trace import have_sigrok, sigrok, write_vcd
+from lyrebird.trace import have_sigrok, sigrok, write_vcd
 
 
 def D1(v):

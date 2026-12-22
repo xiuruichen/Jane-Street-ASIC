@@ -3,10 +3,10 @@ import struct
 import pytest
 
 from fw_helpers import Bench, build, div_floor
-from polyglot.firmware import USB_EP0_STALL, usb_ep0_address_instruction, usb_ep0_in_words
-from polyglot.refdec import level
-from polyglot.regmap import G_IRQ_FLAGS
-from polyglot.trace import have_sigrok, sigrok, write_vcd
+from lyrebird.firmware import USB_EP0_STALL, usb_ep0_address_instruction, usb_ep0_in_words
+from lyrebird.refdec import level
+from lyrebird.regmap import G_IRQ_FLAGS
+from lyrebird.trace import have_sigrok, sigrok, write_vcd
 
 
 J, K, SE0 = 1, 2, 0

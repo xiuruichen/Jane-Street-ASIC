@@ -10,7 +10,7 @@ from hypothesis import strategies as st
 sys.path.insert(0, str(Path(__file__).resolve().parent / "host"))
 import hostlib as hl  # noqa: E402
 
-from polyglot import regmap as rm  # noqa: E402
+from lyrebird import regmap as rm  # noqa: E402
 
 atexit.register(hl.close_all)
 

@@ -6,7 +6,7 @@ SIM ?= icarus
 FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(PWD)/../src
-PROJECT_SOURCES = isa_pkg.sv alu_add.sv chip.sv crc_actmux.sv crc_core.sv crc_reg.sv divider.sv dmem_rings.sv dmem_tdm.sv engine.sv fetch.sv fifo.sv fifo_tx2.sv host_dmem.sv host_eng_regs.sv host_if.sv host_regs.sv host_spi.sv line_cfg.sv line_rx.sv line_tx.sv pin_spread.sv pinmux.sv polyglot_chip.sv regmap.sv rot16.sv sel_dup.sv shifter.sv spi_target.sv sync2.sv sram_bb.v tt_um_polyglot.v
+PROJECT_SOURCES = isa_pkg.sv alu_add.sv chip.sv crc_actmux.sv crc_core.sv crc_reg.sv divider.sv dmem_rings.sv dmem_tdm.sv engine.sv fetch.sv fifo.sv fifo_tx2.sv host_dmem.sv host_eng_regs.sv host_if.sv host_regs.sv host_spi.sv line_cfg.sv line_rx.sv line_tx.sv lyrebird_chip.sv pin_spread.sv pinmux.sv regmap.sv rot16.sv sel_dup.sv shifter.sv spi_target.sv sync2.sv sram_bb.v tt_um_lyrebird.v
 
 # Behavioural model of the IHP SRAM macro (RTL and gate level simulation).
 # SIM also skips the macro's blackbox declaration in src/sram_bb.v.

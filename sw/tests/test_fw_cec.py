@@ -4,8 +4,8 @@ every low and total time against the CEC timing windows, decodes the bytes by th
 import pytest
 
 from fw_helpers import Bench, build, fw_source
-from polyglot.asm import assemble
-from polyglot.trace import have_sigrok
+from lyrebird.asm import assemble
+from lyrebird.trace import have_sigrok
 
 needs_sigrok = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
 FCLK = 60_000_000
@@ -141,7 +141,7 @@ def test_cec_real_clock_timing():
 @needs_sigrok
 @pytest.mark.parametrize("msg", [MSG, [0x45, 0x70, 0x10, 0x00]])
 def test_sigrok_cec_decodes_the_frame_and_acks(tmp_path, msg):
-    from polyglot.trace import sigrok, write_vcd
+    from lyrebird.trace import sigrok, write_vcd
     b, fol, got, prog = run([msg])
     vcd = tmp_path / "cec.vcd"
     write_vcd(vcd, b.rec, ["cec"], f_clk=FCLK * 60 / 3000, real=True, start=0)

@@ -6,8 +6,8 @@ import pytest
 
 from fw_helpers import Bench, build
 from fw_models import first_change, sigrok_run
-from polyglot.crc import CrcConfig
-from polyglot.trace import have_sigrok
+from lyrebird.crc import CrcConfig
+from lyrebird.trace import have_sigrok
 
 needs_sigrok = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
 
@@ -192,7 +192,7 @@ def test_mdio_sigrok(tmp_path):
 def test_sk6812_rgbw_timing_and_bits():
     px = [0xFF000000, 0x00FF0000, 0x0000FF00, 0x000000FF, 0x12345678, 0xA5A5A5A5]
     b, prog = run_prog("sk6812_rgbw_tx.pasm", px, len(px) * 72 * 32 + 30000, {"din": lambda b: b.pin(14)})
-    from polyglot.refdec import ws2812_pulses
+    from lyrebird.refdec import ws2812_pulses
     pulses = ws2812_pulses(b.rec.changes["din"], 60_000_000)
     assert len(pulses) == 32 * len(px)
     # SK6812 datasheet nominals (ns): T0H 300, T0L 900, T1H 600, T1L 600, each +-150

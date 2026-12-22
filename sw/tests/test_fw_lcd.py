@@ -3,7 +3,7 @@ import pytest
 
 from fw_helpers import Bench, build
 from fw_models import first_change, sigrok_run
-from polyglot.trace import have_sigrok
+from lyrebird.trace import have_sigrok
 
 needs_sigrok = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
 PRETEND = 200_000          # 10 us tick at div 2: the VCD time base seen by the decoder

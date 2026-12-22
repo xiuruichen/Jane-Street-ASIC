@@ -26,13 +26,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[2] / "sw"))   # this worktree's polyglot, not an installed copy
+sys.path.insert(0, str(HERE.parents[2] / "sw"))   # this worktree's lyrebird, not an installed copy
 
-from polyglot import host as host_mod  # noqa: E402
-from polyglot import regmap as rm  # noqa: E402
-from polyglot import spi_target as sp  # noqa: E402
-from polyglot.chip import Chip  # noqa: E402
-from polyglot.host import SpiHost  # noqa: E402
+from lyrebird import host as host_mod  # noqa: E402
+from lyrebird import regmap as rm  # noqa: E402
+from lyrebird import spi_target as sp  # noqa: E402
+from lyrebird.chip import Chip  # noqa: E402
+from lyrebird.host import SpiHost  # noqa: E402
 
 M32 = 0xFFFFFFFF
 CHUNK = 48

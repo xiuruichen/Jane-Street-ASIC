@@ -3,8 +3,8 @@ independent frame checker (``check_frame``: row/column parity and stop bit; self
 import pytest
 
 from fw_helpers import Bench, build, fw_source, stim_device
-from polyglot.asm import assemble
-from polyglot.trace import have_sigrok
+from lyrebird.asm import assemble
+from lyrebird.trace import have_sigrok
 
 needs_sigrok = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
 FCLK = 60_000_000
@@ -118,7 +118,7 @@ def test_em4100_real_clock_timing():
 @needs_sigrok
 @pytest.mark.parametrize("tag", [0x0123456789, 0xDEADBEEF42])
 def test_sigrok_em4100_accepts_the_waveform_and_the_firmware_agrees(tmp_path, tag):
-    from polyglot.trace import sigrok, write_vcd
+    from lyrebird.trace import sigrok, write_vcd
     bits = frame_bits(tag)
     div = 60
     b, words, t = run(bits, div=div, frames=2)
@@ -133,7 +133,7 @@ def test_sigrok_em4100_accepts_the_waveform_and_the_firmware_agrees(tmp_path, ta
 # ---- planted faults ------------------------------------------------------------------------------
 @needs_sigrok
 def test_sigrok_rejects_a_row_parity_error(tmp_path):
-    from polyglot.trace import sigrok, write_vcd
+    from lyrebird.trace import sigrok, write_vcd
     bits = frame_bits(0x0123456789, bad_row=3)
     b, words, t = run(bits, frames=2)
     assert words and check_frame(words_to_bits(words)) == "row parity 3"

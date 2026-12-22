@@ -6,10 +6,10 @@ import struct
 from bisect import bisect_left
 
 from fw_helpers import Bench, build
-from polyglot.firmware import USB_EP0_STALL, usb_ep0_in_words
-from polyglot.isa import Instr, Op, SetrDst, encode
-from polyglot.regmap import E_REGS, G_IRQ_FLAGS
-from polyglot.usb_host import J, K, SE0, bus_edges, decode_edges
+from lyrebird.firmware import USB_EP0_STALL, usb_ep0_in_words
+from lyrebird.isa import Instr, Op, SetrDst, encode
+from lyrebird.regmap import E_REGS, G_IRQ_FLAGS
+from lyrebird.usb_host import J, K, SE0, bus_edges, decode_edges
 from usb_protocol.emitters import DeviceDescriptorCollection
 from usb_protocol.types import DescriptorTypes
 

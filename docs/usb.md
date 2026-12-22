@@ -3,7 +3,7 @@
 A USB 1.1 low-speed device (1.5 Mb/s, D- = P0, D+ = P1, external D- pull-up) enumerates
 against an independent host model on the cycle-exact `Chip` model at f_clk = 60 MHz
 (40 clks per bit). Tests: `sw/tests/test_usb_enum.py` (with `usb_bench.py`), host and
-trace decoder: `sw/polyglot/usb_host.py`.
+trace decoder: `sw/lyrebird/usb_host.py`.
 
 ## What runs where
 

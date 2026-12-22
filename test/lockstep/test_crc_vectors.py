@@ -3,7 +3,7 @@ message + transmitted CRC in wire order). Check string "123456789"."""
 import pytest
 
 from crc_ref import cfg_writes
-from polyglot import crc as C
+from lyrebird import crc as C
 from proc import proc
 
 MSG = b"123456789"

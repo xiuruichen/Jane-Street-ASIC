@@ -3,7 +3,7 @@ module mapped;
   reg clk = 0, rst_n = 0;
   reg [7:0] ui_in = 64;
   wire [7:0] uo_out, uio_out, uio_oe;
-  polyglot_top dut (.clk(clk), .rst_n(rst_n), .ena(1'b1), .ui_in(ui_in),
+  lyrebird_top dut (.clk(clk), .rst_n(rst_n), .ena(1'b1), .ui_in(ui_in),
                     .uio_in(8'd0), .uo_out(uo_out), .uio_out(uio_out), .uio_oe(uio_oe));
   task tick;
     begin #8 clk = 1; #8 clk = 0; #1; end

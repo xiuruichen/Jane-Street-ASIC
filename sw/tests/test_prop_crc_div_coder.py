@@ -6,10 +6,10 @@ import pytest
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
-from polyglot.coder import CoderConfig, Enc, RxCoder, TxCoder
-from polyglot.crc import (CRC5_USB, CRC8_MAXIM, CRC15_CAN, CRC16_USB, CRC32_ETH, Crc,
+from lyrebird.coder import CoderConfig, Enc, RxCoder, TxCoder
+from lyrebird.crc import (CRC5_USB, CRC8_MAXIM, CRC15_CAN, CRC16_USB, CRC32_ETH, Crc,
                           CrcConfig, crc_bytes)
-from polyglot.divider import Divider
+from lyrebird.divider import Divider
 
 from test_prop_common import scaled
 
@@ -21,7 +21,7 @@ def _rev(v: int, w: int) -> int:
 
 
 def reference_crc(cfg: CrcConfig, data: bytes) -> int:
-    """Rocksoft-model reference, independent of polyglot.crc (reflects whole
+    """Rocksoft-model reference, independent of lyrebird.crc (reflects whole
     bytes, then runs the MSB-first shift register)."""
     w, mask = cfg.width, (1 << cfg.width) - 1
     reg = cfg.init & mask

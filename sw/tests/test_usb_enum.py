@@ -1,6 +1,6 @@
 """U1: low-speed USB device enumeration on the Chip model (2 engines, 60 MHz).
 
-Independent oracles: host state machine + trace decoder in polyglot.usb_host
+Independent oracles: host state machine + trace decoder in lyrebird.usb_host
 (third-party crccheck CRC-16, usb_protocol descriptor emit/parse), and sigrok
 usb_signalling / usb_packet / usb_request on the VCD of the whole bus.
 """
@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from polyglot.trace import have_sigrok, sigrok, write_vcd
-from polyglot.usb_host import (crc16, Faults, LsHost, check_packet, crc5, data_pkt, pid_byte,
+from lyrebird.trace import have_sigrok, sigrok, write_vcd
+from lyrebird.usb_host import (crc16, Faults, LsHost, check_packet, crc5, data_pkt, pid_byte,
                                token)
 from usb_bench import DMEM_WORDS_USED, DeviceCtl, Wire
 from usb_protocol.types import DescriptorTypes

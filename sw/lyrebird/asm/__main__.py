@@ -1,4 +1,4 @@
-"""CLI: ``python -m polyglot.asm in.pasm -o out.json`` and ``--disasm in.json``."""
+"""CLI: ``python -m lyrebird.asm in.pasm -o out.json`` and ``--disasm in.json``."""
 
 from __future__ import annotations
 
@@ -31,8 +31,8 @@ def _report(path: Path, src: str, e: AsmError) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m polyglot.asm",
-                                 description="Polyglot pasm assembler / disassembler")
+    ap = argparse.ArgumentParser(prog="python -m lyrebird.asm",
+                                 description="Lyrebird pasm assembler / disassembler")
     ap.add_argument("input", type=Path, help="source .pasm (or .json with --disasm)")
     ap.add_argument("-o", "--output", type=Path, help="output file (default: stdout)")
     ap.add_argument("--disasm", action="store_true", help="disassemble a JSON image")

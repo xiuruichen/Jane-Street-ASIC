@@ -5,11 +5,11 @@ hook is also fuzzed through ``test_random_r4_lockstep`` (``exec_events`` in the 
 import pytest
 
 from harness import Stimulus, run_lockstep
-from polyglot import gen_hw
-from polyglot.chip import Chip
-from polyglot.engine import EngineConfig
-from polyglot.fuzz import words
-from polyglot.isa import Cond, Op, SetDst, SetrDst, WaitSrc, encode
+from lyrebird import gen_hw
+from lyrebird.chip import Chip
+from lyrebird.engine import EngineConfig
+from lyrebird.fuzz import words
+from lyrebird.isa import Cond, Op, SetDst, SetrDst, WaitSrc, encode
 from test_r3_lockstep import I, jmp, setx, sety, wait
 
 
@@ -21,7 +21,7 @@ def final(prog, stim, clks, cfg=None):
     ev = {}
     for t, e, w in stim.exec_events:
         ev.setdefault(t, []).append((e, w))
-    from polyglot import regmap
+    from lyrebird import regmap
     cev = {t: ((e + 1) << 8 | regmap.E_REGS[r], v) for t, e, r, v in stim.cfg_events}
     from harness import _ctrl_events
     ce = _ctrl_events(stim, clks)

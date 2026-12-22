@@ -14,8 +14,8 @@ from collections import deque
 import pytest
 
 from fw_helpers import Bench, build, fw_source
-from polyglot.asm import assemble
-from polyglot.trace import F_CLK
+from lyrebird.asm import assemble
+from lyrebird.trace import F_CLK
 
 US = F_CLK // 1_000_000
 POS_BITS = 13

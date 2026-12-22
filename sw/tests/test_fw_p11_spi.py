@@ -4,7 +4,7 @@ import pytest
 
 from fw_helpers import Bench, build
 from fw_models import SpiMode0Device, bits_to_bytes, crc7_sd, first_change, sigrok_run
-from polyglot.trace import have_sigrok
+from lyrebird.trace import have_sigrok
 
 needs_sigrok = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
 F = 60_000_000

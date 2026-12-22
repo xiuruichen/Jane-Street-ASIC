@@ -4,7 +4,7 @@ without EWEN, busy forever) must be visible."""
 import pytest
 
 from fw_helpers import Bench, build
-from polyglot.trace import have_sigrok
+from lyrebird.trace import have_sigrok
 
 needs_sigrok = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
 US = 60
@@ -170,7 +170,7 @@ def test_sequential_read_of_consecutive_words():
 
 @needs_sigrok
 def test_agrees_with_sigrok_microwire_and_eeprom93xx(tmp_path):
-    from polyglot.trace import sigrok, write_vcd
+    from lyrebird.trace import sigrok, write_vcd
     words = EWEN + write_cmd(5, 0xBEEF) + read_cmd(5)
     b, got, m = run(words, 3)
     vcd = tmp_path / "mw.vcd"

@@ -1,5 +1,5 @@
 // Differential test of rtl/spi_target.sv: the chip-facing shell must be a transparent wrapper of the decoder
-// rtl/host_spi.sv (itself lockstep-verified against sw/polyglot/spi_target.py by test/lockstep/test_host_*.py through
+// rtl/host_spi.sv (itself lockstep-verified against sw/lyrebird/spi_target.py by test/lockstep/test_host_*.py through
 // host_if). The same random SPI traffic (mode 0, SCK = clk/4, random commands and payloads, random mid-frame CS_n
 // release, random clear) and random read-data inputs drive both; every output of the shell must equal the decoder's
 // in every clk. Found by mutation testing: the chip lockstep drives the host back door, so no other test reaches the

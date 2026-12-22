@@ -22,11 +22,11 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "Vpolyglot_dbg.h"
-#include "Vpolyglot_dbg___024root.h"
+#include "Vlyrebird_dbg.h"
+#include "Vlyrebird_dbg___024root.h"
 #include "verilated.h"
 
-static Vpolyglot_dbg* top;
+static Vlyrebird_dbg* top;
 static VerilatedContext* ctx;
 static bool dump_each = false;
 
@@ -41,7 +41,7 @@ static void rebuild(unsigned seed) {
   ctx->randReset(2);
   ctx->randSeed((int)seed);
   ctx->assertOn(false);  // random pre-reset flops may break any invariant; `R` turns assertions on after reset
-  top = new Vpolyglot_dbg{ctx};
+  top = new Vlyrebird_dbg{ctx};
   top->rst_n = 0;
   top->ui_in = top->uio_in = 0;
   top->dbg_run = top->dbg_halt = top->dbg_step = top->dbg_restart = 0;

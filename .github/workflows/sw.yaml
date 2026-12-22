@@ -1,7 +1,7 @@
 name: sw
 # The whole Python suite (sw/tests), slow tests included, split over shards. Oracles (sigrok-cli with its
 # decoders, tshark, scapy, usb_protocol, crccheck) must be present: a missing one fails the job and
-# so does a skipped test (POLYGLOT_REQUIRE_ORACLES=1, see sw/tests/conftest.py).
+# so does a skipped test (LYREBIRD_REQUIRE_ORACLES=1, see sw/tests/conftest.py).
 # Second mode "div2" (pytest --div-min=2, the divider-2 clock fallback) runs on dispatch and nightly only.
 on:
   push:
@@ -73,7 +73,7 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
-      POLYGLOT_REQUIRE_ORACLES: "1"
+      LYREBIRD_REQUIRE_ORACLES: "1"
       USB_ARTIFACT_DIR: ${{ github.workspace }}/usb-artifacts
     steps:
       - uses: actions/checkout@v6

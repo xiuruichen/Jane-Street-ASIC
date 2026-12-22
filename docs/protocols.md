@@ -1,6 +1,6 @@
 # Protocol firmware
 
-Each program runs on the cycle-accurate `Chip` model at 60 MHz with two engines. The tests load and start it over `SpiHost`, move data through DMEM rings, and exercise the external pins. Firmware lives in `sw/firmware/` and the tests are `sw/tests/test_fw_*.py`. Python peers, the reference decoders in `sw/polyglot/refdec.py`, sigrok VCD decoders and Scapy provide the checks listed below. The results cover the chip model.
+Each program runs on the cycle-accurate `Chip` model at 60 MHz with two engines. The tests load and start it over `SpiHost`, move data through DMEM rings, and exercise the external pins. Firmware lives in `sw/firmware/` and the tests are `sw/tests/test_fw_*.py`. Python peers, the reference decoders in `sw/lyrebird/refdec.py`, sigrok VCD decoders and Scapy provide the checks listed below. The results cover the chip model.
 
 Pin map used by the original firmware (logical pins): UART TX P14, UART RX P11, SPI controller SCK/MOSI/CS = P0/P1/P2 and MISO P8, SPI target MOSI/SCK/CS = P8/P9/P10 and MISO P13, I2C controller SCL/SDA = P0/P1, 1-Wire DQ = P0, WS2812 DIN = P14.
 
@@ -27,7 +27,7 @@ Pin map used by the original firmware (logical pins): UART TX P14, UART RX P11, 
 
 ## Host word formats for the additional firmware
 
-The helpers below live in `polyglot.firmware`. They return words for `SpiHost.tx_push` except for `usb_ep0_address_instruction`, which returns a word for `SpiHost.exec`.
+The helpers below live in `lyrebird.firmware`. They return words for `SpiHost.tx_push` except for `usb_ep0_address_instruction`, which returns a word for `SpiHost.exec`.
 
 | Firmware | Logical pins | Ring interface |
 |---|---|---|

@@ -1,4 +1,4 @@
-// Mirrors: the fetch/next-pc part of sw/polyglot/engine.py Engine.step and sw/polyglot/engine_ops.py
+// Mirrors: the fetch/next-pc part of sw/lyrebird/engine.py Engine.step and sw/lyrebird/engine_ops.py
 // (docs/isa.md "Tick behaviour": pc, hardware wrap v1.2, JMP/JTAB/OUT PC/MOV PC targets, host EXEC injection,
 // restart to pc 0). IMEM is a synchronous SRAM macro outside this module (one read per clk): `imem_addr` is
 // the address presented this clk, `imem_q` the word returned for the previous one.

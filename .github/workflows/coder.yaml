@@ -5,7 +5,7 @@ on:
     paths:
       - "rtl/**"
       - "test/lockstep/**"
-      - "sw/polyglot/**"
+      - "sw/lyrebird/**"
       - "sw/pyproject.toml"
       - ".github/workflows/coder.yaml"
   workflow_dispatch:

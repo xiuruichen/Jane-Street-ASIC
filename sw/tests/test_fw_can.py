@@ -1,7 +1,7 @@
 import pytest
 
 from fw_helpers import Bench, build
-from polyglot.firmware import can_tx_words
+from lyrebird.firmware import can_tx_words
 
 
 BIT_CLKS = 120

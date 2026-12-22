@@ -2,7 +2,7 @@
 
 The golden ``Chip`` is driven by ``SpiHost`` through its pins only (no back door): config writes, IMEM load, TX
 pushes, CTRL, EXEC, register reads and writes, random engine input pins. Every clk's pin inputs and the model's
-snapshot are recorded, then the identical pin stream is replayed into the whole RTL chip (``polyglot_dbg``: sync2,
+snapshot are recorded, then the identical pin stream is replayed into the whole RTL chip (``lyrebird_dbg``: sync2,
 host_if, N=2 engines, pin merge, IRQ flags, IMEM macros written through the host path) and every implemented debug
 key plus the three output buses (uo_out incl. MISO and IRQ_OUT, uio_out, uio_oe) is compared after every clk.
 
@@ -24,10 +24,10 @@ import pytest
 from hypothesis import Phase, given, settings, strategies as st
 
 from harness import LockstepMismatch, Vproc, _check_config, _diff, _report, shared_proc
-from polyglot import gen_hw, regmap
-from polyglot.chip import Chip
-from polyglot.fuzz import ALL_OPS, MIDRUN_REGS, configs, programs, reg_writes, words
-from polyglot.host import SpiHost
+from lyrebird import gen_hw, regmap
+from lyrebird.chip import Chip
+from lyrebird.fuzz import ALL_OPS, MIDRUN_REGS, configs, programs, reg_writes, words
+from lyrebird.host import SpiHost
 from collections import deque
 from collections.abc import Mapping
 
@@ -205,7 +205,7 @@ def test_chip_spi_lockstep(progs, cfgs, regw, seed, n_events, pin_mode):
 
 def test_chip_spi_smoke():
     """Fixed scenario: zero programs (JMP ALWAYS 0), default configs, a few host events."""
-    from polyglot.engine import EngineConfig
+    from lyrebird.engine import EngineConfig
     tap = record([[], []], [EngineConfig(), EngineConfig()], [("DIV", 0)], 1, 6, 0)
     assert replay(tap, 1) > 1000
 
@@ -214,8 +214,8 @@ def test_chip_spi_irq_w1c_race():
     """Both engines set IRQ 0 every other tick while the host W1Cs IRQ_FLAGS over SPI: the host clear lands in the
     same clk as an engine set about half the time. The model applies the host clear after the engine tick (clear
     wins); a different order in chip.sv shows in the irq_flags snapshot key."""
-    from polyglot.asm import assemble
-    from polyglot.engine import EngineConfig
+    from lyrebird.asm import assemble
+    from lyrebird.engine import EngineConfig
     prog = assemble("loop:\n irq set 0\n irq set 1\n jmp loop\n").words
     tap = Tap(LogChip(n_engines=2))
     h = SpiHost(tap, sck_div=4)
@@ -236,8 +236,8 @@ def test_chip_spi_chain_host_push_collision():
     """Engine 0 chains its RX words to engine 1's TX FIFO (rx_dest = 1) in its TDM slot while the host pushes TX words
     to engine 1 at varying phases: some host pushes land in the clk of the chain move. The model moves the word in
     serve() and then applies the host push (both happen when there is room); the RTL must match every clk."""
-    from polyglot.asm import assemble
-    from polyglot.engine import EngineConfig
+    from lyrebird.asm import assemble
+    from lyrebird.engine import EngineConfig
     p0 = assemble("loop:\n in pins, 4\n push block\n jmp loop\n").words
     p1 = assemble("loop:\n pull block\n jmp loop\n").words
     tap = Tap(LogChip(n_engines=2))
@@ -257,7 +257,7 @@ def test_chip_spi_chain_host_push_collision():
 def test_chip_spi_chain_moves():
     """Engine 0 chains RX words to engine 1's TX FIFO (rx_dest = 1); the host pushes nothing during the run, so only
     the TDM slot logic decides when a word moves."""
-    from polyglot.asm import assemble
+    from lyrebird.asm import assemble
     p0 = assemble("loop:\n in pins, 4\n push block\n jmp loop\n").words
     p1 = assemble("loop:\n pull block\n jmp loop\n").words
     tap = Tap(LogChip(n_engines=2))
@@ -275,8 +275,8 @@ def test_chip_spi_tx_push_room_vs_pop():
     """Engine 1 pops its TX FIFO slowly (divider 40) while the host pushes in bursts at drifting phases: a push into
     a full FIFO in the clk of the engine's pop is accepted (room = !full | pop), otherwise it sets host_ovf. The
     STATUS reads make the sticky flag visible through the pins."""
-    from polyglot.asm import assemble
-    from polyglot.engine import EngineConfig
+    from lyrebird.asm import assemble
+    from lyrebird.engine import EngineConfig
     p1 = assemble("loop:\n pull block\n jmp loop\n").words
     tap = Tap(LogChip(n_engines=2))
     h = SpiHost(tap, sck_div=4)
@@ -296,7 +296,7 @@ def test_chip_spi_tx_push_room_vs_pop():
 
 def test_chip_spi_exec_while_pending():
     """Two EXEC words to a slow halted engine: the second finds one pending and is refused with wr_err."""
-    from polyglot.engine import EngineConfig
+    from lyrebird.engine import EngineConfig
     tap = Tap(LogChip(n_engines=2))
     h = SpiHost(tap, sck_div=4)
     h.idle(4)
@@ -313,7 +313,7 @@ def test_chip_spi_exec_while_pending():
 def test_chip_spi_err_flags_w1c():
     """Provoke wr_err (IMEM write to a running engine) and a host_ovf (third TX push), read STATUS, W1C ERR_FLAGS,
     read STATUS again: the sticky flags and their clear are visible on the pins and in the debug keys."""
-    from polyglot.asm import assemble
+    from lyrebird.asm import assemble
     prog = assemble("loop:\n jmp loop\n").words
     tap = Tap(LogChip(n_engines=2))
     h = SpiHost(tap, sck_div=4)
@@ -333,8 +333,8 @@ def test_chip_spi_err_flags_w1c():
 
 
 def _chain_setup(p1_src, e1_run):
-    from polyglot.asm import assemble
-    from polyglot.engine import EngineConfig
+    from lyrebird.asm import assemble
+    from lyrebird.engine import EngineConfig
     tap = Tap(LogChip(n_engines=2))
     h = SpiHost(tap, sck_div=4, drive=lambda k: (k * 7 & 31, 0))
     h.idle(4)
@@ -357,8 +357,8 @@ def test_chip_spi_chain_backpressure():
 def test_chip_spi_rx_pop_burst():
     """Engine 0 fills its RX FIFO from the pins and is halted; the host reads it with RX_POP (lookahead of the second
     word, commit per word, empty reads), then lets it run again and reads a burst."""
-    from polyglot.asm import assemble
-    from polyglot.engine import EngineConfig
+    from lyrebird.asm import assemble
+    from lyrebird.engine import EngineConfig
     tap = Tap(LogChip(n_engines=2))
     h = SpiHost(tap, sck_div=4, drive=lambda k: (k * 5 & 31, 0))
     h.idle(4)
@@ -383,8 +383,8 @@ def test_chip_spi_rx_pop_burst():
 def test_chip_spi_rx_pop_while_engine_pushes():
     """The engine keeps pushing into its RX FIFO while the host pops it with RX_POP bursts (including empty reads):
     commits land in the same clk as engine pushes, also into an empty FIFO."""
-    from polyglot.asm import assemble
-    from polyglot.engine import EngineConfig
+    from lyrebird.asm import assemble
+    from lyrebird.engine import EngineConfig
     tap = Tap(LogChip(n_engines=2))
     h = SpiHost(tap, sck_div=4, drive=lambda k: (k * 3 & 31, 0))
     h.idle(4)

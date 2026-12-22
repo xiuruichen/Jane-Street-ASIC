@@ -31,8 +31,8 @@ def pytest_addoption(parser):
 def _div_min(request, monkeypatch):
     n = request.config.getoption("--div-min")
     if n > 1 and _FW_TESTS.match(request.node.module.__name__):
-        from polyglot.chip import Chip
-        from polyglot.divider import Divider
+        from lyrebird.chip import Chip
+        from lyrebird.divider import Divider
         init = Chip.__init__
 
         def chip_init(self, *a, **kw):
@@ -50,7 +50,7 @@ def _div_min(request, monkeypatch):
 # ---------------------------------------------------------------------------------------------
 # CI plumbing (.github/workflows/sw.yaml)
 #
-# * POLYGLOT_REQUIRE_ORACLES=1: a missing oracle (sigrok-cli and its decoders, tshark, scapy,
+# * LYREBIRD_REQUIRE_ORACLES=1: a missing oracle (sigrok-cli and its decoders, tshark, scapy,
 #   usb_protocol, crccheck) aborts the session, and a test that would be skipped FAILS instead.
 #   The one allowed skip is "divider 1 not available", which is the meaning of --div-min >= 2.
 # * --shard I/N: deterministic split of the collected tests, longest-processing-time-first on the
@@ -64,7 +64,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-_REQUIRE = os.environ.get("POLYGLOT_REQUIRE_ORACLES") == "1"
+_REQUIRE = os.environ.get("LYREBIRD_REQUIRE_ORACLES") == "1"
 _WEIGHTS = Path(__file__).with_name("shard_weights.json")
 _DECODERS = ["dali", "dmx512", "i2c", "i2s", "ir_nec", "ir_rc5", "ir_rc6", "em4100", "cec", "swim", "lin", "max7219", "mdio", "midi",
              "modbus", "nrf24l01", "onewire_link", "am230x", "can", "counter", "eeprom93xx", "microwire", "nes_gamepad", "parallel", "ps2", "pwm", "rgb_led_ws281x",
@@ -101,7 +101,7 @@ def pytest_sessionstart(session):
     if _REQUIRE and not hasattr(session.config, "workerinput"):
         miss = _missing_oracles()
         if miss:
-            pytest.exit("POLYGLOT_REQUIRE_ORACLES=1 and oracles are missing:\n  " + "\n  ".join(miss),
+            pytest.exit("LYREBIRD_REQUIRE_ORACLES=1 and oracles are missing:\n  " + "\n  ".join(miss),
                         returncode=3)
 
 
@@ -148,7 +148,7 @@ def pytest_runtest_makereport(item, call):
         allowed = item.config.getoption("--div-min") > 1 and "divider 1 not available" in reason
         if not allowed:
             rep.outcome = "failed"
-            rep.longrepr = f"skip is an error in CI (POLYGLOT_REQUIRE_ORACLES=1): {reason}"
+            rep.longrepr = f"skip is an error in CI (LYREBIRD_REQUIRE_ORACLES=1): {reason}"
 
 
 def pytest_runtest_logreport(report):

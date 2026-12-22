@@ -1,19 +1,19 @@
-// Mirrors: the Tiny Tapeout pin interface of sw/polyglot/chip.py Chip.step(ui_in, uio_in) ->
+// Mirrors: the Tiny Tapeout pin interface of sw/lyrebird/chip.py Chip.step(ui_in, uio_in) ->
 // (uo_out, uio_out, uio_oe) and the pin map of docs/host.md "Chip pins". Everything of the design except the
-// thin wrapper polyglot_top: reset synchronizer, chip (N engines), and the IMEM SRAM macros. (Named
-// polyglot_chip, not polyglot_core: src/polyglot_core.v is the Hardcaml spike module.)
+// thin wrapper lyrebird_top: reset synchronizer, chip (N engines), and the IMEM SRAM macros. (Named
+// lyrebird_chip, not lyrebird_core: src/lyrebird_core.v is the Hardcaml spike module.)
 // rst_n goes through a 2-flop synchronizer into the synchronous active-high `clear` that every flop uses
 // (no async resets). Macro A_MEN is low while clear is high (docs plan "Reset").
-// The `dbg_*` inputs exist only with `POLYGLOT_SIM` defined: they are the sim-only back door of the lockstep
+// The `dbg_*` inputs exist only with `LYREBIRD_SIM` defined: they are the sim-only back door of the lockstep
 // harness (config register poke and host run/halt/step/restart masks, applied on the clk edge like the host
 // path). Without the define the ports are absent and the chip sees constant 0 (scripts/check_no_dbg.sh proves
 // the synthesized top is identical either way). SPI writes IMEM only while the addressed engine is halted.
-module polyglot_chip #(
+module lyrebird_chip #(
     parameter int N_ENGINES = 2,
     parameter int FIFO_DEPTH = 2
 ) (
     input  logic       clk,
-`ifdef POLYGLOT_SIM
+`ifdef LYREBIRD_SIM
     input  logic [N_ENGINES-1:0] dbg_run,
     input  logic [N_ENGINES-1:0] dbg_halt,
     input  logic [N_ENGINES-1:0] dbg_step,
@@ -58,7 +58,7 @@ module polyglot_chip #(
   // Macros: IMEM per engine (host write while halted, read otherwise) and the shared DMEM. In synthesis they are
   // explicitly named instances imem0 / imem1 / dmem (docs/v0-flow.md: the MACROS paths of src/config.json). The
   // sim build keeps the generate block `g_imem[e].u_imem` that the generated lockstep map (gen_hw.py) points at.
-`ifdef POLYGLOT_SIM
+`ifdef LYREBIRD_SIM
   for (genvar e = 0; e < N_ENGINES; e++) begin : g_imem
     RM_IHPSG13_1P_256x32_c2_bm_bist u_imem (
         .A_CLK(clk), .A_MEN(~clear), .A_WEN(imem_we[e]), .A_REN(~imem_we[e]),
@@ -90,7 +90,7 @@ module polyglot_chip #(
   end
 `endif
   if (N_ENGINES < 2) begin : g_chk_n
-    $error("polyglot_chip needs N_ENGINES >= 2 (imem0 and imem1 are explicit)");
+    $error("lyrebird_chip needs N_ENGINES >= 2 (imem0 and imem1 are explicit)");
   end
 
   // keep: dmem_tdm is still a stub (ram_en tied 0, ram_q unused), so yosys would otherwise delete the macro and
@@ -102,7 +102,7 @@ module polyglot_chip #(
       .A_BIST_ADDR(9'd0), .A_BIST_DIN(32'd0), .A_BIST_BM(32'd0));
 
   chip #(.N_ENGINES(N_ENGINES), .FIFO_DEPTH(FIFO_DEPTH)) u_chip (
-`ifdef POLYGLOT_SIM
+`ifdef LYREBIRD_SIM
       .dbg_tx_push(dbg_tx_push), .dbg_tx_din(dbg_tx_din), .dbg_rx_pop(dbg_rx_pop),
       .dbg_exec_valid(dbg_exec_valid), .dbg_exec_word(dbg_exec_word), .dbg_rd(dbg_rd),
       .dbg_run(dbg_run), .dbg_halt(dbg_halt), .dbg_step(dbg_step), .dbg_restart(dbg_restart),

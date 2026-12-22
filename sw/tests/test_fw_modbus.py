@@ -6,9 +6,9 @@ import pytest
 
 from fw_helpers import Bench, build
 from fw_models import first_change, sigrok_run
-from polyglot.crc import CrcConfig
-from polyglot.refdec import uart_decode
-from polyglot.trace import have_sigrok, scaled_rate
+from lyrebird.crc import CrcConfig
+from lyrebird.refdec import uart_decode
+from lyrebird.trace import have_sigrok, scaled_rate
 
 needs_sigrok = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
 MODBUS_CRC = CrcConfig(16, 0x8005, 0xFFFF, True, True, 0x0000, 0x0000)

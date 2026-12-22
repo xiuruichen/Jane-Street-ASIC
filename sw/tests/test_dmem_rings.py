@@ -2,9 +2,9 @@
 import pytest
 
 from dmem_helpers import (NS, I, jmp, out, pull, run, set_, setup, uart_tx_prog)  # noqa: F401
-from polyglot.chip import Chip
-from polyglot.engine import EngineConfig
-from polyglot.isa import Cond, InSrc, Instr, Op, OutDst, SetDst, encode  # noqa: F401
+from lyrebird.chip import Chip
+from lyrebird.engine import EngineConfig
+from lyrebird.isa import Cond, InSrc, Instr, Op, OutDst, SetDst, encode  # noqa: F401
 
 
 # -- configuration ----------------------------------------------------------
@@ -362,7 +362,7 @@ def test_dmem_hash_replay_and_single_write_path():
     import struct
     import zlib
 
-    from polyglot import dmem
+    from lyrebird import dmem
     src = inspect.getsource(dmem.Dmem)
     assert src.count("self.mem[") - src.count("= self.mem[") - src.count("(self.mem[") == 1
     assert "def _store" in src

@@ -6,8 +6,8 @@ import pytest
 
 from fw_helpers import Bench, build, div_floor, stim_device
 from fw_models import first_change, sigrok_run
-from polyglot.refdec import ws2812_decode, ws2812_pulses
-from polyglot.trace import F_CLK, have_sigrok
+from lyrebird.refdec import ws2812_decode, ws2812_pulses
+from lyrebird.trace import F_CLK, have_sigrok
 
 needs_sigrok = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
 F = 60_000_000
@@ -53,7 +53,7 @@ def test_ws2811_nominal_timing_and_latch():
 
 @needs_sigrok
 def test_ws2811_sigrok(tmp_path):
-    from polyglot.trace import sigrok, write_vcd
+    from lyrebird.trace import sigrok, write_vcd
     px = rand_px(6, seed=3)
     b, prog = run_ws(px)
     start = first_change(b.rec, "din", 1) - 600
@@ -369,7 +369,7 @@ def test_freq_counter_agrees_with_sigrok_counter_decoder(tmp_path):
     b.devices.append(stim_device(ev, 8))
     b.run(2 * 60006 + 3000)
     got = b.drain_rx(0, 2, limit=2000)
-    from polyglot.trace import sigrok, write_vcd
+    from lyrebird.trace import sigrok, write_vcd
     vcd = tmp_path / "f.vcd"
     write_vcd(vcd, b.rec, ["sig"], real=True)
     out = sigrok(vcd, "counter:data=sig:data_edge=rising", "counter=edge_count")

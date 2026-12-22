@@ -1,4 +1,4 @@
-// DMEM TDM rings and chaining (R7b). Mirrors sw/polyglot/dmem.py Dmem.serve (docs/isa.md "DMEM, rings and
+// DMEM TDM rings and chaining (R7b). Mirrors sw/lyrebird/dmem.py Dmem.serve (docs/isa.md "DMEM, rings and
 // chaining"): TDM slot = cycle mod (N+1) (slot N = host), per-engine TX and RX rings (head/tail/count here; base/size
 // are the regmap's registers, taken as ports), RX->TX chaining, one DMEM access per clk on the single 512x32 macro
 // (registered read, data on `ram_q` the clk after the access).

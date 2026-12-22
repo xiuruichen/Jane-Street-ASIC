@@ -64,18 +64,18 @@ printf 'log:  %s\n' "$LOGDIR"
 git -C "$ROOT" log --oneline -1 2>/dev/null || true
 
 step "Python environment"
-if "$PY" -c 'import sys, polyglot; print(sys.version.split()[0], polyglot.__file__)' >"$LOGDIR/python.log" 2>&1; then
+if "$PY" -c 'import sys, lyrebird; print(sys.version.split()[0], lyrebird.__file__)' >"$LOGDIR/python.log" 2>&1; then
   cat "$LOGDIR/python.log" | sed 's/^/    /'
-  ok "polyglot imports"
+  ok "lyrebird imports"
 else
   cat "$LOGDIR/python.log" | sed 's/^/    /'
-  bad "polyglot is not installed (run: pip install -e \"sw[dev]\")"
+  bad "lyrebird is not installed (run: pip install -e \"sw[dev]\")"
   printf '\nSummary: %d passed, %d failed, %d skipped. Logs: %s\n' "$PASS" "$FAIL" "$SKIP" "$LOGDIR"
   exit 1
 fi
 
 step "Generated RTL and ISA tables are fresh"
-(cd sw && "$PY" -m polyglot.gen_hw --check) >"$LOGDIR/gen.log" 2>&1 \
+(cd sw && "$PY" -m lyrebird.gen_hw --check) >"$LOGDIR/gen.log" 2>&1 \
   && ok "gen_hw --check" \
   || { bad "gen_hw --check (log: $LOGDIR/gen.log)"; tail -n 25 "$LOGDIR/gen.log" | sed 's/^/    /'; }
 
@@ -84,8 +84,8 @@ if "$PY" - "$LOGDIR/demo.vcd" >"$LOGDIR/demo.log" 2>&1 <<'PY'
 import sys
 sys.path.insert(0, "sw/tests")
 from fw_helpers import Bench, build
-from polyglot.refdec import uart_decode
-from polyglot.trace import write_vcd
+from lyrebird.refdec import uart_decode
+from lyrebird.trace import write_vcd
 
 prog = build("uart_tx_line.pasm", BAUD=115200)
 b = Bench(n=2)

@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from polyglot.asm import assemble, disassemble
-from polyglot.chip import Chip
-from polyglot.isa import (CFG_IMM_MASK, FIELDS, IMEM_DEPTH, MAX_COND, CfgSel,
+from lyrebird.asm import assemble, disassemble
+from lyrebird.chip import Chip
+from lyrebird.isa import (CFG_IMM_MASK, FIELDS, IMEM_DEPTH, MAX_COND, CfgSel,
                           Instr, Op, check_reserved, decode, encode)
 
 FIRMWARE = Path(__file__).resolve().parents[1] / "firmware"
@@ -74,7 +74,7 @@ def test_disasm_unfollowed_target_and_nop():
 
 # -- CLI ------------------------------------------------------------------------
 def run_cli(*args):
-    return subprocess.run([sys.executable, "-m", "polyglot.asm", *map(str, args)],
+    return subprocess.run([sys.executable, "-m", "lyrebird.asm", *map(str, args)],
                           capture_output=True, text=True)
 
 

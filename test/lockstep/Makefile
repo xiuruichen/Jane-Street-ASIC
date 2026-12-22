@@ -7,8 +7,8 @@ SIM_SV  := $(wildcard $(ROOT)/rtl/sim/*.sv)
 GEN     := $(ROOT)/rtl/sim/dbg_ports.svh dbg_map.h
 
 build/vproc: vproc.cpp $(RTL_SV) $(SIM_SV) $(GEN)
-	$(VERILATOR) --cc --exe --build -j 2 --top-module polyglot_dbg --Mdir build \
-	  -DPOLYGLOT_SIM --x-initial unique --x-assign unique --public-flat-rw -Wno-fatal -Wno-lint -Wno-style \
+	$(VERILATOR) --cc --exe --build -j 2 --top-module lyrebird_dbg --Mdir build \
+	  -DLYREBIRD_SIM --x-initial unique --x-assign unique --public-flat-rw -Wno-fatal -Wno-lint -Wno-style \
 	  -I$(ROOT)/rtl/sim -CFLAGS "-O2 -I$(CURDIR)" -o vproc \
 	  $(RTL_SV) $(SIM_SV) vproc.cpp
 
@@ -18,8 +18,8 @@ clean:
 
 # FIFO depth 4 build (the default build is depth 2): same RTL, parameter FIFO_DEPTH=4 -> build4/vproc
 build4/vproc: vproc.cpp $(RTL_SV) $(SIM_SV) $(GEN)
-	$(VERILATOR) --cc --exe --build -j 2 --top-module polyglot_dbg --Mdir build4 -GFIFO_DEPTH=4 \
-	  -DPOLYGLOT_SIM --x-initial unique --x-assign unique --public-flat-rw -Wno-fatal -Wno-lint -Wno-style \
+	$(VERILATOR) --cc --exe --build -j 2 --top-module lyrebird_dbg --Mdir build4 -GFIFO_DEPTH=4 \
+	  -DLYREBIRD_SIM --x-initial unique --x-assign unique --public-flat-rw -Wno-fatal -Wno-lint -Wno-style \
 	  -I$(ROOT)/rtl/sim -CFLAGS "-O2 -I$(CURDIR)" -o vproc \
 	  $(RTL_SV) $(SIM_SV) vproc.cpp
 

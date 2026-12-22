@@ -1,6 +1,6 @@
 # Tiny Tapeout project information
 project:
-  title:        "Polyglot"      # Project title
+  title:        "Lyrebird"      # Project title
   author:       "xiuruichen"      # Your name
   discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
   description:  "Dual programmable protocol engines with SPI loading, FIFO chaining and SRAM instruction memories"      # One line description of what your project does
@@ -11,7 +11,7 @@ project:
   tiles: "8x4"          # Valid values: 1x1, 1x2, 2x2, 3x2, 4x2, 6x2, 8x2, 3x4, 4x4, 5x4, 6x4 or 8x4
 
   # Your top module name must start with "tt_um_". Make it unique by including your github username:
-  top_module:  "tt_um_polyglot"
+  top_module:  "tt_um_lyrebird"
 
   # List your project's source files here.
   # Source files must be in ./src and you must list each source file separately, one per line.
@@ -38,9 +38,9 @@ project:
     - "line_cfg.sv"
     - "line_rx.sv"
     - "line_tx.sv"
+    - "lyrebird_chip.sv"
     - "pin_spread.sv"
     - "pinmux.sv"
-    - "polyglot_chip.sv"
     - "regmap.sv"
     - "rot16.sv"
     - "sel_dup.sv"
@@ -48,7 +48,7 @@ project:
     - "spi_target.sv"
     - "sync2.sv"
     - "sram_bb.v"
-    - "tt_um_polyglot.v"
+    - "tt_um_lyrebird.v"
 
 # The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
 # This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).

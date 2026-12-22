@@ -4,7 +4,7 @@ import pytest
 
 from fw_helpers import Bench, build
 from fw_models import I2cBus, I2cTarget
-from polyglot.trace import have_sigrok, sigrok, write_vcd
+from lyrebird.trace import have_sigrok, sigrok, write_vcd
 
 START, WRITE, RACK, RNACK, STOP = 0, 1, 2, 3, 4
 ERR = 0xFFFFFFFF

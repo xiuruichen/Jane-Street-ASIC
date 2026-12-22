@@ -30,7 +30,7 @@ Not proved here (bounded or out of scope):
 - Functional correctness of IN/OUT/WAIT/IRQ against the Python model (polarity, thresholds, shifter results): covered by Verilator lockstep and Hypothesis, not by formal. The formal side proves only the FIFO rules, timing contract, reset completeness and non-interference for these ops.
 - crc_bank is the tied-off shell; crc state is not in the miters yet (add its flops to `F_STATE_EQ` when the real CRC lands).
 - Chip-level non-interference (engine j vs engine k, host config traffic) waits for R5/R6; f_pair.sv is reusable for it.
-- A flop missing from `F_STATE_EQ` is caught by N1's induction step if it is observable, and by E1 only if listed. Flops that exist in simulation only (`armed_q`, `unimpl_q`, `POLYGLOT_SIM`) are not synthesized in the formal view.
+- A flop missing from `F_STATE_EQ` is caught by N1's induction step if it is observable, and by E1 only if listed. Flops that exist in simulation only (`armed_q`, `unimpl_q`, `LYREBIRD_SIM`) are not synthesized in the formal view.
 
 Notes.
 - Root cause of the former red CI: the k-induction (depth 3) of the reset miter asserted state equality at every clk after the first clear, so the step required yices to prove two identical 32-bit shifters, adders and pin spreaders equal from independent flop variables (SMT bit-blasting of identical wide shifters, no structural sharing); R4's wider ALU/IN/OUT datapath made that exceed 15 min. Fix: E1 became a 1-step property keyed on the previous clk being a clear (no history needed); N1 got the congruence lemmas above and runs as plain 1-induction.

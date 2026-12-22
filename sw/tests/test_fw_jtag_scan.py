@@ -3,8 +3,8 @@
 import pytest
 
 from fw_helpers import Bench, build, fw_source
-from polyglot.asm import assemble
-from polyglot.trace import have_sigrok
+from lyrebird.asm import assemble
+from lyrebird.trace import have_sigrok
 
 needs_sigrok = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
 
@@ -118,7 +118,7 @@ def test_tck_idles_low_and_shifts_at_2_5_mhz_at_the_real_clock():
 
 @needs_sigrok
 def test_sigrok_jtag_sees_the_states_and_the_idcode_bitstring(tmp_path):
-    from polyglot.trace import sigrok, write_vcd
+    from lyrebird.trace import sigrok, write_vcd
     b, chain, got = run(IDS[:2])
     vcd = tmp_path / "j.vcd"
     write_vcd(vcd, b.rec, ["tdi", "tdo", "tck", "tms"], real=True, start=0)

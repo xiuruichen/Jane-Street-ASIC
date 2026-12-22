@@ -21,7 +21,7 @@ command or a file path; where a number is local-only, it says so.
 
 ## What the AI wrote
 
-- `sw/polyglot/`: the executable ISA (`isa.py`), engine and chip models, SPI
+- `sw/lyrebird/`: the executable ISA (`isa.py`), engine and chip models, SPI
   target, DMEM, assembler, timing analysis and the test suite.
 - `rtl/`: the SystemVerilog engine and chip blocks.
 - `formal/`: SymbiYosys harnesses, the non-interference miter and the mutation

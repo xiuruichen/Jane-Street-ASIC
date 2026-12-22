@@ -24,7 +24,7 @@ It simulates the <em>model</em>, not the RTL or silicon.</p>
     </div>
     <div class="row">
       <button class="btn primary" id="btn-assemble" disabled>Assemble</button>
-      <span class="hint">Loaded into engine 0. Runs <code>sw/polyglot/asm</code>.</span>
+      <span class="hint">Loaded into engine 0. Runs <code>sw/lyrebird/asm</code>.</span>
     </div>
     <div class="out" id="asm-out" aria-live="polite"></div>
   </div>
@@ -75,7 +75,7 @@ It simulates the <em>model</em>, not the RTL or silicon.</p>
   </div>
   <div class="row"><strong class="small">Decoders</strong>
     <button class="btn" id="dec-add" style="padding:.15rem .6rem">+ add</button>
-    <span class="hint">UART and WS2812 use <code>polyglot.refdec</code>; SPI is decoded by <code>site/static/playground.py</code> (refdec has no SPI decoder).
+    <span class="hint">UART and WS2812 use <code>lyrebird.refdec</code>; SPI is decoded by <code>site/static/playground.py</code> (refdec has no SPI decoder).
     The VCD draws 1 clk as 1 ns, like the README's sigrok recipe.</span></div>
   <div id="decoders"></div>
 </div>

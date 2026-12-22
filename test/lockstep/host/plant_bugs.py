@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Planted-bug check for the chip-level SPI lockstep (test/lockstep/test_chip_spi.py).
 
-Each mutant edits one line of chip.sv / host_if.sv / polyglot_chip.sv, rebuilds the lockstep process, runs the chip
+Each mutant edits one line of chip.sv / host_if.sv / lyrebird_chip.sv, rebuilds the lockstep process, runs the chip
 test and must FAIL (CAUGHT). A mutant that passes (SURVIVED) is a coverage gap and the script exits 1. The files are
 restored (git checkout) and the process rebuilt at the end. Run from anywhere inside WSL with the env sourced:
   python3 test/lockstep/host/plant_bugs.py [mutant-id ...]      (CHIP_EXAMPLES=15 by default; ~1.5 min per mutant)
@@ -26,7 +26,7 @@ MUTANTS = [
     ("irq_out_unmasked", "rtl/host_if.sv", "assign irq_out = |(irq_flags & irq_out_mask);", "assign irq_out = |irq_flags;", "IRQ_OUT ignores mask"),
     ("status_swap", "rtl/host_if.sv", "irq_flags, eov4, unf4, ovf4, run4};", "irq_flags, eov4, ovf4, unf4, run4};", "STATUS fields swapped"),
     ("waddr_off", "rtl/host_if.sv", "assign imem_waddr = op_addr[7:0];", "assign imem_waddr = op_addr[7:0] + 8'(op_eng);", "IMEM addr skew"),
-    ("imem_mux", "rtl/polyglot_chip.sv",
+    ("imem_mux", "rtl/lyrebird_chip.sv",
      "assign imem_a[e*8+:8] = imem_we[e] ? imem_waddr : imem_addr[e*isa_pkg::ISA_IMEM_AW+:isa_pkg::ISA_IMEM_AW];",
      "assign imem_a[e*8+:8] = imem_addr[e*isa_pkg::ISA_IMEM_AW+:isa_pkg::ISA_IMEM_AW];", "host write addr never reaches macro"),
     ("ctrl_halt_bit", "rtl/host_if.sv", "assign host_halt    = c_we ? c_val[16 +: N] : '0;", "assign host_halt    = c_we ? c_val[17 +: N] : '0;", "CTRL halt shifted"),

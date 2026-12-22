@@ -1,4 +1,4 @@
-// Mirrors: sw/polyglot/chip.py class Chip (step(ui_in, uio_in) -> (uo_out, uio_out, uio_oe), snapshot()) and
+// Mirrors: sw/lyrebird/chip.py class Chip (step(ui_in, uio_in) -> (uo_out, uio_out, uio_oe), snapshot()) and
 // docs/isa.md "Chip model": 2-flop input synchronizers, N engines (parameter N_ENGINES, baseline 2), the pin
 // merge (pinmux), the shared IRQ flags and IRQ_OUT, the SPI host (spi_target + regmap), and DMEM TDM. The
 // SRAM macros (per-engine IMEM, shared DMEM) are not instantiated here: their ports (`imem_*`, `dmem_*`)
@@ -9,8 +9,8 @@ module chip #(
     parameter int FIFO_DEPTH = 2
 ) (
     input  logic                       clk,
-`ifdef POLYGLOT_SIM
-    // sim-only back door (POLYGLOT_SIM; absent from the synthesized chip): host ctrl masks and one engine
+`ifdef LYREBIRD_SIM
+    // sim-only back door (LYREBIRD_SIM; absent from the synthesized chip): host ctrl masks and one engine
     // config register write, each applied on the clk edge they are driven in; OR'd with / muxed over the
     // SPI+regmap path (R6)
     input  logic [N_ENGINES-1:0]       dbg_run,
@@ -62,7 +62,7 @@ module chip #(
   logic [7:0]   h_cfg_addr;
   logic [31:0]  h_cfg_wdata;
   logic         wr_err_q;
-`ifdef POLYGLOT_SIM
+`ifdef LYREBIRD_SIM
   assign {h_run, h_halt, h_step, h_restart} = {dbg_run, dbg_halt, dbg_step, dbg_restart};
   assign {h_tx_push, h_tx_din, h_rx_pop} = {dbg_tx_push, dbg_tx_din, dbg_rx_pop};
   assign {h_exec_valid, h_exec_word} = {dbg_exec_valid, dbg_exec_word};

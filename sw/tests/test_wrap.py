@@ -2,10 +2,10 @@
 import pytest
 
 from dmem_helpers import jmp, set_
-from polyglot.asm import assemble
-from polyglot.chip import Chip
-from polyglot.engine import Engine, EngineConfig
-from polyglot.isa import Cond, SetDst
+from lyrebird.asm import assemble
+from lyrebird.chip import Chip
+from lyrebird.engine import Engine, EngineConfig
+from lyrebird.isa import Cond, SetDst
 
 
 def mk(cfg, prog):
@@ -91,7 +91,7 @@ def test_pasm_wrap_program_runs_without_jump_overhead():
 
 
 # -- pc-writing instructions at wrap_top, stalls, restart -------------------------
-from polyglot.isa import MovReg, Op, OutDst, WaitSrc  # noqa: E402
+from lyrebird.isa import MovReg, Op, OutDst, WaitSrc  # noqa: E402
 from dmem_helpers import I  # noqa: E402
 
 WRAP01 = dict(wrap_bottom=0, wrap_top=1, wrap_en=True)

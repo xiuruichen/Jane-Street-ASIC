@@ -6,11 +6,11 @@ from dataclasses import replace
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from polyglot.chip import Chip
-from polyglot.coder import CoderConfig, Enc
-from polyglot.crc import CRC5_USB, CRC16_USB, INERT_CRC, INERT_CRC_B
-from polyglot.engine import Engine, EngineConfig
-from polyglot.isa import IMEM_DEPTH, Instr, Op, WaitSrc, Cond, encode
+from lyrebird.chip import Chip
+from lyrebird.coder import CoderConfig, Enc
+from lyrebird.crc import CRC5_USB, CRC16_USB, INERT_CRC, INERT_CRC_B
+from lyrebird.engine import Engine, EngineConfig
+from lyrebird.isa import IMEM_DEPTH, Instr, Op, WaitSrc, Cond, encode
 
 from test_prop_common import instrs, scaled, straight_instr
 

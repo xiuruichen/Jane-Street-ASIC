@@ -1,4 +1,4 @@
-// Mirrors: sw/polyglot/regmap.py Regmap._e_read / _e_write / _cfg_write for one engine block (offsets of
+// Mirrors: sw/lyrebird/regmap.py Regmap._e_read / _e_write / _cfg_write for one engine block (offsets of
 // docs/host.md "Engine block"). The per-engine LOCAL readback mux on addr[7:0] (ruling); `host_regs` does the
 // N:1 select on addr[11:8].
 //

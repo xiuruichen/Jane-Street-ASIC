@@ -5,8 +5,8 @@ from bisect import bisect_right
 import pytest
 
 from fw_helpers import Bench, build, fw_source
-from polyglot.asm import assemble
-from polyglot.trace import have_sigrok
+from lyrebird.asm import assemble
+from lyrebird.trace import have_sigrok
 
 needs_sigrok = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
 PIN = 14
@@ -88,7 +88,7 @@ def test_rc6_waveform_matches_reference_scaled_clock(w):
 @needs_sigrok
 @pytest.mark.parametrize("w", CASES)
 def test_rc6_sigrok_decodes_address_command_toggle(tmp_path, w):
-    from polyglot.trace import sigrok, write_vcd
+    from lyrebird.trace import sigrok, write_vcd
     div = 60
     b, t_clks = run(w, div=div, extra=5000)
     f_clk = FCLK * div / 8889                                       # pretend clock: the decoder sees real RC-6 timing
@@ -130,7 +130,7 @@ def test_planted_fault_breaks_the_reference_waveform(name):
 
 @needs_sigrok
 def test_planted_trailer_fault_changes_what_sigrok_decodes(tmp_path):
-    from polyglot.trace import sigrok, write_vcd
+    from lyrebird.trace import sigrok, write_vcd
     old, new = FAULTS["data bit polarity swapped"]
     src = fw_source("ir_rc6_tx.pasm").replace(old, new, 1)
     w = CASES[0]

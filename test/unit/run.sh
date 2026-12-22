@@ -3,7 +3,7 @@
 # Usage: test/unit/run.sh   (needs verilator >= 5.020)
 set -euo pipefail
 cd "$(dirname "$0")"
-OUT=${TMPDIR:-/tmp}/polyglot_unit.$$
+OUT=${TMPDIR:-/tmp}/lyrebird_unit.$$
 mkdir -p "$OUT"
 for tb in tb_shifter tb_rot16; do
   verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style --top-module "$tb" --Mdir "$OUT/$tb" -j 2 \

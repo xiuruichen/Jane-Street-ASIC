@@ -1,9 +1,9 @@
 import pytest
 
-from polyglot.coder import CoderConfig, Enc
-from polyglot.crc import CRC16_USB, crc_bytes
-from polyglot.engine import Engine, EngineConfig
-from polyglot.isa import (CfgSel, Cond, CrcOp, Instr, MovReg, Op, OutDst, SetDst,
+from lyrebird.coder import CoderConfig, Enc
+from lyrebird.crc import CRC16_USB, crc_bytes
+from lyrebird.engine import Engine, EngineConfig
+from lyrebird.isa import (CfgSel, Cond, CrcOp, Instr, MovReg, Op, OutDst, SetDst,
                           WaitSrc, encode)
 
 NRZ_EN = 1 << 11
@@ -393,7 +393,7 @@ def test_crc_tap_tx_rx_and_emit_not_fed():
             out_shift_right=True)
     e.osr, e.osr_cnt = 0x31, 0
     run(e, 2)
-    from polyglot.crc import Crc
+    from lyrebird.crc import Crc
     ref = Crc(CRC16_USB)
     ref.feed_bytes(b"\x31")
     # the 8 bits absorb serially, one per clk; the debug view is "as if all absorbed"
@@ -410,7 +410,7 @@ def test_crc_tap_tx_rx_and_emit_not_fed():
 
 
 def test_crc_emit_stalls_if_it_does_not_fit_and_msb_first_when_not_refin():
-    from polyglot.crc import CRC15_CAN
+    from lyrebird.crc import CRC15_CAN
 
     e = eng([I(Op.CRC, op=CrcOp.EMIT), I(Op.SET, dst=SetDst.X, imm=1)])
     e.line.ltx.extend([0] * 20)
@@ -432,7 +432,7 @@ def test_rx_crc_tap_uses_decoded_bits():
     ref_bits = [1, 0, 1, 1]
     for b in ref_bits:
         e.step_tick(b, 0)
-    from polyglot.crc import Crc
+    from lyrebird.crc import Crc
     ref = Crc(CRC16_USB)
     for b in ref_bits:
         ref.feed_bit(b)
@@ -458,7 +458,7 @@ def test_out_line_then_crc_emit_back_to_back():
     assert wire[:24] == expect          # no idle gap between data and CRC (CRC absorbed while TX was held off)
     assert e.flags["line_unf"]          # then the buffer runs dry
     # decode by hand through the RX CRC: residue check
-    from polyglot.crc import Crc
+    from lyrebird.crc import Crc
     c = Crc(CRC16_USB)
     for b in wire[:24]:
         c.feed_bit(b)

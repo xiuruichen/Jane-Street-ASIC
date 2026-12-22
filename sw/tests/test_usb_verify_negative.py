@@ -29,7 +29,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from polyglot.usb_host import check_packet, data_pkt, token
+from lyrebird.usb_host import check_packet, data_pkt, token
 from test_usb_enum import run_enum, verify_protocol
 
 SHIFT = 5_000_000          # time offset of copied packets so that every packet start stays unique

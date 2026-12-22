@@ -2,66 +2,66 @@
  {
   "id": "crc_core:const_dec:5ba54fab1a",
   "class": "equivalent",
-  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/polyglot/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does."
+  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/lyrebird/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does."
  },
  {
   "id": "crc_core:const_dec:647dc0d4d2",
   "class": "equivalent",
-  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/polyglot/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does."
+  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/lyrebird/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does."
  },
  {
   "id": "crc_core:const_inc:00621aebbc",
   "class": "equivalent_under_contract",
-  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/polyglot/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does. CONTRACT crc_width_1_32: CRC width and w_ld are in 1..32. Enforced and proven on the RTL: formal/crc_width.sby (host_eng_regs never stores or loads a width outside 1..32 from reset on; unbounded PDR) with planted-bug kills in formal/crc_width_bug.sh.",
+  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/lyrebird/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does. CONTRACT crc_width_1_32: CRC width and w_ld are in 1..32. Enforced and proven on the RTL: formal/crc_width.sby (host_eng_regs never stores or loads a width outside 1..32 from reset on; unbounded PDR) with planted-bug kills in formal/crc_width_bug.sh.",
   "contract": "crc_width_1_32",
   "contract_status": "enforced"
  },
  {
   "id": "crc_core:const_inc:984607778f",
   "class": "equivalent",
-  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/polyglot/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does."
+  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/lyrebird/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does."
  },
  {
   "id": "crc_core:const_inc:a4c6533ffd",
   "class": "equivalent",
-  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/polyglot/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does."
+  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/lyrebird/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does."
  },
  {
   "id": "crc_core:const_inc:c282888ced",
   "class": "equivalent",
-  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/polyglot/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does."
+  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/lyrebird/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does."
  },
  {
   "id": "crc_core:const_inc:c71d377db9",
   "class": "equivalent",
-  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/polyglot/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does."
+  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/lyrebird/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does."
  },
  {
   "id": "crc_core:const_inc:f9f08d72a5",
   "class": "equivalent",
-  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/polyglot/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does."
+  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/lyrebird/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does."
  },
  {
   "id": "crc_core:const_inc:fe42ff7af3",
   "class": "equivalent",
-  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/polyglot/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does."
+  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/lyrebird/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does."
  },
  {
   "id": "crc_core:use0:1bb1458265",
   "class": "equivalent",
-  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/polyglot/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does."
+  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/lyrebird/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does."
  },
  {
   "id": "crc_core:use0:d647b93d99",
   "class": "equivalent_under_contract",
-  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/polyglot/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does. CONTRACT crc_width_1_32: CRC width and w_ld are in 1..32. Enforced and proven on the RTL: formal/crc_width.sby (host_eng_regs never stores or loads a width outside 1..32 from reset on; unbounded PDR) with planted-bug kills in formal/crc_width_bug.sh.",
+  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/lyrebird/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does. CONTRACT crc_width_1_32: CRC width and w_ld are in 1..32. Enforced and proven on the RTL: formal/crc_width.sby (host_eng_regs never stores or loads a width outside 1..32 from reset on; unbounded PDR) with planted-bug kills in formal/crc_width_bug.sh.",
   "contract": "crc_width_1_32",
   "contract_status": "enforced"
  },
  {
   "id": "crc_core:use0:f9bd60acf2",
   "class": "equivalent",
-  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/polyglot/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does."
+  "reason": "SAT (yosys sat, combinational miter) proves identical step_val/ld_val/result/ok for all inputs with width and w_ld in 1..32; the model (sw/lyrebird/regmap.py crc_cfg) rejects every other width, so no other value is reachable. Out-of-range bit selects (width[6], w_ld[6]) are modelled as 0 as Verilator does."
  },
  {
   "id": "line_rx:const_dec:a52733d3a6",
@@ -112,7 +112,7 @@
  {
   "id": "line_rx:drop:08754116e9",
   "class": "equivalent_under_contract",
-  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator). CONTRACT port_operand_limits: pop_n <= rx_cnt and cnt + push_n <= 32 (plus the don't-care outputs). Now asserted at the ports (line_rx.sv / line_tx.sv, POLYGLOT_SIM and FORMAL only); the engine that must keep it is not wired to the coder yet.",
+  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator). CONTRACT port_operand_limits: pop_n <= rx_cnt and cnt + push_n <= 32 (plus the don't-care outputs). Now asserted at the ports (line_rx.sv / line_tx.sv, LYREBIRD_SIM and FORMAL only); the engine that must keep it is not wired to the coder yet.",
   "contract": "port_operand_limits",
   "contract_status": "pending"
  },
@@ -163,7 +163,7 @@
  {
   "id": "line_tx:const_inc:a462f03db4",
   "class": "equivalent_under_contract",
-  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator). CONTRACT port_operand_limits: pop_n <= rx_cnt and cnt + push_n <= 32 (plus the don't-care outputs). Now asserted at the ports (line_rx.sv / line_tx.sv, POLYGLOT_SIM and FORMAL only); the engine that must keep it is not wired to the coder yet.",
+  "reason": "sby abc pdr (unbounded) proves equivalence with the original at the coder-wrapper level (line_cfg_store + line_tx + line_rx, test/lockstep/coder/cfg_store.sv) under the engine contract: pop_n <= rx_cnt, push fits the 32-bit buffer, all outputs compared except dec_bit when dec_valid is 0 and buffer bits at or above the count (documented don't-care); a dropped combinational default is modelled as an arbitrary value; out-of-range bit selects read 0 (Verilator). CONTRACT port_operand_limits: pop_n <= rx_cnt and cnt + push_n <= 32 (plus the don't-care outputs). Now asserted at the ports (line_rx.sv / line_tx.sv, LYREBIRD_SIM and FORMAL only); the engine that must keep it is not wired to the coder yet.",
   "contract": "port_operand_limits",
   "contract_status": "pending"
  },

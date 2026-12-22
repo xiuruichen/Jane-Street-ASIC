@@ -1,4 +1,4 @@
-// Mirrors: sw/polyglot/regmap.py class Regmap (read/write, status_word, _g_read/_e_read, _g_write/_e_write) and
+// Mirrors: sw/lyrebird/regmap.py class Regmap (read/write, status_word, _g_read/_e_read, _g_write/_e_write) and
 // the register tables of docs/host.md. Readback structure (RTL contract): each engine has a local mux on
 // addr[7:0] (host_eng_regs, backed by engine.cfg_rdata for the engine-owned registers); this block does one
 // (N+1):1 select on addr[11:8] (0 = global block, e+1 = engine e). Writes to an engine block go to that

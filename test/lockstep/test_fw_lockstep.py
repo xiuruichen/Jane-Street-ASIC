@@ -13,8 +13,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sw" / "tests"))
 
 import fw_helpers
-from polyglot import gen_hw
-from polyglot.chip import Chip
+from lyrebird import gen_hw
+from lyrebird.chip import Chip
 from test_line_chip import replay
 
 
@@ -60,7 +60,7 @@ def test_usb_ls_ep0_lockstep():
     b.drain_rx(0, 2, limit=1500)
     b.send(u.token(u.IN))
     b.expect(bytes([u.NAK]))
-    from polyglot.firmware import usb_ep0_in_words
+    from lyrebird.firmware import usb_ep0_in_words
     payload = bytes.fromhex("1201000100000008")
     b.host.tx_push(0, usb_ep0_in_words(payload, data1=True))
     b.send(u.token(u.IN))
@@ -74,7 +74,7 @@ def test_usb_ls_ep0_lockstep():
 
 def test_ethernet_tx_lockstep():
     import test_fw_ethernet as t
-    from polyglot.firmware import ethernet_tx_words
+    from lyrebird.firmware import ethernet_tx_words
     b = fw_helpers.Bench()
     t.record_tx(b)
     b.load(0, fw_helpers.build("ethernet_tx.pasm"), tx_ring=(0, 512))
@@ -88,7 +88,7 @@ def test_ethernet_tx_lockstep():
 
 
 def test_can_tx_lockstep():
-    from polyglot.firmware import can_tx_words
+    from lyrebird.firmware import can_tx_words
     words = can_tx_words(0x42A, b"\x00\xff\x3c")
     start = None
 
@@ -117,7 +117,7 @@ def test_hdlc_tx_lockstep():
     b = fw_helpers.Bench()
     p = fw_helpers.build("hdlc_tx.pasm")
     import dataclasses
-    from polyglot.crc import CrcConfig
+    from lyrebird.crc import CrcConfig
     x25 = CrcConfig(16, 0x1021, 0xF7EF, True, True, 0xFFFF, 0x0000)
     p = dataclasses.replace(p, config=dataclasses.replace(p.config, crc_a=x25))
     b.load(0, p, tx_ring=(0, 64))
@@ -129,7 +129,7 @@ def test_hdlc_tx_lockstep():
 
 def test_tx_ring_push_lockstep():
     import test_line_chip as t
-    from polyglot.asm import assemble
+    from lyrebird.asm import assemble
     p = assemble(""".config { div=1 }
 l:  pull block
     out x, 32

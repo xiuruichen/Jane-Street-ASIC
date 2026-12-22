@@ -29,7 +29,7 @@ def pytest_sessionfinish(session, exitstatus):
 
 
 def pytest_terminal_summary(terminalreporter, config):
-    from polyglot import gen_hw
+    from lyrebird import gen_hw
     n_impl, n_skip = len(gen_hw.dbg_implemented()), len(gen_hw.unimplemented_keys())
     terminalreporter.write_line(
         f"lockstep: {n_impl} debug keys compared per clk, {n_skip} snapshot keys SKIPPED (no RTL yet; "

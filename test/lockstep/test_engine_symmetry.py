@@ -13,8 +13,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import harness
 import test_line_chip as t
-from polyglot import gen_hw
-from polyglot.crc import CRC16_USB, CRC32_ETH
+from lyrebird import gen_hw
+from lyrebird.crc import CRC16_USB, CRC32_ETH
 
 
 def seen_both(*keys):

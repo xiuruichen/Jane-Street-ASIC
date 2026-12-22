@@ -1,4 +1,4 @@
-"""Cycle-accurate golden model of one Polyglot engine (P6a core).
+"""Cycle-accurate golden model of one Lyrebird engine (P6a core).
 
 Semantics: docs/isa.md (normative). ``step(pins_in, irq)`` is called once per
 clk; everything except the divider happens only on divider ticks. The LINE

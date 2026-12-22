@@ -1,7 +1,7 @@
 """The stub boundary: what the RTL implements, what the fuzz generates and the ratchet baseline must agree."""
 from pathlib import Path
 
-from polyglot import fuzz, gen_hw
+from lyrebird import fuzz, gen_hw
 
 BASELINE = Path(__file__).resolve().parents[2] / "test" / "lockstep" / "implemented_baseline.txt"
 

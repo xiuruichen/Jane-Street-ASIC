@@ -5,8 +5,8 @@ import struct
 import pytest
 
 from fw_helpers import Bench, build
-from polyglot.firmware import ethernet_tx_words
-from polyglot.refdec import level
+from lyrebird.firmware import ethernet_tx_words
+from lyrebird.refdec import level
 
 
 def udp_frame(payload):
@@ -87,7 +87,7 @@ def test_ethernet_udp_pcap(ethernet_capture, tmp_path):
     # Export MAC through payload as DLT_EN10MB. Typical Ethernet captures
     # omit the preamble and FCS, which the waveform test checks separately.
     mac = read_frame(trace, t + 8 * 48, len(frames[-1]))
-    capture = tmp_path / "polyglot-udp.pcap"
+    capture = tmp_path / "lyrebird-udp.pcap"
     header = struct.pack("<IHHIIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 1)
     record = struct.pack("<IIII", 0, 0, len(mac), len(mac))
     capture.write_bytes(header + record + mac)

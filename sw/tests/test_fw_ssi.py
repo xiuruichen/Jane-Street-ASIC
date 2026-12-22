@@ -10,8 +10,8 @@ counter exactly. The clock frequency is measured from the trace and must be insi
 import pytest
 
 from fw_helpers import Bench, build, fw_source
-from polyglot.asm import assemble
-from polyglot.trace import F_CLK
+from lyrebird.asm import assemble
+from lyrebird.trace import F_CLK
 
 US = F_CLK // 1_000_000
 BITS = 13

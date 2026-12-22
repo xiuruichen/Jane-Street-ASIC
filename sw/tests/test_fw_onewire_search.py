@@ -12,8 +12,8 @@ The sigrok ``onewire_network`` decoder reads the same trace as a second opinion.
 import pytest
 
 from fw_helpers import Bench, build, fw_source
-from polyglot.asm import assemble
-from polyglot.trace import F_CLK, have_sigrok, sigrok, write_vcd
+from lyrebird.asm import assemble
+from lyrebird.trace import F_CLK, have_sigrok, sigrok, write_vcd
 
 US = F_CLK // 1_000_000
 SEARCH, ALARM = 0xF0, 0xEC

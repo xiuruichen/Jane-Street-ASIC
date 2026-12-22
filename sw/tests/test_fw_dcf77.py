@@ -8,8 +8,8 @@ assembled program."""
 import pytest
 
 from fw_helpers import Bench, build, fw_source, ticks_clks
-from polyglot.asm import assemble
-from polyglot.trace import have_sigrok, sigrok
+from lyrebird.asm import assemble
+from lyrebird.trace import have_sigrok, sigrok
 
 needs_sigrok = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
 FCLK = 10_000                    # pretend clock: 1 ms = 10 clks

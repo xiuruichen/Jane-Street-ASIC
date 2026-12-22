@@ -1,4 +1,4 @@
-# Polyglot host and pin interface
+# Lyrebird host and pin interface
 
 Normative with `docs/isa.md`. P7a defines the pin map, P7b the DMEM and rings, P7c the SPI target, the register map and the host driver.
 
@@ -166,7 +166,7 @@ Ring `HEAD`/`TAIL`/`COUNT` are live pointers (see isa.md "DMEM, rings and chaini
 
 ## Host driver (P7c)
 
-`sw/polyglot/host.py` `SpiHost(chip, sck_div=4, drive=None, on_clk=None, record=False, miso_sample_delay=0)`. It reaches the chip only through `Chip.step` (pins). `drive(cycle) -> (ui_in[4:0], uio_in)` supplies the non-SPI inputs every clk, `on_clk(cycle, uo, uio_out, uio_oe)` and `trace` see every clk's outputs. API: `write_reg`, `read_reg(addr, n)`, `load_program`, `configure(engine, EngineConfig)` (needs the engine halted), `set_ring`, `set_rx_dest`, `ctrl`/`start`/`halt`/`step_engines`/`restart`, `tx_push`, `rx_pop(engine, n)`, `read_dmem`, `write_dmem`, `exec`, `status`, `frame`, `abort`. The master samples MISO at each rising edge from the outputs it already holds, exactly like a real SPI master (no late sampling).
+`sw/lyrebird/host.py` `SpiHost(chip, sck_div=4, drive=None, on_clk=None, record=False, miso_sample_delay=0)`. It reaches the chip only through `Chip.step` (pins). `drive(cycle) -> (ui_in[4:0], uio_in)` supplies the non-SPI inputs every clk, `on_clk(cycle, uo, uio_out, uio_oe)` and `trace` see every clk's outputs. API: `write_reg`, `read_reg(addr, n)`, `load_program`, `configure(engine, EngineConfig)` (needs the engine halted), `set_ring`, `set_rx_dest`, `ctrl`/`start`/`halt`/`step_engines`/`restart`, `tx_push`, `rx_pop(engine, n)`, `read_dmem`, `write_dmem`, `exec`, `status`, `frame`, `abort`. The master samples MISO at each rising edge from the outputs it already holds, exactly like a real SPI master (no late sampling).
 
 ## Snapshot additions (P7c)
 

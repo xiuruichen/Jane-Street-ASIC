@@ -1,10 +1,10 @@
 """P8 pasm assembler: per-op encodings, errors, defines, macros, config."""
 import pytest
 
-from polyglot.asm import AsmError, Program, assemble
-from polyglot.asm.tables import MNEMONIC_OPS
-from polyglot.crc import CRC5_USB, CRC16_USB
-from polyglot.isa import (CfgSel, Cond, CrcOp, InSrc, Instr, MovOp, MovReg, Op,
+from lyrebird.asm import AsmError, Program, assemble
+from lyrebird.asm.tables import MNEMONIC_OPS
+from lyrebird.crc import CRC5_USB, CRC16_USB
+from lyrebird.isa import (CfgSel, Cond, CrcOp, InSrc, Instr, MovOp, MovReg, Op,
                           OutDst, SetDst, SetrDst, WaitSrc, encode)
 
 
@@ -269,7 +269,7 @@ def test_config_fields_and_conveniences():
 
 
 def test_config_coder_fields():
-    from polyglot.coder import Enc
+    from lyrebird.coder import Enc
     c = assemble(".config { coder_tx.enc=NRZI coder_tx.stuff_len=6 coder_rx.diff=1 }").config
     assert c.coder_tx.enc is Enc.NRZI and c.coder_tx.stuff_len == 6
     assert c.coder_rx.diff is True

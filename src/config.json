@@ -150,5 +150,5 @@
   "MAX_FANOUT_CONSTRAINT": 32,
   "//antenna": "Run 50986491465 used all 3 default iterations (60, 4, 1 violations found) and rerouting left one new violation.",
   "DRT_ANTENNA_REPAIR_ITERS": 10,
-  "//v0": "Real chip (docs/v0-flow.md): v0-safe recipe from origin/v0-safe-flow (FP3/FP4: 2 IMEM + 1 DMEM bay floorplan, Metal2 min layer, GRT 0.15, post-GRT repair, AREA 0). Macros are the explicit instances core.imem0, core.imem1, core.dmem of rtl/polyglot_chip.sv."
+  "//v0": "Real chip (docs/v0-flow.md): v0-safe recipe from origin/v0-safe-flow (FP3/FP4: 2 IMEM + 1 DMEM bay floorplan, Metal2 min layer, GRT 0.15, post-GRT repair, AREA 0). Macros are the explicit instances core.imem0, core.imem1, core.dmem of rtl/lyrebird_chip.sv."
 }

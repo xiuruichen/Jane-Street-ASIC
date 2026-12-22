@@ -1,4 +1,4 @@
-// Mirrors: the IN PINS / MOV src PINS pin gather of sw/polyglot/engine_ops.py: bit k of the gathered word is pin
+// Mirrors: the IN PINS / MOV src PINS pin gather of sw/lyrebird/engine_ops.py: bit k of the gathered word is pin
 // (in_base + k) mod 16. `y` is the 16-bit ring rotate right by `base` (the 32-bit gather is {y, y}).
 // Fix-round-1 ruling (R3 review): IN PINS needs the gather AND the ISR shift in one instruction, so it gets this
 // separate 16-bit rotator instead of borrowing the shared funnel shifter; the shared shifter keeps the ISR shift.

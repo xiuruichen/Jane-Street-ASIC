@@ -1,10 +1,10 @@
-// Sim-only top for the lockstep harness (test/lockstep). Wraps polyglot_chip (the whole design behind the thin
-// polyglot_top tie-off; sim IMEM models from rtl/sim/) and exposes one named port per implemented
-// Chip.snapshot() key (generated list: dbg_ports.svh, widen it in polyglot.gen_hw DBG_*), plus the back door
+// Sim-only top for the lockstep harness (test/lockstep). Wraps lyrebird_chip (the whole design behind the thin
+// lyrebird_top tie-off; sim IMEM models from rtl/sim/) and exposes one named port per implemented
+// Chip.snapshot() key (generated list: dbg_ports.svh, widen it in lyrebird.gen_hw DBG_*), plus the back door
 // (dbg_run..dbg_cfg_wdata) and clear_o. Keys the RTL does not implement are absent: they are listed in
 // test/lockstep/unimplemented_keys.txt and skipped, loudly, by the harness. Not part of any synthesis flow.
-// Build with +define+POLYGLOT_SIM (the chip's back-door ports exist only then).
-module polyglot_dbg #(
+// Build with +define+LYREBIRD_SIM (the chip's back-door ports exist only then).
+module lyrebird_dbg #(
     parameter int FIFO_DEPTH = 2   // build-time FIFO depth (2 or 4): the lockstep harness picks the matching build
 ) (
     input  logic        clk,
@@ -32,7 +32,7 @@ module polyglot_dbg #(
   logic       clear;
   logic [31:0] cycle_q;
 
-  polyglot_chip #(.N_ENGINES(2), .FIFO_DEPTH(FIFO_DEPTH)) u_core (
+  lyrebird_chip #(.N_ENGINES(2), .FIFO_DEPTH(FIFO_DEPTH)) u_core (
       .clk(clk), .rst_n(rst_n), .ena(1'b1), .ui_in(ui_in), .uo_out(uo_out), .uio_in(uio_in),
       .uio_out(uio_out), .uio_oe(uio_oe), .dbg_tx_push(dbg_tx_push), .dbg_tx_din(dbg_tx_din),
       .dbg_rx_pop(dbg_rx_pop), .dbg_exec_valid(dbg_exec_valid), .dbg_exec_word(dbg_exec_word), .dbg_rd(dbg_rd),

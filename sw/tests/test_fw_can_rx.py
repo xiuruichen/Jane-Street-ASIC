@@ -6,7 +6,7 @@ this file parses what the firmware captured. Planted faults must be flagged."""
 import pytest
 
 from fw_helpers import Bench, build, stim_device
-from polyglot.trace import have_sigrok
+from lyrebird.trace import have_sigrok
 
 needs_sigrok = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
 BIT = 120
@@ -237,7 +237,7 @@ def test_planted_stuff_violation_is_flagged():
 @needs_sigrok
 @pytest.mark.parametrize("ident,data", [(0x42A, b"\xde\xad\xbe\xef"), (0x7FF, b"")])
 def test_can_rx_agrees_with_sigrok_can_decoder(tmp_path, ident, data):
-    from polyglot.trace import sigrok, write_vcd
+    from lyrebird.trace import sigrok, write_vcd
     body, wire = frame_bits(ident, data)
     b = run_rx([wire])
     raw, = capture_frames(b, [wire])
@@ -275,7 +275,7 @@ def test_reference_hardware_resync_raw_sampler_tolerates_8_percent(pct):
     the raw stuffed stream of a frame survives +-8 % bit-clock error (measured). It cannot find the end of a frame or
     skip idle: the tick budget is one instruction per bit, so every idle bit also becomes a pushed bit (the reason
     can_rx.pasm does the resync in firmware instead)."""
-    from polyglot.asm import assemble
+    from lyrebird.asm import assemble
     prog = assemble(HW_RESYNC_SRC)
     for ident, data in WORST_FRAMES[:2]:
         wire = frame_bits(ident, data)[1]

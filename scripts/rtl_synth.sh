@@ -24,5 +24,5 @@ EXPORT=""
 if [ -n "${2:-}" ]; then
   EXPORT="; write_verilog -noattr -noexpr -nodec $2"
 fi
-yosys -q -p "read_verilog -sv $SRC; hierarchy -check -top polyglot_top; synth -top polyglot_top; dfflibmap -liberty $LIB; $ABCCMD; opt_clean; tee -q -o $OUT stat -liberty $LIB -json -top polyglot_top$EXPORT"
+yosys -q -p "read_verilog -sv $SRC; hierarchy -check -top lyrebird_top; synth -top lyrebird_top; dfflibmap -liberty $LIB; $ABCCMD; opt_clean; tee -q -o $OUT stat -liberty $LIB -json -top lyrebird_top$EXPORT"
 echo "yosys ok (${ABC_STRATEGY:-plain abc}), stat in $OUT"

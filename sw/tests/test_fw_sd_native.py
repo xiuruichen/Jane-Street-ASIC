@@ -19,8 +19,8 @@ import pytest
 from crccheck.crc import Crc7
 
 from fw_helpers import Bench, build, fw_source
-from polyglot.asm import assemble
-from polyglot.trace import have_sigrok, sigrok, write_vcd
+from lyrebird.asm import assemble
+from lyrebird.trace import have_sigrok, sigrok, write_vcd
 
 needs_sigrok = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
 FW = "sd_native_cmd.pasm"

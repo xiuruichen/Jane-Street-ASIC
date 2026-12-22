@@ -3,7 +3,7 @@ import random
 import crcmod
 import pytest
 
-from polyglot.crc import (
+from lyrebird.crc import (
     CRC5_USB, CRC8_MAXIM, CRC15_CAN, CRC16_USB, CRC32_ETH, Crc, CrcConfig, crc_bytes,
 )
 

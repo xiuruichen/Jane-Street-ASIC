@@ -3,8 +3,8 @@ stacked with ``nes_gamepad``, and a pad model written from the NES pad descripti
 import pytest
 
 from fw_helpers import Bench, build, fw_source
-from polyglot.asm import assemble
-from polyglot.trace import have_sigrok
+from lyrebird.asm import assemble
+from lyrebird.trace import have_sigrok
 
 needs_sigrok = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
 US = 60
@@ -76,7 +76,7 @@ def test_nes_two_reads_and_planted_wrong_button_is_visible():
 @needs_sigrok
 @pytest.mark.parametrize("pressed", [["A", "Start"], ["Down"], []])
 def test_nes_agrees_with_sigrok_nes_gamepad(tmp_path, pressed):
-    from polyglot.trace import sigrok, write_vcd
+    from lyrebird.trace import sigrok, write_vcd
     b, got, pad = run(pressed)
     vcd = tmp_path / "nes.vcd"
     write_vcd(vcd, b.rec, ["latch", "clk", "data"], real=True, start=1000)

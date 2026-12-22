@@ -1,4 +1,4 @@
-// Mirrors: the shift, rotate and bit-reverse needs of sw/polyglot/engine_ops.py (docs/isa.md "IN / OUT", "JTAB",
+// Mirrors: the shift, rotate and bit-reverse needs of sw/lyrebird/engine_ops.py (docs/isa.md "IN / OUT", "JTAB",
 // "MOV", "Model decisions: IN PINS / MOV src PINS read 32 bits: bit k is pin (in_base + k) mod 16").
 // The ONE shifter of an engine (R0 area ruling "shift_ro": one shared right-only funnel shifter, no X/Y
 // shifters). It is a 2W-to-W right funnel: y = ({fill, v} >> amt)[W-1:0], amt 0..2W-1 (amt >= W shifts in `fill`

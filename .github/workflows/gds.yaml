@@ -16,7 +16,7 @@ on:
       - "*.tcl"
       - "*.py"
       - "LICENSE"
-      - "sw/polyglot/**"
+      - "sw/lyrebird/**"
       - "sw/pyproject.toml"
       - "sw/firmware/uart_tx.pasm"
       - "sw/firmware/spi_ctrl.pasm"

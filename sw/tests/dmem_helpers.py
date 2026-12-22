@@ -1,9 +1,9 @@
 """Shared helpers for the P7b DMEM tests."""
 import pytest
 
-from polyglot.chip import Chip
-from polyglot.engine import EngineConfig
-from polyglot.isa import Cond, InSrc, Instr, Op, OutDst, SetDst, encode
+from lyrebird.chip import Chip
+from lyrebird.engine import EngineConfig
+from lyrebird.isa import Cond, InSrc, Instr, Op, OutDst, SetDst, encode
 
 NS = pytest.mark.parametrize("n", [2, 3])
 

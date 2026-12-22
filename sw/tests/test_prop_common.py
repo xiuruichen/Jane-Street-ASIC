@@ -8,7 +8,7 @@ import os
 from hypothesis import HealthCheck, settings
 from hypothesis import strategies as st
 
-from polyglot.isa import (IMEM_DEPTH, CfgSel, Cond, FIELDS, Instr, Op, WaitSrc,
+from lyrebird.isa import (IMEM_DEPTH, CfgSel, Cond, FIELDS, Instr, Op, WaitSrc,
                           CFG_IMM_MASK, MAX_CODER_MODE, check_reserved, encode)
 
 _SUPPRESS = [HealthCheck.too_slow, HealthCheck.data_too_large]

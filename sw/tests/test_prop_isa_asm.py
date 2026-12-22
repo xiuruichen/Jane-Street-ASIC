@@ -3,8 +3,8 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from polyglot.asm import assemble, disassemble
-from polyglot.isa import FIELDS, OPERAND_BITS, Instr, decode, encode
+from lyrebird.asm import assemble, disassemble
+from lyrebird.isa import FIELDS, OPERAND_BITS, Instr, decode, encode
 
 from test_prop_common import instrs, scaled
 

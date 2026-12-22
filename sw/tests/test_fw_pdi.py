@@ -12,8 +12,8 @@ import pytest
 
 from fw_helpers import Bench, build, fw_source
 from fw_models import sigrok_run
-from polyglot.asm import assemble
-from polyglot.trace import have_sigrok
+from lyrebird.asm import assemble
+from lyrebird.trace import have_sigrok
 
 needs_sigrok = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
 NVM_KEY = [0xFF, 0x88, 0xD8, 0xCD, 0x45, 0xAB, 0x89, 0x12]     # 0x1289AB45CDD888FF, least significant byte first

@@ -1,4 +1,4 @@
-// Mirrors: the output merge and pin map of sw/polyglot/chip.py Chip._merge / Chip.step and docs/host.md "Logical
+// Mirrors: the output merge and pin map of sw/lyrebird/chip.py Chip._merge / Chip.step and docs/host.md "Logical
 // pins P0-P15": P0-P7 = uio[0..7] (bidirectional, with OE), P8-P12 = ui_in[0..4] (input only: engine output
 // writes are ignored), P13-P15 = uo_out[3..5] (output only, 0 when no engine has OE). Per logical pin the
 // lowest-numbered engine with OE=1 drives value and OE. `pin_in` is the raw (unsynchronized) logical input

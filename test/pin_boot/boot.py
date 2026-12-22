@@ -3,9 +3,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from polyglot.asm import assemble
-from polyglot.chip import Chip
-from polyglot.host import SpiHost
+from lyrebird.asm import assemble
+from lyrebird.chip import Chip
+from lyrebird.host import SpiHost
 
 
 class Recorder(Chip):

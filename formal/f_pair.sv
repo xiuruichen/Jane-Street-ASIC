@@ -6,7 +6,7 @@
 //   F_NI (ni.sby): same program, same pins, same host and config traffic, but the shared-resource inputs the
 //     program does not read differ arbitrarily: irq_in and the DMEM TDM port (dm_gnt/rdata/rvalid). The pins,
 //     the PC trace (imem_addr) and every output must stay identical, and so must the state.
-// Chip-level extension (after R5/R6): the same two-copy shape around polyglot_chip with engine k's host/config
+// Chip-level extension (after R5/R6): the same two-copy shape around lyrebird_chip with engine k's host/config
 // block differing between the copies for every engine j != k; `F_STATE_EQ` is then applied per engine k.
 `include "f_state_eq.svh"
 module f_pair (

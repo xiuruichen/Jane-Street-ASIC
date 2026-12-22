@@ -10,8 +10,8 @@ import pytest
 
 from fw_helpers import Bench, build, fw_source
 from fw_models import I2cBus, I2cTarget, first_change, sigrok_run
-from polyglot.asm import assemble
-from polyglot.trace import F_CLK, have_sigrok
+from lyrebird.asm import assemble
+from lyrebird.trace import F_CLK, have_sigrok
 
 needs_sigrok = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
 US = F_CLK // 1_000_000

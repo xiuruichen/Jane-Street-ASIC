@@ -9,7 +9,7 @@ on:
       - "rtl/**"
       - "test/**"
       - "scripts/**"
-      - "sw/polyglot/**"
+      - "sw/lyrebird/**"
       - "sw/pyproject.toml"
       - ".github/workflows/r4verify.yaml"
   workflow_dispatch:

@@ -3,8 +3,8 @@ import random
 
 import pytest
 
-from polyglot.coder import CoderConfig, Enc, RxCoder, TxCoder
-from polyglot.isa import CFG_IMM_MASK, CfgSel, Instr, Op, encode
+from lyrebird.coder import CoderConfig, Enc, RxCoder, TxCoder
+from lyrebird.isa import CFG_IMM_MASK, CfgSel, Instr, Op, encode
 
 J, K, SE0 = (1, 0), (0, 1), (0, 0)
 

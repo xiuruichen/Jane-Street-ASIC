@@ -1,8 +1,8 @@
-// Mirrors: the Tiny Tapeout pin interface of sw/polyglot/chip.py Chip.step(ui_in, uio_in) ->
-// (uo_out, uio_out, uio_oe) and the pin map of docs/host.md "Chip pins". This is the `tt_um_polyglot`
-// interface under a neutral name (the TT wrapper src/tt_um_polyglot.v switches to this design in R5/R7).
-// Thin wrapper around polyglot_chip. With POLYGLOT_SIM (lint/sim of this file only) the sim back door is tied off.
-module polyglot_top #(
+// Mirrors: the Tiny Tapeout pin interface of sw/lyrebird/chip.py Chip.step(ui_in, uio_in) ->
+// (uo_out, uio_out, uio_oe) and the pin map of docs/host.md "Chip pins". This is the `tt_um_lyrebird`
+// interface under a neutral name (the TT wrapper src/tt_um_lyrebird.v switches to this design in R5/R7).
+// Thin wrapper around lyrebird_chip. With LYREBIRD_SIM (lint/sim of this file only) the sim back door is tied off.
+module lyrebird_top #(
     parameter int N_ENGINES = 2
 ) (
     input  logic       clk,
@@ -14,8 +14,8 @@ module polyglot_top #(
     output logic [7:0] uio_out,
     output logic [7:0] uio_oe
 );
-  polyglot_chip #(.N_ENGINES(N_ENGINES)) u_core (
-`ifdef POLYGLOT_SIM
+  lyrebird_chip #(.N_ENGINES(N_ENGINES)) u_core (
+`ifdef LYREBIRD_SIM
       .dbg_tx_push('0), .dbg_tx_din('0), .dbg_rx_pop('0), .dbg_exec_valid('0), .dbg_exec_word('0), .dbg_rd('0),
       .dbg_run('0), .dbg_halt('0), .dbg_step('0), .dbg_restart('0), .dbg_cfg_we(1'b0),
       .dbg_cfg_eng('0), .dbg_cfg_addr('0), .dbg_cfg_wdata('0),

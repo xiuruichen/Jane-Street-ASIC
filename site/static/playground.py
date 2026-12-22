@@ -1,8 +1,8 @@
 """Glue between the browser worker and the real Lyrebird model.
 
-Everything that simulates or assembles is the repo's own code: ``polyglot.asm``,
-``polyglot.chip`` through ``fw_helpers.Bench`` (the same bench the firmware tests
-and the README quick start use), ``polyglot.refdec`` and ``polyglot.trace``.
+Everything that simulates or assembles is the repo's own code: ``lyrebird.asm``,
+``lyrebird.chip`` through ``fw_helpers.Bench`` (the same bench the firmware tests
+and the README quick start use), ``lyrebird.refdec`` and ``lyrebird.trace``.
 This file only adds session state, JSON in and out, and two decoders that the
 model package does not have (SPI, and UART frame positions for the waveform).
 """
@@ -21,10 +21,10 @@ for p in (f"{REPO}/sw", f"{REPO}/sw/tests"):
 
 import fw_helpers                                    # noqa: E402  (repo file, unmodified)
 from fw_helpers import Bench, stim_device            # noqa: E402
-from polyglot.asm import AsmError, assemble, disassemble   # noqa: E402
-from polyglot.refdec import level, uart_decode, uart_wave, ws2812_decode, ws2812_pulses  # noqa: E402
-from polyglot.regmap import E_REGS                   # noqa: E402
-from polyglot.trace import F_CLK, write_vcd          # noqa: E402
+from lyrebird.asm import AsmError, assemble, disassemble   # noqa: E402
+from lyrebird.refdec import level, uart_decode, uart_wave, ws2812_decode, ws2812_pulses  # noqa: E402
+from lyrebird.regmap import E_REGS                   # noqa: E402
+from lyrebird.trace import F_CLK, write_vcd          # noqa: E402
 
 MAX_CHANGES = 400_000
 S: dict = {}      # state of the last run

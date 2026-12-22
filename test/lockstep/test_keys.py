@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from polyglot import gen_hw
+from lyrebird import gen_hw
 
 HERE = Path(__file__).resolve().parent
 

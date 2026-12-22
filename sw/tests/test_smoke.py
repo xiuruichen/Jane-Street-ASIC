@@ -1,4 +1,4 @@
 def test_import():
-    import polyglot
+    import lyrebird
 
-    assert polyglot.__version__
+    assert lyrebird.__version__

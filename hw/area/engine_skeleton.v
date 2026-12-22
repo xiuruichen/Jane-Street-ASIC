@@ -1,4 +1,4 @@
-// Throwaway area-estimate skeleton of ONE Polyglot engine (ISA v1.1).
+// Throwaway area-estimate skeleton of ONE Lyrebird engine (ISA v1.1).
 // Not functionally exact; contains the area-dominant state and datapath.
 // Variants (via -D): ONE_BANK = 1 CRC bank instead of 2; FIFO_DEPTH=2 (default 4).
 // R0 variants: NO_XY (drop the X/Y shifters, which have no ISA instruction),

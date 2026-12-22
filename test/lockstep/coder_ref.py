@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import crc_ref  # noqa: F401  (puts test/lockstep/coder on sys.path)
-from polyglot.engine_line import LinePort
+from lyrebird.engine_line import LinePort
 
 SL_TABLE = [0, 0, 1, 2, 3, 3, 4, 5, 6, 6, 7, 8, 9, 12, 15, 15]
 

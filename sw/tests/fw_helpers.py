@@ -10,11 +10,11 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from polyglot.asm import assemble
-from polyglot.chip import Chip
-from polyglot.host import SpiHost
-from polyglot.regmap import E_REGS
-from polyglot.trace import F_CLK, Recorder
+from lyrebird.asm import assemble
+from lyrebird.chip import Chip
+from lyrebird.host import SpiHost
+from lyrebird.regmap import E_REGS
+from lyrebird.trace import F_CLK, Recorder
 
 FW = Path(__file__).resolve().parents[1] / "firmware"
 
@@ -50,7 +50,7 @@ def build(name: str, **defines):
 
 def div_floor() -> int:
     """Smallest divider period (clks) the model allows right now: 1, or N under ``--div-min N``."""
-    from polyglot.divider import Divider
+    from lyrebird.divider import Divider
     return Divider(0, 0).period // 256
 
 

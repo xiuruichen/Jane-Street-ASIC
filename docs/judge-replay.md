@@ -22,8 +22,8 @@ proof passed, and the lockstep build plus directed test passed.
 
 | Step | What it checks | Evidence produced |
 |---|---|---|
-| Environment | `polyglot` imports, Python version | printed version and path |
-| Generated files | `python -m polyglot.gen_hw --check` finds no drift between `sw/polyglot` and `rtl/isa_pkg.sv`, `docs/isa.md`, the debug map | exit status |
+| Environment | `lyrebird` imports, Python version | printed version and path |
+| Generated files | `python -m lyrebird.gen_hw --check` finds no drift between `sw/lyrebird` and `rtl/isa_pkg.sv`, `docs/isa.md`, the debug map | exit status |
 | Model demo | Assembles `uart_tx_line.pasm`, runs it on the two-engine chip model over the simulated SPI host pins, decodes the TX pin with the reference UART decoder, writes a VCD | decoded bytes and `demo.vcd` |
 | Model tests | Assembler round trip, CRC, coder, divider and engine tests | pytest summary |
 | Formal (quick) | `check_leaves.sh` plus the unbounded any-program timing proof on the real engine RTL | sby PASS |

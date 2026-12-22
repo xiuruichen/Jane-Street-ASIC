@@ -8,7 +8,7 @@ instruction stream is the same); one frame runs at the real 60 MHz clock."""
 import pytest
 
 from fw_helpers import Bench, build, fw_source, stim_device
-from polyglot.asm import assemble
+from lyrebird.asm import assemble
 from test_fw_sirc import decode, pulses
 
 U = 600.0

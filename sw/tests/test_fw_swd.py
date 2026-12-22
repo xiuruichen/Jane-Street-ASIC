@@ -1,5 +1,5 @@
 from fw_helpers import Bench, build
-from polyglot.firmware import swd_raw_words, swd_transfer_words
+from lyrebird.firmware import swd_raw_words, swd_transfer_words
 
 
 def test_swd_request_ack_turnaround_and_parity():

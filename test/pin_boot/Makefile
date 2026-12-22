@@ -14,9 +14,9 @@ $(BUILD)/mapped.v: $(RTL) scripts/rtl_synth.sh $(wildcard rtl/stubs/*.sv)
 	mkdir -p $(BUILD)
 	scripts/rtl_synth.sh $(BUILD)/area.json $@
 .PHONY: check
-check: $(BUILD)/Vpolyglot_top
+check: $(BUILD)/Vlyrebird_top
 	PYTHONPATH=sw $(PYTHON) test/pin_boot/boot.py $<
 
-$(BUILD)/Vpolyglot_top: $(RTL) test/pin_boot/pins.cpp
+$(BUILD)/Vlyrebird_top: $(RTL) test/pin_boot/pins.cpp
 	mkdir -p $(BUILD)
-	verilator --cc --exe --build -j 2 --top-module polyglot_top --Mdir $(BUILD) -Wno-UNOPTFLAT $(RTL) test/pin_boot/pins.cpp
+	verilator --cc --exe --build -j 2 --top-module lyrebird_top --Mdir $(BUILD) -Wno-UNOPTFLAT $(RTL) test/pin_boot/pins.cpp

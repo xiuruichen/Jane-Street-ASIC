@@ -3,11 +3,11 @@ import dataclasses
 
 import pytest
 
-from polyglot import regmap as rm
-from polyglot.chip import Chip
-from polyglot.coder import CoderConfig, Enc
-from polyglot.crc import CRC16_USB, CRC32_ETH, CRC5_USB
-from polyglot.engine import EngineConfig
+from lyrebird import regmap as rm
+from lyrebird.chip import Chip
+from lyrebird.coder import CoderConfig, Enc
+from lyrebird.crc import CRC16_USB, CRC32_ETH, CRC5_USB
+from lyrebird.engine import EngineConfig
 from spi_helpers import NS, eng_base, make
 
 # reset values of every engine register (offset name -> value), N independent
@@ -216,7 +216,7 @@ def test_status_command_reflects_wr_err(n):
 
 @NS
 def test_spi_configure_equals_constructor_config(n):
-    from polyglot.crc import CRC16_USB
+    from lyrebird.crc import CRC16_USB
     cfgs = [EngineConfig(div_int=30, div_frac=17, out_base=14, out_count=1, set_base=14,
                          set_count=1, in_base=11, push_thresh=8, autopush=True, fifo_depth=2,
                          side_count=2, side_base=3, crc_a=CRC16_USB, crc_b=CRC5_USB,
@@ -240,7 +240,7 @@ def test_spi_configure_equals_constructor_config(n):
 def test_every_register_distinct_nonzero_value_on_two_engines(n):
     """Catches swapped/aliased offsets: each register holds a value no other
     register of the engine holds, read back through the SPI mux on 2 engines."""
-    from polyglot.isa import Cond, SetDst
+    from lyrebird.isa import Cond, SetDst
     from dmem_helpers import jmp, set_
     c, h = make(n)
     exp = {}

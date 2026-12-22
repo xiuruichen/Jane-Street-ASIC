@@ -6,8 +6,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "coder"))
 
-from polyglot.crc import Crc  # noqa: E402
-from polyglot.regmap import crc_cfg, crc_raw  # noqa: E402
+from lyrebird.crc import Crc  # noqa: E402
+from lyrebird.regmap import crc_cfg, crc_raw  # noqa: E402
 
 M32 = 0xFFFFFFFF
 FIELDS = ("ctl", "poly", "init", "xorout", "residue")

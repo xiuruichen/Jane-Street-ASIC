@@ -1,4 +1,4 @@
-(* Fetch-loop timing/area proxy for the Polyglot core. NOT the ISA.
+(* Fetch-loop timing/area proxy for the Lyrebird core. NOT the ISA.
 
    IMEM 256x32. The SRAM address is combinational from next_pc, which is computed
    from the SRAM's registered A_DOUT in the same cycle:

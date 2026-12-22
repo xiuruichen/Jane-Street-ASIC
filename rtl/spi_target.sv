@@ -1,4 +1,4 @@
-// Mirrors: sw/polyglot/spi_target.py class SpiTarget (step(sck, csn, mosi), snapshot()) and the frame rules of
+// Mirrors: sw/lyrebird/spi_target.py class SpiTarget (step(sck, csn, mosi), snapshot()) and the frame rules of
 // docs/host.md "SPI target (P7c)": mode 0, MSB first, big-endian fields, SCK <= clk/4, MISO launched at the
 // synced rising edge one bit ahead, CS_n high resets the frame, an op commits when its last bit is seen. Inputs
 // are already 2-flop synchronized by the chip (sync2); the SCK edge is detected here in the clk domain.

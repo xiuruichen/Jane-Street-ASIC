@@ -2,10 +2,10 @@ import random
 
 import pytest
 
-from polyglot.coder import CoderConfig, Enc
-from polyglot.crc import CRC5_USB, CRC16_USB
-from polyglot.engine import Engine, EngineConfig
-from polyglot.isa import (CfgSel, Cond, CrcOp, Instr, MovOp, MovReg, Op,
+from lyrebird.coder import CoderConfig, Enc
+from lyrebird.crc import CRC5_USB, CRC16_USB
+from lyrebird.engine import Engine, EngineConfig
+from lyrebird.isa import (CfgSel, Cond, CrcOp, Instr, MovOp, MovReg, Op,
                           OutDst, SetDst, SetrDst, WaitSrc, decode, encode)
 
 M32 = 0xFFFFFFFF
@@ -152,7 +152,7 @@ def test_baud_1200_at_60mhz_div_50000():
             div_int=1)
     run(e, 1)
     assert e.divider.int_part == 50000 and e.divider.frac == 0
-    from polyglot.divider import Divider
+    from lyrebird.divider import Divider
     d = Divider(e.divider.int_part, e.divider.frac)
     clks = 50000 * 40
     ticks = sum(d.step() for _ in range(clks))
@@ -628,7 +628,7 @@ def test_illegal_instruction():
         (Op.CFG, dict(sel=CfgSel.CRC_CTL, imm=2)),
         (Op.CFG, dict(sel=CfgSel.CODER_RX, imm=1 << 12)),
     ]
-    from polyglot.isa import FIELDS
+    from lyrebird.isa import FIELDS
 
     for op, args in bad:
         w = int(op) << 27

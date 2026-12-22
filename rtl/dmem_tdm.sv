@@ -1,4 +1,4 @@
-// Mirrors: sw/polyglot/dmem.py class Dmem (TDM slot = cycle mod (N+1), slot N = host; rings, rx_dest chaining,
+// Mirrors: sw/lyrebird/dmem.py class Dmem (TDM slot = cycle mod (N+1), slot N = host; rings, rx_dest chaining,
 // host request queue `hostq`, result queue) and docs/isa.md "DMEM, rings and chaining". One 512x32 SRAM macro
 // (`ram_*`, outside this module) shared by the engines and the host; slot k grants engine k. Shell: ports
 // final for the vertical slice, logic arrives in R5 (ring and chaining logic in Phase 3).

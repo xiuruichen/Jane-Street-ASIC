@@ -82,7 +82,7 @@ Equivalents by class, over the whole `classified.json` (107 entries, a superset 
 Engine campaign plan: exhaustive (no sampling), weekly, after branch `engine-coder` merges; speed comes only from stage order (cheapest stage that can bite first, stop at the first kill). `engine-coder` replaces ks_adder with alu_add.sv: drop ks_adder and add alu_add in `scripts/mutgen/config.py` when it merges.
 
 Not yet in the campaign: engine, host_if, host_eng_regs (being reworked on branch `engine-coder`), chip.sv and
-polyglot_chip.sv (rewritten by open PR #5). The nightly run covers the 7 modules above; the weekly run covers
+lyrebird_chip.sv (rewritten by open PR #5). The nightly run covers the 7 modules above; the weekly run covers
 `config.WEEKLY`.
 
 ## Memory rings and divider campaign

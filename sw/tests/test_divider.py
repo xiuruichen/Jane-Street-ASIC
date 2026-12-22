@@ -1,6 +1,6 @@
 import pytest
 
-from polyglot.divider import Divider
+from lyrebird.divider import Divider
 
 
 def ticks(d, n, resync_at=()):

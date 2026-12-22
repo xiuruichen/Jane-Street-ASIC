@@ -1,4 +1,4 @@
-// Mirrors: sw/polyglot/engine.py class Engine (step(pins_in, irq), snapshot()) with engine_ops.py and
+// Mirrors: sw/lyrebird/engine.py class Engine (step(pins_in, irq), snapshot()) with engine_ops.py and
 // engine_line.py (LINE port, coders), per docs/isa.md "Engine model". One bit-engine: fetch, ALU/shifter, ISR/OSR,
 // X/Y, TMR/MATCH, two FIFOs, two CRC banks, divider, line coder. `imem_*` is the SRAM macro read port,
 // `cfg_*` the local register bus (the engine owns a local readback mux selected by cfg_addr[7:0]; the chip
@@ -417,7 +417,7 @@ module engine #(
 
   // ---- implemented-ops boundary (fix round 1) ----------------------------------------------------------
   // A legal op, JMP condition or WAIT source that this RTL does not implement yet acts as a NOP. In simulation
-  // that is a hard failure: the sticky `unimpl_q` (read by polyglot_dbg, checked by the lockstep harness) and a
+  // that is a hard failure: the sticky `unimpl_q` (read by lyrebird_dbg, checked by the lockstep harness) and a
   // $error. The implemented sets are generated (isa_pkg ISA_IMPL_*, from gen_hw.py), and a test pins the fuzz
   // op/cond set to them.
   logic unimpl_now;
@@ -426,7 +426,7 @@ module engine #(
                              (i_op == isa_pkg::OP_WAIT && !isa_pkg::ISA_IMPL_WAIT_SRCS[5'(w_src)]) ||
                              (i_op == isa_pkg::OP_IN && !isa_pkg::ISA_IMPL_IN_SRCS[5'(in_src)]) ||
                              (i_op == isa_pkg::OP_OUT && !isa_pkg::ISA_IMPL_OUT_DSTS[5'(out_dst)]));
-`ifdef POLYGLOT_SIM
+`ifdef LYREBIRD_SIM
   // `armed_q` is 0 from time zero (initial) and set by the first clear: the lockstep process re-randomizes every
   // flop and then resets, so before that first clear the engine state, and with it `execute`, is garbage and
   // must not count.
@@ -555,7 +555,7 @@ module engine #(
   assign emit_stall     = emq_q;
   assign in_line_stall  = iln_q;
   wire unused_chk = &{1'b0, oln_chk, iln_chk, emq_chk};
-`ifdef POLYGLOT_SIM
+`ifdef LYREBIRD_SIM
 `ifndef YOSYS
   always_ff @(posedge clk) begin
     if (armed_q && !clear && (oln_q != oln_chk || iln_q != iln_chk || emq_q != emq_chk))
@@ -705,7 +705,7 @@ module engine #(
   assign oe_pre   = oe_q | (side_on_q ? smask : 16'h0000);
   // `pins_out`/`pins_oe` are the debug view of the engine's own pins: only the simulation reads them, the chip routes
   // `chip_out`/`chip_oe`. Tied off otherwise, so the area report does not count a second copy of the pin merge.
-`ifdef POLYGLOT_SIM
+`ifdef LYREBIRD_SIM
   assign pins_out = (pins_pre & ~lm_cur) | lv_cur;
   assign pins_oe  = ltx_rel_w ? (oe_pre & ~lm_cur) : (oe_pre | lm_cur);
 `else
@@ -1179,7 +1179,7 @@ module engine #(
                          crc_refout_w == (stp_bank ? crc_b_ctl[7] : crc_a_ctl[7]);
   wire crc_par_ok = !crc_use || exp_ok;
   wire unused_cp  = &{1'b0, crc_par_ok};
-`ifdef POLYGLOT_SIM
+`ifdef LYREBIRD_SIM
 `ifndef YOSYS
   always_ff @(posedge clk) begin
     if (armed_q && !clear && !crc_par_ok) $error("engine: CRC step parameters read in the clk after a bank or config change");
@@ -1214,7 +1214,7 @@ module engine #(
       cp_cnt_q <= (crc_bank_q ? crc_b_changed : crc_a_changed) ? 6'd0 : cp_n;
     end
   end
-`ifdef POLYGLOT_SIM
+`ifdef LYREBIRD_SIM
   // Debug view of the CRC registers as the model has them: the register plus the bits still pending absorption
   // (never used by logic; the lockstep compares it every clk).
   function automatic logic [31:0] crc_step_fn(input logic [31:0] r, input logic b, input logic [5:0] w,

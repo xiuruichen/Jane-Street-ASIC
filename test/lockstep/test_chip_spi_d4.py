@@ -11,10 +11,10 @@ import pytest
 
 import harness
 import test_chip_spi as t
-from polyglot import regmap
-from polyglot.asm import assemble
-from polyglot.engine import EngineConfig
-from polyglot.host import SpiHost
+from lyrebird import regmap
+from lyrebird.asm import assemble
+from lyrebird.engine import EngineConfig
+from lyrebird.host import SpiHost
 
 
 @pytest.fixture(autouse=True)

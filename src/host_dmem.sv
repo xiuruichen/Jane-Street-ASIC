@@ -1,5 +1,5 @@
-// Mirrors: the host side of sw/polyglot/chip.py `_apply_host` (SPI DRD / DWR / PEEK / PUSH / commit ops, FIFO mode and
-// ring mode) and sw/polyglot/dmem.py (`hostq` depth 2, result queue `rq` depth 2, `rq_room`, `enqueue`).
+// Mirrors: the host side of sw/lyrebird/chip.py `_apply_host` (SPI DRD / DWR / PEEK / PUSH / commit ops, FIFO mode and
+// ring mode) and sw/lyrebird/dmem.py (`hostq` depth 2, result queue `rq` depth 2, `rq_room`, `enqueue`).
 // Ring-mode requests (and every DMEM read/write) wait in `hostq` and are served in the host slot by dmem_rings, one per
 // host slot. FIFO-mode ops act on the engine FIFOs at once (the chip layer applies `fifo_push` / `fifo_pop`).
 // The result queue holds (word, ok) pairs: a host read landing from dmem_rings (`res_*`, pushed first) and a FIFO-mode

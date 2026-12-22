@@ -3,8 +3,8 @@ import pytest
 
 from fw_helpers import Bench, build
 from fw_models import first_change, sigrok_run
-from polyglot.refdec import uart_decode
-from polyglot.trace import have_sigrok, scaled_rate
+from lyrebird.refdec import uart_decode
+from lyrebird.trace import have_sigrok, scaled_rate
 
 needs_sigrok = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
 F = 60_000_000
@@ -291,7 +291,7 @@ def test_sir_pulse_width_and_bit_period(baud, lo, hi_):
 
 @needs_sigrok
 def test_sir_sigrok_after_reconstruction(tmp_path):
-    from polyglot.trace import Recorder
+    from lyrebird.trace import Recorder
     b, prog = run_sir(DATA_SIR)
     bit = F / 115200
     ev, end = sir_to_uart(sir_pulses(b), bit)

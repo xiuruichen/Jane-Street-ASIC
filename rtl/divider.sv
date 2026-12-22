@@ -1,4 +1,4 @@
-// Mirrors: sw/polyglot/divider.py class Divider (`step(resync_edge) -> tick`), docs/isa.md "SETR / SETR DIV",
+// Mirrors: sw/lyrebird/divider.py class Divider (`step(resync_edge) -> tick`), docs/isa.md "SETR / SETR DIV",
 // "CFG DIV_FRAC" and "RESYNC". 24-bit accumulator, period = div_int*256 + div_frac (a period below 512 acts
 // as 512: at most one tick per 2 clks, pipelined fetch ruling 2026-12-16); a resync clk never ticks and
 // re-phases the accumulator. `acc` is exported for the co-sim snapshot key `acc`. Each clk with `run`:

@@ -38,7 +38,7 @@ if [ -x "$PYV" ]; then
   for p in cocotb pytest crcmod scapy; do
     check "$p" "$PYV" -c "import importlib.metadata as m; print(m.version('$p'))"
   done
-  check polyglot-sw "$PYV" -c "import polyglot; print('importable')"
+  check lyrebird-sw "$PYV" -c "import lyrebird; print('importable')"
 else
   row ".venv" "MISSING ($PYV)"; missing=1
 fi

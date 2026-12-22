@@ -1,4 +1,4 @@
-// Mirrors: sw/polyglot/regmap.py class Regmap (read, write, status_word, _g_read/_g_write) and the register
+// Mirrors: sw/lyrebird/regmap.py class Regmap (read, write, status_word, _g_read/_g_write) and the register
 // tables of docs/host.md "Register map (P7c)". Core of `regmap` (the shell wraps it with the chip.sv port list;
 // `host_if` uses it directly). Constants come from isa_pkg (generated from the model).
 //

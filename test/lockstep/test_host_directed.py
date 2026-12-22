@@ -12,11 +12,11 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent / "host"))
 import hostlib as hl  # noqa: E402
 
-from polyglot import host as host_mod  # noqa: E402
-from polyglot import regmap as rm  # noqa: E402
-from polyglot.coder import CoderConfig, Enc  # noqa: E402
-from polyglot.crc import CrcConfig  # noqa: E402
-from polyglot.engine import EngineConfig  # noqa: E402
+from lyrebird import host as host_mod  # noqa: E402
+from lyrebird import regmap as rm  # noqa: E402
+from lyrebird.coder import CoderConfig, Enc  # noqa: E402
+from lyrebird.crc import CrcConfig  # noqa: E402
+from lyrebird.engine import EngineConfig  # noqa: E402
 
 atexit.register(hl.close_all)
 E = rm.E_REGS

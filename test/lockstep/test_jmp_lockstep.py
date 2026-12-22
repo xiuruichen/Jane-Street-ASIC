@@ -4,10 +4,10 @@ from dataclasses import asdict
 from hypothesis import given, strategies as st
 
 from harness import LockstepMismatch, Stimulus, Vproc, run_lockstep
-from polyglot.asm import disassemble
-from polyglot.engine import EngineConfig
-from polyglot.fuzz import ALL_OPS, MIDRUN_REGS, R2_OPS, configs, instrs, programs, reg_writes, words
-from polyglot.isa import Cond, Instr, MovReg, Op, encode
+from lyrebird.asm import disassemble
+from lyrebird.engine import EngineConfig
+from lyrebird.fuzz import ALL_OPS, MIDRUN_REGS, R2_OPS, configs, instrs, programs, reg_writes, words
+from lyrebird.isa import Cond, Instr, MovReg, Op, encode
 
 CYCLES = 2000
 _mask = st.sampled_from([0, 1, 2, 3, 3, 3])

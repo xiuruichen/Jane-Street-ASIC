@@ -1,5 +1,5 @@
 // Line coder TX: 32-bit TX line buffer, NRZ/NRZI/Manchester (+inv) encoder with bit stuffing, differential pair,
-// queued line force. Mirrors sw/polyglot/coder.py TxCoder and the TX half of sw/polyglot/engine_line.py LinePort
+// queued line force. Mirrors sw/lyrebird/coder.py TxCoder and the TX half of sw/lyrebird/engine_line.py LinePort
 // (docs/isa.md "LINE port" and "Per-clk order").
 //
 // Configuration is owned by the regmap (no copies here): `cfg`/`en`/`f_*` are the EFFECTIVE values of this clk
@@ -251,11 +251,11 @@ module line_tx (
   assign st_stuff      = sp_q;
   wire unused_ok = &{1'b0, cfg_a[3:2]};  // mode bits 3:2 are reserved
   // Port contract the engine must keep: a push must fit the 32-bit TX buffer (cnt_q + push_n <= 32). Simulation and
-  // formal only (POLYGLOT_SIM / FORMAL); absent from the synthesized design. scripts/mutgen/classified.json relies on it.
+  // formal only (LYREBIRD_SIM / FORMAL); absent from the synthesized design. scripts/mutgen/classified.json relies on it.
 `ifdef FORMAL
 `define LINE_TX_CHECKS
 `endif
-`ifdef POLYGLOT_SIM
+`ifdef LYREBIRD_SIM
 `define LINE_TX_CHECKS
 `endif
 `ifdef LINE_TX_CHECKS

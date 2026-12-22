@@ -3,7 +3,7 @@ sensor pin model written from the data sheet (self-model); planted faults must f
 import pytest
 
 from fw_helpers import Bench, build
-from polyglot.trace import have_sigrok
+from lyrebird.trace import have_sigrok
 
 needs_sigrok = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
 US = 60
@@ -111,7 +111,7 @@ def test_bit_threshold_tolerance_data_sheet_limits():
 
 @needs_sigrok
 def test_am2302_agrees_with_sigrok_am230x_decoder(tmp_path):
-    from polyglot.trace import sigrok, write_vcd
+    from lyrebird.trace import sigrok, write_vcd
     s = Am2302(523, 241)
     b, got = run(s)
     vcd = tmp_path / "dht.vcd"

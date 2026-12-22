@@ -43,6 +43,7 @@ STAGES = {
     "dmem": dict(kind="pytest", build=["make", "-C", "test/lockstep/dmem"], tests=["test/lockstep/test_dmem_lockstep.py", "test/lockstep/test_dmem_gaps.py", "test/lockstep/test_dmem_deep.py", "test/lockstep/test_dmem_wrap.py", "test/lockstep/test_dmem_peek.py", "test/lockstep/test_dmem_chain_n3.py", "test/lockstep/test_dmem_ring_edges.py"],
                  timeout=1800),
     "chip_d4": dict(kind="pytest", build=["make", "-C", "test/lockstep", "all4"], tests=["test/lockstep/test_chip_spi_d4.py"], timeout=1800),
+    "sby_fetch": dict(kind="sby", sby="fetch.sby", task="prove", timeout=240),
     "sby_fifo": dict(kind="sby", sby="fifo.sby", task="prove", timeout=600),
     "sby_crcw": dict(kind="sby", sby="crc_width.sby", task=None, timeout=600),
     "sby_dmem2": dict(kind="sby", sby="dmem_room.sby", task="n2", timeout=900),
@@ -68,7 +69,7 @@ MODULES = {
     "line_rx": dict(file="rtl/line_rx.sv", top="line_rx", lint=["rtl/line_rx.sv"], stages=["latch", "coder"]),
     "shifter": dict(file="rtl/shifter.sv", top="shifter", lint=["rtl/shifter.sv"], stages=["latch", "unit_shifter", "sby_timing"]),
     "fetch": dict(file="rtl/fetch.sv", top="fetch", lint=["rtl/isa_pkg.sv", "rtl/fetch.sv"],
-                  stages=["latch", "chip", "sby_timing", "sby_reset", "sby_ni"]),
+                  stages=["latch", "sby_fetch", "chip", "sby_timing", "sby_reset", "sby_ni"]),
     # R4 engine and its leaves (the oracle is the whole-chip lockstep vs the Python Chip, FIFO depth 2 and 4)
     "engine": dict(file="rtl/engine.sv", top="engine", lint=ENGINE_DEPS + ["rtl/engine.sv"],
                    stages=["latch"] + SBY3 + ["chip_d2", "chip_full"], prove_params=[{"FIFO_DEPTH": 2}, {"FIFO_DEPTH": 4}]),

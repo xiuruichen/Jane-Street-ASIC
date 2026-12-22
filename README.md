@@ -26,7 +26,7 @@ If you have five minutes, read sections 1, 2 and 5 of the [write-up](docs/writeu
 | Firmware on the gate-level netlist | ✅ | 1,054 firmware tests replayed on the netlist of `v3-closes`: every output pin equals the model on every one of 553 million clocks. No gate delays; timing is checked separately ([method and results](docs/verification/gate-level.md)) |
 | Model and assembler | ✅ | `sw/lyrebird/`: 2,168 tests pass, none skipped ([run 51087757937](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51087757937)) |
 | RTL equals model | ✅ | Lockstep on random programs: 534 tests pass ([run 51093054106](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51093054106)) |
-| Formal proofs | ✅ | Timing contract, reset, FIFOs, chip-level engine isolation, ring bounds; 41 of 41 planted bugs caught ([formal](docs/verification/formal.md)) |
+| Formal proofs | ✅ | Timing contract, instruction fetch, reset, FIFOs, chip-level engine isolation, ring bounds; 46 of 46 planted bugs caught ([formal](docs/verification/formal.md)) |
 | Mutation testing | ✅ | 3,120 of 3,362 mutants killed; all 242 survivors classified as equivalent ([mutations](docs/verification/mutations.md)) |
 | Final layout with the newest receiver fix | 🚧 | The Manchester alignment fix is in the RTL, not yet in a tagged layout |
 | FPGA or silicon | ⏳ | None yet. All results come from simulation, proof and layout analysis |

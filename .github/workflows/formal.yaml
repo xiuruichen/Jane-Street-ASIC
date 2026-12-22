@@ -25,6 +25,9 @@ jobs:
       - name: Timing contract proof (abc pdr, unbounded)
         timeout-minutes: 10
         run: cd formal && sby -f -d work/timing timing.sby prove && sby -f -d work/timing_cover timing.sby cover
+      - name: Instruction fetch, no stale instruction and exact refetch cost (k-induction, unbounded)
+        timeout-minutes: 10
+        run: cd formal && sby -f -d work/fetch fetch.sby prove && sby -f -d work/fetch_cover fetch.sby cover
       - name: FIFO invariants and engine FIFO rules (abc pdr, unbounded) and covers
         timeout-minutes: 10
         run: cd formal && sby -f -d work/fifo fifo.sby prove && sby -f -d work/fifo_cover fifo.sby cover

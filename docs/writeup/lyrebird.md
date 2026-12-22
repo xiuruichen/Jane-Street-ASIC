@@ -91,7 +91,7 @@ AI tools wrote both the reference model and the RTL (section 8). Agreement betwe
 | Is the model right? | Every program is checked by a decoder or reference: sigrok, scapy, tshark or a CRC library for 89 of them, and a reference written here from the public specification for 13 | 2,168 tests pass, none skipped, no expected failures ([run 51087757937](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51087757937)) |
 | Does the RTL equal the model? | Lockstep: random programs, random power-up state and random host traffic. 179 of the model's 206 state elements are compared on every clock; the other 27 sit inside the SPI and memory ports and are checked through the pins | 534 tests pass ([run 51093054106](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51093054106)) |
 | Do the *gates* equal the model? | The firmware tests replayed on the netlist of the layout | section 5 |
-| Does it hold for *all* programs? | Unbounded formal proofs on the RTL | timing contract, reset, FIFOs, engine isolation, ring bounds |
+| Does it hold for *all* programs? | Unbounded formal proofs on the RTL | timing contract, instruction fetch, reset, FIFOs, engine isolation, ring bounds |
 | Would we notice a bug? | Mutation testing: change the RTL in every way the tool knows, and require a test to fail (coders, CRC, shifter, fetch, divider and memory rings) | 3,120 of 3,362 mutants killed; each of the 242 survivors is classified as equivalent ([tables and runs](../verification/mutations.md#generated-campaigns-in-total)) |
 
 **The timing contract is a theorem.** For any program, an instruction retires on exactly the (1 + delay)-th divider tick after the one before it, unless it stalls. A stalled instruction changes nothing and keeps its delay. The solver proves this from any power-up state, with no limit on run length.
@@ -110,12 +110,13 @@ The proof has four rules, and each one names a deliberate way for engines to tal
 - the engines' rings do not overlap in memory and are not chained into each other;
 - the host does not pop the other engine's receive queue, and if it pushes data to that engine, the engine's output ring is on in both cases or off in both.
 
-**The proofs are tested too.** 41 bugs planted in the RTL must each make a proof fail, and all 41 do ([`formal/mutate.py`](../../formal/mutate.py)). Seven of them open a hidden path between the engines, such as a memory rota that skips a slot nobody needs. That one is a tempting optimisation, and it would break the isolation.
+**The proofs are tested too.** 46 bugs planted in the RTL must each make a proof fail, and all 46 do ([`formal/mutate.py`](../../formal/mutate.py)). Seven of them open a hidden path between the engines, such as a memory rota that skips a slot nobody needs. That one is a tempting optimisation, and it would break the isolation.
 
 **What this found.** Three examples, and section 5 adds a fourth:
 
 - *A bug in the specification.* The clock-recovery rule placed the sampling point one clock off centre at odd divider settings. Nothing disagreed with the model, because the model was the thing that was wrong. A sweep of transmitter frequency error found it: 10BASE-T reception failed at -100 ppm. After the fix it works over the whole range that we sweep, 15 % slow to 15 % fast.
 - *A receiver that depended on luck.* The Manchester decoder assumed that the first pulse it saw was the first half of a bit. A frame that lost an odd number of preamble bits vanished. The fix needed no new state: two equal half-bits in a row can only straddle a bit boundary, so the decoder shifts by one half-bit when it sees them.
+- *A hole that mutation testing found.* When the host writes a program word, the fetch pipeline must wait 2 clocks for the memory. We deleted that wait and every test still passed: the RTL was right, but nothing checked it. A proof now shows that no engine ever runs a stale instruction, and that the wait is exactly as long as the ISA says.
 - *A gap in our own tests.* One planted bug in `MATCH` survived the random tests in one run and died in the next, with no change to the RTL. Random programs used `MATCH` too rarely. The suite now aims at it on purpose.
 
 Details: [`mutations.md`](../verification/mutations.md), [`formal.md`](../verification/formal.md), and the mismatch log in the [`notebook`](notebook.md).

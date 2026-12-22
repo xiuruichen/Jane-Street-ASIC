@@ -93,7 +93,7 @@ jobs:
           PYTHONPATH=../test/gl python -m pytest -q -n 4 -p gl_shadow -p no:cacheprovider --durations=10 \
             --shard ${{ matrix.shard }}/8 --div-min=2 --deselect tests/test_fw_div2.py::test_whole_suite_under_div_min_2 \
             --gl-sim "$PWD/../gl/glsim" --gl-report "$RUNNER_TEMP/gl-${{ matrix.shard }}.jsonl" \
-            tests/test_fw_*.py tests/test_usb_*.py tests/test_eth_*.py
+            tests/test_fw_*.py tests/test_usb_*.py tests/test_eth_*.py tests/test_spi_e2e.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

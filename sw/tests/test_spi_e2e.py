@@ -1,14 +1,10 @@
 """P7c end to end: everything over the SPI pins."""
-from dataclasses import replace
-from pathlib import Path
-
 import pytest
 
-from lyrebird.asm import assemble
+from fw_helpers import build
 from lyrebird.host import SpiHost
 from spi_helpers import NS, make
 
-FW = Path(__file__).resolve().parents[1] / "firmware"
 BIT = 60   # clks per bit at 1 Mbaud, 60 MHz
 
 
@@ -46,22 +42,24 @@ def uart_tx_from_trace(trace, bit=4):
 @NS
 @pytest.mark.parametrize("div", [4, 8])
 def test_uart_tx_load_configure_start_run_over_spi(n, div):
-    prog = assemble((FW / "uart_tx.pasm").read_text())
+    prog = build("uart_tx.pasm")
     c, h = make(n, div)
     h.trace = []
     h.load_program(0, prog.words)
-    h.configure(0, replace(prog.config, fifo_depth=4))  # the host pushes 4 words at once
+    h.configure(0, prog.config)
     h.start(1)
-    h.tx_push(0, [0x55, 0x41, 0x00, 0xFF])
-    h.idle(4 * 11 * BIT)
+    h.tx_push(0, [0x55, 0x41])          # the chip has two-word FIFOs
+    h.idle(2 * 11 * BIT)
+    h.tx_push(0, [0x00, 0xFF])
+    h.idle(3 * 11 * BIT)
     assert not c.wr_err
     assert uart_tx_from_trace(h.trace) == [0x55, 0x41, 0x00, 0xFF]
 
 
 @NS
 def test_two_engine_uart_bridge_over_spi_with_tx_ring(n):
-    rx = assemble((FW / "uart_rx.pasm").read_text())
-    tx = assemble((FW / "uart_tx.pasm").read_text())
+    rx = build("uart_rx.pasm")
+    tx = build("uart_tx.pasm")
     c, h = make(n, 4)
     h.trace = []
     msg = [0x48, 0x65, 0x6C, 0x6C, 0x6F, 0x80, 0x01, 0xA5]
@@ -92,3 +90,34 @@ def test_two_engine_uart_bridge_over_spi_with_tx_ring(n):
     assert ring.size == 16 and ring.tail == len(msg) % 16 and ring.head == ring.tail
     # the bridge ran with no host data movement: nothing in either host FIFO
     assert not c.engines[0].rx_fifo and not c.host_ovf[1]
+
+
+def test_uart_to_spi_bridge_without_the_host():
+    """Engine 1 receives UART bytes and its RX FIFO feeds engine 0, which sends them out as SPI."""
+    c, h = make(2, 8)
+    h.trace = []
+    rx, sink = build("uart_rx.pasm"), build("spi_sink.pasm")
+    for e, p in ((0, sink), (1, rx)):
+        h.load_program(e, p.words)
+        h.configure(e, p.config)
+    h.set_rx_dest(1, 0)
+    h.drive = lambda _: (8, 0)
+    h.start(3)
+    h.idle(120)
+    data = [0xA5, 0x3C, 0x00, 0xFF, 0x81]
+    for byte in data:
+        for bit in [0, *[(byte >> n) & 1 for n in range(8)], 1]:
+            h.drive = lambda _, bit=bit: (bit << 3, 0)
+            h.idle(BIT)
+    h.idle(3 * BIT)
+    frames, bits, prev = [], [], 4      # P0 SCK, P1 MOSI, P2 CS: mode 0, MSB first
+    for _, bus, oe in h.trace:
+        if oe & 7 == 7:
+            if not bus & 4 and bus & 1 and not prev & 1:
+                bits.append(bus >> 1 & 1)
+            if bus & 4 and not prev & 4:
+                frames.append(int("".join(map(str, bits)) or "0", 2))
+                assert len(bits) == 8
+                bits = []
+            prev = bus
+    assert frames == data

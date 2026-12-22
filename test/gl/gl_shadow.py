@@ -23,6 +23,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sw" / "tests"))
 
+from lyrebird import asm as asm_mod  # noqa: E402
 from lyrebird import chip as chip_mod  # noqa: E402
 from lyrebird import host as host_mod  # noqa: E402
 
@@ -69,13 +70,16 @@ def _wrap_chip():
 
 
 def _wrap_names():
-    import fw_helpers
-    build, load = fw_helpers.build, host_mod.SpiHost.load_program
+    assemble, load = asm_mod.assemble, host_mod.SpiHost.load_program
+    firmware = Path(__file__).resolve().parents[2] / "sw" / "firmware"
+    title = {p.read_text()[:400]: p.name for p in firmware.glob("*.pasm")}    # the header names the program
 
-    @functools.wraps(build)
-    def new_build(name, **defines):
-        p = build(name, **defines)
-        _names[tuple(p.words)] = name
+    @functools.wraps(assemble)
+    def new_assemble(src, *a, **k):
+        p = assemble(src, *a, **k)
+        name = title.get(src[:400])
+        if name:
+            _names[tuple(p.words)] = name
         return p
 
     @functools.wraps(load)
@@ -85,7 +89,7 @@ def _wrap_names():
             self.chip._gl_fw.add(_names[tuple(words)])
         return load(self, engine, words, *a, **k)
 
-    fw_helpers.build, host_mod.SpiHost.load_program = new_build, new_load
+    asm_mod.assemble, host_mod.SpiHost.load_program = new_assemble, new_load
 
 
 _wrap_chip()

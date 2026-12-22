@@ -1,7 +1,8 @@
 """Lockstep test setup.
 
 Hypothesis profiles (HYPOTHESIS_PROFILE=default|ci|nightly): no health check is suppressed (fix the strategy
-instead). ``ci`` is derandomized (same examples every run, failures print a reproduce blob); ``default`` and
+instead). ``ci`` is derandomized (failures print a reproduce blob; the examples repeat for one set of imported local
+modules, whose integer constants Hypothesis also draws from, so a new test file can shift them); ``default`` and
 ``nightly`` are random, ``nightly`` with many more examples (local use).
 At the end of a session that ran the lockstep tests, every implemented debug key must have taken more than one
 RTL value (harness.coverage_gaps) or be listed in constant_until.txt.

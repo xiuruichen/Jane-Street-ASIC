@@ -9,7 +9,7 @@ RTL against the golden model every clk.
 * FIFO depth 4 runs on a second Verilator build (``make -C test/lockstep all4``).
 """
 import os
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
 import pytest
 from hypothesis import given, settings, strategies as st
@@ -19,7 +19,7 @@ from polyglot import gen_hw
 from polyglot.asm import disassemble
 from polyglot.chip import Chip
 from polyglot.engine import EngineConfig
-from polyglot.fuzz import ALL_OPS, MIDRUN_REGS, configs, programs, words
+from polyglot.fuzz import ALL_OPS, MIDRUN_REGS, _probe, configs, programs, words
 from polyglot.isa import Cond, InSrc, Instr, MovOp, MovReg, Op, OutDst, SetDst, SetrDst, WaitSrc
 from test_jmp_lockstep import stimuli
 from test_r3_lockstep import I, jmp, mov, rev32, setx, sety, wait
@@ -58,6 +58,23 @@ def test_random_r4_lockstep(progs, cfgs, stim):
        cfgs=st.lists(configs(), min_size=2, max_size=2), stim=stimuli(cycles=20000, reg_names=MIDRUN_REGS))
 def test_long_run_r4_lockstep(progs, cfgs, stim):
     _random(progs, cfgs, stim, 20000)
+
+
+# Only about one example in twenty of the general mix holds a MATCH probe, and most of those never reach it (a wait, a
+# jump or a slow divider comes first), so whether the general tests kill a probe-class bug depends on the example
+# stream. The stream is not fixed by `derandomize` alone: Hypothesis also draws from the integer constants of the
+# local modules that happen to be imported. Programs made of probes only, at a fast tick, remove that luck. The
+# strategy lives here and not in polyglot.fuzz because constants added there would shift every other random test.
+_probe_programs = st.lists(_probe(), min_size=1, max_size=6).map(lambda ss: [i for s in ss for i in s])
+_fast_configs = st.builds(lambda c, d: replace(c, div_int=d), configs(), st.integers(1, 3))
+
+
+@settings(max_examples=max(30, EXAMPLES // 2))
+@given(progs=st.lists(_probe_programs, min_size=2, max_size=2), cfgs=st.lists(_fast_configs, min_size=2, max_size=2),
+       stim=stimuli(cycles=200))
+def test_random_probes_lockstep(progs, cfgs, stim):
+    """Back-to-back corner probes (MATCH window, JTAB width, SETR TMR over a live timer, X-- at zero), 200 clks."""
+    _random(progs, cfgs, stim, 200)
 
 
 @settings(max_examples=max(10, EXAMPLES // 5))

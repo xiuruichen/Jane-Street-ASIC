@@ -29,7 +29,7 @@ Each mutation is applied to the RTL, the Verilator process is rebuilt, and the l
 | 21 | OSRE cond | OSRE is true only above the pull threshold (> instead of >=) | killed | directed: test_autopull_refills_from_the_tx_fifo; random 500-clk | - |
 | 22 | OUT PC value | OUT PC jumps to the unshifted, unmasked OSR instead of the value shifted out | killed | directed: test_out_pc_jumps; random 500-clk | - |
 
-Killed by a directed test only (the 500-clk random test passed with the mutation in place, a sensitivity gap of the random stimulus, tracked): #4 JTAB width mask, #6 MATCH window, #14 DIV shadow compare.
+The general random mix is only marginally sensitive to a few of these: the first table run passed the 500-clk random test with #4 JTAB width mask, #6 MATCH window and #14 DIV shadow compare in place, run 50912376011 killed all 22 by random stimulus alone, and run 51014296768 let #6 through again with no RTL or generator change. A MATCH probe is in about one random program pair in twenty (81 of 1500), and the derandomized example stream shifts when a new test file imports another local module. `test_random_probes_lockstep` (programs made only of corner probes, fast ticks) closes this for #6: it is killed for 8 of 8 seeds at 30 examples each; the `ci` profile runs 250.
 
 ## dmem_rings: room1 vs room2 (R7b follow-up)
 

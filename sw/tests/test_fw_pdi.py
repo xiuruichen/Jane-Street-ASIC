@@ -207,7 +207,7 @@ class PdiTarget:
 
 def run_pdi(words, target, nrx, source=None, limit=200_000):
     prog = build("pdi_host.pasm") if source is None else assemble(source)
-    b = Bench(n=1)
+    b = Bench()
     b.devices.append(target)
     b.add_net("clk", lambda b: b.pin(0) if b.driven(0) else 1)
     b.add_net("data", lambda b: target.bus)

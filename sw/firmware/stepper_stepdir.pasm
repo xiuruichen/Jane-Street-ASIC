@@ -42,14 +42,14 @@
     set pins, 0
     set pindirs, 3
 .wrap_target
+next:
     pull block
     out x, 15                       ; steps
     sub x, 1
     out y, 1                        ; direction
     jmp !y fwd
     steps 1
-    jmp done
+    jmp next
 fwd:
     steps 0
-done:
 .wrap

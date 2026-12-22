@@ -18,6 +18,7 @@
     set pins, 0
     set pindirs, 3
 .wrap_target
+next:
     pull block
     out x, 15                       ; cycles (at least 1)
     sub x, 1
@@ -29,12 +30,11 @@ rev:
     set pins, 1 [3]
     set pins, 0 [2]
     jmp x-- rev
-    jmp done
+    jmp next
 fwd:
     set pins, 1 [3]
     set pins, 3 [3]
     set pins, 2 [3]
     set pins, 0 [2]
     jmp x-- fwd
-done:
 .wrap

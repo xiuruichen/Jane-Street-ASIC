@@ -185,7 +185,7 @@ class SdCard:
 def run_card(words: list[int], nrx: int, source: str | None = None, ncr: int = 2, limit: int = 400_000):
     dev = SdCard(ncr=ncr)
     prog = build(FW) if source is None else assemble(source)
-    b = Bench(n=1)
+    b = Bench()
     b.devices.append(dev)
     b.add_net("clk", lambda b: b.pin(0))
     b.add_net("cmd", lambda b: dev.bus)

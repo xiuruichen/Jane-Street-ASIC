@@ -366,3 +366,11 @@ def test_crc_b_wider_than_16_is_rejected():
     with pytest.raises(AsmError):
         assemble(".config { crc_b=CRC32_ETH }\nnop\n")
     assemble(".config { crc_a=CRC32_ETH crc_b=CRC16_USB }\nnop\n")
+
+
+def test_jump_past_the_last_instruction():
+    # .wrap acts after its instruction completes; a jump lands behind it, in memory that nobody wrote
+    bad(".wrap_target\nloop: pull block\njmp !x done\njmp loop\ndone:\n.wrap", 3, "after the last instruction")
+    bad("wait 1 pin 3 timeout end\nend:", 1, "after the last instruction")
+    bad("jtab end, 0, 3\nend:", 1, "after the last instruction")
+    assert len(assemble("start: nop\nset x, end - start\njmp start\nend:").words) == 3   # a size is fine

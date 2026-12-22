@@ -229,7 +229,7 @@ class SwimTarget:
 # ---------------------------------------------------------------------------------------------- bench
 def run_swim(words, target, nrx, source=None, limit=3_000_000):
     prog = build("swim_host.pasm") if source is None else assemble(source)
-    b = Bench(n=1)
+    b = Bench()
     b.devices.append(target)
     b.add_net("swim", lambda b: target.bus)
     b.add_net("host", lambda b: 0 if (b.driven(0) and b.pin(0) == 0) else 1)

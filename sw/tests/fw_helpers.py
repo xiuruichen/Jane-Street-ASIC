@@ -7,6 +7,7 @@ that see the chip outputs and drive ``ui_in[4:0]`` / ``uio_in`` every clk.
 """
 from __future__ import annotations
 
+import random
 import re
 from pathlib import Path
 
@@ -68,6 +69,12 @@ class Bench:
 
     def __init__(self, n: int = 2, sck_div: int = 8, f_clk: int = F_CLK):
         self.chip = Chip(n_engines=n, f_clk=f_clk)
+        # The SRAMs of the chip power up with arbitrary contents and reset does not clear them. Zeros would hide a
+        # program that runs or reads memory it never wrote.
+        noise = random.Random(130)
+        for e in self.chip.engines:
+            e.imem[:] = [noise.getrandbits(32) for _ in e.imem]
+        self.chip.dmem.mem[:] = [noise.getrandbits(32) for _ in self.chip.dmem.mem]
         self.f_clk = f_clk
         self.host = SpiHost(self.chip, sck_div=sck_div, drive=self._drive,
                             on_clk=self._on_clk)

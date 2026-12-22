@@ -169,7 +169,7 @@ def read(cmd, n=1):
 
 def run(words, dev, nrx, source=None, limit=400_000):
     prog = build("ds1302_rtc.pasm") if source is None else assemble(source)
-    b = Bench(n=1)
+    b = Bench()
     b.devices.append(dev)
     b.add_net("ce", lambda b: b.pin(0))
     b.add_net("io", lambda b: dev.bus)

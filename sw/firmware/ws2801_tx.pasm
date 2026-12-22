@@ -1,6 +1,6 @@
 ; WS2801 3-channel constant-current LED driver chain, clocked serial data (CKI + SDI).
 ;
-; Instructions : 17 (of 256)
+; Instructions : 15 (of 256)
 ; Engines/pins : 1 engine. CKI = P0 (side-set, clock), SDI = P1 (OUT PINS).
 ; Protocol     : per LED one 24-bit frame, R7..R0 then G7..G0 then B7..B0, MSB first. Data is
 ;                read into the shift registers on each CKI rising edge. The frames of all LEDs

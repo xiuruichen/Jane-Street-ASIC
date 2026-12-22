@@ -96,7 +96,7 @@ module host_spi #(
     decode = (b >= 8'd1 && b <= 8'd10) ? b[3:0] : C_NONE;
   endfunction
 
-  logic rise, dpop, byte_done, first_b, mid_b, hdr_b, data_b, hdr_last, init_l, ph, launch, latch, deliver;
+  logic rise, dpop, first_b, hdr_b, data_b, init_l, launch, latch, deliver;
   logic is_rd, e_ok_q, e_ok_w, take_cmd, take_pop, word_done, req_hdr, req_latch, wr_err_c, commit_c;
   logic [7:0]  sh_in;
   logic [4:0]  d;
@@ -107,28 +107,57 @@ module host_spi #(
 
   assign miso = miso_q;
 
+  // Timing: what an SCK edge does depends only on frame state, and that state changes only on an SCK edge or while
+  // CS_n is high. Two edges are at least 2 clks apart (SCK must be low for one clk between them), so the decisions are
+  // taken from the settled state one clk ahead and registered. `rise` then only gates flops, instead of starting the
+  // whole byte / header / bit decode. CS_n high clears them with the state (the reset state decides nothing).
+  // `pre_ok` states that they equal the decode of the current state in every clk that can have an edge.
+  typedef struct packed {
+    logic       first, hdr, data, init, word, launch, latch, deliver;
+    logic [4:0] d;
+  } pre_t;
+  pre_t pre_c, pre_q;
+  logic mid_c;
+  always_comb begin
+    hlen_q        = hlen_of(cmd_q);
+    is_rd         = cmd_q == C_RREG || cmd_q == C_RDMEM || cmd_q == C_RXPOP || cmd_q == C_STATUS;
+    pre_c.first   = (bitc_q == 3'd7) & (nbyte_q == 3'd0);
+    mid_c         = (bitc_q == 3'd7) & (nbyte_q != 3'd0) & ~bad_q;
+    pre_c.hdr     = mid_c & (nbyte_q < hlen_q);
+    pre_c.data    = mid_c & (nbyte_q >= hlen_q) & ~is_rd;
+    pre_c.init    = pre_c.hdr & (nbyte_q + 3'd1 == hlen_q) & is_rd;
+    pre_c.word    = pre_c.data & (wb_q == 2'd3) & ~wdone_q;
+    pre_c.launch  = hdone_q | pre_c.init;
+    pre_c.d       = hdone_q ? dbit_q + 5'd1 : 5'd0;
+    pre_c.latch   = pre_c.launch & (pre_c.d == 5'd0);
+    pre_c.deliver = pre_c.launch & (pre_c.d == 5'd1);
+  end
+  always_ff @(posedge clk) begin
+    if (clear || cs_n) pre_q <= '0;
+    else               pre_q <= pre_c;
+  end
+  wire pre_ok = sck_prev_q || pre_q == pre_c;
+  wire unused_pre = &{1'b0, pre_ok};
+`ifdef POLYGLOT_SIM
+  always_ff @(posedge clk) if (!clear) assert (pre_ok);
+`endif
+
   always_comb begin
     rise      = sck & ~sck_prev_q & ~cs_n;
     dpop      = (discard_q != 3'd0) & rd_valid;
     sh_in     = {sh_q[6:0], mosi};
-    byte_done = rise & (bitc_q == 3'd7);
-    hlen_q    = hlen_of(cmd_q);
-    is_rd     = cmd_q == C_RREG || cmd_q == C_RDMEM || cmd_q == C_RXPOP || cmd_q == C_STATUS;
-    first_b   = byte_done & (nbyte_q == 3'd0);
-    mid_b     = byte_done & (nbyte_q != 3'd0) & ~bad_q;
-    hdr_b     = mid_b & (nbyte_q < hlen_q);
-    data_b    = mid_b & (nbyte_q >= hlen_q) & ~is_rd;
-    hdr_last  = hdr_b & (nbyte_q + 3'd1 == hlen_q);
-    init_l    = hdr_last & is_rd;
-    ph        = rise & hdone_q;
-    launch    = ph | init_l;
-    d         = ph ? dbit_q + 5'd1 : 5'd0;
-    latch     = launch & (d == 5'd0);
-    deliver   = launch & (d == 5'd1);
+    first_b   = rise & pre_q.first;
+    hdr_b     = rise & pre_q.hdr;
+    data_b    = rise & pre_q.data;
+    init_l    = rise & pre_q.init;
+    launch    = rise & pre_q.launch;
+    d         = pre_q.d;
+    latch     = rise & pre_q.latch;
+    deliver   = rise & pre_q.deliver;
     e_ok_q    = h0_q < 8'(N);
     e_ok_w    = e_ok_q;
     word      = {acc_q[23:0], sh_in};
-    word_done = data_b & (wb_q == 2'd3) & ~wdone_q;
+    word_done = rise & pre_q.word;
     take_cmd  = (cmd_q == C_RDMEM) || (cmd_q == C_RXPOP && e_ok_q);
     take_pop  = latch & take_cmd & (discard_q == 3'd0) & rd_valid;
 

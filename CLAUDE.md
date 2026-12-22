@@ -40,20 +40,19 @@ Polyglot is our entry to the Jane Street protocol-emulator ASIC competition: IHP
 - Line endings are LF, enforced by `.gitattributes`.
 
 ## Current state
-Updated 2026-12-15 (main `e9c8986`). Plan: `docs/superpowers/plans/2026-12-10-phase2-rtl.md`. The README "Roadmap and key dates" and "Rulings and known limitations" sections are the public source of truth; keep them in sync.
-- **On main:**
-  - Golden model, `pasm`, ISA v1.2 spec: 1,576 tests, 1,572 pass, 0 skip, 4 strict xfails (CI run 49673529837, `d3e420a`). 66 counted firmware programs (69 `.pasm` files), 29 Hypothesis properties.
-  - RTL: engine core with IN/OUT, FIFOs, WAIT, IRQ; line coder, CRC and DMEM rings as separate lockstep-tested blocks, not wired into the chip. Lockstep co-sim vs the model.
-  - Formal: unbounded engine proofs (timing, reset, FIFO, non-interference), 29/29 planted faults caught (local, `7c293ac`). Mutation: 1,790 of 1,881 generated mutants killed on seven modules, 0 unclassified (CI run 49595971735); engine, host, FIFOs, rings not covered yet.
-  - Centred RESYNC (`5063645`): 10BASE-T receive now tolerates +-150,000 ppm; UART odd-period bands symmetric. Manchester hunting limitation pinned by 4 strict xfails.
-  - Write-up: `docs/writeup/lyrebird.md` has "Decisions made on data" and "Known limitations"; `docs/process/judge-log.md` lists the commands to check each claim.
-- **In progress on branches (not on main):** pipelined fetch (`fetch-pipe`), CRC and line coder inside the engine, serial CRC absorption and bank B limited to 16 bits (`engine-coder`), real-chip harden (`v0-real`). Real-chip slow-corner setup is -3.137, -3.007 and -3.79 ns in CI runs 49543666042, 49557142055 and 49610252207 (DRT 0, LVS clean); timing is not closed. Engine area is over its 130k um2 limit on the branch; a full-chip harden decides.
+Updated 2026-12-22 (branch `mutation5`, on top of `fullchip-close` 3c89e79). Plan: `docs/superpowers/plans/2026-12-10-phase2-rtl.md`. The README "Roadmap and key dates" and "Rulings and known limitations" sections are the public source of truth; keep them in sync.
+- **The full chip closes.** Tag `v2-closes` (90f6e7e, CI run 50986491465) is the best finished build and the fallback for submission: slow-corner setup +1.105 ns at 16.67 ns, holds clean, DRT 0, LVS clean, precheck and gate-level test green. `v1-closes` (6f89c71) is the older fallback.
+  - Known in that build, not blocking: 1 antenna violation (net2272, ratio 1.40) and 6 SRAM input pins over the macro slew limit (worst `dmem/A_DIN[10]`, 0.713 against 0.5952).
+  - Harden 51013766937 (d77ea9c, `DRT_ANTENNA_REPAIR_ITERS` 10) tries to remove the antenna violation. It replaces the tag only if antenna is 0 and slow setup stays at or above +1.0 ns.
+- **Branches:** `fullchip-close` merges to main (fast-forward) once its hw, sw and r4verify runs are green; `mutation5` follows. `timing-cuts` is parked. Do not merge `mutation4`: one commit holds 249 MB of generated files.
+- **Programs:** 99 counted programs in 59 families (104 `.pasm` files), target 125.
+- **Verification:** formal contracts and mutation results are in `docs/verification/mutations.md`. The `dmem_rings` and `divider` campaign (CI run 50964208448) kills 1,330 of 1,481 mutants and the other 151 are proven equivalent.
 - **Open risks:**
-  - **Timing:** the resizer's parasitic estimate is far more optimistic than signoff, so slow-corner violations are not repaired. Next: duplicate the `exec_q` flop, one more harden.
-  - **Routing:** Metal3 is the only horizontal signal layer. N=3 is unproven in a full flow. Metal1 routing breaks LVS: do not use.
-  - **Formal and mutation coverage** stop at the engine contracts and seven modules; chip-level miter not done. Re-run `bash formal/run.sh` and `python3 formal/mutate.py` after engine interface changes.
-  - **IR drop:** `RUN_IRDROP_REPORT` is 0 (PSM-0043, PSM-0069; looks like a flow-version issue). See `docs/research/ir-drop-question.md`; posting it is a PM action, not done.
-  - **Disk and RAM:** C: has about 4.7 GB free (the WSL vhdx lives there) and RAM is shared by several agents. Hardens need about 20 GB.
+  - **Routing:** Metal3 is the only horizontal signal layer and N=3 is unproven in a full flow, so N=2. Metal1 routing breaks LVS: do not use.
+  - **Area:** the engine limit is 145,200 um2 for N=2 (`scripts/area_budget.py`), set from a build that closes. The engine is at 144,919 um2, so new engine logic needs a matching cut.
+  - **Formal and mutation coverage:** chip-level miter not done. Re-run `bash formal/run.sh` and `python3 formal/mutate.py` after engine interface changes.
+  - **IR drop:** not measured. `RUN_IRDROP_REPORT` is 0 (PSM-0043, PSM-0069; looks like a flow-version issue). See `docs/research/ir-drop-question.md`; posting it is a PM action, not done.
+  - **Disk and RAM:** C: has about 36 GB free, but Windows RAM often drops to about 2 GB and background jobs then get killed. Run heavy local jobs in the foreground, one at a time, and harden only in CI.
 - **Rulings made during execution** (also recorded in `docs/isa.md`):
   - SET imm is 16 bits; SETR writes TMR, MATCHV, MATCHM and DIV. MATCH tests the newest 16 ISR bits. Two host-loaded CRC banks, each with its own register (one bank was rejected).
   - RESYNC acc is `(period >> 1) + 128` for period > 256, else 0.
@@ -63,13 +62,13 @@ Updated 2026-12-15 (main `e9c8986`). Plan: `docs/superpowers/plans/2026-12-10-ph
   - PR #5 direct FIFO chain: quick judge replay 8 pass, 1 post-route skip. Host-idle UART to SPI, all 256 bytes in both RTL runs; mapped replay 63,366 cycles including four bridged bytes. Exclusive endpoint ownership required (host collision priority differs from model). Synthesized logic 302,875 um2. No DMEM rings yet.
   - `make -f test/pin_boot/Makefile mapped` runs four-state functional replay on the Yosys/ABC IHP standard-cell netlist with vendor SRAM models. CI artifact `mapped-pin-replay` contains the mapped netlist and vectors. Pre-layout, no delay annotation. Physical signoff still requires the real TT wrapper and routed design.
   - Hot reload: after UART, restart preserves OSR state. Queue the first WS2812 pixel and inject `pull block` while halted before starting. The pin test checks 24 pulses, spacing, widths and latch across two host speeds (105,012 clocks total).
-  - `pin-boot` owns host integration until merged. `make -f test/pin_boot/Makefile check` verifies direct TX/RX, interrupted and burst reads, reload and all 256 gapless UART bytes at two SPI rates (438,420 pin clocks total). DMEM rings and coder datapaths still need wiring. The TT submission wrapper still targets the spike. Synthesis: 94,657 um2/engine, named shared modules 102,926/103,000 um2 (excludes chip glue).
+  - `make -f test/pin_boot/Makefile check` verifies direct TX/RX, interrupted and burst reads, reload and all 256 gapless UART bytes at two SPI rates (438,420 pin clocks total).
   - WSL (`~/polyglot`) is the primary clone. `gh` is at `"/c/Program Files/GitHub CLI/gh.exe"` on the Windows side.
   - Running `wsl.exe bash -lc "..."` from Git Bash mangles `$`. Write a script file and run it: `MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu-24.04 -- bash -l /mnt/c/.../script.sh`.
   - Never two hardens at once.
 - **Next steps:**
-  1. Close slow-corner timing on the real chip, then `v0-safe` GDS Dec 19 (relaxed period if needed).
-  2. Merge the engine-coder and fetch-pipe branches once their CI is green; wire CRC and line coder into the chip.
-  3. Protocol breadth toward 125 programs, each with an independent oracle (Max Sun owns part of this lane via PRs).
-  4. Rename to Lyrebird (PM-approved): one atomic rename (package, top module, docs, CI).
-  5. FPGA bench (optional, bring-up after `v0-safe`); formal chip-level miter; USB and 10BASE-T on the GL netlist; post-freeze outsider challenge.
+  1. Merge `fullchip-close`, then `mutation5`, to main when CI is green. Tag the antenna-fix build if it is better.
+  2. Protocol breadth toward 125 programs, each with an independent oracle (Max Sun owns part of this lane via PRs).
+  3. Headline protocols on the gate-level netlist of the final GDS.
+  4. Refresh the write-up with the timing-closure findings, then the Lyrebird rename (PM-approved): one atomic rename (package, top module, docs, CI).
+  5. FPGA bench (optional, never on the RTL critical path) and the post-freeze outsider challenge (PM recruits outsiders). RTL freeze is Jan 12.

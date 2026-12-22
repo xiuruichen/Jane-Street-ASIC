@@ -69,6 +69,8 @@ cd sw && PYTHONPATH=../test/gl:$PWD python -m pytest -p gl_shadow --div-min=2 --
 
 Layout: tag `v3-closes`. Replay: [run 51082727962](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51082727962).
 
+The layout and the test code are from different commits. The netlist is the one of `v3-closes` (`d77ea9c`); the tests and the model are from `2bcd3ce`, which has the same RTL behaviour and newer replay scripts.
+
 - Netlist: sha256 `3398f77859b97153acf08db6e86a58fe751abc57023ea5c7954c8b7ef9c43249`, built from commit `d77ea9cc3cab078415988962b46892e19f2ccfce`.
 - 1185 chip runs from 1054 tests match the golden model on every output pin at every clock: 553,374,427 clocks (9.22 s of chip time at 60 MHz).
 - 103 of 106 firmware files ran.
@@ -180,6 +182,9 @@ Layout: tag `v3-closes`. Replay: [run 51082727962](https://github.com/xiuruichen
 | `ws2801_tx.pasm` | 7 | 7 | 465,790 |
 | `ws2811_tx.pasm` | 2 | 2 | 167,486 |
 | `ws2812_tx.pasm` | 4 | 4 | 215,852 |
+| programs a test builds from changed source: planted faults and their controls | 215 | 232 | 109,903,712 |
+
+A run with a different program on each engine counts in two rows, so the rows add up to more than the totals above: 59 such runs add 21,164,458 clocks. A planted fault must show the same wrong waveform on the netlist as on the model.
 
 Not run on the netlist: `spi_sink.pasm`, `uart_rx.pasm`, `uart_tx.pasm`.
 

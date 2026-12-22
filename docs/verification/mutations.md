@@ -40,6 +40,16 @@ Proof (`formal/dmem_room.sby`, tasks n2 and n3, k-induction, pass; invariants in
 - A landing read for engine j needs `tx_size[j] != 0` still (size changes only after a set_tx pulse, which cancels the read). Chain-to-FIFO needs `tx_size[dj] == 0`. So the landing and a chain push into one FIFO cannot coincide, so `room_d` never needs room2.
 - Assumed of the regmap: `tx_size[k]` changes only in the clk after a `set_tx[k]` pulse (or clear). Both mutants are equivalent under that contract. The RTL keeps the room2 terms (conservative, no change from the lockstep-verified version).
 
+## Generated campaigns in total
+
+| Campaign | Run | Valid mutants | Killed | Survived, all classified as equivalent |
+|---|---|---|---|---|
+| line coders, CRC, shifter, fetch | [49595971735](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49595971735) | 1,881 | 1,790 | 91 |
+| memory rings, divider | [50964208448](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/50964208448) | 1,481 | 1,330 | 151 |
+| **total** | | **3,362** | **3,120** | **242** |
+
+8 of the 242 are equivalent only under a rule about how the engine uses the line coder that no proof enforces yet. The two sections below give the numbers for each module.
+
 ## Generated mutation campaign (`scripts/mutgen`, CI workflow `mutation`)
 
 Numbers below come from CI run 49595971735 (workflow_dispatch on branch `mutation2` at dcbdac6, whose RTL, mutgen and

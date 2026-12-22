@@ -13,9 +13,9 @@ import numpy as np
 import scipy.sparse as sp
 from scipy.sparse.linalg import splu
 
-RSQ = {"Metal1": 0.135, "Metal4": 0.103}      # ohm per square, technology LEF
 STRAPS = {}
-RCUT = 20.0                                   # ohm per cut, Via1 to Via3
+CUT = {"Metal1": "Via1", "Metal2": "Via2", "Metal3": "Via3"}     # cut layer above each metal
+MARGIN = 120.0                                # mV between the nominal supply (1.2 V) and the sign-off corner (1.08 V)
 
 
 def read_power(path):
@@ -29,7 +29,9 @@ def read_power(path):
 
 def grid(d, net):
     """Nodes on Metal4 stripes and Metal1 rails, one resistor between neighbours, one per via stack."""
-    u = d["u"]
+    u, res = d["u"], d["res"]                 # ohm per square and per cut, from the technology in the layout database
+    other = {s[1] for s in d["shapes"] if s[0] == net} - {"Metal1", "Metal4"}
+    assert not other, ("power wires on layers the grid does not model", other)
     m4 = [s for s in d["shapes"] if s[0] == net and s[1] == "Metal4"]
     m1 = [s for s in d["shapes"] if s[0] == net and s[1] == "Metal1"]
     stacks = collections.defaultdict(dict)
@@ -45,7 +47,7 @@ def grid(d, net):
         j = [k for k, s in enumerate(m1) if s[2] <= x <= s[4] and s[3] <= y <= s[5]]
         assert len(i) == 1 and len(j) == 1, (x, y, i, j)
         on4[i[0]].add(y); on1[j[0]].add(x)
-        links.append((i[0], y, j[0], x, sum(RCUT / k for k in c.values())))
+        links.append((i[0], y, j[0], x, sum(res[CUT[bot]] / k for bot, k in c.items())))
     for k, s in enumerate(m4):                # taps for the macros
         on4[k].update(range(s[3], s[5], 5 * u))
     pos4 = [sorted(v) for v in on4]; pos1 = [sorted(v) for v in on1]
@@ -57,7 +59,7 @@ def grid(d, net):
     for t, p, shapes, lay in (("4", pos4, m4, "Metal4"), ("1", pos1, m1, "Metal1")):
         for k, v in enumerate(p):
             s = shapes[k]; w = min(s[4] - s[2], s[5] - s[3])
-            R += [(base[t, k] + a, base[t, k] + a + 1, RSQ[lay] * (v[a + 1] - v[a]) / w) for a in range(len(v) - 1)]
+            R += [(base[t, k] + a, base[t, k] + a + 1, res[lay] * (v[a + 1] - v[a]) / w) for a in range(len(v) - 1)]
     R += [(base["4", i] + pos4[i].index(y), base["1", j] + pos1[j].index(x), r) for i, y, j, x, r in links]
     return m4, m1, pos4, pos1, base, n, R
 
@@ -114,13 +116,13 @@ def solve(d, net, power, volt, feed):
 
 
 def selftest():
-    """Three cases with a known answer, so that a wrong solver cannot pass quietly."""
+    """Four cases with a known answer, so that a wrong solver cannot pass quietly."""
     um = 1000
     def case(cells, x1=100):
         # one 2 um wide, 1000 um tall stripe crossed by one rail at y = 500 um
         v = [["P", a, b, 50 * um, 500 * um, 5, ""] for a, b in
              (("Metal1", "Metal2"), ("Metal2", "Metal3"), ("Metal3", "Metal4"))]
-        return {"u": um, "vias": v, "macros": [], "insts": cells,
+        return {"u": um, "res": {"Metal1": 0.135, "Metal4": 0.103, "Via1": 20, "Via2": 20, "Via3": 20}, "vias": v, "macros": [], "insts": cells,
                 "shapes": [["P", "Metal4", 49 * um, 0, 51 * um, 1000 * um, ""],
                            ["P", "Metal1", 0, 499 * um, x1 * um, 501 * um, ""]]}
     d = case([["c", "m", 49 * um, 500 * um, 51 * um, 504 * um]])
@@ -144,7 +146,7 @@ def selftest():
 if __name__ == "__main__":
     selftest()
     d = json.load(open(sys.argv[1])); volt = float(sys.argv[2])
-    print("| Activity | Power | Supply enters from | VPWR | VGND | Total, share of supply |\n|---|---|---|---|---|---|")
+    print("| Activity | Power | Supply enters from | VPWR | VGND | Total, share of the 120 mV margin |\n|---|---|---|---|---|---|")
     for f in sys.argv[3:]:
         label, path = f.split("=", 1)
         pw = read_power(path)
@@ -152,5 +154,5 @@ if __name__ == "__main__":
             r = {net: solve(d, net, pw, volt, feed)[0] * 1e3 for net in ("VPWR", "VGND")}
             t = sum(r.values())
             print(f"| {label} | {1e3 * sum(pw.values()):.1f} mW | {feed + (' ends' if feed == 'both' else ' end only')} "
-                  f"| {r['VPWR']:.1f} mV | {r['VGND']:.1f} mV | {t:.1f} mV, {t / volt / 10:.1f} % |")
+                  f"| {r['VPWR']:.1f} mV | {r['VGND']:.1f} mV | {t:.1f} mV, {100 * t / MARGIN:.0f} % |")
     print("\nMacro supply shapes with a stripe on top (hit, all):", STRAPS)

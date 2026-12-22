@@ -5,7 +5,7 @@ Entry to the Jane Street protocol-emulator ASIC competition. IHP SG13 CMOS5L thr
 
 ## 1. The idea in one example
 
-A Raspberry Pi PIO state machine can send 10 Mb/s Manchester code. Raspberry Pi publishes the program. It handles every bit in software: fetch a bit, branch on it, drive one half, drive the other half. That is **4 instructions per bit, or 128 for a 32-bit word**.
+A Raspberry Pi PIO state machine can send 10 Mb/s Manchester code. Raspberry Pi publishes [the program](https://github.com/raspberrypi/pico-examples/blob/master/pio/manchester_encoding/manchester_encoding.pio) (`manchester_tx`). It handles every bit in software: fetch a bit, branch on it, drive one half, drive the other half. That is **4 instructions per bit, or 128 for a 32-bit word**.
 
 This is the inner loop of our 10BASE-T transmitter ([`ethernet_tx.pasm`](../../sw/firmware/ethernet_tx.pasm)):
 
@@ -20,7 +20,7 @@ word_loop:
 
 That is **5 instructions for the same 32 bits**, and the frame check sequence is computed on the way through. The engine is busy for 15 of every 192 clocks. The other 52 instructions of the program send the preamble, the FCS, the end-of-frame pulse, the interframe gap and the idle link pulses that a real Ethernet port expects.
 
-Nothing in the chip is called Ethernet. `out line` goes through a line coder that the program has set to "Manchester, differential", and past a CRC unit that the host has loaded with the Ethernet polynomial. Set the same two units to "NRZI, stuff after six ones" and CRC-16, and the engine speaks low-speed USB. That is the whole design:
+Nothing in the chip is called Ethernet. `out line` goes through a line coder that the program has set to "Manchester, differential", and past a CRC unit that the host has loaded with the Ethernet polynomial. Set the same two units to "NRZI, stuff after six ones" and to USB's CRC-5 and CRC-16, and the engine sends and receives low-speed USB packets. That is the whole design:
 
 > **Lyrebird is a small array of timing-exact engines, like PIO, in which line coding, CRC, clock recovery and packet matching are programmable hardware that no protocol owns.**
 
@@ -30,8 +30,20 @@ The result is 102 firmware programs in 60 protocol families on one fixed chip. T
 
 1. **Generic line machinery beats protocol blocks.** One coder, one CRC unit with two banks and one resynchronising divider cover USB, Ethernet, CAN transmit, HDLC, FlexRay and others (section 3).
 2. **You can read the timing off the program.** An instruction takes one tick plus its `delay` field, and a stall never uses up the delay. This is proven for every program, not tested on some (section 4).
-3. **One engine cannot disturb another.** Shared memory runs on a fixed time schedule. We state the exact scope of this claim, and its engine-level form is a machine-checked proof (section 4).
+3. **One engine cannot disturb another.** Shared memory runs on a fixed time schedule. This is a machine-checked proof on the RTL of the whole chip, under four rules that we list (section 4).
 4. **The programs run on the gates.** We replay the firmware test suite, pin for pin, on the netlist of the closed layout (section 5).
+
+### Words used below
+
+| Word | Meaning |
+|---|---|
+| tick | one period of an engine's clock divider: 2 or more chip clocks. An instruction takes one tick plus its delay |
+| side-set | an instruction can also set a few pins, at the same moment as its main work |
+| ring | a queue in the shared data memory. It refills an engine's small FIFO without the host |
+| rota | the fixed order in which engine 0, engine 1 and the host use the data memory |
+| slow corner | the worst case for speed: slow transistors, 1.08 V, 125 °C. *Slack* is the time left over there |
+| PIO | the programmable I/O blocks of the Raspberry Pi RP2040 and RP2350, the best-known design of this kind |
+| netlist | the logic gates of the finished layout |
 
 ## 3. Architecture
 
@@ -45,7 +57,7 @@ The result is 102 firmware programs in 60 protocol families on one fixed chip. T
 |---|---|---|
 | Line coder, both directions | NRZ, NRZI or Manchester; inversion; bit stuffing after N bits; differential pair | USB, Ethernet, HDLC |
 | CRC unit, two banks | width (32 bits in bank A, 16 in bank B), polynomial, initial value, reflection, final XOR, residue check | USB uses both banks in one packet: CRC-5, then CRC-16 |
-| Resynchronising divider | re-centres the sampling point on every input edge | Ethernet and USB receive, UART |
+| Resynchronising clock divider | re-centres the sampling point on every input edge | Ethernet and USB receive, UART |
 | `WAIT ... timeout` | a wait that branches away when the timer runs out | every protocol with an unreliable peer |
 | `MATCH` and `JTAB` | masked compare of the newest 16 received bits; jump table on a bit field | start-frame delimiter, packet identifiers |
 | Line force | a line state that queues *behind* the data still being sent | USB end-of-packet, Ethernet end-of-frame pulse |
@@ -80,17 +92,29 @@ AI tools wrote both the reference model and the RTL (section 8). Agreement betwe
 | Does the RTL equal the model? | Lockstep: random programs, random power-up state and random host traffic. 179 of the model's 206 state elements are compared on every clock; the other 27 sit inside the SPI and memory ports and are checked through the pins | 534 tests pass ([run 51034039534](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51034039534)) |
 | Do the *gates* equal the model? | The firmware tests replayed on the netlist of the layout | section 5 |
 | Does it hold for *all* programs? | Unbounded formal proofs on the RTL | timing contract, reset, FIFOs, engine isolation, ring bounds |
-| Would we notice a bug? | Mutation testing: change the RTL in every way the tool knows, and require a test to fail | 3,120 of 3,362 mutants killed; each of the 242 survivors is classified as equivalent |
+| Would we notice a bug? | Mutation testing: change the RTL in every way the tool knows, and require a test to fail (coders, CRC, shifter, fetch, divider and memory rings) | 3,120 of 3,362 mutants killed; each of the 242 survivors is classified as equivalent ([tables and runs](../verification/mutations.md#generated-campaigns-in-total)) |
 
 **The timing contract is a theorem.** For any program, an instruction retires on exactly the (1 + delay)-th divider tick after the one before it, unless it stalls. A stalled instruction changes nothing and keeps its delay. The solver proves this from any power-up state, with no limit on run length.
 
-**Isolation, with its exact scope.** Run two copies of an engine with the same program, pins and host traffic. Let everything the *other* engine can influence differ freely. The proof says that all state and all outputs of the two copies stay equal. The premise is that the program does not read the shared interrupt flags. An engine that reads another's flags, pins or chained ring is meant to depend on them. The proof is at engine level. At chip level the property is tested, not proven.
+**Isolation is a theorem about the whole chip.** Change the program in one engine in any way you like. The pins of the other engine do not change, on any clock. The proof compares two copies of the machine that differ only in what the first engine does, and it comes in two halves that meet at the engine's ports:
 
-**The proofs are tested too.** 34 bugs planted in the RTL must each make a proof fail, and all 34 do ([`formal/mutate.py`](../../formal/mutate.py)).
+1. *The engine.* Two copies of the real engine get the same inputs. All their state and all their outputs stay equal.
+2. *Everything around it.* Two copies of the real chip, with SPI host, registers, memory rota, rings and pin logic, in which both engines are replaced by a black box that may do anything at all. One black box behaves the same in both copies, the other does not. Every input of the first one, and every pin it owns, stays equal.
+
+The black box is what makes the second half small enough to solve. It also makes the result stronger, because it covers every program and even engines that we did not design. Both halves run in under a minute and have no limit on run length.
+
+The proof has four rules, and each one names a deliberate way for engines to talk to each other:
+
+- the program does not use the shared interrupt flags;
+- it does not read pins that the other engine drives, and the other engine does not drive its pins;
+- the engines' rings do not overlap in memory and are not chained into each other;
+- the host treats the other engine the same way in both cases: it accepts the same register writes and does not pop its receive queue.
+
+**The proofs are tested too.** 40 bugs planted in the RTL must each make a proof fail, and all 40 do ([`formal/mutate.py`](../../formal/mutate.py)). Six of them open a hidden path between the engines, such as a memory rota that skips a slot nobody needs. That one is a tempting optimisation, and it would break the isolation.
 
 **What this found.** Three examples, and section 5 adds a fourth:
 
-- *A bug in the specification.* The clock-recovery rule placed the sampling point one clock off centre at odd divider settings. Nothing disagreed with the model, because the model was the thing that was wrong. A sweep of transmitter frequency error found it: 10BASE-T reception failed at -100 ppm. After the fix it works from -150,000 to +150,000 ppm.
+- *A bug in the specification.* The clock-recovery rule placed the sampling point one clock off centre at odd divider settings. Nothing disagreed with the model, because the model was the thing that was wrong. A sweep of transmitter frequency error found it: 10BASE-T reception failed at -100 ppm. After the fix it works over the whole range that we sweep, 15 % slow to 15 % fast.
 - *A receiver that depended on luck.* The Manchester decoder assumed that the first pulse it saw was the first half of a bit. A frame that lost an odd number of preamble bits vanished. The fix needed no new state: two equal half-bits in a row can only straddle a bit boundary, so the decoder shifts by one half-bit when it sees them.
 - *A gap in our own tests.* One planted bug in `MATCH` survived the random tests in one run and died in the next, with no change to the RTL. Random programs used `MATCH` too rarely. The suite now aims at it on purpose.
 
@@ -102,9 +126,9 @@ Gate-level simulation usually means one short smoke test, because it is slow and
 
 Our firmware tests touch the model only through its 24 pins. Even the program arrives over SPI. So a small pytest plugin records every pin on every clock, and, once a test has passed, plays the same inputs into the gate-level netlist. The netlist starts from random flip-flop and SRAM contents and must drive the same outputs on every clock.
 
-This carries the decoder's verdict over to the gates. If sigrok accepts the waveform as a valid USB packet and the netlist produces the identical waveform, then the netlist sends a valid USB packet.
+This carries the decoder's verdict over to the gates. If sigrok accepts the waveform as a valid USB packet and the netlist produces the identical waveform, then the netlist, apart from gate delays, sends a valid USB packet.
 
-Result on the netlist of `v3-closes`: **1,185 chip runs from 1,054 tests match on every output pin at every clock. That is 553.4 million clocks, or 9.22 seconds of chip time, across 103 of the 106 firmware files that existed at the time** ([run 51082727962](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51082727962)). FlexRay, which we wrote after that layout was finished, matches on the same netlist too (8 tests, run separately). The three files not in the count are small examples that Tiny Tapeout's own gate-level test runs.
+Result on the netlist of `v3-closes`: **1,185 chip runs from 1,054 tests match on every output pin at every clock. That is 553.4 million clocks, or 9.22 seconds of chip time, across 103 of the 106 firmware files that existed at the time** ([run 51082727962](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51082727962)). FlexRay, which we wrote after that layout was finished, matches on the same netlist too (8 tests, run separately). The three files not in the count are small examples that Tiny Tapeout's own gate-level test runs. 232 of the runs use programs that a test broke on purpose, or the controls for them. The gates must be wrong in exactly the same way as the model, and they are.
 
 **It found a bug that every other test had missed.** Two programs ended with a jump to a label *after* their last instruction, on the belief that the hardware loop would catch it. It does not: the chip runs whatever word the memory holds there. In the model, unwritten memory was zero, and zero happens to mean "jump to 0", so both programs worked by accident. On the gates that memory is random, and the direction pin of the stepper driver was wrong. We fixed the programs, made the assembler reject such a jump, and now fill the model's memories with random words too.
 
@@ -120,7 +144,7 @@ Method and full table: [`docs/verification/gate-level.md`](../verification/gate-
 | Setup slack at 60 MHz: slow / typical / fast corner | +1.105 / +6.622 / +9.809 ns |
 | Hold slack: slow / typical / fast corner | +0.806 / +0.479 / +0.234 ns |
 | Routing violations, antenna violations, LVS errors | 0, 0, 0 |
-| Largest voltage drop to any cell: default activity / every signal toggling every clock | 1.1 % / 5.0 % |
+| Largest voltage drop to any cell, supply and ground added: default activity / every signal toggling every clock | 15 mV / 67 mV, of the 120 mV between the nominal supply and the slow corner |
 | Tiny Tapeout precheck and gate-level test | pass |
 | Logic cells / SRAM / core area | 0.602 / 0.179 / 1.208 mm² |
 
@@ -177,10 +201,10 @@ The main lesson: AI writes plausible RTL and plausible tests quickly, and both c
 - **No silicon and no FPGA run yet.** All results are from simulation, formal proof and layout analysis.
 - **The Manchester alignment fix is newer than the `v3-closes` layout.** That layout still needs an undamaged preamble. The fix is in the RTL and needs a new layout run.
 - **Gate-level simulation has no gate delays**, and it proves equality on the waveforms we ran, not on all of them.
-- **Chip-level isolation is tested, not proven.** The proof covers one engine.
+- **Isolation holds under the four rules in section 4.** The step that joins its two halves is an argument on paper, not a third machine proof.
 - **Voltage drop is an average figure.** It does not cover the short dip when many cells switch at once, or the resistance outside our tile.
-- **48 pins exceed the slew limit** in the slow corner (6 in the typical corner). Setup and hold are met.
-- **Mutation testing** covers the coders, CRC, shifter, fetch, divider and memory rings exhaustively, but the engine control logic only with 22 hand-planted bugs. Eight of the 242 equivalents rest on rules about how the engine uses the line coder; the lockstep tests exercise those rules, but no proof covers them.
+- **48 pins exceed the slew limit** in the slow corner, 6 in the typical corner and 3 in the fast corner (`metrics.json` of the layout run). Setup and hold are met.
+- **Mutation testing** covers the coders, CRC, shifter, fetch, divider and memory rings with every mutant that our tool generates, but the engine control logic only with 22 hand-planted bugs. Eight of the 242 equivalents rest on rules about how the engine uses the line coder; the lockstep tests exercise those rules, but no proof covers them.
 - **13 programs have only a reference that we wrote**, because no public decoder exists for them or we found none.
 - **Ethernet and USB are checked as digital signals.** Voltage levels, pulse shapes and real peers are not tested. A real connection needs an external transceiver or magnetics.
 - **FlexRay is a frame transmitter only**: no slot schedule and no clock synchronisation. Its layout was checked against sigrok's decoder, not against the specification text.

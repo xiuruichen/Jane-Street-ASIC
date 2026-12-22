@@ -37,6 +37,10 @@ out = ["# Firmware on the signed-off netlist", "",
        f"- {len(ctl)} control runs with a fault planted in the model: the netlist differs, as it must.", "",
        "| Firmware | Tests | Chip runs | Clocks |", "|---|---:|---:|---:|"]
 out += [f"| `{f}` | {len(t)} | {c} | {n:,} |" for f, (t, c, n) in sorted(per.items())]
+mod = [r for r in ok if not r["firmware"]]
+out += [f"| programs a test builds from changed source: planted faults and their controls | {len({r['test'] for r in mod})} | {len(mod)} | "
+        f"{sum(r['clks'] for r in mod):,} |", "",
+        "A run with a different program on each engine counts in two rows, so the rows add up to more than the totals above."]
 if have - set(per):
     out += ["", "Not run on the netlist: " + ", ".join(f"`{f}`" for f in sorted(have - set(per))) + "."]
 if back:

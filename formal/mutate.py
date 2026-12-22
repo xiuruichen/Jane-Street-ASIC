@@ -2,7 +2,8 @@
 """Planted-bug kills for the formal proofs (F1a). Each mutant patches a COPY of rtl/ (never the tree), runs the
 sby file of the property it should break, and expects FAIL. Usage: formal/mutate.py [--only name,name]
 Exit 1 if a mutant survives or a patch does not apply exactly once."""
-import re, shutil, subprocess, sys, tempfile, time
+import os, re, shutil, subprocess, sys, tempfile, time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -59,34 +60,52 @@ MUTANTS = [
     ("N-irq-leaks-into-osr", "ni", E, "assign osr_new  = out_shr_q ? sh_y : (sh_y & ~therm);",
      "assign osr_new  = (out_shr_q ? sh_y : (sh_y & ~therm)) ^ {24'h0, irq_in};"),
     ("N-dmem-leaks-into-tx-pull", "ni", E, "osr_q     <= txf_empty ? x_q : txf_dout;", "osr_q     <= txf_empty ? x_q : (txf_dout ^ dm_rdata);"),
+    # chip level (f_chip_ni.sv): leaks through the shared logic
+    ("C-tdm-skips-idle-slot", "chip_ni:k0", "rtl/dmem_rings.sv", "slot_r <= (slot_r == SW'(N)) ?",
+     "slot_r <= (slot_r == SW'(N) || (slot_r == SW'(N - 1) && !en_a)) ?"),
+    ("C-host-slot-waits-for-engine", "chip_ni:k0", "rtl/dmem_rings.sv", "      if (host_kind != 3'd0 && !(",
+     "      if (host_kind != 3'd0 && !rx_ne[N-1] && !("),
+    ("C-ring-room-shared", "chip_ni:k1", "rtl/dmem_rings.sv", "tx_room2[e] : tx_room1[e];", "tx_room2[e] : (tx_room1[e] & tx_room1[0]);"),
+    ("C-pin-merge-ignores-oe", "chip_ni:k1", "rtl/pinmux.sv", "val = val | (eng_out[e*16+:16] & drv);", "val = val | (eng_out[e*16+:16] & ~P_IN_ONLY);"),
+    ("C-write-refused-by-other-engine", "chip_ni:k0", "rtl/host_regs.sv", ".running(eng_running[e])", ".running(|eng_running)"),
+    ("C-imem-write-refused-by-other-engine", "chip_ni:k1", "rtl/host_if.sv", "imem_we[e] = ~eng_running[e];", "imem_we[e] = ~|eng_running;"),
 ]
+
+def run(mutant):
+    """Returns (caught, one line of report)."""
+    name, task, f, old, new = mutant
+    stem, _, sub = task.partition(":")
+    with tempfile.TemporaryDirectory(prefix="fm_") as t:
+        t = Path(t)
+        shutil.copytree(ROOT / "rtl", t / "rtl", ignore=shutil.ignore_patterns("sim", "stubs"))
+        shutil.copytree(ROOT / "formal", t / "formal", ignore=shutil.ignore_patterns("work"))
+        p = t / f
+        s = p.read_text()
+        if s.count(old) != 1:
+            return False, f"{name}: PATCH DOES NOT APPLY ({s.count(old)} matches)"
+        p.write_text(s.replace(old, new))
+        t0 = time.time()
+        r = subprocess.run(["sby", "-f", "-d", "work/m", f"{stem}.sby", sub or "prove"], cwd=t / "formal",
+                           capture_output=True, text=True)
+        out = r.stdout + r.stderr
+        fail = r.returncode != 0 and re.search(r"Assert failed|DONE \(FAIL", out)
+        asserts = sorted(set(re.findall(r"Assert failed in \S+: (\S+)", out)))[:2]
+        return bool(fail), (f"{name}: {'KILLED' if fail else 'SURVIVED (rc=%d)' % r.returncode} "
+                            f"[{task}] {time.time()-t0:.0f}s {asserts}")
+
 
 def main():
     only = None
     if "--only" in sys.argv:
         only = set(sys.argv[sys.argv.index("--only") + 1].split(","))
+    todo = [m for m in MUTANTS if not only or m[0] in only]
     bad = 0
-    for name, task, f, old, new in MUTANTS:
-        if only and name not in only:
-            continue
-        with tempfile.TemporaryDirectory(prefix="fm_") as t:
-            t = Path(t)
-            shutil.copytree(ROOT / "rtl", t / "rtl", ignore=shutil.ignore_patterns("sim", "stubs"))
-            shutil.copytree(ROOT / "formal", t / "formal", ignore=shutil.ignore_patterns("work"))
-            p = t / f
-            s = p.read_text()
-            if s.count(old) != 1:
-                print(f"{name}: PATCH DOES NOT APPLY ({s.count(old)} matches)"); bad += 1; continue
-            p.write_text(s.replace(old, new))
-            t0 = time.time()
-            r = subprocess.run(["sby", "-f", "-d", "work/m", f"{task}.sby", "prove"], cwd=t / "formal",
-                               capture_output=True, text=True)
-            out = r.stdout + r.stderr
-            fail = r.returncode != 0 and re.search(r"Assert failed|DONE \(FAIL", out)
-            asserts = sorted(set(re.findall(r"Assert failed in \S+: (\S+)", out)))[:2]
-            print(f"{name}: {'KILLED' if fail else 'SURVIVED (rc=%d)' % r.returncode} [{task}] {time.time()-t0:.0f}s {asserts}")
-            if not fail:
-                bad += 1
-    sys.exit(1 if bad else 0)
+    with ThreadPoolExecutor(int(os.environ.get("JOBS", os.cpu_count() or 1))) as pool:
+        for caught, line in pool.map(run, todo):
+            print(line, flush=True)
+            bad += not caught
+    print(f"{len(todo) - bad} of {len(todo)} planted bugs caught")
+    sys.exit(1 if bad or not todo else 0)
+
 
 main()

@@ -15,7 +15,8 @@ def boxes(inst, bx):
 
 db = odb.dbDatabase.create(); odb.read_db(db, "final.odb")
 b = db.getChip().getBlock()
-out = {"u": b.getDbUnitsPerMicron(), "shapes": [], "vias": [], "insts": [], "macros": []}
+res = {la.getName(): la.getResistance() for la in db.getTech().getLayers() if la.getResistance()}
+out = {"u": b.getDbUnitsPerMicron(), "res": res, "shapes": [], "vias": [], "insts": [], "macros": []}
 for n in b.getNets():
     if n.getSigType() not in ("POWER", "GROUND"):
         continue
@@ -37,4 +38,4 @@ for i in b.getInsts():
     else:
         out["insts"].append([i.getName(), m.getName(), bb.xMin(), bb.yMin(), bb.xMax(), bb.yMax()])
 json.dump(out, open("grid.json", "w"))
-print("grid.json:", {k: len(v) for k, v in out.items() if k != "u"})
+print("grid.json:", {k: len(v) for k, v in out.items() if k not in ("u", "res")}, "ohm per square or per cut:", res)

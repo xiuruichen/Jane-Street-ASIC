@@ -9,6 +9,8 @@ sby -f -d work/fifo fifo.sby prove
 sby -f -d work/fifo_cover fifo.sby cover
 sby -f -d work/reset reset.sby prove
 sby -f -d work/ni ni.sby prove
+python3 gen_engine_abs.py --check
+for t in ptr k0 k1 cover; do sby -f -d work/chip_ni_$t chip_ni.sby $t; done
 sby -f -d work/ring_bound ring_bound.sby prove
 sby -f -d work/ring_bound_cover ring_bound.sby cover
 sby -f -d work/wr_spacing wr_spacing.sby prove

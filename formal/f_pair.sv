@@ -6,8 +6,8 @@
 //   F_NI (ni.sby): same program, same pins, same host and config traffic, but the shared-resource inputs the
 //     program does not read differ arbitrarily: irq_in and the DMEM TDM port (dm_gnt/rdata/rvalid). The pins,
 //     the PC trace (imem_addr) and every output must stay identical, and so must the state.
-// Chip-level extension (after R5/R6): the same two-copy shape around lyrebird_chip with engine k's host/config
-// block differing between the copies for every engine j != k; `F_STATE_EQ` is then applied per engine k.
+//     The ring data bus (chain_tx_din) may also differ in every clk without a push into this engine.
+// f_chip_ni.sv is the chip-level half: the logic that the engines share keeps this engine's inputs equal.
 `include "f_state_eq.svh"
 module f_pair (
     input logic                             clk,
@@ -52,6 +52,7 @@ module f_pair (
     input logic st_crc_bank,
     input logic                             chain_tx_push,
     input logic [31:0]                      chain_tx_din,
+    input logic [31:0]                      chain_idle_din,
     input logic                             host_rx_pop,
     input logic                             dm_gnt_a,
     input logic [31:0]                      dm_rdata_a,
@@ -62,10 +63,13 @@ module f_pair (
 );
 `ifdef F_RESET
   wire [7:0]  irq_a = irq_in_a, irq_b = irq_in_a;
+  wire [31:0] cdin_b = chain_tx_din;
   wire        gnt_a = dm_gnt_a, gnt_b = dm_gnt_a, rv_a = dm_rvalid_a, rv_b = dm_rvalid_a;
   wire [31:0] rd_a = dm_rdata_a, rd_b = dm_rdata_a;
 `else
   wire [7:0]  irq_a = irq_in_a, irq_b = irq_in_b;
+  // the ring data bus is shared: it carries the other engine's words while this engine is not addressed
+  wire [31:0] cdin_b = chain_tx_push ? chain_tx_din : chain_idle_din;
   wire        gnt_a = dm_gnt_a, gnt_b = dm_gnt_b, rv_a = dm_rvalid_a, rv_b = dm_rvalid_b;
   wire [31:0] rd_a = dm_rdata_a, rd_b = dm_rdata_b;
 `endif
@@ -124,7 +128,7 @@ module f_pair (
             .cfg_we(cfg_we), .cfg_addr(cfg_addr), .cfg_wdata(cfg_wdata), .cfg_rdata(cr_b), .cfg_err(err_b),
             .host_run(host_run), .host_halt(host_halt), .host_step(host_step), .host_restart(host_restart),
             .host_exec_valid(host_exec_valid), .host_exec_word(host_exec_word), .host_tx_push(host_tx_push),
-            .host_tx_din(host_tx_din), .chain_tx_push(chain_tx_push), .crc_a_ctl(crc_a_ctl), .crc_a_poly(crc_a_poly), .crc_a_init(crc_a_init), .crc_a_xorout(crc_a_xorout), .crc_a_residue(crc_a_residue), .crc_b_ctl(crc_b_ctl), .crc_b_poly(crc_b_poly), .crc_b_init(crc_b_init), .crc_b_xorout(crc_b_xorout), .crc_b_residue(crc_b_residue), .coder_tx_cfg(coder_tx_cfg), .coder_rx_cfg(coder_rx_cfg), .resync_cfg(resync_cfg), .crc_a_changed(crc_a_changed), .crc_b_changed(crc_b_changed), .line_changed(line_changed), .st_ctx(st_ctx), .st_crx(st_crx), .st_rs(st_rs), .st_crc_ctl(st_crc_ctl), .st_crc_init(st_crc_init), .st_crc_bank(st_crc_bank), .chain_tx_din(chain_tx_din), .host_rx_pop(host_rx_pop), .host_rx_dout(rxd_b),
+            .host_tx_din(host_tx_din), .chain_tx_push(chain_tx_push), .crc_a_ctl(crc_a_ctl), .crc_a_poly(crc_a_poly), .crc_a_init(crc_a_init), .crc_a_xorout(crc_a_xorout), .crc_a_residue(crc_a_residue), .crc_b_ctl(crc_b_ctl), .crc_b_poly(crc_b_poly), .crc_b_init(crc_b_init), .crc_b_xorout(crc_b_xorout), .crc_b_residue(crc_b_residue), .coder_tx_cfg(coder_tx_cfg), .coder_rx_cfg(coder_rx_cfg), .resync_cfg(resync_cfg), .crc_a_changed(crc_a_changed), .crc_b_changed(crc_b_changed), .line_changed(line_changed), .st_ctx(st_ctx), .st_crx(st_crx), .st_rs(st_rs), .st_crc_ctl(st_crc_ctl), .st_crc_init(st_crc_init), .st_crc_bank(st_crc_bank), .chain_tx_din(cdin_b), .host_rx_pop(host_rx_pop), .host_rx_dout(rxd_b),
             .host_rx_two(two_b), .host_rx_second(second_b),
             .chain_valid(valid_b), .chain_head(head_b),
             .host_rx_empty(rxe_b), .host_tx_full(txf_b), .host_tx_room(room_b), .tx_room1(r1_b), .tx_room2(r2_b), .running(run_b), .exec_pending(ep_b),

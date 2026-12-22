@@ -9,7 +9,7 @@ prove: depth 1
 cover: depth 20
 
 [engines]
-prove: smtbmc yices
+prove: smtbmc bitwuzla
 cover: smtbmc yices
 
 [script]

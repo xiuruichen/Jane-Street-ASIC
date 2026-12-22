@@ -36,6 +36,11 @@ jobs:
       - name: Engine non-interference miter (1-induction, unbounded) and cover
         timeout-minutes: 8
         run: cd formal && time sby -f -d work/ni ni.sby prove && sby -f -d work/ni_cover ni.sby cover
+      - name: Chip-level isolation miter (1-induction, unbounded), its pointer lemma and covers
+        timeout-minutes: 8
+        run: |
+          python3 formal/gen_engine_abs.py --check
+          cd formal && printf '%s\n' ptr k0 k1 cover | xargs -P 4 -I{} sby -f -d work/chip_ni_{} chip_ni.sby {}
       - name: Ring bound base+size<=512 and host register write spacing premise (abc pdr, unbounded) and covers
         timeout-minutes: 8
         run: cd formal && sby -f -d work/ring_bound ring_bound.sby prove && sby -f -d work/ring_bound_cover ring_bound.sby cover && sby -f -d work/wr_spacing wr_spacing.sby prove && sby -f -d work/wr_spacing_cover wr_spacing.sby cover

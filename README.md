@@ -8,10 +8,10 @@ Entry to the [Jane Street protocol-emulator ASIC competition](https://blog.janes
 
 What is different from a PIO-style engine:
 
-- **Fewer instructions per bit.** A published PIO program spends 4 instructions on every Manchester bit. Here, one `out line, 32` sends 32 coded bits and updates the CRC on the way. The same coder does NRZ, NRZI, bit stuffing and differential pairs, and the CRC unit takes any polynomial.
-- **Timing you can read.** An instruction takes one tick plus the delay written in it. A formal proof shows this for every possible program.
-- **Engines that do not disturb each other.** Shared memory runs on a fixed rota, so one engine's traffic cannot move another engine's edges.
-- **Decisions at packet speed.** Waits have timeouts, `MATCH` compares the newest 16 bits under a mask, and `JTAB` jumps through a table.
+- **Fewer instructions per bit.** Raspberry Pi's [PIO program](https://github.com/raspberrypi/pico-examples/blob/master/pio/manchester_encoding/manchester_encoding.pio) spends 4 instructions on every Manchester bit. Here, one `out line, 32` sends 32 coded bits and updates the CRC on the way. The same coder does NRZ, NRZI, bit stuffing and differential pairs, and the CRC unit takes any polynomial.
+- **Timing you can read.** An instruction takes one tick (one period of the engine's clock divider) plus the delay written in it. A formal proof shows this for every possible program.
+- **Engines that do not disturb each other.** Shared memory runs on a fixed rota. A proof on the RTL of the whole chip shows that no program in one engine can move an edge of the other, unless the two are told to talk ([scope](docs/verification/formal.md#isolation-between-the-engines)).
+- **Decisions at packet speed.** Waits have timeouts, `MATCH` compares the newest 16 bits under a mask, and `JTAB` jumps through a table in the program.
 
 No block in the chip belongs to a protocol. USB, Ethernet, CAN, FlexRay, I2C and the rest are programs.
 
@@ -23,10 +23,10 @@ If you have five minutes, read sections 1, 2 and 5 of the [write-up](docs/writeu
 |---|---|---|
 | Chip layout | ✅ | Tag `v3-closes`: slow-corner setup slack +1.105 ns at 60 MHz, no routing, antenna or LVS errors, precheck and gate-level test pass ([run 51013766937](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51013766937)) |
 | Protocol firmware | ✅ | 102 programs in 60 families (56 protocols and 4 signal utilities); 89 programs are checked by an outside tool or library, 13 by a reference written here ([matrix](docs/protocols.md)) |
-| Firmware on the gate-level netlist | ✅ | Firmware tests replayed on the laid-out netlist, all pins, every clock ([method and results](docs/verification/gate-level.md)) |
+| Firmware on the gate-level netlist | ✅ | 1,054 firmware tests replayed on the netlist of `v3-closes`: every output pin equals the model on every one of 553 million clocks. No gate delays; timing is checked separately ([method and results](docs/verification/gate-level.md)) |
 | Model and assembler | ✅ | `sw/lyrebird/`: 2,139 tests pass, none skipped ([run 51055101990](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51055101990)) |
 | RTL equals model | ✅ | Lockstep on random programs: 534 tests pass ([run 51034039534](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51034039534)) |
-| Formal proofs | ✅ | Timing contract, reset, FIFOs, engine isolation, ring bounds; 34 of 34 planted bugs caught ([formal](docs/verification/formal.md)) |
+| Formal proofs | ✅ | Timing contract, reset, FIFOs, chip-level engine isolation, ring bounds; 40 of 40 planted bugs caught ([formal](docs/verification/formal.md)) |
 | Mutation testing | ✅ | 3,120 of 3,362 mutants killed; all 242 survivors classified as equivalent ([mutations](docs/verification/mutations.md)) |
 | Final layout with the newest receiver fix | 🚧 | The Manchester alignment fix is in the RTL, not yet in a tagged layout |
 | FPGA or silicon | ⏳ | None yet. All results come from simulation, proof and layout analysis |
@@ -115,9 +115,8 @@ AI tools wrote both the model and the RTL, so agreement between the two is not e
 ## Known limitations
 
 - There is no silicon and no FPGA run. USB and Ethernet are checked as digital signals, without electrical levels or real peers.
-- Voltage drop is computed as an average (1.1 % worst), not as a dynamic dip ([method](docs/verification/voltage-drop.md))
+- Voltage drop is computed as an average (15 mV worst), not as a dynamic dip ([method](docs/verification/voltage-drop.md)).
 - 48 pins exceed the slew limit in the slow corner. Setup and hold are met.
-- Isolation is proven for one engine and tested, not proven, for the whole chip.
 - Full-speed USB is not implemented. Four strict expected failures in the test suite mark known firmware limits.
 
 The write-up has the [full list](docs/writeup/lyrebird.md#9-known-limitations).

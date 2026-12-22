@@ -62,14 +62,20 @@ def test_normal_mode_defaults_unchanged():
     assert ticks_clks(build("pdm_tx.pasm", DIV=2)) == 2
 
 
+PARTS = 6                                        # one per CI shard: as a single test this took 40 min on one runner
+
+
 @pytest.mark.slow
-def test_whole_suite_under_div_min_2():
-    """Run every other test_fw_*.py with dividers clamped to 2 clks; only KNOWN_FAIL may fail."""
+@pytest.mark.parametrize("part", range(1, PARTS + 1))
+def test_whole_suite_under_div_min_2(part):
+    """Run every other test_fw_*.py with dividers clamped to 2 clks; only KNOWN_FAIL may fail. The parts are the
+    deterministic --shard split of conftest.py, so together they run every test exactly once."""
     here = Path(__file__).resolve().parent
     files = [str(f) for f in sorted(here.glob("test_fw_*.py")) if f.name != Path(__file__).name]
     par = ["-n", "4"] if importlib.util.find_spec("xdist") else []   # CI has pytest-xdist: 4 cores
-    r = subprocess.run([sys.executable, "-m", "pytest", "-q", "--div-min=2", "-p", "no:cacheprovider", *par,
-                        "-rf", *files], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-m", "pytest", "-q", "--div-min=2", f"--shard={part}/{PARTS}",
+                        "-p", "no:cacheprovider", *par, "-rf", *files], capture_output=True, text=True)
+    assert r.returncode in (0, 1), r.stdout[-2000:] + r.stderr[-2000:]     # 1: some test failed, listed below
     failed = re.findall(r"^FAILED (\S+)", r.stdout, re.M)
     unexpected = [f for f in failed if not any(f.startswith(k) for k in KNOWN_FAIL)]
     assert not unexpected, "\n".join(unexpected)

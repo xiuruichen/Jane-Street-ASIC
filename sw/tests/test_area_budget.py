@@ -18,11 +18,11 @@ def run(tmp_path, engine_area, n=2):
 
 
 def test_within_budget(tmp_path):
-    assert run(tmp_path, 129_000).returncode == 0
+    assert run(tmp_path, 145_000).returncode == 0
 
 
 def test_over_budget_fails(tmp_path):
-    r = run(tmp_path, 131_000)
+    r = run(tmp_path, 146_000)
     assert r.returncode == 1 and "OVER BUDGET" in r.stdout
 
 

@@ -2,7 +2,7 @@
 """Area budget check on a yosys hierarchical `stat -json` file (abc -liberty typ).
 
 Budgets (docs/superpowers/plans/2026-12-10-phase2-rtl.md, Global Constraints):
-  - module `engine`, hierarchical area per instance: <= 130000 um2 at N=2 (the binding check); the H6 harden
+  - module `engine`, hierarchical area per instance: <= 145200 um2 at N=2 (the binding check); the H6 harden
     (four engine-sized blocks routed clean at 524k um2 post-route, synthesis to post-route about 1.31x) sets the
     synthesis thresholds that keep more engines open: <= 110000 um2 keeps N=3 open, <= 84000 um2 keeps N=4 open.
     These two are reported every run; `--n 3` / `--n 4` make them binding.
@@ -14,7 +14,7 @@ limit above, not separately.
 R4 (docs/research/spike-results.md "R4"): engine 86,708 um2 (R3: 61,567; R4 adds 25.1k: two FIFOs of depth 2 at
 5,354 each, Kogge-Stone ALU adder 1,832, rot16 1,219 and about 8.6k of IN/OUT/PUSH/PULL/IRQ control and muxes).
 Projection of the full engine (R4 + CRC + line coder of Phase 3, about 31k to 35k more): about 118k to 122k, so N=2
-fits (130k) and the N=3 threshold (110k) is exceeded unless the FIFOs or the coder shrink.
+fits (130k then) and the N=3 threshold (110k) is exceeded unless the FIFOs or the coder shrink.
 Two synthesis recipes exist: the default `scripts/rtl_synth.sh` (yosys `synth` then plain `abc -liberty`) is what
 the budget above is written against; `ABC_STRATEGY=area0 scripts/rtl_synth.sh` maps with the LibreLane default
 strategy ("AREA 0" abc script of librelane/scripts/pyosys/construct_abc_script.py, D = clock period) and the CI
@@ -28,7 +28,11 @@ import json
 import re
 import sys
 
-ENGINE_LIMIT = {2: 130_000.0, 3: 110_000.0, 4: 84_000.0}
+# Rebaselined 2026-12-22 from the 130,000 um2 planning estimate. The full chip closes with this engine (tag v2-closes, CI
+# run 50986491465: slow setup +1.105 ns at 16.67 ns, DRT 0, LVS clean), which was the agreed way to settle the limit.
+# Measured there: 144,919 um2 with plain abc, 138,187 um2 with AREA 0. The limit is the larger value + 300, so it is a
+# ratchet like SHARED_LIMIT. The N=3 and N=4 values are unchanged.
+ENGINE_LIMIT = {2: 145_200.0, 3: 110_000.0, 4: 84_000.0}
 SHARED_MODULES = ("host_if", "spi_target", "regmap", "dmem_tdm", "pinmux", "sync2", "crossbar")
 # Rebaselined 2026-12-11 to the measured 101,746 um2 (SPI/regmap grew after R6a), rounded up: this is now a ratchet so
 # shared area cannot grow silently. Engine count decision pending synth-only census (Dec 11); lower it when that lands.

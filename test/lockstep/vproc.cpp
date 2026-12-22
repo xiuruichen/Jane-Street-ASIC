@@ -40,6 +40,7 @@ static void rebuild(unsigned seed) {
   ctx = new VerilatedContext;
   ctx->randReset(2);
   ctx->randSeed((int)seed);
+  ctx->assertOn(false);  // random pre-reset flops may break any invariant; `R` turns assertions on after reset
   top = new Vpolyglot_dbg{ctx};
   top->rst_n = 0;
   top->ui_in = top->uio_in = 0;
@@ -133,11 +134,13 @@ int main(int argc, char** argv) {
       if (sscanf(line + 1, "%llu", &a) == 1) rebuild((unsigned)a);
       clear_oneshots();
       top->ui_in = top->uio_in = 0;
+      ctx->assertOn(false);  // `clear` is a flop: contracts do not hold until the reset has reached every flop
       top->rst_n = 0;
       for (int i = 0; i < 4; i++) clk_once();
       top->rst_n = 1;
       for (int i = 0; i < 16 && top->clear_o; i++) clk_once();
       if (top->clear_o) fprintf(stderr, "vproc: clear stuck after reset release\n");
+      ctx->assertOn(true);
     } else if (cmd == 'P') {
       sscanf(line + 1, "%llu %llu", &a, &b);
       top->ui_in = (uint8_t)a;

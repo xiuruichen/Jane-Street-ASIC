@@ -92,6 +92,7 @@ module tb_spi_target;
           for (int k = 0; k < $urandom % 8; k++) send_bit($urandom);
           break;
         end
+        if (($urandom % 60) == 0) begin clear = 1; tick(1 + $urandom % 2); clear = 0; end   // clear in the middle of a frame
         send_byte(($urandom % 4 == 0) ? 8'($urandom % 2) : 8'($urandom));
       end
       sck = 0; tick(2 + $urandom % 3);

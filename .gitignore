@@ -47,3 +47,4 @@ test/lockstep/host/build_n3/
 test/lockstep/host/.build.lock
 # private audit log (kept outside git)
 docs/research/competitive-audit.md
+formal/**/work/

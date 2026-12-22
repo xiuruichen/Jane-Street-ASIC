@@ -176,6 +176,7 @@ def run_stage(name: str, tmp: Path, mod: str | None = None) -> tuple[str, str]:
     raise ValueError(k)
 
 
+_BASE_WHY: dict = {}
 _STAGE_OK: dict[str, bool] = {}
 
 
@@ -221,9 +222,13 @@ def cmd_run(a) -> int:
                 v, _, d = run_stages([st], tmp, mod)
                 ok = v == "survived" and not d
                 _STAGE_OK[key] = ok
+                if not ok:
+                    print(f"  baseline detail: verdict={v} {d!r}"[:600], flush=True)
+                    _BASE_WHY[key] = f"{v}: {d}"[:300]
             print(f"baseline {mod} stage {st}: {'ok' if ok else 'FAILED on the clean tree, dropped'}", flush=True)
             out.write(json.dumps(dict(id=f"baseline:{mod}:{st}", status="baseline_ok" if ok else "baseline_fail",
-                                      module=mod, stage=st)) + "\n")
+                                      module=mod, stage=st,
+                                      **({} if ok else {"why": _BASE_WHY.get(key, "")}))) + "\n")
             if ok:
                 good.append(st)
         stages_ok[mod] = good
@@ -336,6 +341,10 @@ def cmd_report(a) -> int:
     skip = set(filter(None, (a.gate_skip or "").split(",")))
     bad = {m: n for m, n in un_by_mod.items() if n and m not in skip}
     gaps = sum(1 for r in recs if r["status"] == "survived" and cls.get(r["id"], {}).get("class") == "gap" and r["module"] not in skip)
+    dropped = [(m, s) for m, s in base_fail if m not in skip]
+    if a.gate and dropped:   # survivors of a module that lost an oracle say nothing about the tests
+        print("MUTATION GATE FAILED: stages fail on the clean tree: " + ", ".join(f"{m}/{s}" for m, s in dropped), file=sys.stderr)
+        return 1
     if a.gate and (bad or gaps):
         print(f"MUTATION GATE FAILED: unclassified survivors {bad}, classified gaps {gaps}", file=sys.stderr)
         return 1

@@ -1,17 +1,20 @@
 // Chip-level isolation: what one engine does cannot reach the other through the logic they share.
 //
 // Two copies of the complete chip (rtl/chip.sv, unmodified: SPI host, register map, host queue, DMEM rings, pin merge, IRQ
-// flags) get the same input pins. The engines are abstract (engine_abs.sv, free outputs). Engine K behaves the same in both
+// flags) get the same input pins, except that the host may send J something else: the data bits of a program load, a register
+// write, an EXEC or a TX push that is addressed to J differ freely (MOSI, sampled on the rising edges of SCK; between those
+// edges MOSI is free everywhere). The engines are abstract (engine_abs.sv, free outputs). Engine K behaves the same in both
 // copies; the other engine, J, behaves differently and arbitrarily. Proven for K = 0 and K = 1, unbounded (1-induction):
 //   every input of engine K is equal in both copies on every clk, except the shared IRQ flags, and the pins that J does not
 //   drive are equal.
 // ni.sby proves the other half on the real engine: equal inputs (IRQ flags may differ if the program does not use them) give
-// equal state and outputs. Together: if J's program changes, K's pins do not change on any clk.
+// equal state and outputs. Together: load another program and configuration into J, and K's pins do not change on any clk.
 //
 // Premises, each one a rule for the user (docs/verification/formal.md):
 //   P1  no RX chaining between the engines (RX_DEST = 15), and J's DMEM rings do not overlap K's
 //   P2  J does not drive the pins that K drives, nor P13-P15 (which K could read back)
-//   P3  the host does not send RX_POP frames for J, and its register writes to J are accepted in both copies or in neither
+//   P3  the host does not send RX_POP frames for J, and when it pushes data to J, J's output ring is on in both copies or in
+//       neither (a push takes a place in the host queue only if the ring is on)
 // The DMEM is one symbolic word: `x` is any address in it, and a word that waits in one of K's rings is proven equal in both
 // copies. A read of another waiting word returns equal data by the same proof at that address (induction over time: the read
 // returns what was stored on an earlier clk).
@@ -22,6 +25,7 @@ module f_chip_ni (
     input logic        clk,
     input logic        clear,
     input logic [7:0]  ui_in,
+    input logic        mosi_b,     // MOSI of copy b (copy a: ui_in[5])
     input logic [7:0]  uio_in,
     input logic [63:0] imem_a,
     input logic [63:0] imem_b,
@@ -40,7 +44,8 @@ module f_chip_ni (
   chip a (.clk, .clear, .ui_in, .uo_out(uo_a), .uio_in, .uio_out(uio_a), .uio_oe(oe_a), .imem_we(iwe_a), .imem_waddr(iwa_a),
           .imem_wdata(iwd_a), .imem_addr(ia_a), .imem_q(imem_a), .dmem_en(den_a), .dmem_we(dwe_a), .dmem_addr(da_a),
           .dmem_wdata(dwd_a), .dmem_q(ramq_a));
-  chip b (.clk, .clear, .ui_in, .uo_out(uo_b), .uio_in, .uio_out(uio_b), .uio_oe(oe_b), .imem_we(iwe_b), .imem_waddr(iwa_b),
+  wire [7:0] ui_in_b = {ui_in[7:6], mosi_b, ui_in[4:0]};
+  chip b (.clk, .clear, .ui_in(ui_in_b), .uo_out(uo_b), .uio_in, .uio_out(uio_b), .uio_oe(oe_b), .imem_we(iwe_b), .imem_waddr(iwa_b),
           .imem_wdata(iwd_b), .imem_addr(ia_b), .imem_q(imem_b), .dmem_en(den_b), .dmem_we(dwe_b), .dmem_addr(da_b),
           .dmem_wdata(dwd_b), .dmem_q(ramq_b));
 
@@ -75,14 +80,23 @@ module f_chip_ni (
   // ---- premises --------------------------------------------------------------------------------------------------------
   wire [39:0] ck = a.ring_cfg[K*40+:40], cj = a.ring_cfg[J*40+:40];
   wire [9:0] ktb = ck[9:0], kts = ck[19:10], krb = ck[29:20], krs = ck[39:30];
-  wire [9:0] jtb = cj[9:0], jts = cj[19:10], jrb = cj[29:20], jrs = cj[39:30];
   function automatic logic apart(input logic [9:0] b1, s1, b2, s2);
     apart = s1 == 0 || s2 == 0 || {1'b0, b1} + {1'b0, s1} <= {1'b0, b2} || {1'b0, b2} + {1'b0, s2} <= {1'b0, b1};
   endfunction
+  function automatic logic rings_apart(input logic [39:0] k, j);     // {rx_size, rx_base, tx_size, tx_base}
+    rings_apart = apart(k[9:0], k[19:10], j[9:0], j[19:10]) && apart(k[9:0], k[19:10], j[29:20], j[39:30]) &&
+                  apart(k[29:20], k[39:30], j[9:0], j[19:10]) && apart(k[29:20], k[39:30], j[29:20], j[39:30]);
+  endfunction
+  // The frame is in the data phase of a word for J: WRITE_IMEM, TX_PUSH and EXEC name the engine, WRITE_REG names J's block.
+  wire [3:0] f_cmd = a.u_host.u_spi.cmd_q;
+  wire       j_payload = (f_cmd == 4'd1 && a.u_host.u_spi.nbyte_q == 3'd3 && a.u_host.u_spi.addr_q[15:8] == 8'(J + 1)) ||
+                         (f_cmd == 4'd3 && a.u_host.u_spi.nbyte_q == 3'd3 && a.u_host.u_spi.h0_q == 8'(J)) ||
+                         ((f_cmd == 4'd6 || f_cmd == 4'd9) && a.u_host.u_spi.nbyte_q == 3'd2 && a.u_host.u_spi.h0_q == 8'(J));
+  always_comb if (a.u_host.u_spi.rise && !j_payload) assume (a.ui_in_s[5] == b.ui_in_s[5]);
   always_comb begin
 `ifndef F_NO_P1
-    assume (a.rx_dest[J*4+:4] == 4'd15);
-    assume (apart(ktb, kts, jtb, jts) && apart(ktb, kts, jrb, jrs) && apart(krb, krs, jtb, jts) && apart(krb, krs, jrb, jrs));
+    assume (a.rx_dest[J*4+:4] == 4'd15 && b.rx_dest[J*4+:4] == 4'd15);
+    assume (rings_apart(ck, cj) && rings_apart(ck, b.ring_cfg[J*40+:40]));
 `endif
     assume (a.rx_dest[K*4+:4] == 4'd15);
     // proven in ring_bound.sby
@@ -98,7 +112,7 @@ module f_chip_ni (
 `ifndef F_NO_P3
     assume (!(a.hq_valid && a.hq_kind == 2'd2 && a.hq_eng == 2'(J)));
     assume (!(b.hq_valid && b.hq_kind == 2'd2 && b.hq_eng == 2'(J)));
-    if (a.u_host.op_valid && a.u_host.op_cmd == 8'd1 && a.u_host.op_addr[11:8] == 4'(J + 1)) assume (`JA.running == `JB.running);
+    if (a.hq_valid && a.hq_kind == 2'd3 && a.hq_eng == 2'(J)) assume ((cj[19:10] == 0) == (b.ring_cfg[J*40+10+:10] == 0));
 `endif
   end
 
@@ -158,17 +172,24 @@ module f_chip_ni (
       `LEMMA (ptr_ok(b.u_rings.txh_q[e], b.u_rings.txt_q[e], b.u_rings.txc_q[e], cb[19:10]));
       `LEMMA (ptr_ok(a.u_rings.rxh_q[e], a.u_rings.rxt_q[e], a.u_rings.rxc_q[e], c[39:30]));
       `LEMMA (ptr_ok(b.u_rings.rxh_q[e], b.u_rings.rxt_q[e], b.u_rings.rxc_q[e], cb[39:30]));
-      // the register block: configuration and write pipeline of both engines
+    end
+    if (e == K) begin : g_k
+     always_comb if (up) begin
+      // the register block: configuration and write pipeline of K
       `EQ(u_host.u_regs.g_e[e].u_regs.fifo4_q) `EQ(u_host.u_regs.g_e[e].u_regs.resync_q)
       `EQ(u_host.u_regs.g_e[e].u_regs.coder_tx_q) `EQ(u_host.u_regs.g_e[e].u_regs.coder_rx_q)
       `EQ(u_host.u_regs.g_e[e].u_regs.crc_ctl_q[0]) `EQ(u_host.u_regs.g_e[e].u_regs.crc_ctl_q[1])
       `EQ(u_host.u_regs.g_e[e].u_regs.tx_base_q) `EQ(u_host.u_regs.g_e[e].u_regs.tx_size_q)
       `EQ(u_host.u_regs.g_e[e].u_regs.rx_base_q) `EQ(u_host.u_regs.g_e[e].u_regs.rx_size_q)
       `EQ(u_host.u_regs.g_e[e].u_regs.rx_dest_q) `EQ(u_host.u_regs.g_e[e].u_regs.sw_q)
-      `EQ(u_host.u_regs.g_e[e].u_regs.fwd_q) `EQ(u_host.u_regs.g_e[e].u_regs.crc_a_chg_q)
+      `EQ(u_host.u_regs.g_e[e].u_regs.crc_a_chg_q)
       `EQ(u_host.u_regs.g_e[e].u_regs.crc_b_chg_q) `EQ(u_host.u_regs.g_e[e].u_regs.line_chg_q)
+     end
     end
-    for (genvar i = 0; i < 4; i++) begin : g_c
+    always_comb if (up) begin
+      `EQ(u_host.u_regs.g_e[e].u_regs.fwd_q)
+    end
+    if (e == K) for (genvar i = 0; i < 4; i++) begin : g_c
       always_comb if (up) begin
         `EQ(u_host.u_regs.g_e[e].u_regs.cqa_q[i]) `EQ(u_host.u_regs.g_e[e].u_regs.cqb_q[i])
       end
@@ -177,13 +198,22 @@ module f_chip_ni (
 `ifndef F_PTR
   always_comb if (up) begin
     // input synchronizers and SPI frame state (all but the outgoing data: out_sr_q, miso_q)
-    `EQ(ui_in_s) `EQ(pin_in_s) `EQ(u_sync_ui.s1) `EQ(u_sync_pins.s1)
+    `EQ(ui_in_s[7:6]) `EQ(ui_in_s[4:0]) `EQ(pin_in_s) `EQ(u_sync_ui.s1[7:6]) `EQ(u_sync_ui.s1[4:0]) `EQ(u_sync_pins.s1)
     `EQ(u_host.u_spi.bitc_q) `EQ(u_host.u_spi.nbyte_q) `EQ(u_host.u_spi.outst_q) `EQ(u_host.u_spi.discard_q)
-    `EQ(u_host.u_spi.sh_q) `EQ(u_host.u_spi.h0_q) `EQ(u_host.u_spi.cmd_q) `EQ(u_host.u_spi.bad_q)
+    // received bits of the current word are equal, unless they are data for J
+    assert (a.u_host.u_spi.nbyte_q <= 3'd4);
+    for (int i = 0; i < 7; i++) if (i < 32'(a.u_host.u_spi.bitc_q) && !j_payload) assert (a.u_host.u_spi.sh_q[i] == b.u_host.u_spi.sh_q[i]);
+    for (int i = 0; i < 3; i++) if (i < 32'(a.u_host.u_spi.wb_q) && !j_payload)
+      assert (a.u_host.u_spi.acc_q[i*8+:8] == b.u_host.u_spi.acc_q[i*8+:8]);
+    `EQ(u_host.u_spi.h0_q) `EQ(u_host.u_spi.cmd_q) `EQ(u_host.u_spi.bad_q)
     `EQ(u_host.u_spi.wdone_q) `EQ(u_host.u_spi.hdone_q) `EQ(u_host.u_spi.dstart_q) `EQ(u_host.u_spi.sck_prev_q)
-    `EQ(u_host.u_spi.addr_q) `EQ(u_host.u_spi.acc_q) `EQ(u_host.u_spi.wb_q) `EQ(u_host.u_spi.cur_q) `EQ(u_host.u_spi.dbit_q)
+    `EQ(u_host.u_spi.addr_q) `EQ(u_host.u_spi.wb_q) `EQ(u_host.u_spi.cur_q) `EQ(u_host.u_spi.dbit_q)
     `EQ(u_host.u_regs.g_we_q)
-    if (rst_q[1]) begin `EQ(u_host.u_regs.off_q) `EQ(u_host.u_regs.wdata_q) end   // no reset: defined one clk later
+    if (rst_q[1]) begin
+      `EQ(u_host.u_regs.off_q)
+      if (a.u_host.u_regs.g_we_q || a.u_host.u_regs.g_e[K].u_regs.sw_q || a.u_host.u_regs.g_e[K].u_regs.fwd_q)
+        `EQ(u_host.u_regs.wdata_q)
+    end   // no reset: defined one clk later
     // host queue: same requests in the same clks; result queue: same timing and valid bits (the data of J may differ)
     `EQ(u_hostdm.hq_rd_q) `EQ(u_hostdm.hq_wr_q) `EQ(u_hostdm.hq_cnt_q) `EQ(u_hostdm.pk_v_q)
     `EQ(u_hostdm.rq_rd_q) `EQ(u_hostdm.rq_wr_q) `EQ(u_hostdm.rq_cnt_q)
@@ -194,7 +224,9 @@ module f_chip_ni (
     assert (a.u_hostdm.rq_wr_q == 1'(a.u_hostdm.rq_rd_q + a.u_hostdm.rq_cnt_q[0]));
     for (int i = 0; i < 2; i++) begin
       if (a.u_hostdm.hq_cnt_q == 3'd2 || (a.u_hostdm.hq_cnt_q == 3'd1 && a.u_hostdm.hq_rd_q == 1'(i))) begin
-        assert (a.u_hostdm.hq_mem[i] == b.u_hostdm.hq_mem[i]);
+        assert (a.u_hostdm.hq_mem[i][46:32] == b.u_hostdm.hq_mem[i][46:32]);
+        if (a.u_hostdm.hq_mem[i][46:44] == 3'd1 || a.u_hostdm.hq_mem[i][46:42] == {3'd4, 2'(K)})   // DMEM write, push to K
+          assert (a.u_hostdm.hq_mem[i][31:0] == b.u_hostdm.hq_mem[i][31:0]);
         assert (a.u_hostdm.hq_mem[i][46:44] >= 3'd1 && a.u_hostdm.hq_mem[i][46:44] <= 3'd4 && !a.u_hostdm.hq_mem[i][43]);
         assert (a.u_hostdm.hq_mem[i][46:44] != 3'd3 || a.u_hostdm.hq_mem[i][43:42] == 2'(K));
       end
@@ -216,13 +248,15 @@ module f_chip_ni (
 
   // ---- the result: every input of engine K, and every pin that J does not drive -------------------------------------------
   always_comb if (live) begin
-    `KEQ(clear) `KEQ(pins_in) `KEQ(imem_wr) `KEQ(cfg_we) `KEQ(cfg_addr) `KEQ(cfg_wdata) `KEQ(crc_a_ctl) `KEQ(crc_a_poly)
+    `KEQ(clear) `KEQ(pins_in) `KEQ(imem_wr) `KEQ(cfg_we) `KEQ(cfg_addr) `KEQ(crc_a_ctl) `KEQ(crc_a_poly)
     `KEQ(crc_a_init) `KEQ(crc_a_xorout) `KEQ(crc_a_residue) `KEQ(crc_b_ctl) `KEQ(crc_b_poly) `KEQ(crc_b_init)
     `KEQ(crc_b_xorout) `KEQ(crc_b_residue) `KEQ(coder_tx_cfg) `KEQ(coder_rx_cfg) `KEQ(resync_cfg) `KEQ(crc_a_changed)
     `KEQ(crc_b_changed) `KEQ(line_changed) `KEQ(st_ctx) `KEQ(st_crx) `KEQ(st_rs) `KEQ(st_crc_ctl) `KEQ(st_crc_init)
     `KEQ(st_crc_bank) `KEQ(host_run) `KEQ(host_halt) `KEQ(host_step) `KEQ(host_restart) `KEQ(host_exec_valid)
     `KEQ(host_exec_word) `KEQ(host_tx_push) `KEQ(host_tx_din) `KEQ(chain_tx_push) `KEQ(host_rx_pop)
     `KEQ(dm_gnt) `KEQ(dm_rdata) `KEQ(dm_rvalid)
+    f_in_cfg_wdata: assert (!(`EA.cfg_we || `EA.st_ctx || `EA.st_crx || `EA.st_rs || `EA.st_crc_ctl || `EA.st_crc_init) ||
+                            `EA.cfg_wdata == `EB.cfg_wdata);
     f_in_chain_tx_din: assert (!`EA.chain_tx_push || `EA.chain_tx_din == `EB.chain_tx_din);
     f_in_imem: assert (iwe_a[K] == iwe_b[K] && (!iwe_a[K] || (iwa_a == iwa_b && iwd_a == iwd_b)));
     f_pins: assert (((uio_a ^ uio_b) & ~(`JA.chip_oe[7:0] | `JB.chip_oe[7:0])) == '0 && uo_a[5:3] == uo_b[5:3]);
@@ -231,5 +265,6 @@ module f_chip_ni (
 `endif
   // not vacuous: K gets a ring word while J uses the DMEM in one copy only; a host push reaches K's ring while J's pins differ
   always_comb f_cover_land: cover (live && a.tx_land[K] && den_a != den_b);
+  always_comb f_cover_load: cover (live && iwe_a[J] && iwe_b[J] && iwd_a != iwd_b);   // two different programs
   always_comb f_cover_host: cover (live && a.host_ack && a.u_hostdm.host_kind == 3'd4 && a.u_hostdm.host_e == 2'(K) && uio_a != uio_b);
 endmodule

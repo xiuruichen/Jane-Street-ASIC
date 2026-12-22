@@ -68,6 +68,7 @@ MUTANTS = [
     ("C-ring-room-shared", "chip_ni:k1", "rtl/dmem_rings.sv", "tx_room2[e] : tx_room1[e];", "tx_room2[e] : (tx_room1[e] & tx_room1[0]);"),
     ("C-pin-merge-ignores-oe", "chip_ni:k1", "rtl/pinmux.sv", "val = val | (eng_out[e*16+:16] & drv);", "val = val | (eng_out[e*16+:16] & ~P_IN_ONLY);"),
     ("C-write-refused-by-other-engine", "chip_ni:k0", "rtl/host_regs.sv", ".running(eng_running[e])", ".running(|eng_running)"),
+    ("C-program-load-writes-both", "chip_ni:k0", "rtl/host_if.sv", "if (imem_op && op_eng == 2'(e)) begin", "if (imem_op) begin"),
     ("C-imem-write-refused-by-other-engine", "chip_ni:k1", "rtl/host_if.sv", "imem_we[e] = ~eng_running[e];", "imem_we[e] = ~|eng_running;"),
 ]
 

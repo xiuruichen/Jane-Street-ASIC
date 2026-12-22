@@ -6,7 +6,8 @@
 //   F_NI (ni.sby): same program, same pins, same host and config traffic, but the shared-resource inputs the
 //     program does not read differ arbitrarily: irq_in and the DMEM TDM port (dm_gnt/rdata/rvalid). The pins,
 //     the PC trace (imem_addr) and every output must stay identical, and so must the state.
-//     The ring data bus (chain_tx_din) may also differ in every clk without a push into this engine.
+//     The ring data bus (chain_tx_din) may also differ in every clk without a push into this engine, and the register write
+//     bus (cfg_wdata) in every clk without a write to it.
 // f_chip_ni.sv is the chip-level half: the logic that the engines share keeps this engine's inputs equal.
 `include "f_state_eq.svh"
 module f_pair (
@@ -20,6 +21,7 @@ module f_pair (
     input logic                             cfg_we,
     input logic [7:0]                       cfg_addr,
     input logic [31:0]                      cfg_wdata,
+    input logic [31:0]                      cfg_idle_wdata,
     input logic                             host_run,
     input logic                             host_halt,
     input logic                             host_step,
@@ -64,12 +66,15 @@ module f_pair (
 `ifdef F_RESET
   wire [7:0]  irq_a = irq_in_a, irq_b = irq_in_a;
   wire [31:0] cdin_b = chain_tx_din;
+  wire [31:0] cwd_b = cfg_wdata;
   wire        gnt_a = dm_gnt_a, gnt_b = dm_gnt_a, rv_a = dm_rvalid_a, rv_b = dm_rvalid_a;
   wire [31:0] rd_a = dm_rdata_a, rd_b = dm_rdata_a;
 `else
   wire [7:0]  irq_a = irq_in_a, irq_b = irq_in_b;
   // the ring data bus is shared: it carries the other engine's words while this engine is not addressed
   wire [31:0] cdin_b = chain_tx_push ? chain_tx_din : chain_idle_din;
+  // so is the register write bus: it carries the other engine's data while no write to this engine commits
+  wire [31:0] cwd_b = cfg_we || st_ctx || st_crx || st_rs || st_crc_ctl || st_crc_init ? cfg_wdata : cfg_idle_wdata;
   wire        gnt_a = dm_gnt_a, gnt_b = dm_gnt_b, rv_a = dm_rvalid_a, rv_b = dm_rvalid_b;
   wire [31:0] rd_a = dm_rdata_a, rd_b = dm_rdata_b;
 `endif
@@ -125,7 +130,7 @@ module f_pair (
             .dm_gnt(gnt_a), .dm_rdata(rd_a), .dm_rvalid(rv_a));
   engine b (.clk(clk), .clear(clear), .pins_in(pins_in), .pins_out(po_b), .pins_oe(oe_b), .chip_out(co_b),
             .chip_oe(ce_b), .irq_in(irq_b), .irq_set(is_b), .irq_clr(ic_b), .imem_addr(ia_b), .imem_q(imem_q), .imem_wr(imem_wr),
-            .cfg_we(cfg_we), .cfg_addr(cfg_addr), .cfg_wdata(cfg_wdata), .cfg_rdata(cr_b), .cfg_err(err_b),
+            .cfg_we(cfg_we), .cfg_addr(cfg_addr), .cfg_wdata(cwd_b), .cfg_rdata(cr_b), .cfg_err(err_b),
             .host_run(host_run), .host_halt(host_halt), .host_step(host_step), .host_restart(host_restart),
             .host_exec_valid(host_exec_valid), .host_exec_word(host_exec_word), .host_tx_push(host_tx_push),
             .host_tx_din(host_tx_din), .chain_tx_push(chain_tx_push), .crc_a_ctl(crc_a_ctl), .crc_a_poly(crc_a_poly), .crc_a_init(crc_a_init), .crc_a_xorout(crc_a_xorout), .crc_a_residue(crc_a_residue), .crc_b_ctl(crc_b_ctl), .crc_b_poly(crc_b_poly), .crc_b_init(crc_b_init), .crc_b_xorout(crc_b_xorout), .crc_b_residue(crc_b_residue), .coder_tx_cfg(coder_tx_cfg), .coder_rx_cfg(coder_rx_cfg), .resync_cfg(resync_cfg), .crc_a_changed(crc_a_changed), .crc_b_changed(crc_b_changed), .line_changed(line_changed), .st_ctx(st_ctx), .st_crx(st_crx), .st_rs(st_rs), .st_crc_ctl(st_crc_ctl), .st_crc_init(st_crc_init), .st_crc_bank(st_crc_bank), .chain_tx_din(cdin_b), .host_rx_pop(host_rx_pop), .host_rx_dout(rxd_b),

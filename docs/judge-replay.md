@@ -46,6 +46,6 @@ All known gaps are listed in section 9 of the [write-up](writeup/lyrebird.md).
 | What | Run |
 |---|---|
 | Layout, precheck, gate-level test (`v3-closes`) | [51013766937](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51013766937) |
-| Full Python suite | [51055101990](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51055101990) |
+| Full Python suite | [51087757937](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51087757937) |
 | Lint, synthesis, area budget and lockstep | [51034039534](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51034039534) |
 | Formal proofs and 34 planted bugs | [51060971422](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51060971422) |

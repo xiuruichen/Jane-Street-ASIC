@@ -1,10 +1,12 @@
 // Differential test of rtl/divider.sv against a behavioural reference (integer arithmetic, 64 bit), added for the
 // mutation campaign (scripts/mutgen, run 49708191223): the chip lockstep never ran a period above 2^23 (so acc bit 23
 // and the 24-bit truncation were unchecked) and never watched `tick` while `run` was low.
-// Reference: period = div_int==0 ? 256 : div_int*256+div_frac; each clk with run: sum=acc+256; tick = sum>=period;
-// acc = tick ? sum-period : sum; clear/acc_clr zero acc and win; with run low acc holds and tick is 0.
+// Reference: period = div_int<2 ? 512 : div_int*256+div_frac; each clk with run: sum=acc+256; tick = allow && sum>=period;
+// acc = tick ? sum-period : sum; clear/acc_clr zero acc and win; with run low acc holds and tick is 0; with allow low
+// the accumulator keeps counting and the tick is due on the next allowed clk (pipelined-fetch guard).
+// A clk with run and resync_edge never ticks and sets acc to (period >> 1) + 128 (docs/isa.md, RESYNC centring ruling).
 module tb_divider;
-  logic clk = 0, clear = 0, run = 0, acc_clr = 0, resync_edge = 0;
+  logic clk = 0, clear = 0, run = 0, acc_clr = 0, resync_edge = 0, allow = 1;
   logic [15:0] div_int = 0;
   logic [7:0]  div_frac = 0;
   logic        tick;
@@ -12,14 +14,14 @@ module tb_divider;
   divider dut (.*);
 
   longint unsigned racc = 0;
-  int errors = 0, ticks = 0, hi_acc = 0, idle_hits = 0;
+  int errors = 0, ticks = 0, hi_acc = 0, idle_hits = 0, deferred = 0, resyncs = 0, resync_hits = 0;
 
   task automatic step();
     longint unsigned period, sum;
     logic exp_tick;
-    period = (div_int == 0) ? 256 : (longint'(div_int) * 256 + div_frac);
+    period = (div_int < 2) ? 512 : (longint'(div_int) * 256 + div_frac);
     sum = racc + 256;
-    exp_tick = run && (sum >= period);
+    exp_tick = run && allow && !resync_edge && (sum >= period);
     #1;  // combinational outputs settle before the edge
     if (tick !== exp_tick || acc !== racc[23:0]) begin
       errors++;
@@ -27,10 +29,14 @@ module tb_divider;
                                 div_int, div_frac, run, tick, exp_tick, acc, racc[23:0]);
     end
     if (!run && sum >= period) idle_hits++;
+    if (run && !allow && sum >= period) deferred++;
+    if (run && resync_edge) resyncs++;
+    if (run && allow && resync_edge && sum >= period) resync_hits++;
     if (tick) ticks++;
     if (acc[23]) hi_acc++;
     if (clear || acc_clr) racc = 0;
-    else if (run) racc = (sum >= period) ? sum - period : sum;
+    else if (run && resync_edge) racc = (period >> 1) + 128;
+    else if (run) racc = exp_tick ? sum - period : sum;
     #1 clk = 1; #1 clk = 0;
   endtask
 
@@ -80,16 +86,19 @@ module tb_divider;
         run = ($urandom_range(0, 9) != 0);
         acc_clr = ($urandom_range(0, 40) == 0);
         clear = ($urandom_range(0, 80) == 0);
-        resync_edge = 1'($urandom);
+        resync_edge = ($urandom_range(0, 7) == 0);
+        allow = ($urandom_range(0, 3) != 0);
         step();
       end
-      acc_clr = 0; clear = 0;
+      acc_clr = 0; clear = 0; allow = 1; resync_edge = 0;
     end
-    if (ticks < 1000 || hi_acc < 1000 || idle_hits < 50) begin
-      $display("tb_divider: FAIL (stimulus too weak: ticks=%0d hi_acc=%0d idle_hits=%0d)", ticks, hi_acc, idle_hits);
+    if (ticks < 1000 || hi_acc < 1000 || idle_hits < 50 || deferred < 50 || resyncs < 1000 || resync_hits < 50) begin
+      $display("tb_divider: FAIL (stimulus too weak: ticks=%0d hi_acc=%0d idle_hits=%0d deferred=%0d resyncs=%0d resync_hits=%0d)",
+               ticks, hi_acc, idle_hits, deferred, resyncs, resync_hits);
       errors++;
     end
-    if (errors == 0) $display("tb_divider: PASS (ticks=%0d hi_acc=%0d idle_hits=%0d)", ticks, hi_acc, idle_hits);
+    if (errors == 0) $display("tb_divider: PASS (ticks=%0d hi_acc=%0d idle_hits=%0d deferred=%0d resyncs=%0d resync_hits=%0d)",
+               ticks, hi_acc, idle_hits, deferred, resyncs, resync_hits);
     else $display("tb_divider: FAIL (%0d errors)", errors);
     $finish;
   end

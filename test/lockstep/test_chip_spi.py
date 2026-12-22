@@ -29,6 +29,7 @@ from polyglot.chip import Chip
 from polyglot.fuzz import ALL_OPS, MIDRUN_REGS, configs, programs, reg_writes, words
 from polyglot.host import SpiHost
 from collections import deque
+from collections.abc import Mapping
 
 PROFILE = os.environ.get("HYPOTHESIS_PROFILE", "default")
 EXAMPLES = int(os.environ.get("CHIP_EXAMPLES", {"ci": 40, "nightly": 300}.get(PROFILE, 3)))
@@ -60,6 +61,26 @@ class LogChip(Chip):
         super().ctrl(run, halt, step, restart)
 
 
+class _Row(Mapping):
+    """One recorded model snapshot: the values as a tuple, the key -> index map shared by rows with the same key set. A full dict per
+    clk (about 200 keys) used to cost 10 KB, so a 100k-clk random example needed over 1 GB; this costs about 1.6 KB."""
+
+    __slots__ = ("_ix", "_v")
+
+    def __init__(self, ix: dict, vals: tuple):
+        self._ix = ix
+        self._v = vals
+
+    def __getitem__(self, k):
+        return self._v[self._ix[k]]
+
+    def __iter__(self):
+        return iter(self._ix)
+
+    def __len__(self):
+        return len(self._ix)
+
+
 class Tap:
     """Stands in for the chip towards SpiHost: forwards ``step`` and records the pins and the model snapshot."""
 
@@ -67,16 +88,19 @@ class Tap:
         self.chip = chip
         self.rows: list[tuple[int, int]] = []
         self.exp: list[dict] = []
-        self.ops: list[list] = []
+        self.ops: list = []
+        self._ix: dict | None = None
 
     def step(self, ui: int, uio: int = 0):
         self.chip.oplog = []
         uo, uio_o, oe = self.chip.step(ui, uio)
-        self.ops.append(self.chip.oplog)
+        self.ops.append(self.chip.oplog or ())
         flat = gen_hw.flatten_snapshot(self.chip.snapshot())
         flat.update(out_uo=uo, out_uio=uio_o, out_uio_oe=oe)
+        if self._ix is None or self._ix.keys() != flat.keys():  # keys vary by clk (ring-only dmem keys)
+            self._ix = {k: i for i, k in enumerate(flat)}
         self.rows.append((ui & 255, uio & 255))
-        self.exp.append(flat)
+        self.exp.append(_Row(self._ix, tuple(flat[k] for k in self._ix)))
         return uo, uio_o, oe
 
 
@@ -208,8 +232,6 @@ def test_chip_spi_irq_w1c_race():
     assert replay(tap, 7) > 1000
 
 
-@pytest.mark.xfail(strict=True, reason="PR 5 chip.sv defers a chain move when the host pushes the target FIFO in the same clk; "
-                   "the model (docs/isa.md per-clk service order) does both, chain word first: word order differs")
 def test_chip_spi_chain_host_push_collision():
     """Engine 0 chains its RX words to engine 1's TX FIFO (rx_dest = 1) in its TDM slot while the host pushes TX words
     to engine 1 at varying phases: some host pushes land in the clk of the chain move. The model moves the word in

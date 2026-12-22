@@ -1,0 +1,25 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+cover: mode cover
+cover: depth 140
+
+[engines]
+prove: abc pdr
+cover: smtbmc yices
+
+[script]
+plugin -i slang
+read_slang --top f_wr_spacing -DFORMAL isa_pkg.sv host_eng_regs.sv host_regs.sv host_spi.sv host_if.sv f_wr_spacing.sv
+prep -top f_wr_spacing
+
+[files]
+../rtl/isa_pkg.sv
+../rtl/host_eng_regs.sv
+../rtl/host_regs.sv
+../rtl/host_spi.sv
+../rtl/host_if.sv
+f_wr_spacing.sv

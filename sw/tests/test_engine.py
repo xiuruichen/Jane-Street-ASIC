@@ -43,7 +43,7 @@ def test_reset_defines_all_state():
         flags=dict(overflow=False, line_ovf=False, stuff_err=False,
                    line_err=False, line_unf=False, illegal=False),
         irq_set=0, irq_clr=0, matchv=0, matchm=0, crc_en=False, crc_bank=0,
-        side_on=False, side_pins=0, coder_tx_imm=0, coder_rx_imm=0,
+        side_on=False, side_pins=0, coder_tx_imm=0, coder_rx_imm=0, crc_pend=0,
         resync_imm=0, line_tx_en=False, force_imm=0, line_rx_en=False,
         exec_valid=0, exec_word=0, step_pend=0, inj_started=0, running=True, div_int=1, div_frac=0, ltx_buf=(), lrx_buf=(),
         tx_sent=False, line_out=(0, 0), force_pending=False, force_active=False, prev_in=0, rs_prev=0,
@@ -594,9 +594,9 @@ def test_default_crc_banks_inert():
     e = Engine(EngineConfig(), [])
     s = e.snapshot()
     assert s["crc_reg_a"] == 0 and s["crc_reg_b"] == 0
-    for b in (e.cfg.crc_a, e.cfg.crc_b):
+    for b, w in ((e.cfg.crc_a, 32), (e.cfg.crc_b, 16)):   # bank B is at most 16 bits wide (2026-12-15 ruling)
         assert (b.width, b.poly, b.init, b.xorout, b.residue, b.refin, b.refout) == \
-            (32, 0, 0, 0, 0, False, False)
+            (w, 0, 0, 0, 0, False, False)
     assert not e.crc.ok()  # raw 0 == residue 0, but an inert bank (poly 0) is never OK
 
 

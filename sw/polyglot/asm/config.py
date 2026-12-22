@@ -66,6 +66,8 @@ class ConfigBuilder:
             if name not in CRC_PRESETS:
                 opts = ", ".join(sorted(k.upper() for k in CRC_PRESETS))
                 raise AsmError(f"{key}: unknown CRC preset {v!r} (known: {opts})", line, col)
+            if key == "crc_b" and CRC_PRESETS[name].width > 16:
+                raise AsmError(f"crc_b: bank B is at most 16 bits wide, {v!r} is {CRC_PRESETS[name].width}", line, col)
             self.cfg = dataclasses.replace(self.cfg, **{key: CRC_PRESETS[name]})
         elif key in ("div", "baud", "fclk", "ticks_per_bit"):
             if key == "div":

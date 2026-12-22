@@ -22,11 +22,19 @@
   "FP3_FENCES": [],
   "RUN_POST_GRT_RESIZER_TIMING": 1,
   "RT_MIN_LAYER": "Metal2",
-  "GRT_RESIZER_SETUP_SLACK_MARGIN": 5.0,
-  "PL_RESIZER_SETUP_SLACK_MARGIN": 5.0,
+  "//rc": "Wire RC fitted to our own RCX extraction (run 50113538636, 39k nets, docs/research/rc-correlation.md). The tech LEF has no coupling capacitance (0.92e-4 pF/um against 1.7-2.1e-4 extracted), so the resizer saw +0.82 ns where signoff saw -3.63 ns. Units: kohm/um, pF/um.",
+  "LAYERS_RC": {
+    "*": {
+      "Metal2": {"res": 5.15e-4, "cap": 1.72e-4},
+      "Metal3": {"res": 5.15e-4, "cap": 2.15e-4},
+      "Metal4": {"res": 5.15e-4, "cap": 1.70e-4}
+    }
+  },
+  "GRT_RESIZER_SETUP_SLACK_MARGIN": 1.5,
+  "PL_RESIZER_SETUP_SLACK_MARGIN": 2.5,
   "GRT_ADJUSTMENT": 0.14,
   "RUN_POST_GRT_DESIGN_REPAIR": 1,
-  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.15,
+  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.35,
   "MACROS": {
     "RM_IHPSG13_1P_256x32_c2_bm_bist": {
       "instances": {
@@ -127,11 +135,20 @@
   "MAGIC_WRITE_LEF_PINONLY": 1,
   "//slow": "Run 49543666042: resizer saw only typ (+4.4 ns) while slow was -3.14 ns. Size and repair at the slow corner; extra slew/cap margin for the 1785 slow slew violations.",
   "DEFAULT_CORNER": "nom_slow_1p08V_125C",
-  "DESIGN_REPAIR_MAX_SLEW_PCT": 30,
-  "DESIGN_REPAIR_MAX_CAP_PCT": 30,
-  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 20,
-  "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 20,
+  "DESIGN_REPAIR_MAX_SLEW_PCT": 10,
+  "DESIGN_REPAIR_MAX_CAP_PCT": 10,
+  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 10,
+  "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 10,
   "SYNTH_STRATEGY": "AREA 0",
   "MAX_TRANSITION_CONSTRAINT": 0.75,
+  "//fanout": "The PDK liberty files set default_max_fanout 8, and the tightest limit wins, so MAX_FANOUT_CONSTRAINT alone has no effect. src/lib holds copies with that one line raised to 32 (docs: src/lib/README.md).",
+  "CELL_LIBS": {
+    "*_typ_1p20V_25C": ["dir::lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib"],
+    "*_fast_1p32V_m40C": ["dir::lib/sg13cmos5l_stdcell_fast_1p32V_m40C.lib"],
+    "*_slow_1p08V_125C": ["dir::lib/sg13cmos5l_stdcell_slow_1p08V_125C.lib"]
+  },
+  "MAX_FANOUT_CONSTRAINT": 32,
+  "//antenna": "Run 50986491465 used all 3 default iterations (60, 4, 1 violations found) and rerouting left one new violation.",
+  "DRT_ANTENNA_REPAIR_ITERS": 10,
   "//v0": "Real chip (docs/v0-flow.md): v0-safe recipe from origin/v0-safe-flow (FP3/FP4: 2 IMEM + 1 DMEM bay floorplan, Metal2 min layer, GRT 0.15, post-GRT repair, AREA 0). Macros are the explicit instances core.imem0, core.imem1, core.dmem of rtl/polyglot_chip.sv."
 }

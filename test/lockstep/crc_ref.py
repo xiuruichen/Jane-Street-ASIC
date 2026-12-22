@@ -16,14 +16,15 @@ FIELDS = ("ctl", "poly", "init", "xorout", "residue")
 class CrcRef:
     """The model of one CRC bank as the engine/regmap drive it (host write = Engine.reconfigure semantics)."""
 
-    def __init__(self):
-        self.raw = dict(ctl=32, poly=0, init=0, xorout=0, residue=0)
-        self.cfg = crc_cfg(self.raw)
+    def __init__(self, bank: int = 0):
+        self.bank = bank   # bank B is at most 16 bits wide (2026-12-15 ruling): reset width 16, fields keep 16 bits
+        self.raw = dict(ctl=16 if bank else 32, poly=0, init=0, xorout=0, residue=0)
+        self.cfg = crc_cfg(self.raw, bank)
         self.crc = Crc(self.cfg)
 
     def write(self, sel: int, val: int) -> None:
-        self.raw[FIELDS[sel]] = val & (0x33F if sel == 0 else M32)
-        new = crc_cfg(self.raw)
+        self.raw[FIELDS[sel]] = val & (0x33F if sel == 0 else (0xFFFF if self.bank else M32))
+        new = crc_cfg(self.raw, self.bank)
         if new != self.cfg:
             self.cfg, self.crc = new, Crc(new)
 

@@ -14,7 +14,7 @@ from spi_helpers import NS, eng_base, make
 RESET = {"DIV": 1, "PIN_IN": 0, "PIN_OUT": 0, "PIN_SET": 0, "PIN_SIDE": 0, "SHIFT": 0x00202003,
          "FIFO": 2, "RESYNC": 0, "CODER_TX": 0, "CODER_RX": 0,
          "CRC_A_CTL": 0x20, "CRC_A_POLY": 0, "CRC_A_INIT": 0, "CRC_A_XOROUT": 0,
-         "CRC_A_RESIDUE": 0, "CRC_B_CTL": 0x20, "CRC_B_POLY": 0, "CRC_B_INIT": 0,
+         "CRC_A_RESIDUE": 0, "CRC_B_CTL": 0x10, "CRC_B_POLY": 0, "CRC_B_INIT": 0,
          "CRC_B_XOROUT": 0, "CRC_B_RESIDUE": 0, "WRAP": 0xFF00,
          "TX_RING_BASE": 0, "TX_RING_SIZE": 0, "TX_RING_HEAD": 0, "TX_RING_TAIL": 0,
          "RX_RING_BASE": 0, "RX_RING_SIZE": 0, "RX_RING_HEAD": 0, "RX_RING_TAIL": 0,
@@ -117,7 +117,7 @@ def test_crc_raw_registers_keep_bits_across_width_changes(n):
 @pytest.mark.parametrize("name,val", [
     ("FIFO", 3), ("FIFO", 0), ("SHIFT", 0), ("SHIFT", 0x2000 | 0x210000 | 0x40 << 16),
     ("PIN_OUT", 17 << 8), ("PIN_SET", 20 << 8), ("CODER_TX", 0x800), ("CODER_TX", 0xF),
-    ("CODER_RX", 0x1000), ("CRC_A_CTL", 0), ("CRC_B_CTL", 33), ("RX_DEST", 0),
+    ("CODER_RX", 0x1000), ("CRC_A_CTL", 0), ("CRC_B_CTL", 33), ("CRC_B_CTL", 17), ("CRC_B_CTL", 32), ("RX_DEST", 0),
     ("RX_DEST", 5), ("TX_RING_SIZE", 513), ("RX_RING_BASE", 600),
 ])
 def test_invalid_values_are_ignored_with_wr_err(name, val):
@@ -324,3 +324,20 @@ def test_ctrl_masks_to_n_on_register_and_spi_paths(n):
 
 def test_err_w1c_mask_is_0x0ff0_plus_wr_err_and_hostq():
     assert rm.ERR_W1C == 0x0FF0 | 3 << 24
+
+
+def test_crc_bank_b_is_16_bits_wide():
+    """2026-12-15 ruling: bank B width 1..16, its parameter registers keep 16 bits."""
+    c, h = make(1)
+    b = eng_base(0)
+    for name in ("CRC_B_POLY", "CRC_B_INIT", "CRC_B_XOROUT", "CRC_B_RESIDUE"):
+        h.write_reg(b + rm.E_REGS[name], 0xDEADBEEF)
+        assert h.read_reg(b + rm.E_REGS[name]) == 0xBEEF and not c.wr_err
+    h.write_reg(b + rm.E_REGS["CRC_B_CTL"], 16)
+    assert not c.wr_err and h.read_reg(b + rm.E_REGS["CRC_B_CTL"]) == 16
+    h.write_reg(b + rm.E_REGS["CRC_B_CTL"], 17)
+    assert c.wr_err and h.read_reg(b + rm.E_REGS["CRC_B_CTL"]) == 16
+    h.write_reg(b + rm.E_REGS["CRC_A_POLY"], 0xDEADBEEF)
+    assert h.read_reg(b + rm.E_REGS["CRC_A_POLY"]) == 0xDEADBEEF   # bank A keeps 32 bits
+    with pytest.raises(ValueError):
+        EngineConfig(crc_b=CRC32_ETH)

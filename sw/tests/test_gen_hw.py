@@ -164,7 +164,7 @@ def test_regmap_reset_values_match_host_md(pkg):
     assert v["REG_E_SHIFT_RST"] == 0x00202003
     assert v["REG_E_FIFO_RST"] == 2
     assert v["REG_E_DIV_RST"] == 1
-    assert v["REG_E_CRC_A_CTL_RST"] == 0x20 and v["REG_E_CRC_B_CTL_RST"] == 0x20
+    assert v["REG_E_CRC_A_CTL_RST"] == 0x20 and v["REG_E_CRC_B_CTL_RST"] == 0x10
     assert v["REG_E_WRAP_RST"] == 0xFF00
     assert v["REG_E_RX_DEST_RST"] == 0xF
     assert v["REG_E_PIN_IN_RST"] == 0 and v["REG_E_PC_RST"] == 0

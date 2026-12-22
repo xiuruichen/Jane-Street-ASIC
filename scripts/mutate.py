@@ -39,11 +39,11 @@ ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / "docs" / "verification" / "mutations.md"
 REPORT_RANDOM = ROOT / "docs" / "verification" / "mutations_random.md"
 # test selection (pytest -k): the random Hypothesis tests of every R task, the 20k-clk long runs, and the rest
-K_RANDOM = "random_straightline or random_r4_lockstep or jmp_loop_lockstep"
+K_RANDOM = "random_probes or random_straightline or random_r4_lockstep or jmp_loop_lockstep"
 K_LONG = "long_run"
-K_DIRECTED = "not (random_straightline or random_r4 or jmp_loop_lockstep or long_run or depth4)"
+K_DIRECTED = "not (random_probes or random_straightline or random_r4 or jmp_loop_lockstep or long_run or depth4 or random_line_chip)"   # random_line_chip: 44 min at the ci profile, lockstep-ci runs it
 RANDOM_TIMEOUT = 1500
-DIRECTED_TIMEOUT = 900
+DIRECTED_TIMEOUT = 2400   # the directed suite grew (ring and firmware lockstep)
 
 
 @dataclass
@@ -77,18 +77,19 @@ MUTATIONS = [
     M("ALU SUB carry-in", "SUB without the +1 of the two's complement", "rtl/engine.sv",
       [(".cin(alu_sub), .sum(alu_sum));", ".cin(1'b0), .sum(alu_sum));")]),
     M("illegal MOV op", "the reserved MOV op 3 is not recognised (executes instead of NOP + flag)", "rtl/engine.sv",
-      [("assign ill_mov  = m_op == 2'd3;", "assign ill_mov  = 1'b0;")]),
+      [("i_mov  = op == isa_pkg::OP_MOV  && !(w[isa_pkg::F_MOV_OP_LSB+:isa_pkg::F_MOV_OP_W] == 2'd3);",
+        "i_mov  = op == isa_pkg::OP_MOV;")]),
     M("X_DEC not taken", "JMP X-- does not decrement when x is zero (the model wraps to 0xFFFFFFFF)", "rtl/engine.sv",
       [("else if (is_jmp && j_cond == isa_pkg::COND_X_DEC)            x_n = x_q - 32'd1;",
         "else if (is_jmp && j_cond == isa_pkg::COND_X_DEC && x_q != '0) x_n = x_q - 32'd1;")]),
     M("side-set vs OUT/SET priority", "an OUT/SET 1 beats a side-set 0 on the chip outputs", "rtl/engine.sv",
-      [("assign chip_out = (out_q & ~smask_sh_q) | (side_on_q ? side_pins_q : 16'h0000);",
-        "assign chip_out = out_q | (side_on_q ? side_pins_q : 16'h0000);")]),
+      [("assign c_pre    = (out_q & ~smask_sh_q) | (side_on_q ? side_pins_q : 16'h0000);",
+        "assign c_pre    = out_q | (side_on_q ? side_pins_q : 16'h0000);")]),
     M("PIN_SIDE shadow removed", "chip outputs use the live side-set mask (no one-clk model-order shadow)",
       "rtl/engine.sv",
-      [("assign chip_out = (out_q & ~smask_sh_q) |", "assign chip_out = (out_q & ~smask) |"),
-       ("assign chip_oe  = oe_q | (side_on_q ? smask_sh_q : 16'h0000);",
-        "assign chip_oe  = oe_q | (side_on_q ? smask : 16'h0000);")]),
+      [("assign c_pre    = (out_q & ~smask_sh_q) |", "assign c_pre    = (out_q & ~smask) |"),
+       ("assign c_oe_pre = oe_q | (side_on_q ? smask_sh_q : 16'h0000);",
+        "assign c_oe_pre = oe_q | (side_on_q ? smask : 16'h0000);")]),
     M("DIV shadow compare", "a host DIV write is compared with the live period instead of the last written config",
       "rtl/engine.sv",
       [("(cw_div_frac != div_cfg_frac_q || cw_div_int != div_cfg_int_q);",
@@ -106,7 +107,8 @@ MUTATIONS = [
       [("assign full    = count_q == CW'(DEPTH);", "assign full    = count_q == CW'(DEPTH - 1);")]),
     M("WAIT IRQ timeout alt", "a WAIT IRQ never takes its timeout alternate pc (stalls on instead)", "rtl/engine.sv",
       [("assign wait_alt   = w_impl && !w_met && w_to;", "assign wait_alt   = w_impl && !w_met && w_to && !w_irq;"),
-       ("assign wait_stall = w_impl && !w_met && !w_to;", "assign wait_stall = w_impl && !w_met && (!w_to || w_irq);")]),
+       ("assign wait_stall = !w_met && (ps_wait_nto || (ps_wait_to && tmr_q != '0));",
+        "assign wait_stall = !w_met && (ps_wait_nto || w_irq || (ps_wait_to && tmr_q != '0));")]),
     M("IRQ clear race", "a set and a clear of the same flag in one clk: the set wins instead of the clear", "rtl/chip.sv",
       [("else       irq_flags <= (irq_flags | irq_set_all) & ~(irq_clr_all | irq_flags_clr);",
         "else       irq_flags <= (irq_flags & ~(irq_clr_all | irq_flags_clr)) | irq_set_all;")]),
@@ -228,10 +230,16 @@ def write_report(results: list[dict], random_only: bool = False) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", help="comma-separated 1-based mutation numbers")
+    ap.add_argument("--part", metavar="I/N", help="run every N-th mutation starting at I (1-based): the CI split")
     ap.add_argument("--check", action="store_true", help="only verify the patches apply exactly once")
     ap.add_argument("--random-only", action="store_true", help="skip the directed tests: random stimulus alone must kill")
     args = ap.parse_args()
     chosen = [int(x) for x in args.only.split(",")] if args.only else list(range(1, len(MUTATIONS) + 1))
+    if args.part:
+        part, parts = (int(x) for x in args.part.split("/"))
+        if not 1 <= part <= parts:
+            ap.error(f"--part {args.part}: I must be in 1..N")
+        chosen = chosen[part - 1::parts]
     bad = 0
     for i, m in enumerate(MUTATIONS, 1):
         text = (ROOT / m.file).read_text()
@@ -255,7 +263,7 @@ def main() -> int:
             results.append(r)
     finally:
         build()  # leave a vproc built from the clean tree
-    if not args.only:
+    if not args.only and not args.part:
         write_report(results, args.random_only)
     survivors = [r for r in results if not r["killed"]]
     for r in survivors:

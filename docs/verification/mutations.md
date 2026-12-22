@@ -29,7 +29,7 @@ Each mutation is applied to the RTL, the Verilator process is rebuilt, and the l
 | 21 | OSRE cond | OSRE is true only above the pull threshold (> instead of >=) | killed | directed: test_autopull_refills_from_the_tx_fifo; random 500-clk | - |
 | 22 | OUT PC value | OUT PC jumps to the unshifted, unmasked OSR instead of the value shifted out | killed | directed: test_out_pc_jumps; random 500-clk | - |
 
-Killed by a directed test only (the 500-clk random test passed with the mutation in place, a sensitivity gap of the random stimulus, tracked): #4 JTAB width mask, #6 MATCH window, #14 DIV shadow compare.
+The general random mix is only marginally sensitive to a few of these: the first table run passed the 500-clk random test with #4 JTAB width mask, #6 MATCH window and #14 DIV shadow compare in place, run 50912376011 killed all 22 by random stimulus alone, and run 51014296768 let #6 through again with no RTL or generator change. A MATCH probe is in about one random program pair in twenty (81 of 1500), and the derandomized example stream shifts when a new test file imports another local module. `test_random_probes_lockstep` (programs made only of corner probes, fast ticks) closes this for #6: it is killed for 8 of 8 seeds at 30 examples each; the `ci` profile runs 250.
 
 ## dmem_rings: room1 vs room2 (R7b follow-up)
 
@@ -84,3 +84,25 @@ Engine campaign plan: exhaustive (no sampling), weekly, after branch `engine-cod
 Not yet in the campaign: engine, host_if, host_eng_regs (being reworked on branch `engine-coder`), chip.sv and
 polyglot_chip.sv (rewritten by open PR #5). The nightly run covers the 7 modules above; the weekly run covers
 `config.WEEKLY`.
+
+## Memory rings and divider campaign
+
+CI run 50964208448 (branch `mutation5` at e27a1c9), exhaustive over `rtl/dmem_rings.sv` and `rtl/divider.sv`:
+
+| module | valid | killed | survived | equiv (unconditional) | equiv (enforced contract) | unclassified | raw kill rate | adjusted |
+|---|---|---|---|---|---|---|---|---|
+| dmem_rings | 1367 | 1221 | 146 | 110 | 36 | 0 | 89.3% | 100.0% |
+| divider | 114 | 109 | 5 | 5 | 0 | 0 | 95.6% | 100.0% |
+| **total** | 1481 | 1330 | 151 | 115 | 36 | 0 | **89.8%** | **100.0%** |
+
+2 mutants were rejected by lint and are not counted. The run itself left 32 `dmem_rings` survivors unclassified; they were
+proven afterwards, so its own gate shows them as open.
+
+Those 32 change a signal that no consumer reads at that moment, for example the RAM address while the RAM is not enabled, or
+they need an input the chip cannot produce. `formal/dmem_eq/run_obs.py` proves each one with an unbounded miter against the
+original (N=2). Control outputs must match on every clk, and a payload must match whenever its valid signal is high. Ten
+mutants that the lockstep tests kill go through the same miter and must fail; all ten do.
+
+The miter assumes four rules about its inputs, and each is proven on the RTL: base + size <= 512 (`formal/ring_bound.sby`),
+a ring size changes only after its set pulse and RX_DEST never names the engine itself (`formal/ring_set.sby`), and a host
+request always names an existing engine, even when the SPI host sends an index that does not exist (`formal/host_e.sby`).

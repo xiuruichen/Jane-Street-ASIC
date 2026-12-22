@@ -40,6 +40,7 @@ static void rebuild(unsigned seed) {
   ctx = new VerilatedContext;
   ctx->randReset(2);
   ctx->randSeed((int)seed);
+  ctx->assertOn(false);  // random pre-reset flops may break any invariant; `R` turns assertions on after reset
   top = new Vpolyglot_dbg{ctx};
   top->rst_n = 0;
   top->ui_in = top->uio_in = 0;
@@ -52,6 +53,16 @@ static void rebuild(unsigned seed) {
   top->dbg_tx_din = 0;
   top->clk = 0;
   top->eval();
+  {
+    auto* rootp = top->rootp;
+#define DBG_KEY(name, width)
+#define DBG_IMEM(e, mem)
+#define DBG_DMEM(mem) for (int i = 0; i < 512; i++) mem[i] = 0;
+#include "dbg_map.h"
+#undef DBG_KEY
+#undef DBG_IMEM
+#undef DBG_DMEM
+  }
 }
 
 static void clk_once() {
@@ -79,9 +90,11 @@ static void dump() {
   printf("%s\"%s\":%llu", sep, #name, (unsigned long long)top->name);     \
   sep = ",";
 #define DBG_IMEM(e, mem)
+#define DBG_DMEM(mem)
 #include "dbg_map.h"
 #undef DBG_KEY
 #undef DBG_IMEM
+#undef DBG_DMEM
   printf("}\n");
   fflush(stdout);
 }
@@ -95,9 +108,11 @@ static bool imem_write(int eng, unsigned addr, uint32_t word) {
   case e:                \
     mem[addr] = word;    \
     return true;
+#define DBG_DMEM(mem)
 #include "dbg_map.h"
 #undef DBG_KEY
 #undef DBG_IMEM
+#undef DBG_DMEM
     default:
       return false;
   }
@@ -119,11 +134,13 @@ int main(int argc, char** argv) {
       if (sscanf(line + 1, "%llu", &a) == 1) rebuild((unsigned)a);
       clear_oneshots();
       top->ui_in = top->uio_in = 0;
+      ctx->assertOn(false);  // `clear` is a flop: contracts do not hold until the reset has reached every flop
       top->rst_n = 0;
       for (int i = 0; i < 4; i++) clk_once();
       top->rst_n = 1;
       for (int i = 0; i < 16 && top->clear_o; i++) clk_once();
       if (top->clear_o) fprintf(stderr, "vproc: clear stuck after reset release\n");
+      ctx->assertOn(true);
     } else if (cmd == 'P') {
       sscanf(line + 1, "%llu %llu", &a, &b);
       top->ui_in = (uint8_t)a;

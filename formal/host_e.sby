@@ -1,0 +1,25 @@
+# Engine index contract (host_dmem), unbounded: requests to the rings name an engine below N.
+# Premise of dmem_eq/f_obs_dmem.sv. Tasks: prove (abc pdr) and cover (non-vacuity).
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+cover: mode cover
+cover: depth 12
+
+[engines]
+prove: abc pdr
+cover: smtbmc yices
+
+[script]
+plugin -i slang
+read_slang --top f_host_e -DFORMAL isa_pkg.sv host_dmem.sv f_host_e.sv
+prep -top f_host_e
+memory_map
+
+[files]
+../rtl/isa_pkg.sv
+../rtl/host_dmem.sv
+f_host_e.sv

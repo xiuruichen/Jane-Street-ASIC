@@ -40,6 +40,7 @@ module line_tx (
     output logic        n,
     output logic        oe_release,   // force_active && release_oe: line pins Hi-Z
     output logic [5:0]  ltx_cnt,
+    output logic [5:0]  ltx_cnt_nx,    // the value `ltx_cnt` takes at the next edge (timing: engine registers compares of it)
     output logic [31:0] ltx_buf,
     output logic        tx_empty,     // cond LTX_EMPTY (pre-slot state)
     output logic        force_pending,
@@ -236,6 +237,7 @@ module line_tx (
   assign n             = out_n_q;
   assign oe_release    = f_act_q && f_rel;
   assign ltx_cnt       = cnt_q;
+  assign ltx_cnt_nx    = (clear || rebuild) ? 6'd0 : cnt_a;
   assign ltx_buf       = buf_q;
   assign tx_empty      = (cnt_q == 6'd0) && !half_q && !sp_q && !f_pend_q;
   assign force_pending = f_pend_q;

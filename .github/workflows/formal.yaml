@@ -36,6 +36,15 @@ jobs:
       - name: Engine non-interference miter (1-induction, unbounded) and cover
         timeout-minutes: 8
         run: cd formal && time sby -f -d work/ni ni.sby prove && sby -f -d work/ni_cover ni.sby cover
+      - name: Ring bound base+size<=512 and host register write spacing premise (abc pdr, unbounded) and covers
+        timeout-minutes: 8
+        run: cd formal && sby -f -d work/ring_bound ring_bound.sby prove && sby -f -d work/ring_bound_cover ring_bound.sby cover && sby -f -d work/wr_spacing wr_spacing.sby prove && sby -f -d work/wr_spacing_cover wr_spacing.sby cover
+      - name: Ring set-pulse, chain destination and host engine index contracts (abc pdr, unbounded) and covers
+        timeout-minutes: 5
+        run: cd formal && for t in ring_set host_e; do sby -f -d work/$t $t.sby prove && sby -f -d work/${t}_cover $t.sby cover || exit 1; done
+      - name: dmem_rings mutant equivalence under the ring-size contract (abc pdr, unbounded)
+        timeout-minutes: 10
+        run: bash formal/dmem_eq/run.sh
       - name: Planted-bug kills
         timeout-minutes: 12
         run: python3 formal/mutate.py
@@ -44,3 +53,21 @@ jobs:
       - name: CRC width contract on the RTL (host_eng_regs never holds a width outside 1..32) and planted-bug kills
         timeout-minutes: 5
         run: cd formal && sby -f -d work/crc_width crc_width.sby && bash crc_width_bug.sh
+
+  # Mutants no simulation test can kill: unbounded observational proofs, with killed mutants as controls that must fail.
+  dmem-observational:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      OSS_CAD_DATE: "2026-12-09"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          version: ${{ env.OSS_CAD_DATE }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: python3 formal/dmem_eq/run_obs.py --jobs 4 --shard ${{ matrix.shard }}/3

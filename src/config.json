@@ -30,11 +30,11 @@
       "Metal4": {"res": 5.15e-4, "cap": 1.70e-4}
     }
   },
-  "GRT_RESIZER_SETUP_SLACK_MARGIN": 1.0,
-  "PL_RESIZER_SETUP_SLACK_MARGIN": 1.5,
+  "GRT_RESIZER_SETUP_SLACK_MARGIN": 1.5,
+  "PL_RESIZER_SETUP_SLACK_MARGIN": 2.5,
   "GRT_ADJUSTMENT": 0.14,
   "RUN_POST_GRT_DESIGN_REPAIR": 1,
-  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.25,
+  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.35,
   "MACROS": {
     "RM_IHPSG13_1P_256x32_c2_bm_bist": {
       "instances": {
@@ -141,7 +141,12 @@
   "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 10,
   "SYNTH_STRATEGY": "AREA 0",
   "MAX_TRANSITION_CONSTRAINT": 0.75,
-  "//fanout": "The default limit of 10 inserted about 3900 buffers, mostly buf_1, and cost 2.4 to 4.5 ns on the worst slow-corner paths (run 50912969841). The slew and capacitance limits still bound the load of every net.",
+  "//fanout": "The PDK liberty files set default_max_fanout 8, and the tightest limit wins, so MAX_FANOUT_CONSTRAINT alone has no effect. src/lib holds copies with that one line raised to 32 (docs: src/lib/README.md).",
+  "CELL_LIBS": {
+    "*_typ_1p20V_25C": ["dir::lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib"],
+    "*_fast_1p32V_m40C": ["dir::lib/sg13cmos5l_stdcell_fast_1p32V_m40C.lib"],
+    "*_slow_1p08V_125C": ["dir::lib/sg13cmos5l_stdcell_slow_1p08V_125C.lib"]
+  },
   "MAX_FANOUT_CONSTRAINT": 32,
   "//v0": "Real chip (docs/v0-flow.md): v0-safe recipe from origin/v0-safe-flow (FP3/FP4: 2 IMEM + 1 DMEM bay floorplan, Metal2 min layer, GRT 0.15, post-GRT repair, AREA 0). Macros are the explicit instances core.imem0, core.imem1, core.dmem of rtl/polyglot_chip.sv."
 }

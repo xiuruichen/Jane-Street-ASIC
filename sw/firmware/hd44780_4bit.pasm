@@ -11,7 +11,8 @@
 ; Host         : one TX word per byte = RS << 31 | byte << 23 (RS 1 = character data).
 ; Timing       : tick = TICK clks (default 600 = 10 us at 60 MHz). E high 2 ticks (min
 ;                230 ns); after every byte a fixed wait of 6 x 33 ticks = 1.98 ms, which is
-;                longer than the slowest instruction (clear, 1.64 ms), so any byte is safe.
+;                longer than the slowest instruction (clear and return home,
+;                1.52 ms: HD44780U Table 6 at fosc 270 kHz), so any byte is safe.
 ;                Power-on wait 42.2 ms, then 4.3 ms and 120 us (E fall to the next E rise) between
 ;                the three 0x3 writes, then 0.66 ms before the 0x2 and before the first byte.
 ; Oracle       : sigrok-cli parallel bus capture (E as clock, D4..D7 and RS) plus a

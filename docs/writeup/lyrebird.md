@@ -112,11 +112,11 @@ The proof has four rules, and each one names a deliberate way for engines to tal
 
 **The proofs are tested too.** 46 bugs planted in the RTL must each make a proof fail, and all 46 do ([`formal/mutate.py`](../../formal/mutate.py)). Seven of them open a hidden path between the engines, such as a memory rota that skips a slot nobody needs. That one is a tempting optimisation, and it would break the isolation.
 
-**What this found.** Three examples, and section 5 adds a fourth:
+**What this found.** Four examples, and section 5 adds a fifth:
 
 - *A bug in the specification.* The clock-recovery rule placed the sampling point one clock off centre at odd divider settings. Nothing disagreed with the model, because the model was the thing that was wrong. A sweep of transmitter frequency error found it: 10BASE-T reception failed at -100 ppm. After the fix it works over the whole range that we sweep, 15 % slow to 15 % fast.
 - *A receiver that depended on luck.* The Manchester decoder assumed that the first pulse it saw was the first half of a bit. A frame that lost an odd number of preamble bits vanished. The fix needed no new state: two equal half-bits in a row can only straddle a bit boundary, so the decoder shifts by one half-bit when it sees them.
-- *A hole that mutation testing found.* When the host writes a program word, the fetch pipeline must wait 2 clocks for the memory. We deleted that wait and every test still passed: the RTL was right, but nothing checked it. A proof now shows that no engine ever runs a stale instruction, and that the wait is exactly as long as the ISA says.
+- *A hole that mutation testing found.* When the host writes a program word, the fetch pipeline must wait 2 clocks for the memory. We deleted that wait, and the lockstep tests still passed: the RTL was right, but nothing checked it, because an SPI host is too slow to hit the 2-clock window. A proof now shows that no engine ever runs a stale instruction, and that the wait is exactly as long as the ISA says.
 - *A gap in our own tests.* One planted bug in `MATCH` survived the random tests in one run and died in the next, with no change to the RTL. Random programs used `MATCH` too rarely. The suite now aims at it on purpose.
 
 Details: [`mutations.md`](../verification/mutations.md), [`formal.md`](../verification/formal.md), and the mismatch log in the [`notebook`](notebook.md).

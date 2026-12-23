@@ -72,6 +72,7 @@ def gen_sv() -> str:
         "  logic [31:0] pa, pb, ia, ib, xa, xb, sa, sb, init_eff, rdata_w, p_act, i_act, x_act, s_act, r_in, step_val, ld_val, init_ld;",
         "  logic [31:0] cra; logic [15:0] crb;",
         "  logic o_unused;",
+        "  logic [5:0] ltx_nx, rx_nx, ltx_nx_q, rx_nx_q; logic nx_v = 1'b0;",
         "  crc_cfg_store u_cs (.clk(clk), .clear(i_clear), .we(i_crc_cfg_we), .wbank(i_crc_wbank), .sel(i_crc_sel),",
         "      .wdata(i_crc_wdata), .width_a(wa), .width_b(wb), .refout_a(ra), .refout_b(rb), .poly_a(pa), .poly_b(pb),",
         "      .init_a(ia), .init_b(ib), .xorout_a(xa), .xorout_b(xb), .residue_a(sa), .residue_b(sb), .changed(chg),",
@@ -105,18 +106,30 @@ def gen_sv() -> str:
         "      .f_en(fen), .f_p(fp), .f_n(fn), .f_rel(frel), .ev_rst(evr), .ev_dis(evd), .ev_en_rise(eve),",
         "      .ev_f_rise(evfr), .ev_f_fall(evff), .push_en(i_push_en), .push_n(i_push_n),",
         "      .push_data(i_push_data), .unf_clr(i_unf_clr), .p(o_p), .n(o_n), .oe_release(o_oe_release),",
-        "      .ltx_cnt(o_ltx_cnt), .ltx_cnt_nx(), .ltx_buf(o_ltx_buf), .tx_empty(o_tx_empty),",
+        "      .ltx_cnt(o_ltx_cnt), .ltx_cnt_nx(ltx_nx), .ltx_buf(o_ltx_buf), .tx_empty(o_tx_empty),",
         "      .force_pending(o_force_pending), .force_active(o_force_active), .tx_sent(o_tx_sent),",
         "      .line_unf(o_line_unf), .st_level(o_tx_level),",
         "      .st_ones(o_tx_ones), .st_slot(o_tx_slot), .st_second(o_tx_second), .st_stuff(o_tx_stuff));",
         "  line_rx u_rx (.clk(clk), .clear(i_clear), .tick(i_rx_tick), .rebuild(i_rebuild), .cfg(rcfg), .en(ren),",
         "      .ev_we(rxw), .ev_rst(rxr),",
         "      .pop_en(i_pop_en), .pop_n(i_pop_n), .p_in(i_p_in), .n_in(i_n_in), .flag_clr(i_flag_clr),",
-        "      .dec_valid(o_dec_valid), .dec_bit(o_dec_bit), .rx_cnt(o_rx_cnt), .rx_cnt_nx(), .rx_buf(o_rx_buf),",
+        "      .dec_valid(o_dec_valid), .dec_bit(o_dec_bit), .rx_cnt(o_rx_cnt), .rx_cnt_nx(rx_nx), .rx_buf(o_rx_buf),",
         "      .both_low(o_both_low), .flag_line_ovf(o_flag_ovf),",
         "      .flag_stuff_err(o_flag_stuff), .flag_line_err(o_flag_lerr), .st_prev(o_rx_prev),",
         "      .st_ones(o_rx_ones), .st_slot(o_rx_slot), .st_first(o_rx_first), .st_hunting(o_rx_hunting));",
-        "  assign o_unused = 1'b0;"]
+        "  assign o_unused = 1'b0;",
+        # Outputs the model has no value for, checked against their definition on every clk. The engine registers
+        # compares of the two look-ahead counts, and it needs bank B zero extended (it asserts that for the polynomial).
+        "  always_ff @(posedge clk) begin",
+        "    ltx_nx_q <= ltx_nx; rx_nx_q <= rx_nx; nx_v <= 1'b1;",
+        "    if (nx_v) begin",
+        "      assert (o_ltx_cnt == ltx_nx_q) else $fatal(1, \"ltx_cnt_nx did not predict ltx_cnt\");",
+        "      assert (o_rx_cnt == rx_nx_q) else $fatal(1, \"rx_cnt_nx did not predict rx_cnt\");",
+        "    end",
+        "    if (i_crc_abank)",
+        "      assert ({r_in[31:16], p_act[31:16], i_act[31:16], x_act[31:16], s_act[31:16]} == 80'd0)",
+        "        else $fatal(1, \"bank B is not zero extended\");",
+        "  end"]
     names = [n for n, _ in OUT_FIELDS]
     pad = 64 * NOUT - total(OUT_FIELDS)
     cat = ", ".join(f"o_{n}" for n in reversed(names))

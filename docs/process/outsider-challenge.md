@@ -4,7 +4,7 @@ A held-out test is only worth something if anyone can check that (a) the chip wa
 
 The claim it supports: **a protocol we have never seen runs as firmware on the frozen chip design, with an independent oracle, with the RTL and the physical design byte-identical to the submitted ones.**
 
-Tools are in [`scripts/challenge/`](../../scripts/challenge/), unit-tested in [`sw/tests/test_challenge_tools.py`](../../sw/tests/test_challenge_tools.py). A full rehearsal is recorded in [`challenge-dry-run/`](challenge-dry-run/) and [`challenge-dry-run.md`](challenge-dry-run.md).
+The page to send to a challenger is [`outsider-request.md`](outsider-request.md). Tools are in [`scripts/challenge/`](../../scripts/challenge/), unit-tested in [`sw/tests/test_challenge_tools.py`](../../sw/tests/test_challenge_tools.py). A full rehearsal is recorded in [`challenge-dry-run/`](challenge-dry-run/) and [`challenge-dry-run.md`](challenge-dry-run.md).
 
 ## Protocol
 

@@ -33,7 +33,7 @@ The page to send to a challenger is [`outsider-request.md`](outsider-request.md)
 
 - It proves the *design was fixed first* (seal), the *pick was not adapted* (commit-reveal) and *firmware was enough* (hash check on `rtl/`, `src/`, `info.yaml`).
 - It does not prove the GDS corresponds to the RTL: that is the gate-level and LVS story in the write-up. The seal ties the GDS hash to the commit, nothing more.
-- Our solutions run on the model and, once available, the RTL and gate-level netlist; until the engine RTL is complete they run on the golden model only. The run says which.
+- Every solution runs on the golden model, on the RTL and on the gate-level netlist of the submitted layout. The gate-level run replays the recorded pins with zero delay; timing is covered by static timing analysis.
 - A weak or tiny pick says little about flexibility. We publish the pick, the oracle and the instruction count so a reader can weigh it.
 - The challenger can be anyone with a GitHub account, including a rival team. That is the point.
 

@@ -11,7 +11,7 @@ module cmod_a7_top (
     output logic [7:0] uo,
     inout  wire  [7:0] uio
 );
-  parameter int CLK_MHZ = 60;     // 12 MHz * 60 = 720 MHz VCO, divided in steps of 1/8
+  parameter int CLK_MHZ = 40;     // 12 MHz * 60 = 720 MHz VCO, divided in steps of 1/8
   logic clk_mmcm, clk, fb, locked;
   MMCME2_ADV #(.CLKIN1_PERIOD(83.333), .CLKFBOUT_MULT_F(60.0), .CLKOUT0_DIVIDE_F(720.0 / CLK_MHZ), .DIVCLK_DIVIDE(1)) u_mmcm (
       .CLKIN1(sysclk), .CLKIN2(1'b0), .CLKINSEL(1'b1), .CLKFBIN(fb), .CLKFBOUT(fb), .CLKOUT0(clk_mmcm),

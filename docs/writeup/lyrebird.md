@@ -108,7 +108,7 @@ AI tools wrote both the reference model and the RTL (section 8). Agreement betwe
 
 | Question | Method | Result |
 |---|---|---|
-| Is the model right? | Every program is checked by a decoder or reference: sigrok, scapy, tshark or a CRC library for 89 of them, and a reference written here from the public specification for 13 | 2,212 tests pass, none skipped, no expected failures ([run 51195104736](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51195104736)) |
+| Is the model right? | Every program is checked by a decoder or reference: sigrok, scapy, tshark or a CRC library for 89 of them, and a reference written here from the public specification for 13 | 2,228 tests pass, none skipped, no expected failures ([run 51248870421](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51248870421)) |
 | Does the RTL equal the model? | Lockstep: random programs, random power-up state and random host traffic. 179 of the model's 206 state elements are compared on every clock; the other 27 sit inside the SPI and memory ports and are checked through the pins | 534 tests pass; one expected failure marks those 27 ([run 51195104791](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51195104791)) |
 | Do the *gates* equal the model? | The firmware tests replayed on the netlist of the layout | section 5 |
 | Does it hold for *all* programs? | Unbounded formal proofs on the RTL | timing contract, instruction fetch, reset, FIFOs, engine isolation, ring bounds |

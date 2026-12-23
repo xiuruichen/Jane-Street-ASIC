@@ -58,6 +58,20 @@ DMEM (512 x 32) is shared by TDM: `slot = cycle mod (N+1)`; slots `0..N-1` are t
 
 **Host read path.** Every host read lands in one global result queue (depth 2): `host_rdata` (head word), `host_rvalid`, drained by `Chip.host_read_result()` (P7c: the SPI result-register read). A ring pop is read in the host slot and lands one clk later; a FIFO-mode pop is applied at the end of the clk and lands immediately. Full result queue: a ring pop waits in `hostq`, a FIFO pop leaves the word and sets `hostq_ovf`. There is no call-time peek. READ_DMEM (P7c) uses the same path. Pointers, `rx_dest`, the queues and `dmem_hash` (CRC32 over all DMEM writes) are in the snapshot. Back-door helpers: `Chip.set_ring`, `Chip.set_rx_dest`, `Chip.dmem_dump`. Full rules in `docs/isa.md` ("DMEM, rings and chaining").
 
+## Reloading one engine while the other runs
+
+One engine can get a new program while the other keeps running, clock for clock undisturbed. `sw/tests/test_fw_live_swap.py` does it five times in a row. The steps for engine `e`:
+
+1. Halt `e`.
+2. Load, start and halt a short clean-up program (`SCRUB` in that test).
+3. Load the new program, configuration and rings.
+4. Restart `e`, which sets the pc to 0 and empties its queues.
+5. Push the first TX words and start `e`.
+
+Step 2 is needed because a restart keeps the registers, the OSR and ISR bit counts, the runtime coder, CRC and line-force settings, and the pin levels. Without it the old program shows through: a line force left on by `ethernet_tx.pasm` removes the first break of `dmx512_tx.pasm`, and a half-used OSR makes `ws2812_tx.pasm` send one extra pixel. After the clean-up program the engine equals one that never ran, with one exception: if the old engine used side-set, the new program's side-set pins are driven low from the configuration write on, not from the first instruction on.
+
+The host must keep the other engine's TX queue filled during the reload. At `sck_div` 8 a full 256-word program takes about 65,000 clocks (1.1 ms).
+
 ## SPI target (P7c)
 
 Pins: `ui_in[7]` SCK, `ui_in[6]` CS_n, `ui_in[5]` MOSI, `uo_out[7]` MISO. Mode 0 framing, MSB first, multi-byte fields big-endian. All three inputs go through the chip's 2-flop synchronizer (an edge driven in clk t is acted on in clk t+2). The target keeps one more flop (`sck_prev`) to detect the synced SCK rising edge. `SpiTarget.step` runs once per clk at the start of `Chip.step`, reading stage-2 values and its own state as left by the previous clk, like the engines. Ops it issues are applied at the end of that same clk in the usual host-op order (so a write whose last bit is seen in clk k is visible in the snapshot after clk k).

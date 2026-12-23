@@ -1,0 +1,46 @@
+name: fpga-cmod
+# Place-and-route of the unchanged tape-out RTL on a Digilent Cmod A7-35T with the open openXC7 tools.
+on:
+  push:
+    paths:
+      - "fpga/**"
+      - ".github/workflows/fpga-cmod.yaml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fpga-cmod-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  bitstream:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      INSTALLER_REV: "b33bbfd9191a2812c4a0203d00c641c9c10d06c5"
+    steps:
+      - uses: actions/checkout@v6
+      - name: Toolchain cache
+        id: tools
+        uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/openxc7
+          key: openxc7-${{ env.INSTALLER_REV }}
+      - name: Build the openXC7 tools
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: |
+          git clone -q https://github.com/openXC7/toolchain-installer /tmp/inst
+          cd /tmp/inst && git checkout -q "$INSTALLER_REV"
+          INSTALL_PREFIX=/home/runner/openxc7 JOBS=4 ./toolchain-sources-builder.sh all
+      - name: Save the tools
+        if: steps.tools.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /home/runner/openxc7
+          key: openxc7-${{ env.INSTALLER_REV }}
+      - name: Build the bitstream
+        run: bash fpga/build.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cmod-a7
+          path: fpga/out/*.*

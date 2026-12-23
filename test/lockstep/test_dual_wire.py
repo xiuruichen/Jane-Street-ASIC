@@ -10,11 +10,12 @@ from lyrebird.trace import Recorder, have_sigrok, sigrok, write_vcd
 FW = Path(__file__).resolve().parents[2] / 'sw' / 'firmware'
 SPI = 0x96C35A87
 UART = 0x55
+HALF, TICK = 2, 2        # SCK = 60 MHz / (2 * HALF * TICK) = 7.5 MHz
 
 
 def capture(mode, run):
     spi = assemble((FW / 'spi_ctrl.pasm').read_text(),
-                   defines=dict(FRAME=32, CPOL=mode >> 1, CPHA=mode & 1))
+                   defines=dict(FRAME=32, HALF=HALF, TICK=TICK, CPOL=mode >> 1, CPHA=mode & 1))
     uart = assemble((FW / 'uart_tx.pasm').read_text())
     events = [(1, 1, 'push', UART)]
     if run & 1:
@@ -44,7 +45,7 @@ def test_concurrent_wire_timing(mode):
     assert clk[active[0]-1] == clk[active[-1]+1] == mode >> 1
     edges = [i for i in active if clk[i] != clk[i-1]]
     assert len(edges) == 64
-    assert all(b-a == 2 for a, b in zip(edges, edges[1:]))
+    assert all(b-a == HALF * TICK for a, b in zip(edges, edges[1:]))
     samples = edges[mode & 1::2]
     word = 0
     for i in samples:

@@ -1,0 +1,24 @@
+{
+  "round": 35064333,
+  "randomness": "368ffe4a73f95178b6adeb7b95bd92ec379dd65f85c1b5819064219bc4ebf7bc",
+  "wire": [
+    "seven_segment",
+    "dsi",
+    "morse",
+    "em4305",
+    "sda2506",
+    "aud",
+    "ac97",
+    "st7735"
+  ],
+  "device": [
+    "ds243x",
+    "arm_tpiu",
+    "jtag_stm32",
+    "mrf24j40",
+    "jtag_ejtag",
+    "ds2408",
+    "pca9571",
+    "rfm12"
+  ]
+}

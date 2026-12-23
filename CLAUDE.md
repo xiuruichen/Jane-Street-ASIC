@@ -40,8 +40,8 @@ Polyglot is our entry to the Jane Street protocol-emulator ASIC competition: IHP
 - Line endings are LF, enforced by `.gitattributes`.
 
 ## Current state
-Updated 2026-12-22 (main). Plan: `docs/superpowers/plans/2026-12-10-phase2-rtl.md`. The README status table and section 9 of the write-up are the public source of truth; keep them in sync.
-- **The full chip closes and is accepted.** Tag `v5-closes` (layout of 194abea, CI run 51162158236) is the build to submit: slow-corner setup +1.585 ns at 16.67 ns, holds clean, DRT 0, LVS clean, antenna 0, precheck and gate-level test green. Fallbacks: `v4-closes` (610c87b, run 51095223336) and `v3-closes` (d77ea9c, run 51013766937).
+Updated 2026-12-23 (main). Plan: `docs/superpowers/plans/2026-12-10-phase2-rtl.md`. The README status table and section 9 of the write-up are the public source of truth; keep them in sync.
+- **The full chip closes and is accepted.** Tag `v5-closes` (layout of 194abea, CI run 51162158236) is the build to submit: slow-corner setup +1.585 ns at 16.67 ns, holds clean, DRT 0, LVS clean, antenna 0, precheck and gate-level test green. Run 51217071471 rebuilt the identical netlist (SHA-256 `ba8c7c1f37e3...`). Fallbacks: `v4-closes` (610c87b, run 51095223336) and `v3-closes` (d77ea9c, run 51013766937).
   - Known in that build, not blocking: 113 slow-corner slew violations and 1 maximum-capacitance violation (`imem0` `A_DOUT[16]`, 65.3 fF against 64). See write-up section 9.
   - Timing work is over. `rsz_postcts_collapse.tcl` removes the repair tool's own buffer chains; the history is in `docs/writeup/timing-history.md`.
   - All 107 program files replay on that netlist without a difference: 1,252 runs, 571 million clocks (`gl-firmware` run 51195103422).
@@ -71,6 +71,6 @@ Updated 2026-12-22 (main). Plan: `docs/superpowers/plans/2026-12-10-phase2-rtl.m
 - **Next steps:**
   1. Publish one mutation table from CI run 51169400944 (current RTL): classify the survivors, then update `docs/verification/mutations.md`, the README and the write-up.
   2. The RTL is frozen. Change it only for a real bug, and then harden and replay again.
-  3. Rename the files in PRs #2 and #4 to the Lyrebird names, then merge them.
+  3. Blind round (`docs/process/blind-round/`): 16 protocols drawn by drand. Tests for all 16 are written and hashed before any firmware. The assembler, model and RTL stay pinned to b03212f for the whole round. Results, failures included, go in `results.md`.
   4. More programs toward 125, each with an independent check. Prefer recordings of real devices (`docs/verification/real-captures.md`): they found three receiver bugs that generated signals did not.
-  5. FPGA bench (needs the board) and the outsider challenge (the PM recruits outsiders).
+  5. FPGA bench: branch `fpga` builds a Cmod A7-35T bitstream with openXC7 in CI (12,866 of 20,800 LUTs, 41.6 MHz, so it runs at 40 MHz) with a USB bridge and self-test. It needs the board, which is not ordered and the outsider challenge (the PM recruits outsiders).

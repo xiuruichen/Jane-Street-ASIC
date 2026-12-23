@@ -229,7 +229,7 @@ The main lesson: AI writes plausible RTL and plausible tests quickly, and both c
 
 ## 9. Known limitations
 
-- **No silicon and no FPGA run yet.** All results are from simulation, formal proof and layout analysis.
+- **No silicon and no FPGA run yet.** All results are from simulation, formal proof and layout analysis. A [bitstream](../../fpga/README.md) for a small Artix-7 board builds in CI at 40 MHz, but it has not run on a board.
 - **Gate-level simulation has no gate delays**, and it proves equality on the waveforms we ran, not on all of them.
 - **Isolation holds under the four rules in section 4.** The step that joins its two halves is an argument on paper, not a third machine proof.
 - **Voltage drop is an average figure.** It does not cover the short dip when many cells switch at once, or the resistance outside our tile.

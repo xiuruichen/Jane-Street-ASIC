@@ -1,0 +1,39 @@
+<div class="pg">
+<h1>New protocols while the music plays</h1>
+<p class="prose">One engine plays 48 kHz stereo sound. The host halts the other engine, gives it a new program and starts it, five times in a row.
+The sound engine never stops, and no edge on its three pins moves by even one clock. This is a recording of
+<a href="https://github.com/xiuruichen/Jane-Street-ASIC/blob/main/sw/tests/test_fw_live_swap.py">a test in the repository</a>. The same test passes on the
+model, on the RTL and on the gates of the finished layout.</p>
+
+<div class="card figure"><img src="live-reload.svg" width="980" height="500"
+  alt="Two unbroken sine waves above five reloads and five protocols, with a detail of each protocol's waveform"></div>
+
+<div class="card">
+  <h2>Look at the pins</h2>
+  <div class="wave">
+    <div class="wave-tools">
+      <button class="btn" id="z-in" aria-label="Zoom in">+</button>
+      <button class="btn" id="z-out" aria-label="Zoom out">-</button>
+      <button class="btn" id="z-fit">Whole run</button>
+      <span id="jump"></span>
+      <span class="readout" id="readout"></span>
+    </div>
+    <canvas id="wave" aria-label="Waveform of the sound pins and of the pins of engine 1"></canvas>
+  </div>
+  <p class="hint">Wheel to zoom, drag to pan. <span id="wave-src">Shown: the recording.</span></p>
+</div>
+
+<div class="card" id="try">
+  <h2>Do it yourself, in any order</h2>
+  <p class="small">This runs the chip model in your browser. Start the sound, then load the protocols in the order you like. After each one the page compares
+  every sound edge with the recording, and the pulses of engine 1 with the ones that sigrok (for Ethernet, our own frame reader) decoded in the test.</p>
+  <div class="pg-status" id="pg-status" data-state="idle" role="status" aria-live="polite"><span class="dot"></span><span id="pg-msg">Not started. The first start downloads about 10 MB.</span></div>
+  <div class="row">
+    <button class="btn primary" id="start">Start the sound</button>
+    <span id="load"></span>
+    <div class="progress"><div id="bar"></div></div>
+  </div>
+  <div class="row small"><label><input type="checkbox" id="starve"> Break it: queue only 4 samples, so the sound runs dry during a reload</label></div>
+  <div class="tablewrap"><table id="log"><thead><tr><th>Loaded into engine 1</th><th>Clocks</th><th>Sound edges compared</th><th>Sound edges that moved</th><th>Pulses of engine 1</th></tr></thead><tbody></tbody></table></div>
+</div>
+</div>

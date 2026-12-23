@@ -19,6 +19,7 @@ on:
       - "sw/lyrebird/**"
       - "sw/firmware/**"
       - "sw/tests/fw_helpers.py"
+      - "sw/tests/live_swap.py"
       - "docs/**"
       - "README.md"
       - ".github/workflows/site.yaml"

@@ -11,64 +11,34 @@ Three things are checked:
   * SCRUB leaves an engine that every kind of state was changed in equal to one that never ran;
   * every edge of the three audio pins falls on the same clock as in a run where engine 1 is never touched.
 A run in which the host refills too late must fail the last check, so the comparison can fail."""
+import base64
 import binascii
 import copy
+import json
 import struct
+import zlib
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from fw_helpers import Bench, build, fw_source
+from fw_helpers import Bench, build
 from fw_models import first_change, sigrok_run
 from lyrebird.asm import assemble
 from lyrebird.firmware import ethernet_tx_words
+from live_swap import AUDIO, FRAME, RING, edges, recording, reload, samples, solo, start_audio, swap_in
 from lyrebird.trace import have_sigrok, sigrok, write_vcd
-from test_fw_ethernet import differential_trace, frame_starts, read_frame, record_tx, udp_frame
-from test_fw_flexray import CRC24_A, FRAMES, host_words
+from test_fw_ethernet import differential_trace, frame_starts, read_frame, udp_frame
+from test_fw_flexray import FRAMES, host_words
 from test_fw_serial import dmx_decode, dmx_words
 from test_fw_usbpd import SRC_CAP, symbols, words as pd_words
 from test_fw_ws2812 import pixels
 
 needs_sigrok = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
-AUDIO = ("bclk", "ws", "sd")
-FRAME = 1250                                  # clks per stereo sample at 48 kHz
-RING = 256                                    # half of DMEM for each engine
 PIXELS = pixels(8, seed=7)
 DMX = [0x00, 1, 2, 255, 0x55, 0x7F, 0x80]
 UDP = udp_frame(b"loaded while the music plays")
 
-
-SCRUB = """
-.side_set 4
-.config {
-    side_base=8                     ; P8-P11 have no output driver
-    out_base=0 out_count=16
-}
-    cfg coder_tx 0
-    cfg line_force 0
-    cfg coder_tx mode=nrz en        ; the line driver holds its last level: force it to 0
-    cfg line_force en
-    nop [7]
-    cfg coder_tx 0
-    cfg line_force 0
-    cfg coder_rx 0
-    cfg resync 0
-    cfg crc_ctl 0
-    crc disable
-    crc reset
-    setr tmr, 0
-    setr matchv, 0
-    setr matchm, 0
-    mov pins, null
-    mov pindirs, null
-    mov x, null
-    mov y, null
-    mov isr, null
-    mov osr, null
-    out null, 32                    ; an empty OSR
-done:
-    jmp done
-"""
 
 # Changes every register, the line port, the CRC, the divider and the pins, and stops with a half-used OSR and ISR.
 DIRTY = """
@@ -100,97 +70,25 @@ done:
 """
 
 
-def flexray_prog():
-    prog = assemble(fw_source("flexray_tx.pasm"), defines={"BAUD": 10_000_000})
-    prog.config.crc_a = CRC24_A
-    return prog
+# The TX words of each protocol, in the order in which engine 1 plays them.
+WORDS = {
+    "flexray": lambda: host_words(FRAMES[:1]),
+    "ethernet": lambda: ethernet_tx_words(UDP),
+    "ws2812": lambda: [p << 8 for p in PIXELS],
+    "dmx512": lambda: dmx_words(DMX),
+    "usbpd": lambda: pd_words(symbols(*SRC_CAP)),
+}
 
 
-# name, program, TX words, clks to play them
-SWAPS = [
-    ("flexray", flexray_prog, lambda: host_words(FRAMES[:1]), 6_000),
-    ("ethernet", lambda: build("ethernet_tx.pasm"), lambda: ethernet_tx_words(UDP), 8_000),
-    ("ws2812", lambda: build("ws2812_tx.pasm"), lambda: [p << 8 for p in PIXELS], 33_000),
-    ("dmx512", lambda: build("dmx512_tx.pasm"), lambda: dmx_words(DMX), 35_000),
-    ("usbpd", lambda: build("usbpd_bmc_tx.pasm"), lambda: pd_words(symbols(*SRC_CAP)), 170_000),
-]
-
-
-def samples(n):
-    """A stereo test signal with all bits active: (left, right) of sample n."""
-    return (n * 0x1357 + 0x2468) & 0xFFFF, (n * 0x7A3D + 0x0F1E) & 0xFFFF
-
-
-class Player:
-    """Keeps the audio queue of engine 0 filled from elapsed time alone; it never reads the chip."""
-
-    def __init__(self, b, level=RING - 8):
-        self.b, self.level, self.sent = b, level, 0
-
-    def refill(self, t0=None):
-        played = 0 if t0 is None else (self.b.host.cycle - t0) // FRAME
-        want = played + self.level - self.sent
-        if want > 0:
-            new = [samples(i) for i in range(self.sent, self.sent + want)]
-            self.b.host.tx_push(0, [left << 16 | right for left, right in new])
-            self.sent += want
-
-
-def start_audio(level=RING - 8):
-    b = Bench()
-    for i, name in enumerate(AUDIO):
-        b.add_net(name, lambda b, i=i: b.pin(i))
-    record_tx(b)                                                       # P13 and P14, the pins of engine 1
-    b.load(0, build("i2s_tx.pasm"), tx_ring=(0, RING))
-    audio = Player(b, level)
-    audio.refill()
-    b.host.start(1)
-    return b, audio, b.host.cycle
-
-
-def reload(b, prog, **rings):
-    """Give engine 1 a new program while engine 0 runs on."""
-    b.host.halt(2)
-    b.load(1, assemble(SCRUB))
-    b.host.restart(2)
-    b.host.start(2)
-    b.run(100)
-    b.host.halt(2)
-    b.load(1, prog, **rings)
-    b.host.restart(2)                                                  # pc 0, empty queues
-
-
-def run_swaps(swaps, level=RING - 8):
-    b, audio, t0 = start_audio(level)
-    spans = {}
-    for name, prog, words, clks in swaps:
-        reload(b, prog(), tx_ring=(RING, RING))
-        begin = b.host.cycle
-        audio.refill(t0)
-        b.host.tx_push(1, words())
-        b.host.start(2)
-        b.run(clks)
-        spans[name] = begin, b.host.cycle
-        audio.refill(t0)
+def run_swaps(names, depth=RING - 8):
+    b, audio, t0 = start_audio(depth)
+    spans = {name: swap_in(b, audio, t0, name, WORDS[name]()) for name in names}
     return b, audio, t0, spans
-
-
-def edges(b, t0, end):
-    """Audio edges from the start of engine 0 on, as clks after the start."""
-    return {n: [(c - t0, v) for c, v in b.rec.changes[n] if t0 <= c < t0 + end] for n in AUDIO}
-
-
-def solo(clks):
-    b, audio, t0 = start_audio()
-    while b.host.cycle - t0 < clks:
-        b.run(min(100_000, t0 + clks - b.host.cycle))
-        audio.refill(t0)
-    return edges(b, t0, clks)
 
 
 def segment(b, span):
     """The recorded pins of one swap only, with P14 also under the net names the decoders use."""
-    begin, end = span
+    _, begin, end = span
     rec = copy.copy(b.rec)
     rec.changes = {n: [(begin, b.rec.level_at(n, begin))] + [(c, v) for c, v in ch if begin < c < end]
                    for n, ch in b.rec.changes.items()}
@@ -201,7 +99,7 @@ def segment(b, span):
 
 @pytest.fixture(scope="module")
 def swapped():
-    return run_swaps(SWAPS)
+    return run_swaps(WORDS)
 
 
 def test_audio_edges_equal_a_run_without_swaps(swapped):
@@ -212,6 +110,20 @@ def test_audio_edges_equal_a_run_without_swaps(swapped):
     got, exp = edges(b, t0, clks), solo(clks)
     assert len(exp["bclk"]) > 60 * (clks // FRAME)
     assert got == exp
+
+
+def test_the_website_shows_this_run(swapped):
+    """site/live_reload.json (written by site/record_live_reload.py) is the recording of this run."""
+    b, _, t0, spans = swapped
+    data = json.loads((Path(__file__).resolve().parents[2] / "site" / "live_reload.json").read_text())
+    nets = json.loads(zlib.decompress(base64.b64decode(data["nets"])))
+    for name, ch in b.rec.changes.items():
+        assert nets[name] == recording(ch, t0), name
+    assert data["end"] == b.host.cycle - t0
+    assert [d["name"] for d in data["swaps"]] == list(spans)
+    for d in data["swaps"]:
+        assert d["span"] == [c - t0 for c in spans[d["name"]]]
+        assert d["words"] == WORDS[d["name"]]()
 
 
 @needs_sigrok
@@ -237,7 +149,7 @@ def test_ethernet_frame_after_the_swap(swapped):
 def test_flexray_after_the_swap(swapped, tmp_path):
     b, *_, spans = swapped
     out = sigrok_run(tmp_path, segment(b, spans["flexray"]), ["tx"], "flexray:channel=tx", "flexray=header-crc:flexray=frame-crc:flexray=data-byte",
-                     start=spans["flexray"][0], real=True)
+                     start=spans["flexray"][1], real=True)
     txt = [t for _, t in out]
     assert [t for t in txt if t.startswith("Header CRC") and t.endswith("(OK)")], txt
     assert [t for t in txt if t.startswith("Frame CRC") and t.endswith("(OK)")], txt
@@ -279,7 +191,7 @@ def test_usbpd_after_the_swap(swapped, tmp_path):
 
 def test_a_late_refill_is_seen():
     """Planted fault: a queue of 4 samples runs dry during the first reload."""
-    b, audio, t0, _ = run_swaps(SWAPS[:1], level=4)
+    b, audio, t0, _ = run_swaps(["flexray"], depth=4)
     clks = b.host.cycle - t0
     assert edges(b, t0, clks) != solo(clks)
 

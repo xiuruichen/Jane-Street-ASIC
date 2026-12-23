@@ -1,5 +1,5 @@
 /* Pyodide worker. Loads the pinned Pyodide from jsDelivr, unpacks the repo bundle
-   (sw/lyrebird, sw/tests/fw_helpers.py, sw/firmware) and drives playground.py. */
+   (sw/lyrebird, two files of sw/tests, sw/firmware, the live reload recording) and drives playground.py. */
 let py = null, g = null, cancel = false;
 const send = (m) => postMessage(m);
 
@@ -47,6 +47,8 @@ onmessage = async (ev) => {
     else if (m.type === "assemble") result = JSON.parse(g.assemble_src(m.src, JSON.stringify(m.defines || {})));
     else if (m.type === "run") result = await run(m);
     else if (m.type === "decode") result = JSON.parse(g.decode(JSON.stringify(m.specs)));
+    else if (m.type === "live_start") result = g.live_start(m.depth);
+    else if (m.type === "live_swap") result = JSON.parse(g.live_reload(m.name, JSON.stringify(m.words), m.clks, (frac) => send({ type: "progress", frac })));
     else if (m.type === "vcd") result = g.make_vcd(JSON.stringify(m.names));
     send({ type: "reply", id: m.id, ok: true, result });
   } catch (e) {

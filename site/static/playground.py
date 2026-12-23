@@ -8,11 +8,14 @@ model package does not have (SPI, and UART frame positions for the waveform).
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
 import sys
 import time
+import zlib
+from pathlib import Path
 
 REPO = os.environ.get("LYREBIRD_REPO", "/repo")
 for p in (f"{REPO}/sw", f"{REPO}/sw/tests"):
@@ -20,6 +23,7 @@ for p in (f"{REPO}/sw", f"{REPO}/sw/tests"):
         sys.path.insert(0, p)
 
 import fw_helpers                                    # noqa: E402  (repo file, unmodified)
+import live_swap                                     # noqa: E402  (repo file, unmodified)
 from fw_helpers import Bench, stim_device            # noqa: E402
 from lyrebird.asm import AsmError, assemble, disassemble   # noqa: E402
 from lyrebird.refdec import level, uart_decode, uart_wave, ws2812_decode, ws2812_pulses  # noqa: E402
@@ -261,5 +265,56 @@ def make_vcd(names_json: str) -> str:
     b = S["b"]
     names = [n for n in json.loads(names_json) if n in b.rec.changes]
     write_vcd("/tmp/lyrebird.vcd", b.rec, names, start=S["t0"])
-    from pathlib import Path
     return Path("/tmp/lyrebird.vcd").read_text()
+
+
+# -- live reload page -------------------------------------------------------------
+LIVE: dict = {}
+
+
+def _edges(gaps):
+    """[(clk, level)] from the recording's first level and edge distances."""
+    t, v, out = 0, gaps[0], []
+    for g in gaps[1:]:
+        t, v = t + g, v ^ 1
+        out.append((t, v))
+    return out
+
+
+def live_start(depth: int, path: str = f"{REPO}/live_reload.json") -> None:
+    data = json.loads(Path(path).read_text())
+    nets = json.loads(zlib.decompress(base64.b64decode(data["nets"])))
+    b, audio, t0 = live_swap.start_audio(int(depth) or live_swap.RING - 8)
+    LIVE.update(b=b, audio=audio, t0=t0, ref={n: _edges(g) for n, g in nets.items()}, ref_end=data["end"],
+                spans={s["name"]: s["span"] for s in data["swaps"]})
+
+
+def _pulses(ch, begin, end):
+    """Edges of one swap, counted from the first of them."""
+    ch = [(c, v) for c, v in ch if begin < c < end]
+    return [(c - ch[0][0], v) for c, v in ch]
+
+
+def live_reload(name: str, words_json: str, clks: int, progress) -> str:
+    """Load one protocol into engine 1 and compare the pins with the recording."""
+    b, t0, ref = LIVE["b"], LIVE["t0"], LIVE["ref"]
+    first = b.host.cycle
+
+    def report(_, cycle):
+        if cycle % 4000 == 0:
+            progress(min(1.0, (cycle - first) / clks))
+    b.devices[:] = [report]
+    span = [c - t0 for c in live_swap.swap_in(b, LIVE["audio"], t0, name, json.loads(words_json))]
+    now = b.host.cycle - t0
+    ch = {n: [(c - t0, v) for c, v in b.rec.changes[n] if c > t0] for n in ref}
+    end = min(now, LIVE["ref_end"])
+    compared = moved = 0
+    for n in live_swap.AUDIO:
+        got, exp = ({e for e in c if e[0] < end} for c in (ch[n], ref[n]))
+        compared += len(exp)
+        moved += len(exp - got)
+    same = all(_pulses(ch[n], *span[1:]) == _pulses(ref[n], *LIVE["spans"][name][1:]) for n in "pn")
+    return json.dumps({
+        "span": span, "end": now, "compared": compared, "moved": moved, "same": same,
+        "pulses": sum(len(_pulses(ch[n], *span[1:])) for n in "pn"),
+        "nets": {n: [0, level(b.rec.changes[n], t0)] + [x for e in c for x in e] for n, c in ch.items()}})

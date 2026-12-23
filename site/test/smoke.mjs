@@ -68,7 +68,26 @@ try {
     console.log(`offline load + run: ${((Date.now() - t1) / 1000).toFixed(1)} s`);
     await ctx.setOffline(false);
   }
-  // 6. static pages render and are generated, not hand-copied
+  // 6. live reload: the recording is drawn, a reload moves no sound edge, and a starved queue is reported
+  await page.goto(`${base}/live.html`);
+  await page.waitForSelector('body[data-live="ready"]');
+  expect((await page.locator("[data-jump]").count()) === 5, "live reload: five protocols in the recording");
+  const reload = async (name) => {
+    await page.click("#start");
+    await page.waitForSelector(`[data-load="${name}"]:enabled`, { timeout: 240_000 });
+    await page.click(`[data-load="${name}"]`);
+    const row = page.locator(`#log tr[data-name="${name}"]`);
+    await row.waitFor({ timeout: 240_000 });
+    console.log("live reload: " + (await row.locator("td").allTextContents()).join(" | "));
+    return [await row.getAttribute("data-moved"), await row.getAttribute("data-same")];
+  };
+  let [moved, same] = await reload("ws2812");
+  expect(moved === "0" && same === "true", `live reload: ${moved} sound edges moved, pulses same: ${same}`);
+  await page.check("#starve");
+  [moved, same] = await reload("flexray");
+  expect(+moved > 0 && same === "true", `starved live reload: ${moved} sound edges moved, pulses same: ${same}`);
+
+  // 7. static pages render and are generated, not hand-copied
   await page.goto(`${base}/index.html`);
   expect((await page.locator("#status-at-a-glance table tr").count()) >= 8, "home status table missing");
   expect((await page.textContent("#status-at-a-glance")).includes("Chip layout"), "home status table has no chip layout row");

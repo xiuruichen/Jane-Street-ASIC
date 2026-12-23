@@ -111,7 +111,7 @@ class Wave {
       if (prevY !== null) x.lineTo(this.label + pw + 8, prevY);
       x.stroke();
       x.restore();
-      if (dense > 40) { x.fillStyle = lo; x.font = "10px system-ui"; x.fillText("zoom in: edges closer than 1 px", this.label + 6, top + this.rowH - 3); }
+      if (dense > 40 && !this.ann.some((a) => a.net === n.name)) { x.fillStyle = lo; x.font = "10px system-ui"; x.fillText("zoom in: edges closer than 1 px", this.label + 6, top + this.rowH - 3); }
     });
     // annotations
     x.font = "11px ui-monospace, Menlo, Consolas, monospace";

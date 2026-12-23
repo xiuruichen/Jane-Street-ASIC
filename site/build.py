@@ -6,7 +6,7 @@ drift from it: the home page status table and pitch come from README.md, the ISA
 and assembler pages from docs/isa.md and docs/pasm.md, the protocol table from
 docs/protocols.md, the verification pages from README.md and docs/verification/.
 The playground bundles the real `sw/lyrebird` package (plus the unmodified test
-bench `sw/tests/fw_helpers.py` and every `sw/firmware/*.pasm`) as one zip that
+bench `sw/tests/fw_helpers.py`, the live reload run `sw/tests/live_swap.py` and every `sw/firmware/*.pasm`) as one zip that
 Pyodide unpacks in the browser.
 
     python site/build.py [--out site/dist]
@@ -52,7 +52,7 @@ PAGE_FOR = {
 }
 NAV = [("index.html", "Home"), ("writeup.html", "Write-up"), ("isa.html", "ISA"), ("assembler.html", "Assembler"),
        ("protocols.html", "Protocols"), ("verification.html", "Verification"),
-       ("playground.html", "Playground")]
+       ("live.html", "Live reload"), ("playground.html", "Playground")]
 
 
 # -- helpers --------------------------------------------------------------------
@@ -197,7 +197,8 @@ def build_home(readme: str) -> None:
 <h1>Lyrebird</h1>
 <div class="lede">{tag_h}</div>
 <p class="sub">{entry_h[3:-4] if entry_h.startswith('<p>') else entry_h}</p>
-<p class="cta"><a class="btn primary" href="playground.html">Open the playground</a>
+<p class="cta"><a class="btn primary" href="live.html">Five protocols while the music plays</a>
+<a class="btn" href="playground.html">Open the playground</a>
 <a class="btn" href="writeup.html">Read the write-up</a>
 <a class="btn" href="{GH}">Repository</a></p>
 <p class="small muted">The playground runs the repository's own golden model and assembler in your browser (Python via Pyodide). Nothing here is a mock-up. The status table below shows what is done and what is not.</p>
@@ -348,7 +349,9 @@ def build_bundle() -> None:
         for f in sorted((ROOT / "sw/lyrebird").rglob("*.py")):
             if f.name not in skip and "__pycache__" not in f.parts:
                 z.write(f, f"sw/{f.relative_to(ROOT / 'sw').as_posix()}")
-        z.write(ROOT / "sw/tests/fw_helpers.py", "sw/tests/fw_helpers.py")
+        for f in ("fw_helpers.py", "live_swap.py"):
+            z.write(ROOT / "sw/tests" / f, f"sw/tests/{f}")
+        z.write(HERE / "live_reload.json", "live_reload.json")
         for f in sorted((ROOT / "sw/firmware").glob("*")):
             if f.is_file():
                 z.write(f, f"sw/firmware/{f.name}")
@@ -420,6 +423,9 @@ def main() -> None:
     body = pg
     page("playground.html", "Playground", body, active="playground.html", wide=True,
          scripts='<script src="waveform.js"></script>\n<script src="playground.js"></script>')
+    page("live.html", "Live reload", (HERE / "live.html").read_text(encoding="utf-8"), active="live.html", wide=True,
+         scripts='<script src="waveform.js"></script>\n<script src="live.js"></script>')
+    shutil.copyfile(HERE / "live_reload.json", OUT / "live_reload.json")
     (OUT / ".nojekyll").write_text("")
     files = [p.relative_to(OUT).as_posix() for p in OUT.rglob("*") if p.is_file() and p.name != ".nojekyll"]
     write_sw(files)

@@ -23,7 +23,7 @@ pre { background: var(--code); padding: .9rem 1rem; border-radius: 8px; overflow
 pre code { background: none; padding: 0; }
 .bar { max-width: 1180px; margin: 0 auto; padding: 0 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
-.top .bar { height: 3.2rem; }
+.top .bar { min-height: 3.2rem; }
 .brand { display: flex; gap: .5rem; align-items: center; font-weight: 700; font-size: 1.1rem; color: var(--fg); text-decoration: none; letter-spacing: .01em; }
 nav { display: flex; gap: .15rem; flex-wrap: wrap; }
 nav a { color: var(--muted); text-decoration: none; padding: .3rem .65rem; border-radius: 6px; font-size: .95rem; }
@@ -117,3 +117,7 @@ textarea.small { width: 100%; height: 3.6rem; font-family: ui-monospace, monospa
 .hint { color: var(--muted); font-size: .8rem; }
 .sr { position: absolute; left: -9999px; }
 .diagram svg { min-width: 1000px; }
+#jump, #load { display: inline-flex; flex-wrap: wrap; gap: .4rem; }
+.figure { overflow-x: auto; }
+.figure img { display: block; width: 100%; height: auto; border-radius: 6px; }
+@media (max-width: 860px) { .top { position: static; } .top .bar { padding-block: .4rem; } .figure img { min-width: 720px; } }

@@ -190,7 +190,7 @@ The netlist comes from layout run 51162158236 (`194abea`). The tests and the mod
 
 A run with a different program on each engine counts in two rows, so the rows add up to more than the totals above.
 
-A planted fault must show the same wrong waveform on the netlist as on the model.
+The replay recognises a program by the comment at the top of its file. A version that a test broke on purpose therefore counts in the row of its program, unless the test also changed that comment. A planted fault must show the same wrong waveform on the netlist as on the model.
 
 ### Not replayable
 

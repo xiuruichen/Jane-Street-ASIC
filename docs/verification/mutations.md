@@ -42,6 +42,8 @@ Proof (`formal/dmem_room.sby`, tasks n2 and n3, k-induction, pass; invariants in
 
 ## Generated campaigns in total
 
+Both campaigns ran before the last change to the Manchester receiver (`6b92c0a`). A rerun on the final RTL is in progress ([run 51169400944](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51169400944)).
+
 | Campaign | Run | Valid mutants | Killed | Survived, all classified as equivalent |
 |---|---|---|---|---|
 | line coders, CRC, shifter, fetch | [49595971735](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49595971735) | 1,881 | 1,790 | 91 |

@@ -21,14 +21,14 @@ If you have five minutes, read sections 1, 2 and 5 of the [write-up](docs/writeu
 
 | Deliverable | State | Evidence |
 |---|---|---|
-| Chip layout | ✅ | Tag `v5-closes`: slow-corner setup slack +1.585 ns at 60 MHz, no routing, antenna or LVS errors, Tiny Tapeout precheck (with the full KLayout DRC) and gate-level test pass ([run 51162158236](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51162158236)) |
+| Chip layout | ✅ | Tag `v5-closes`: slow-corner setup slack +1.585 ns at 60 MHz, no routing, antenna or LVS errors, Tiny Tapeout precheck (with the main KLayout DRC rule table) and gate-level test pass ([run 51162158236](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51162158236)) |
 | Protocol firmware | ✅ | 102 programs in 60 families (56 protocols and 4 signal utilities); 89 programs are checked by an outside tool or library, 13 by a reference written here ([matrix](docs/protocols.md)) |
 | Firmware on the gate-level netlist | ✅ | 1,118 firmware tests, including 31 recordings of real devices, replayed on the netlist of `v5-closes`: every output pin equals the model on every one of 571 million clocks. All 107 program files ran. No gate delays; timing is checked separately ([method and results](docs/verification/gate-level.md)) |
 | Real devices | ✅ | 31 public logic-analyzer recordings replayed into the chip model and the netlist: 15 RFID cards, 9 remote-control recordings, 3 CAN, 2 of a keyboard and 2 of lighting controllers. Every card number matches what a commercial reader reported ([results and losses](docs/verification/real-captures.md)) |
 | Model and assembler | ✅ | `sw/lyrebird/`: 2,212 tests pass, none skipped ([run 51195104736](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51195104736)) |
-| RTL equals model | ✅ | Lockstep on random programs: 534 tests pass ([run 51093054106](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51093054106)) |
+| RTL equals model | ✅ | Lockstep on random programs: 534 tests pass; one expected failure marks the 27 state elements that are checked only through the pins ([run 51195104791](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51195104791)) |
 | Formal proofs | ✅ | Timing contract, instruction fetch, reset, FIFOs, chip-level engine isolation, ring bounds; 46 of 46 planted bugs caught ([formal](docs/verification/formal.md)) |
-| Mutation testing | ✅ | 3,120 of 3,362 mutants killed; all 242 survivors classified as equivalent ([mutations](docs/verification/mutations.md)) |
+| Mutation testing | ✅ | 3,120 of 3,362 mutants killed; all 242 survivors classified as equivalent. Measured before the last receiver change; a rerun on the final RTL is in progress ([mutations](docs/verification/mutations.md)) |
 | FPGA or silicon | ⏳ | None yet. All results come from simulation, proof and layout analysis |
 
 The RTL freezes by Jan 12, 2027. After that, only firmware and documents change.

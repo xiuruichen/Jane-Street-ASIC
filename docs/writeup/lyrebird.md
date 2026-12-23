@@ -89,10 +89,10 @@ AI tools wrote both the reference model and the RTL (section 8). Agreement betwe
 | Question | Method | Result |
 |---|---|---|
 | Is the model right? | Every program is checked by a decoder or reference: sigrok, scapy, tshark or a CRC library for 89 of them, and a reference written here from the public specification for 13 | 2,212 tests pass, none skipped, no expected failures ([run 51195104736](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51195104736)) |
-| Does the RTL equal the model? | Lockstep: random programs, random power-up state and random host traffic. 179 of the model's 206 state elements are compared on every clock; the other 27 sit inside the SPI and memory ports and are checked through the pins | 534 tests pass ([run 51093054106](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51093054106)) |
+| Does the RTL equal the model? | Lockstep: random programs, random power-up state and random host traffic. 179 of the model's 206 state elements are compared on every clock; the other 27 sit inside the SPI and memory ports and are checked through the pins | 534 tests pass; one expected failure marks those 27 ([run 51195104791](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51195104791)) |
 | Do the *gates* equal the model? | The firmware tests replayed on the netlist of the layout | section 5 |
 | Does it hold for *all* programs? | Unbounded formal proofs on the RTL | timing contract, instruction fetch, reset, FIFOs, engine isolation, ring bounds |
-| Would we notice a bug? | Mutation testing: change the RTL in every way the tool knows, and require a test to fail (coders, CRC, shifter, fetch, divider and memory rings) | 3,120 of 3,362 mutants killed; each of the 242 survivors is classified as equivalent ([tables and runs](../verification/mutations.md#generated-campaigns-in-total)) |
+| Would we notice a bug? | Mutation testing: change the RTL in every way the tool knows, and require a test to fail (coders, CRC, shifter, fetch, divider and memory rings) | 3,120 of 3,362 mutants killed; each of the 242 survivors is classified as equivalent. Measured before the last change to the Manchester receiver; a rerun on the final RTL is in progress ([tables and runs](../verification/mutations.md#generated-campaigns-in-total)) |
 
 **The timing contract is a theorem.** For any program, an instruction retires on exactly the (1 + delay)-th divider tick after the one before it, unless it stalls. A stalled instruction changes nothing and keeps its delay. The solver proves this from any power-up state, with no limit on run length.
 
@@ -149,7 +149,7 @@ Method and full table: [`docs/verification/gate-level.md`](../verification/gate-
 | Hold slack: slow / typical / fast corner | +0.814 / +0.497 / +0.232 ns |
 | Routing violations, antenna violations, LVS errors | 0, 0, 0 |
 | Largest voltage drop to any cell, supply and ground added: default activity / every signal toggling every clock | 15 mV / 66 mV, of the 120 mV between the nominal supply and the slow corner |
-| Tiny Tapeout precheck, with the full KLayout design rule check on the final GDS | pass |
+| Tiny Tapeout precheck, with the main KLayout design rule table on the final GDS (density is not in that table) | pass |
 | Tiny Tapeout gate-level test | pass |
 | Logic cells / SRAM / core area | 0.605 / 0.179 / 1.208 mm² |
 

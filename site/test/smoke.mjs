@@ -70,7 +70,8 @@ try {
   }
   // 6. static pages render and are generated, not hand-copied
   await page.goto(`${base}/index.html`);
-  expect((await page.textContent("#status-at-a-glance")).includes("Golden model"), "home status table missing");
+  expect((await page.locator("#status-at-a-glance table tr").count()) >= 8, "home status table missing");
+  expect((await page.textContent("#status-at-a-glance")).includes("Chip layout"), "home status table has no chip layout row");
   expect((await page.textContent("h1")).trim() === "Lyrebird", "home h1");
   await page.goto(`${base}/protocols.html`);
   expect((await page.locator("#ptable tbody tr").count()) >= 10, "protocol table rows");

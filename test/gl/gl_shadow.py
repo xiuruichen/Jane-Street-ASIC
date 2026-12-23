@@ -8,7 +8,8 @@ passes, SIM (test/gl/replay.cpp around the netlist) gets the same inputs and mus
 clock. The independent decoders have already accepted that waveform, so their verdict then holds for the netlist too.
 
 A chip that a test changes behind its pins cannot be replayed. It is counted as "backdoor" and reported, never
-silently passed over.
+silently passed over. The plugin finds a chip by the clocks it runs, not by where a test builds it, so fixtures, caches
+and copies are covered. At the end every clock that any model chip ran must be in the report, or the run fails.
 
 Tests in MODEL_FAULTS put a fault into the model itself. There the netlist must differ, or the comparison is blind.
 """
@@ -31,8 +32,8 @@ Chip = chip_mod.Chip
 BACKDOORS = ("ctrl", "exec", "write_imem", "set_ring", "set_rx_dest", "push_tx", "pop_rx", "host_reg_write",
              "host_reg_write_direct", "dmem_write", "clear_err", "reset_state")
 MODEL_FAULTS = ("test_fw_ethernet_rx.py::test_old_resync_rule_would_lose_the_fast_frame",)
-_live: list = []      # chips built by the running test and its fixtures
-_shared: dict = {}    # chips built in fixtures -> clks already replayed; a module fixture serves several tests
+_open: dict = {}      # id -> [chip, clks it ran that no report row covers yet], in the order they were first clocked
+_count = {"stepped": 0, "reported": 0}
 _names: dict = {}     # program words -> firmware file
 
 
@@ -48,7 +49,6 @@ def _wrap_chip():
             self._gl_why = "built with a program"
         elif self.n != 2:
             self._gl_why = f"{self.n} engines"
-        _live.append(self)
 
     @functools.wraps(step)
     def new_step(self, ui_in=0, uio_in=0):
@@ -56,6 +56,8 @@ def _wrap_chip():
         out = step(self, ui_in, uio_in)
         self._gl_busy = False
         self._gl_pins += bytes((ui_in & 255, uio_in & 255, *out))
+        _open.setdefault(id(self), [self, 0])[1] += 1
+        _count["stepped"] += 1
         return out
 
     Chip.__init__, Chip.step = new_init, new_step
@@ -103,36 +105,20 @@ def pytest_addoption(parser):
     g.addoption("--gl-report", help="append one JSON line per replayed chip")
 
 
-def pytest_runtest_teardown(item, nextitem):
-    if nextitem is None or nextitem.path != item.path:
-        _shared.clear()
-
-
-@pytest.hookimpl(hookwrapper=True)
-def pytest_runtest_setup(item):
-    _live.clear()
-    yield
-    _shared.update((c, 0) for c in _live)
-    _live.clear()
-
-
-@pytest.hookimpl(hookwrapper=True)
-def pytest_runtest_call(item):
-    outcome = yield
-    # A fixture chip is replayed with the first test that passes, and again if a later test clocks it further.
-    chips = [c for c, done in _shared.items() if len(c._gl_pins) // 5 > done] + _live
-    sim = item.config.getoption("--gl-sim")
-    _live.clear()
-    if outcome.excinfo or not sim:
-        return
-    _shared.update((c, len(c._gl_pins) // 5) for c in chips if c in _shared)
+def replay(item, passed):
+    """Replay every chip with clks that are not reported yet. Returns the differences."""
+    sim, path = item.config.getoption("--gl-sim"), item.config.getoption("--gl-report")
+    chips = list(_open.values())
+    _open.clear()
+    if not sim:
+        return []
     rows, bad = [], []
-    for i, c in enumerate(chips):
+    for i, (c, new) in enumerate(chips):
         n = len(c._gl_pins) // 5
-        row = {"test": item.nodeid, "chip": i, "clks": n, "firmware": sorted(c._gl_fw)}
-        if not n:
-            continue
-        if c._gl_why:
+        row = {"test": item.nodeid, "chip": i, "clks": n, "new": new, "firmware": sorted(c._gl_fw)}
+        if not passed:
+            row["result"] = "FAIL the test itself did not pass"
+        elif c._gl_why:
             row["result"] = f"backdoor: {c._gl_why}"
         else:
             seed = int(hashlib.sha256(f"{item.nodeid}#{i}".encode()).hexdigest()[:7], 16) + 1
@@ -142,13 +128,40 @@ def pytest_runtest_call(item):
             if row["result"] != "ok":
                 bad.append(f"chip {i} {row['firmware']} seed {seed}: {row['result']}")
         rows.append(row)
-    if item.nodeid.endswith(MODEL_FAULTS):
+        _count["reported"] += new
+    if passed and chips and item.nodeid.endswith(MODEL_FAULTS):
         for row in rows:
             row["result"] = row["result"].replace("FAIL MISMATCH", "control: differs as it must,")
         bad = [] if bad else ["the model has a planted fault and the netlist did not differ"]
-    path = item.config.getoption("--gl-report")
     if path:
         with open(path, "a") as f:
             f.write("".join(json.dumps(r) + "\n" for r in rows))
+    return bad
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_call(item):
+    outcome = yield
+    bad = replay(item, not outcome.excinfo)
     if bad:
         outcome.force_exception(AssertionError("gate-level netlist differs from the model:\n" + "\n".join(bad)))
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_teardown(item, nextitem):
+    outcome = yield
+    bad = replay(item, True)                      # clks that ran in the clean-up of a fixture
+    if bad:
+        outcome.force_exception(AssertionError("gate-level netlist differs from the model:\n" + "\n".join(bad)))
+
+
+def pytest_sessionfinish(session):
+    path = session.config.getoption("--gl-report")
+    if not session.config.getoption("--gl-sim") or not (_count["stepped"] or path):
+        return
+    if path:
+        with open(path, "a") as f:
+            f.write(json.dumps({"count": _count}) + "\n")
+    if _count["stepped"] != _count["reported"]:
+        session.exitstatus = 1
+        raise pytest.UsageError(f"chips ran {_count['stepped']} clks, the report covers {_count['reported']}")

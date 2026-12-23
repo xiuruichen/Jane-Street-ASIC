@@ -42,17 +42,31 @@ Proof (`formal/dmem_room.sby`, tasks n2 and n3, k-induction, pass; invariants in
 
 ## Generated campaigns in total
 
-Both campaigns ran before the last change to the Manchester receiver (`6b92c0a`). A rerun on the final RTL is in progress ([run 51169400944](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51169400944)).
+This table covers every mutant that the tool generates for these nine modules, on the frozen RTL. 16 more mutants were rejected by lint and are not counted.
 
-| Campaign | Run | Valid mutants | Killed | Survived, all classified as equivalent |
-|---|---|---|---|---|
-| line coders, CRC, shifter, fetch | [49595971735](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/49595971735) | 1,881 | 1,790 | 91 |
-| memory rings, divider | [50964208448](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/50964208448) | 1,481 | 1,330 | 151 |
-| **total** | | **3,362** | **3,120** | **242** |
+| Module | Valid mutants | Killed | Survived | Equivalent, no assumption | Equivalent under a proven rule | Equivalent under an unproven rule | Kill rate |
+|---|---|---|---|---|---|---|---|
+| crc_core | 150 | 141 | 9 | 8 | 1 | 0 | 94.0% |
+| crc_reg | 27 | 27 | 0 | 0 | 0 | 0 | 100.0% |
+| crc_actmux | 80 | 80 | 0 | 0 | 0 | 0 | 100.0% |
+| line_tx | 833 | 789 | 44 | 41 | 0 | 3 | 94.7% |
+| line_rx | 681 | 651 | 30 | 25 | 0 | 5 | 95.6% |
+| shifter | 75 | 69 | 6 | 6 | 0 | 0 | 92.0% |
+| fetch | 147 | 142 | 5 | 5 | 0 | 0 | 96.6% |
+| dmem_rings | 1,367 | 1,221 | 146 | 110 | 36 | 0 | 89.3% |
+| divider | 114 | 109 | 5 | 5 | 0 | 0 | 95.6% |
+| **total** | **3,474** | **3,229** | **245** | 200 | 37 | 8 | **92.9%** |
 
-8 of the 242 are equivalent only under a rule about how the engine uses the line coder that no proof enforces yet. The two sections below give the numbers for each module.
+Every survivor is classified as equivalent. 8 of the 245 are equivalent only under a rule about how the engine uses the line coder that no proof enforces yet.
 
-## Generated mutation campaign (`scripts/mutgen`, CI workflow `mutation`)
+The numbers come from two steps, because the first one found a hole in our own test bench:
+
+1. CI run [51169400944](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51169400944) ran all 3,474 mutants. It killed 3,193 and left 281, and its gate failed because 36 of those were not equivalent.
+2. All 36 were in logic added late for timing: the predicted next buffer counts of the two line coders (`rx_cnt_nx`, `ltx_cnt_nx`), which the module bench left unconnected, and the zero padding of the 16-bit CRC bank. The bench (`test/lockstep/coder/spec.py`) now checks on every clk that each predicted count equals the count one clk later, and that the padding is zero. The unmodified RTL passes, and all 36 mutants are killed. That second step ran on a workstation with the same tool, not in CI.
+
+The two sections below describe the method and the earlier campaigns, on older RTL.
+
+## Method, and the first coder campaign (`scripts/mutgen`, CI workflow `mutation`)
 
 Numbers below come from CI run 49595971735 (workflow_dispatch on branch `mutation2` at dcbdac6, whose RTL, mutgen and
 workflow files are identical to main 5bf1b2e): gate on, 40 shards, every module exhaustive (no sampling). This section is

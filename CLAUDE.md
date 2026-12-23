@@ -47,7 +47,7 @@ Updated 2026-12-23 (main). Plan: `docs/superpowers/plans/2026-12-10-phase2-rtl.m
   - All 107 program files replay on that netlist without a difference: 1,282 runs, 587 million clocks (`gl-firmware` run 51246724000).
 - **Branches:** `final` is the integration branch for the submission. Before any merge to main, compare the files with the path filter in `gds.yaml`, so that it does not start a second harden. `timing-cuts` is parked. Do not merge `mutation4`: one commit holds 249 MB of generated files.
 - **Programs:** 102 counted programs in 60 families (107 `.pasm` files), target 125.
-- **Verification:** formal contracts and mutation results are in `docs/verification/mutations.md`. The `dmem_rings` and `divider` campaign (CI run 50964208448: all shards passed, the summary job is red because 32 survivors were proven equivalent only afterwards) kills 1,330 of 1,481 mutants and the other 151 are proven equivalent.
+- **Verification:** formal contracts and mutation results are in `docs/verification/mutations.md`. Generated campaign on the frozen RTL: 3,229 of 3,474 mutants killed, 245 classified as equivalent (CI run 51169400944 plus 36 closed by new checks in `test/lockstep/coder/spec.py`).
 - **Open risks:**
   - **Routing:** Metal3 is the only horizontal signal layer and N=3 is unproven in a full flow, so N=2. Metal1 routing breaks LVS: do not use.
   - **Area:** the engine limit is 145,200 um2 for N=2 (`scripts/area_budget.py`), set from a build that closes. The engine is at 144,919 um2, so new engine logic needs a matching cut.
@@ -69,7 +69,7 @@ Updated 2026-12-23 (main). Plan: `docs/superpowers/plans/2026-12-10-phase2-rtl.m
   - Never two hardens at once.
 - **Documents:** the write-up is `docs/writeup/lyrebird.md`; decision and timing detail is in `docs/writeup/timing-history.md`; the notebook is only a dated log. Check every number against its CI run before changing it.
 - **Next steps:**
-  1. Publish one mutation table from CI run 51169400944 (current RTL): classify the survivors, then update `docs/verification/mutations.md`, the README and the write-up.
+  1. Mutation table published (done).
   2. The RTL is frozen. Change it only for a real bug, and then harden and replay again.
   3. Blind round (`docs/process/blind-round/`): 16 protocols drawn by drand. Tests for all 16 are written and hashed before any firmware. The assembler, model and RTL stay pinned to b03212f for the whole round. Results, failures included, go in `results.md`.
   4. More programs toward 125, each with an independent check. Prefer recordings of real devices (`docs/verification/real-captures.md`): they found three receiver bugs that generated signals did not.

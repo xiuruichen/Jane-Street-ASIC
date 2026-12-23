@@ -32,7 +32,7 @@ If you have five minutes, read sections 1, 2 and 5 of the [write-up](docs/writeu
 | Model and assembler | ✅ | `sw/lyrebird/`: 2,228 tests pass, none skipped ([run 51248870421](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51248870421)) |
 | RTL equals model | ✅ | Lockstep on random programs: 534 tests pass; one expected failure marks the 27 state elements that are checked only through the pins ([run 51195104791](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51195104791)) |
 | Formal proofs | ✅ | Timing contract, instruction fetch, reset, FIFOs, chip-level engine isolation, ring bounds; 46 of 46 planted bugs caught ([formal](docs/verification/formal.md)) |
-| Mutation testing | ✅ | 3,120 of 3,362 mutants killed; all 242 survivors classified as equivalent. Measured before the last receiver change; a rerun on the final RTL is in progress ([mutations](docs/verification/mutations.md)) |
+| Mutation testing | ✅ | 3,229 of 3,474 mutants killed on the frozen RTL; all 245 survivors classified as equivalent ([mutations](docs/verification/mutations.md)) |
 | FPGA or silicon | ⏳ | None yet. A bitstream for a Cmod A7-35T builds in CI at 40 MHz ([fpga](fpga/README.md)). It has not run on a board |
 
 The RTL freezes by Jan 12, 2027. After that, only firmware and documents change.

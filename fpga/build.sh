@@ -5,9 +5,10 @@ cd "$(dirname "$0")/.."
 PREFIX=${PREFIX:-$HOME/openxc7}
 . "$PREFIX/export.sh"
 set -u
-PART=xc7a35tcpg236-1; FREQ=${FREQ:-60}; OUT=fpga/out; mkdir -p "$OUT"
-SRC="src/isa_pkg.sv $(ls src/*.sv | grep -v isa_pkg | tr '\n' ' ') src/tt_um_lyrebird.v fpga/sram_bram.sv fpga/cmod_a7_top.sv"
-yosys -q -l "$OUT/yosys.log" -p "read_verilog -sv -Isrc $SRC; synth_xilinx -flatten -abc9 -arch xc7 -top cmod_a7_top; tee -o $OUT/stat.txt stat; write_json $OUT/top.json"
+PART=xc7a35tcpg236-1; OUT=fpga/out; mkdir -p "$OUT"
+FREQ=${FREQ:-60}   # chip clock in MHz; 720 / FREQ must be a multiple of 1/8
+SRC="src/isa_pkg.sv $(ls src/*.sv | grep -v isa_pkg | tr '\n' ' ') src/tt_um_lyrebird.v fpga/sram_bram.sv fpga/uart_spi_bridge.sv fpga/cmod_core.sv fpga/cmod_a7_top.sv"
+yosys -q -l "$OUT/yosys.log" -p "read_verilog -sv -Isrc $SRC; chparam -set CLK_MHZ $FREQ cmod_a7_top; synth_xilinx -flatten -abc9 -arch xc7 -top cmod_a7_top; tee -o $OUT/stat.txt stat; write_json $OUT/top.json"
 grep -E "LUT|FD|RAMB|CARRY" "$OUT/stat.txt"
 NP=${NEXTPNR_XILINX_DIR:-$PREFIX}
 if [ ! -f "$OUT/chipdb/xc7a35tcpg236.bin" ]; then

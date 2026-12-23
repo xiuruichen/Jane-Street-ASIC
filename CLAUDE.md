@@ -41,7 +41,7 @@ Polyglot is our entry to the Jane Street protocol-emulator ASIC competition: IHP
 
 ## Current state
 Updated 2026-12-23 (main). Plan: `docs/superpowers/plans/2026-12-10-phase2-rtl.md`. The README status table and section 9 of the write-up are the public source of truth; keep them in sync.
-- **The full chip closes and is accepted.** Tag `v5-closes` (layout of 194abea, CI run 51162158236) is the build to submit: slow-corner setup +1.585 ns at 16.67 ns, holds clean, DRT 0, LVS clean, antenna 0, precheck and gate-level test green. Run 51217071471 rebuilt the identical netlist (SHA-256 `ba8c7c1f37e3...`). Fallbacks: `v4-closes` (610c87b, run 51095223336) and `v3-closes` (d77ea9c, run 51013766937).
+- **The full chip closes and is accepted.** Tag `v5-closes` (layout of 194abea, CI run 51162158236) is the build to submit: slow-corner setup +1.585 ns at 16.67 ns, holds clean, DRT 0, LVS clean, antenna 0, precheck and gate-level test green. Run 51217071471 rebuilt the identical netlist (SHA-256 `ba8c7c1f37e3...`). So did run 51240999456 on main (6314f15), and its GDS is identical except for date stamps (`scripts/gds_same.py`), so the latest gds run on main can be submitted. Fallbacks: `v4-closes` (610c87b, run 51095223336) and `v3-closes` (d77ea9c, run 51013766937).
   - Known in that build, not blocking: 113 slow-corner slew violations and 1 maximum-capacitance violation (`imem0` `A_DOUT[16]`, 65.3 fF against 64). See write-up section 9.
   - Timing work is over. `rsz_postcts_collapse.tcl` removes the repair tool's own buffer chains; the history is in `docs/writeup/timing-history.md`.
   - All 107 program files replay on that netlist without a difference: 1,282 runs, 587 million clocks (`gl-firmware` run 51246724000).

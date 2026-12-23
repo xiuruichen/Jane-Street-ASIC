@@ -189,7 +189,7 @@ A second default hurt in the same way. The cell library asks for at most 8 loads
 
 **When the voltage-drop tool fails, solve the grid yourself.** The flow's own step stops on a false short at the SRAM macros, in our chip and in the unmodified Tiny Tapeout SRAM example. We extract the power grid and the power of every cell from the layout, and a script of about 150 lines solves the resistor network. It works on any layout run ([`voltage-drop.md`](../verification/voltage-drop.md)).
 
-**The result can be rebuilt.** A second, independent run of the whole flow on a later commit with the same RTL ([run 51217071471](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51217071471)) produced the same final netlist, byte for byte (SHA-256 `ba8c7c1f…`). The gate-level results in section 5 therefore hold for both.
+**The result can be rebuilt.** We ran the whole flow two more times on later commits with the same RTL. Both runs produced the same final netlist, byte for byte (SHA-256 `ba8c7c1f…`; runs [51217071471](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51217071471) and [51240999456](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51240999456)). For the latest one we also compared the layout itself. Its GDS file, 4.6 million records, equals the one of `v5-closes` in everything but the date stamps ([`gds_same.py`](../../scripts/gds_same.py)). The results in sections 5 and 6 therefore hold for the build on `main`.
 
 Every layout run, including the ones that failed, is in [`spike-results.md`](../research/spike-results.md). How the timing closed, step by step, is in [`timing-history.md`](timing-history.md).
 

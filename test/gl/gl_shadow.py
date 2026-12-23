@@ -31,7 +31,8 @@ Chip = chip_mod.Chip
 BACKDOORS = ("ctrl", "exec", "write_imem", "set_ring", "set_rx_dest", "push_tx", "pop_rx", "host_reg_write",
              "host_reg_write_direct", "dmem_write", "clear_err", "reset_state")
 MODEL_FAULTS = ("test_fw_ethernet_rx.py::test_old_resync_rule_would_lose_the_fast_frame",)
-_live: list = []      # chips built by the running test
+_live: list = []      # chips built by the running test and its fixtures
+_shared: dict = {}    # chips built in fixtures -> clks already replayed; a module fixture serves several tests
 _names: dict = {}     # program words -> firmware file
 
 
@@ -102,14 +103,29 @@ def pytest_addoption(parser):
     g.addoption("--gl-report", help="append one JSON line per replayed chip")
 
 
+def pytest_runtest_teardown(item, nextitem):
+    if nextitem is None or nextitem.path != item.path:
+        _shared.clear()
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_setup(item):
+    _live.clear()
+    yield
+    _shared.update((c, 0) for c in _live)
+    _live.clear()
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_call(item):
-    _live.clear()
     outcome = yield
-    chips, sim = list(_live), item.config.getoption("--gl-sim")
+    # A fixture chip is replayed with the first test that passes, and again if a later test clocks it further.
+    chips = [c for c, done in _shared.items() if len(c._gl_pins) // 5 > done] + _live
+    sim = item.config.getoption("--gl-sim")
     _live.clear()
     if outcome.excinfo or not sim:
         return
+    _shared.update((c, len(c._gl_pins) // 5) for c in chips if c in _shared)
     rows, bad = [], []
     for i, c in enumerate(chips):
         n = len(c._gl_pins) // 5

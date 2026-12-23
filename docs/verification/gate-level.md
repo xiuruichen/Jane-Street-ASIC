@@ -67,14 +67,15 @@ cd sw && PYTHONPATH=../test/gl:$PWD python -m pytest -p gl_shadow --div-min=2 --
 
 ## Result
 
-Layout: tag `v5-closes`. Replay: [run 51195103422](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51195103422).
+Layout: tag `v5-closes`. Replay: [run 51246724000](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51246724000).
 
-The netlist comes from layout run 51162158236 (`194abea`). The tests and the model are from `557464d`, which has the same RTL and newer programs and tests. All 31 [recordings of real devices](real-captures.md) are among the replayed tests.
+The netlist comes from layout run 51162158236 (`194abea`). The tests and the model are from `f17ad5f`, which has the same RTL and newer programs and tests. All 31 [recordings of real devices](real-captures.md) are among the replayed tests.
 
 - Netlist: sha256 `ba8c7c1f37e345870432d82c82a242378a9912abd039a88f871b28aaa8519c4c`, built from commit `194abea925ff6b8be7499186a9eafb2f3deaf225`.
-- 1252 chip runs from 1118 tests match the golden model on every output pin at every clock: 571,276,746 clocks (9.52 s of chip time at 60 MHz).
+- 1282 chip runs from 1144 tests match the golden model on every output pin at every clock: 587,376,938 clocks (9.79 s of chip time at 60 MHz).
 - 107 of 107 firmware files ran.
 - 0 runs differ. 3 runs could not be replayed (the test changes the model behind its pins, or uses another engine count).
+- Nothing is left out: the tests ran 587,461,676 clocks on model chips, and 0 of them are missing from this report.
 - 1 control runs with a fault planted in the model: the netlist differs, as it must.
 
 | Firmware | Tests | Chip runs | Clocks |
@@ -90,7 +91,7 @@ The netlist comes from layout run 51162158236 (`194abea`). The tests and the mod
 | `dcc_tx.pasm` | 18 | 18 | 24,433,944 |
 | `dcf77_tx.pasm` | 7 | 7 | 8,916,812 |
 | `dmx512_rx.pasm` | 18 | 18 | 1,884,964 |
-| `dmx512_tx.pasm` | 5 | 5 | 612,716 |
+| `dmx512_tx.pasm` | 11 | 11 | 4,697,000 |
 | `ds1302_rtc.pasm` | 13 | 13 | 3,203,528 |
 | `ds1307_rtc.pasm` | 12 | 12 | 3,103,760 |
 | `dshot600_tx.pasm` | 1 | 1 | 97,732 |
@@ -98,8 +99,8 @@ The netlist comes from layout run 51162158236 (`194abea`). The tests and the mod
 | `eeprom24_rw.pasm` | 2 | 2 | 403,232 |
 | `em4100_rx.pasm` | 60 | 61 | 20,405,745 |
 | `ethernet_rx.pasm` | 64 | 75 | 4,320,522 |
-| `ethernet_tx.pasm` | 4 | 4 | 4,352,174 |
-| `flexray_tx.pasm` | 8 | 8 | 291,064 |
+| `ethernet_tx.pasm` | 16 | 16 | 9,062,014 |
+| `flexray_tx.pasm` | 15 | 15 | 4,453,558 |
 | `freq_counter.pasm` | 4 | 5 | 864,856 |
 | `hd44780_4bit.pasm` | 3 | 3 | 4,651,440 |
 | `hd44780_busy.pasm` | 9 | 9 | 15,723,846 |
@@ -108,7 +109,7 @@ The netlist comes from layout run 51162158236 (`194abea`). The tests and the mod
 | `i2c_ctrl.pasm` | 108 | 111 | 47,674,212 |
 | `i2c_multimaster.pasm` | 28 | 36 | 7,577,272 |
 | `i2c_target.pasm` | 2 | 2 | 283,086 |
-| `i2s_tx.pasm` | 2 | 2 | 47,368 |
+| `i2s_tx.pasm` | 9 | 11 | 5,064,168 |
 | `iec_talker.pasm` | 13 | 14 | 7,597,826 |
 | `ir_nec_rx.pasm` | 12 | 12 | 32,049,007 |
 | `ir_nec_tx.pasm` | 3 | 3 | 7,154,756 |
@@ -167,7 +168,7 @@ The netlist comes from layout run 51162158236 (`194abea`). The tests and the mod
 | `ssi_encoder.pasm` | 9 | 9 | 827,252 |
 | `stepper_stepdir.pasm` | 3 | 3 | 1,257,572 |
 | `swd_ctrl.pasm` | 1 | 1 | 48,580 |
-| `swim_host.pasm` | 17 | 18 | 3,870,054 |
+| `swim_host.pasm` | 18 | 19 | 4,336,366 |
 | `t55xx_write.pasm` | 13 | 13 | 19,666,602 |
 | `tca6408a_gpio.pasm` | 12 | 12 | 7,555,924 |
 | `tdm_audio_tx.pasm` | 9 | 9 | 244,926 |
@@ -178,15 +179,27 @@ The netlist comes from layout run 51162158236 (`194abea`). The tests and the mod
 | `uart_rx.pasm` | 2 | 2 | 49,208 |
 | `uart_rx_line.pasm` | 48 | 127 | 39,354,004 |
 | `uart_tx.pasm` | 3 | 3 | 48,194 |
-| `uart_tx_line.pasm` | 19 | 19 | 19,884,064 |
-| `usb_ls_ep0.pasm` | 18 | 28 | 10,276,946 |
-| `usbpd_bmc_tx.pasm` | 16 | 16 | 3,089,616 |
+| `uart_tx_line.pasm` | 21 | 23 | 19,994,358 |
+| `usb_ls_ep0.pasm` | 28 | 38 | 20,158,176 |
+| `usbpd_bmc_tx.pasm` | 22 | 22 | 7,173,900 |
 | `wiegand_rx.pasm` | 4 | 4 | 15,496,840 |
 | `wiegand_tx.pasm` | 3 | 3 | 2,262,596 |
 | `ws2801_tx.pasm` | 11 | 11 | 844,254 |
 | `ws2811_tx.pasm` | 2 | 2 | 167,486 |
-| `ws2812_tx.pasm` | 4 | 4 | 215,852 |
+| `ws2812_tx.pasm` | 10 | 10 | 4,300,136 |
 | programs a test builds from changed source: planted faults and their controls | 4 | 8 | 334,912 |
+
+A run with a different program on each engine counts in two rows, so the rows add up to more than the totals above.
+
+## Not replayable
+
+- `tests/test_spi_e2e.py::test_uart_tx_load_configure_start_run_over_spi[8-3]`: backdoor: 3 engines
+- `tests/test_spi_e2e.py::test_uart_tx_load_configure_start_run_over_spi[4-3]`: backdoor: 3 engines
+- `tests/test_spi_e2e.py::test_two_engine_uart_bridge_over_spi_with_tx_ring[3]`: backdoor: 3 engines
+
+## Controls
+
+- `tests/test_fw_ethernet_rx.py::test_old_resync_rule_would_lose_the_fast_frame`: control: differs as it must, clk 29180: uo_out 80 want 00, uio_out 00 want 00, uio_oe 00 want 00
 
 A run with a different program on each engine counts in two rows, so the rows add up to more than the totals above.
 

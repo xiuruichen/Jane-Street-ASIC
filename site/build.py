@@ -184,6 +184,9 @@ def build_home(readme: str) -> None:
     status_after = section(readme, "Status at a glance").split(status_md, 1)[1].strip().split("\n\n")[0]
     name_note = re.search(r"^> \*\*Name change:\*\*(.*)$", readme, flags=re.M).group(1).strip()
 
+    demo = re.search(r"^!\[(.*?)\]\(docs/writeup/img/live-reload\.svg\)\n\n(.*?)$", readme, flags=re.M)
+    demo_h, _ = render(demo.group(2), "README.md")
+
     tag_h, _ = render(tagline, "README.md")
     entry_h, _ = render(entry, "README.md")
     diff_h, _ = render(diff, "README.md")
@@ -202,6 +205,12 @@ def build_home(readme: str) -> None:
 <a class="btn" href="writeup.html">Read the write-up</a>
 <a class="btn" href="{GH}">Repository</a></p>
 <p class="small muted">The playground runs the repository's own golden model and assembler in your browser (Python via Pyodide). Nothing here is a mock-up. The status table below shows what is done and what is not.</p>
+</section>
+
+<section>
+<h2>One engine plays on while the other is reloaded</h2>
+<div class="prose">{demo_h}</div>
+<div class="card figure"><img src="live-reload.svg" width="980" height="500" alt="{html.escape(demo.group(1), quote=True)}"></div>
 </section>
 
 <section>

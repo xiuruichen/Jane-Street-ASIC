@@ -1,16 +1,20 @@
 # Lyrebird: a protocol-emulator ASIC
 
-[Write-up](docs/writeup/lyrebird.md) · [Playground in the browser](https://xiuruichen.github.io/Jane-Street-ASIC/playground.html) · [Website](https://xiuruichen.github.io/Jane-Street-ASIC/) · [Protocol matrix](docs/protocols.md) · [Instruction set](docs/isa.md)
+[Write-up](docs/writeup/lyrebird.md) · [Live reload demo](https://xiuruichen.github.io/Jane-Street-ASIC/live.html) · [Playground in the browser](https://xiuruichen.github.io/Jane-Street-ASIC/playground.html) · [Website](https://xiuruichen.github.io/Jane-Street-ASIC/) · [Protocol matrix](docs/protocols.md) · [Instruction set](docs/isa.md)
 
 **A small array of cycle-exact bit engines that speaks serial protocols as firmware, with line coding, CRC and clock recovery in programmable hardware instead of in the program.**
 
 Entry to the [Jane Street protocol-emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/). IHP SG13 CMOS5L through Tiny Tapeout, 8x4 tiles, 60 MHz.
 
+![Two unbroken sine waves from one engine above five reloads of the other](docs/writeup/img/live-reload.svg)
+
+One engine plays 48 kHz sound while the host loads five protocols into the other, one after the next. No edge of the sound moves by even one clock, on the model, the RTL and the gates of the finished layout. [Repeat it in your browser](https://xiuruichen.github.io/Jane-Street-ASIC/live.html).
+
 What is different from a PIO-style engine:
 
 - **Fewer instructions per bit.** Raspberry Pi's [PIO program](https://github.com/raspberrypi/pico-examples/blob/master/pio/manchester_encoding/manchester_encoding.pio) spends 4 instructions on every Manchester bit. Here, one `out line, 32` sends 32 coded bits and updates the CRC on the way. The same coder does NRZ, NRZI, bit stuffing and differential pairs, and the CRC unit takes any polynomial.
 - **Timing you can read.** An instruction takes one tick (one period of the engine's clock divider) plus the delay written in it. A formal proof shows this for every possible program.
-- **Engines that do not disturb each other.** Shared memory runs on a fixed rota. Load any program into one engine, and no edge of the other moves, unless the two are told to talk. This is proven on the RTL of the whole chip ([scope](docs/verification/formal.md#isolation-between-the-engines)). So one engine can play audio while the other is reloaded with five protocols in a row, and no audio edge moves ([test](sw/tests/test_fw_live_swap.py)).
+- **Engines that do not disturb each other.** Shared memory runs on a fixed rota. Load any program into one engine, and no edge of the other moves, unless the two are told to talk. This is proven on the RTL of the whole chip ([scope](docs/verification/formal.md#isolation-between-the-engines)). The run above is one [test](sw/tests/test_fw_live_swap.py) of it.
 - **Decisions at packet speed.** Waits have timeouts, `MATCH` compares the newest 16 bits under a mask, and `JTAB` jumps through a table in the program.
 
 No block in the chip is dedicated to one protocol. USB, Ethernet, CAN, FlexRay, I2C and the rest are programs.

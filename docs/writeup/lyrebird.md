@@ -3,7 +3,27 @@
 Entry to the Jane Street protocol-emulator ASIC competition. IHP SG13 CMOS5L through Tiny Tapeout, 8x4 tiles, 60 MHz.
 [Repository](https://github.com/xiuruichen/Jane-Street-ASIC) · [Try it in the browser](https://xiuruichen.github.io/Jane-Street-ASIC/playground.html)
 
-## 1. The idea in one example
+## 1. The idea in one picture
+
+**You can give this chip a new protocol while it is busy with another one, and the running one does not notice: no edge moves by even one clock.**
+
+![Two unbroken sine waves from engine 0 above five reloads of engine 1, with the waveform of each protocol it then sends](img/live-reload.svg)
+
+The chip has two engines. In this run engine 0 plays 48 kHz stereo sound. Over the chip's SPI port, the host stops engine 1, gives it a new program and starts it again, five times in 10 ms. Each time engine 1 becomes a different transmitter:
+
+| Engine 1 becomes | Program size | What it asks of the shared hardware | Reload time |
+|---|---|---|---|
+| FlexRay, 10 Mb/s | 40 instructions | plain bits, 24-bit frame CRC | 0.64 ms |
+| 10BASE-T Ethernet | 57 instructions | Manchester code, differential pair, CRC-32 | 0.72 ms |
+| WS2812 pixels | 4 instructions | fractional clock divider | 0.49 ms |
+| DMX512 lighting | 20 instructions | plain bits, a break queued behind the data | 0.56 ms |
+| USB Power Delivery | 139 instructions | NRZI, which gives its biphase code; the host supplies the CRC | 1.07 ms |
+
+We compared every edge of the sound with a run in which engine 1 is never touched. They are the same, clock for clock. The test gives this result on the model, on the RTL and on the gates of the finished layout. sigrok, an open-source logic analyser program, reads back four of the five protocols. A frame reader of our own reads Ethernet. **[Try it in your browser](https://xiuruichen.github.io/Jane-Street-ASIC/live.html)**: load the five in any order, or starve the sound queue and watch the comparison fail.
+
+Two things make this possible. The engines share no resource that one can take from the other (section 4). And a protocol is a short program, because the hard parts are hardware.
+
+### Why the programs are short
 
 A Raspberry Pi PIO state machine can send 10 Mb/s Manchester code. Raspberry Pi publishes [the program](https://github.com/raspberrypi/pico-examples/blob/master/pio/manchester_encoding/manchester_encoding.pio) (`manchester_tx`). It handles every bit in software: fetch a bit, branch on it, drive one half, drive the other half. That is **4 instructions per bit, or 128 for a 32-bit word**.
 
@@ -20,7 +40,7 @@ word_loop:
 
 That is **5 instructions for the same 32 bits**, and the frame check sequence is computed on the way through. The engine is busy for 15 of every 192 clocks. The other 52 instructions of the program send the preamble, the FCS, the end-of-frame pulse, the interframe gap and the idle link pulses that a real Ethernet port expects.
 
-Nothing in the chip is called Ethernet. `out line` goes through a line coder that the program has set to "Manchester, differential", and past a CRC unit that the host has loaded with the Ethernet polynomial. Set the same two units to "NRZI, stuff after six ones" and to USB's CRC-5 and CRC-16, and the engine sends and receives low-speed USB packets. That is the whole design:
+Nothing in the chip belongs to Ethernet. `out line` goes through a line coder that the program has set to "Manchester, differential", and past a CRC unit that the host has loaded with the Ethernet polynomial. Set the same two units to "NRZI, stuff after six ones" and to USB's CRC-5 and CRC-16, and the engine sends and receives low-speed USB packets. That is the whole design:
 
 > **Lyrebird is a small array of timing-exact engines, like PIO, in which line coding, CRC, clock recovery and packet matching are programmable hardware that no protocol owns.**
 
@@ -30,7 +50,7 @@ The result is 102 firmware programs in 60 protocol families on one fixed chip. T
 
 1. **Generic line machinery beats protocol blocks.** One coder, one CRC unit with two banks and one resynchronising divider cover USB, Ethernet, CAN transmit, HDLC, FlexRay and others (section 3).
 2. **You can read the timing off the program.** An instruction takes one tick plus its `delay` field, and a stall never uses up the delay. This is proven for every program, not tested on some (section 4).
-3. **One engine cannot disturb another.** Shared memory runs on a fixed time schedule. Two machine-checked proofs on the RTL, joined by a short written argument, cover the whole chip under four rules that we list (section 4).
+3. **One engine cannot disturb another.** The picture above is one run. Behind it, shared memory runs on a fixed time schedule. Two machine-checked proofs on the RTL, joined by a short written argument, cover the whole chip under four rules that we list (section 4).
 4. **The programs run on the gates.** We replay the firmware test suite, pin for pin, on the netlist of the closed layout (section 5).
 
 ### Words used below
@@ -110,7 +130,7 @@ The proof has four rules, and each one names a deliberate way for engines to tal
 - the engines' rings do not overlap in memory and are not chained into each other;
 - the host does not pop the other engine's receive queue, and if it pushes data to that engine, the engine's output ring is on in both cases or off in both.
 
-**Isolation makes live reload safe.** One engine plays 48 kHz I2S audio. Meanwhile the host stops the other engine and gives it a new protocol, five times in 11 ms: FlexRay, 10BASE-T Ethernet, WS2812, DMX512, USB Power Delivery. An independent decoder reads each of the five. Every edge of the audio falls on the same clock as in a run where the other engine is left alone. The model, the RTL and the signed-off gates agree on all 680,714 clocks ([test](../../sw/tests/test_fw_live_swap.py), [how to reload](../host.md#reloading-one-engine-while-the-other-runs)).
+**Isolation makes live reload safe.** The run in section 1 is a test of this. It also showed what a reload has to do. A restart clears the program counter and the queues, but not the registers, the line settings or the pin levels. Without a clean-up, the previous program leaks into the next one. So the host first runs a short clean-up program on the stopped engine. A test dirties an engine on purpose and checks that after the clean-up its state equals that of an engine that never ran, apart from three things a new program cannot see and one that it can: side-set pins that the old program used stay driven low ([test](../../sw/tests/test_fw_live_swap.py), [how to reload](../host.md#reloading-one-engine-while-the-other-runs)).
 
 **The proofs are tested too.** 46 bugs planted in the RTL must each make a proof fail, and all 46 do ([`formal/mutate.py`](../../formal/mutate.py)). Seven of them open a hidden path between the engines, such as a memory rota that skips a slot nobody needs. That one is a tempting optimisation, and it would break the isolation.
 

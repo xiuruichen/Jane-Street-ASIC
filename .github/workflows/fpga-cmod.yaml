@@ -37,6 +37,11 @@ jobs:
         with:
           path: /home/runner/openxc7
           key: openxc7-${{ env.INSTALLER_REV }}
+      - name: Runtime libraries of the cached tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq libboost-program-options1.83.0 libboost-filesystem1.83.0 libboost-thread1.83.0 libboost-iostreams1.83.0 libpython3.12t64
+          for f in /home/runner/openxc7/bin/*; do ldd "$f" 2>/dev/null | grep "not found" && { echo "$f"; exit 1; }; done; true
       - name: Build the bitstream
         run: bash fpga/build.sh
       - uses: actions/upload-artifact@v4
@@ -44,3 +49,11 @@ jobs:
         with:
           name: cmod-a7
           path: fpga/out/*.*
+  self-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - run: sudo apt-get update -q && sudo apt-get install -yq verilator
+      - name: Run the board self-test on the simulated board
+        run: bash fpga/sim/run.sh

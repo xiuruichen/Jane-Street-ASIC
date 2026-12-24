@@ -196,8 +196,10 @@ def tally(tot: Counter, case: Case, info: dict) -> None:
             tot[k] += v
 
 
-def report(tot: Counter, fails: list, path: str | None) -> int:
-    res = dict(totals=dict(tot), n_fails=len(fails), fails=fails[:20])
+def report(tot: Counter, fails: list, a: argparse.Namespace) -> int:
+    """Prints the result and writes it to a.json. `run` holds the arguments, seeds included, that repeat the run."""
+    path = a.json
+    res = dict(run={k: str(v) for k, v in vars(a).items()}, totals=dict(tot), n_fails=len(fails), fails=fails)
     print(json.dumps(res, indent=1, sort_keys=True))
     if path:
         Path(path).write_text(json.dumps(res, indent=1, sort_keys=True) + "\n")
@@ -215,13 +217,20 @@ def main() -> int:
     a = ap.parse_args()
     tot, fails = Counter(), []
     for seed in range(a.seed_from, a.seed_to):
-        for case in cases(seed, a.steps, a.ops):
+        try:
+            todo = list(cases(seed, a.steps, a.ops))
+        except Exception as err:        # a broken stimulus is a failure of the campaign, and the other seeds still run
+            fails.append(dict(seed=seed, error=repr(err)))
+            print("FAIL", fails[-1], flush=True)
+            continue
+        tot["seeds"] += 1
+        for case in todo:
             n, first, bad, info = verdict(a.bin, case)
             tally(tot, case, info)
             if n or bad:
                 fails.append(dict(case=case.name, seed=seed, lockstep_clks=n, first_clk=first, scoreboard=bad))
                 print("FAIL", fails[-1], flush=True)
-    return report(tot, fails, a.json)
+    return report(tot, fails, a)
 
 
 if __name__ == "__main__":

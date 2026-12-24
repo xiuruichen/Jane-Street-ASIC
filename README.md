@@ -1,6 +1,6 @@
 # Lyrebird: a protocol-emulator ASIC
 
-[Write-up](docs/writeup/lyrebird.md) · [Film (1 min)](https://xiuruichen.github.io/Jane-Street-ASIC/lyrebird.mp4) · [Live reload demo](https://xiuruichen.github.io/Jane-Street-ASIC/live.html) · [Playground in the browser](https://xiuruichen.github.io/Jane-Street-ASIC/playground.html) · [Website](https://xiuruichen.github.io/Jane-Street-ASIC/) · [Protocol matrix](docs/protocols.md) · [Instruction set](docs/isa.md)
+[One-page summary](docs/summary.md) · [Write-up](docs/writeup/lyrebird.md) · [Film (1 min)](https://xiuruichen.github.io/Jane-Street-ASIC/lyrebird.mp4) · [Live reload demo](https://xiuruichen.github.io/Jane-Street-ASIC/live.html) · [Playground in the browser](https://xiuruichen.github.io/Jane-Street-ASIC/playground.html) · [Website](https://xiuruichen.github.io/Jane-Street-ASIC/) · [Protocol matrix](docs/protocols.md) · [Instruction set](docs/isa.md)
 
 **A small array of cycle-exact bit engines that speaks serial protocols as firmware, with line coding, CRC and clock recovery in programmable hardware instead of in the program.**
 
@@ -14,12 +14,12 @@ What is different from a PIO-style engine:
 
 - **Fewer instructions per bit.** Raspberry Pi's [PIO program](https://github.com/raspberrypi/pico-examples/blob/master/pio/manchester_encoding/manchester_encoding.pio) spends 4 instructions on every Manchester bit. Here, one `out line, 32` sends 32 coded bits and updates the CRC on the way. The same coder does NRZ, NRZI, bit stuffing and differential pairs, and the CRC unit takes any polynomial.
 - **Timing you can read.** An instruction takes one tick (one period of the engine's clock divider) plus the delay written in it, unless it has to wait for data or a pin. A formal proof shows this for every possible program.
-- **Engines that do not disturb each other.** Shared memory runs on a fixed rota. Load any program into one engine, and no edge of the other moves, as long as four rules keep the two from sharing pins, flags or queues. This is proven on the RTL of the whole chip ([the rules](docs/verification/formal.md#isolation-between-the-engines)). The run above is one [test](sw/tests/test_fw_live_swap.py) of it.
+- **Engines that do not disturb each other.** Shared memory runs on a fixed rota. Load any program into one engine, and no edge of the other moves, as long as four rules keep the two from sharing pins, flags or queues. Two machine-checked proofs on the RTL, joined by a short written argument, cover the whole chip ([the rules](docs/verification/formal.md#isolation-between-the-engines)). The run above is one [test](sw/tests/test_fw_live_swap.py) of it.
 - **Decisions at packet speed.** Waits have timeouts, `MATCH` compares the newest 16 bits under a mask, and `JTAB` jumps through a table in the program.
 
 No block in the chip is dedicated to one protocol. USB, Ethernet, CAN, FlexRay, I2C and the rest are programs.
 
-If you have five minutes, read sections 1, 2 and 7 of the [write-up](docs/writeup/lyrebird.md).
+Short of time? Read the [one-page summary](docs/summary.md), then section 1 of the [write-up](docs/writeup/lyrebird.md).
 
 ## Status at a glance
 

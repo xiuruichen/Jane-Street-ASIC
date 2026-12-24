@@ -1,7 +1,7 @@
 # Lyrebird: protocols as firmware, with the hard parts in hardware
 
 Entry to the Jane Street protocol-emulator ASIC competition. IHP SG13 CMOS5L through Tiny Tapeout, 8x4 tiles, 60 MHz.
-[Repository](https://github.com/xiuruichen/Jane-Street-ASIC) · [Try it in the browser](https://xiuruichen.github.io/Jane-Street-ASIC/playground.html) · [Film (1 min)](https://xiuruichen.github.io/Jane-Street-ASIC/lyrebird.mp4)
+[One-page summary](../summary.md) · [Repository](https://github.com/xiuruichen/Jane-Street-ASIC) · [Try it in the browser](https://xiuruichen.github.io/Jane-Street-ASIC/playground.html) · [Film (1 min)](https://xiuruichen.github.io/Jane-Street-ASIC/lyrebird.mp4)
 
 ## 1. The idea in one picture
 
@@ -115,11 +115,11 @@ AI tools wrote both the reference model and the RTL (section 8). Agreement betwe
 | Does the RTL equal the model? | Lockstep: random programs, random power-up state and random host traffic. 179 of the model's 206 state elements are compared on every clock; the other 27 sit inside the SPI and memory ports and are checked through the pins | 534 tests pass; one expected failure marks those 27 ([run 51195104791](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51195104791)) |
 | Do the *gates* equal the model? | The firmware tests replayed on the netlist of the layout | section 5 |
 | Does it hold for *all* programs? | Unbounded formal proofs on the RTL | timing contract, instruction fetch, reset, FIFOs, engine isolation, ring bounds |
-| Would we notice a bug? | Mutation testing: change the RTL of the coders, CRC, shifter, fetch, divider and memory rings in every way the tool knows, and require a test to fail. The engine's control logic has 22 bugs planted by hand instead, all caught | 3,229 of 3,474 mutants killed on the frozen RTL; each of the 245 survivors is classified as equivalent. The campaign first exposed 36 mutants that our bench missed, and we closed that hole ([tables and runs](../verification/mutations.md#generated-campaigns-in-total)) |
+| Would we notice a bug? | Mutation testing: change the RTL in every way the tool knows, and require a test to fail. The engine's control logic has 22 bugs planted by hand instead | 3,229 of 3,474 mutants killed; the other 245 are classified as equivalent. All 22 planted bugs caught ([tables, and the hole this exposed](../verification/mutations.md#generated-campaigns-in-total)) |
 
 **The timing contract is a theorem.** For any program, an instruction retires on exactly the (1 + delay)-th divider tick after the one before it, unless it stalls. A stalled instruction changes nothing and keeps its delay. The solver proves this from any power-up state, with no limit on run length.
 
-**Isolation is a theorem about the whole chip.** Under four rules, listed below, load any other program and any other configuration into one engine: the pins of the other engine do not change, on any clock. The proof compares two copies of the machine. The host sends both the same frames on the same clocks, but the words meant for the first engine may differ in every bit. The proof comes in two halves that meet at the engine's ports:
+**Isolation is proven for the whole chip, in two halves.** Under four rules, listed below, load any other program and any other configuration into one engine: the pins of the other engine do not change, on any clock. The proof compares two copies of the machine. The host sends both the same frames on the same clocks, but the words meant for the first engine may differ in every bit. The two halves meet at the engine's ports, where a [short written argument](../verification/formal.md#isolation-between-the-engines) joins them:
 
 1. *The engine.* Two copies of the real engine get the same inputs. All their state and all their outputs stay equal.
 2. *Everything around it.* Two copies of the real chip, with SPI host, registers, memory rota, rings and pin logic, in which both engines are replaced by a black box that may do anything at all. One black box behaves the same in both copies, the other does not. Every input of the first one, and every pin it owns, stays equal.
@@ -135,7 +135,7 @@ The proof has four rules, and each one names a deliberate way for engines to tal
 
 **Isolation makes live reload safe.** The run in section 1 is a test of this. It also showed what a reload has to do. A restart clears the program counter and the queues, but not the registers, the line settings or the pin levels. Without a clean-up, the previous program leaks into the next one. So the host first runs a short clean-up program on the stopped engine. A test changes every kind of state in an engine on purpose, reloads it, and compares it with an engine that never ran. A new program can see one difference: if the old program used side-set pins, the new program's side-set pins are driven low from its configuration on, not from its first instruction on ([test](../../sw/tests/test_fw_live_swap.py), [how to reload](../host.md#reloading-one-engine-while-the-other-runs)).
 
-**The proofs are tested too.** 46 bugs planted in the RTL must each make a proof fail, and all 46 do ([`formal/mutate.py`](../../formal/mutate.py)). Seven of them open a hidden path between the engines, such as a memory rota that skips a slot nobody needs. That one is a tempting optimisation, and it would break the isolation.
+**The proofs are tested too.** 46 bugs planted in the RTL must each make a proof fail, and all 46 do ([`formal/mutate.py`](../../formal/mutate.py)). Seven of them open a hidden path between the engines through the shared logic ([list](../verification/formal.md#planted-bug-kills-formalmutatepy-patches-applied-to-a-copy-of-rtl), marked N2), such as a memory rota that skips a slot nobody needs. That one is a tempting optimisation, and it would break the isolation.
 
 **Signals we did not make.** A test that generates its own input can share a misunderstanding with the program. So we also replay 31 public logic-analyzer recordings of real devices into the chip's pins: RFID cards, remote controls, a PC keyboard, lighting controllers, a CAN board and the CAN bus of a boat. For the 15 RFID cards, one engine reads the card while the other listens to the serial port of the commercial reader that was reading it at the time, and the two report the same tag number for every card. All results, including the frames we lose, are in [`real-captures.md`](../verification/real-captures.md).
 
@@ -197,7 +197,13 @@ Five lessons may help others on this process.
 
 **Routing is the limit, not area.** Signals may use Metal2 to Metal4 only, so Metal3 is the only horizontal layer. Our first three-engine floorplan filled 63 % of the free area, as predicted, and could not be routed: Metal3 was at 95 to 100 % of its usable capacity. That result set the engine count to two.
 
-**The process files leave out most of the wire load.** The first real chip missed the slow corner by 3.1 ns, and later builds showed a strange pattern: the repair tool reported +0.82 ns and stopped, then the final extraction found -3.63 ns on the same netlist. We fitted wire capacitance to 23,013 extracted nets. The values in the technology file are about half of the real ones (0.92 against 2.15 × 10⁻⁴ pF/µm on Metal3), because they contain no coupling to neighbouring wires. With the fitted values, the tool's own estimate becomes -4.03 ns, so it now sees the problem and repairs it. Any dense design on this process can use the same few lines of configuration ([method and values](../research/rc-correlation.md)).
+**The process files leave out about half of the wire load.**
+
+- *Symptom.* The timing repair tool reported +0.82 ns and stopped. The final extraction then found -3.63 ns on the same netlist.
+- *Cause.* The technology file has no coupling between neighbouring wires. On Metal3 it gives 0.92 × 10⁻⁴ pF/µm; a fit to 23,013 extracted nets gives 2.15.
+- *Fix.* We put the fitted values into the configuration. The tool's own estimate becomes -4.03 ns, so it sees the problem and repairs it.
+
+Any dense design on this process can use the same few lines ([method and values](../research/rc-correlation.md)).
 
 A second default hurt in the same way. The cell library asks for at most 8 loads per output, and that silently overrides the flow's own setting. Raising it to 32 improved the estimated slack before routing from +0.26 to +1.50 ns ([commit with the measurement](https://github.com/xiuruichen/Jane-Street-ASIC/commit/90f6e7e)).
 

@@ -79,12 +79,13 @@ The data memory is modelled as one word at an address the solver chooses, which 
 
 ## Planted-bug kills (`formal/mutate.py`, patches applied to a copy of rtl/)
 
-41 of 41 killed (CI step "Planted-bug kills" of the [`formal` workflow](https://github.com/xiuruichen/Jane-Street-ASIC/actions/workflows/formal.yaml)). Timing uses effective delay: injected EXEC ignores the encoded delay. Overflow sticks until reset or a host write of one to FLAGS bit 4, which wins even on a simultaneous overflow. The non-interference proof compares the pending EXEC word only while valid, proves it preserves the IRQ restriction, and checks same-cycle TX acceptance independently of FIFO fullness.
+46 of 46 killed ([run 51217071602](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51217071602), step "Planted-bug kills"). Timing uses effective delay: injected EXEC ignores the encoded delay. Overflow sticks until reset or a host write of one to FLAGS bit 4, which wins even on a simultaneous overflow. The non-interference proof compares the pending EXEC word only while valid, proves it preserves the IRQ restriction, and checks same-cycle TX acceptance independently of FIFO fullness.
 
 | Mutant | Property broken |
 |---|---|
 | T-stall-consumes-delay, T-delay-off-by-one, T-delay-decrement-2, T-stall-moves-pc, T-injected-delay | T1-T3 |
 | C-ack-loses-to-overflow | C5 |
+| I-write-refetch-1-clk, I-write-no-refetch, I-restart-no-refetch, I-no-tick-guard, I-exec-word-lost | I1-I3 |
 | R-x-not-reset, R-smask-sh-not-reset, R-pc-not-reset | E1 |
 | R-fifo-count-not-reset (FIFO), R-osr-cnt-not-reset (IN/OUT), R-ovf-not-reset (FIFO/IN), R-stalled-not-reset (WAIT), R-irq-set-not-reset (IRQ) | E1 |
 | N-irq-leaks-into-jmp, N-irq-leaks-into-delay, N-irq-leaks-into-wait-pin (WAIT), N-irq-leaks-into-rx-fifo (FIFO/IN), N-irq-leaks-into-osr (OUT), N-dmem-data-leaks-into-pins, N-dmem-leaks-into-tx-pull (FIFO/OUT) | N1 |

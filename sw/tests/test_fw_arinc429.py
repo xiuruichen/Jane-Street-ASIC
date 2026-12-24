@@ -1,7 +1,7 @@
 """ARINC 429 transmitter (arinc429_tx.pasm), checked by an independent BPRZ decoder.
 
 The decoder reads only the two pin waveforms (Data A on P14, Data B on P15, one level per clk)
-and the constants below. It does not read the program, its defines or the word packing helper.
+and the constants below. It does not read the program, its defines or any packing helper.
 sigrok has no ARINC 429 decoder.
 
 Constants (ARINC 429 high speed, 100 kbit/s, as recalled from ARINC Specification 429; the
@@ -11,12 +11,14 @@ primary text is paywalled and was not read):
   Layout (wire bits 1-32): label 1-8 (MSB first), SDI 9-10, data 11-29 (LSB first),
   SSM 30-31, parity 32 (odd over all 32 bits).
 
+The host supplies bits 0-30 of each word (wire bits 1-31). Bit 31 is ignored, and the engine
+generates wire bit 32. The test expected values come from the odd-parity rule above, not from
+the program.
+
 Anchor: the Rust arinc429 crate test vector 0xE01F4050 (label octal 012 ground speed,
 data 2000, SSM 3, SDI 0, odd parity). The crate writes wire bit k at integer bit k-1 with the
 label bit-reversed. Anchor source: https://docs.rs/arinc429 (third party, not the standard).
 """
-import dataclasses
-
 import pytest
 
 from fw_helpers import Bench, build
@@ -34,10 +36,11 @@ def wire_bits(word32):
     return [(word32 >> k) & 1 for k in range(32)]
 
 
-def odd_word(value):
-    """Set bit 31 so that the 32-bit word has an odd number of ones."""
-    v = value & 0x7FFFFFFF
-    return v | (0 if bin(v).count("1") % 2 == 1 else 1 << 31)
+def expected_wire(word32):
+    """32 wire bits for a host word: data = integer bits 0-30, parity = odd over wire bits 1-31."""
+    bits = wire_bits(word32 & 0x7FFFFFFF)
+    bits[31] = 1 if sum(bits[:31]) % 2 == 0 else 0
+    return bits
 
 
 def simulate(words):
@@ -92,10 +95,6 @@ def decode(wa, wb):
     return words
 
 
-def as_word(bits):
-    return sum(b << k for k, b in enumerate(bits))
-
-
 def fields(bits):
     """Decode a wire-bit list with the spec layout (label MSB first, data LSB first)."""
     label = sum(bits[k] << (7 - k) for k in range(8))          # wire bit 1 is label MSB
@@ -115,15 +114,23 @@ def test_published_word_e01f4050_decodes_to_ground_speed():
     assert got[0]["parity_ok"]
 
 
-def test_two_words_with_odd_parity_and_4_bit_gap():
-    w1 = odd_word(0x0000_0001)
-    w2 = odd_word(0x1234_5678)
+def test_engine_parity_two_words_and_4_bit_gap():
+    # host bit 31 is 0 in w1 and 1 in w2 (ignored); engine must still send odd parity
+    w1 = 0x0000_0001
+    w2 = 0x9234_5678
     wa, wb = simulate([w1, w2])
     got = decode(wa, wb)
-    assert [g["bits"] for g in got] == [wire_bits(w1), wire_bits(w2)]
+    assert [g["bits"] for g in got] == [expected_wire(w1), expected_wire(w2)]
     assert all(g["parity_ok"] for g in got)
-    # word starts 32 bits + 4 bit times apart: exact at 60 MHz
     assert got[1]["start"] - got[0]["start"] == PERIOD
+
+
+def test_engine_parity_for_patterns_with_even_and_odd_data_ones():
+    words = [0x0000_0000, 0x0000_0003, 0x7FFF_FFFF, 0x2AAA_AAAA]
+    wa, wb = simulate(words)
+    got = decode(wa, wb)
+    assert [g["bits"] for g in got] == [expected_wire(w) for w in words]
+    assert all(g["parity_ok"] for g in got)
 
 
 def test_negative_stretched_pulse_is_rejected():

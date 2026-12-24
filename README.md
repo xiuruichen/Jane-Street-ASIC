@@ -8,13 +8,13 @@ Entry to the [Jane Street protocol-emulator ASIC competition](https://blog.janes
 
 ![Two unbroken sine waves from one engine above five reloads of the other](docs/writeup/img/live-reload.svg)
 
-One engine plays 48 kHz sound while the host loads five protocols into the other, one after the next. No edge of the sound moves by even one clock, on the model, the RTL and the gates of the finished layout. [Repeat it in your browser](https://xiuruichen.github.io/Jane-Street-ASIC/live.html).
+One engine plays 48 kHz sound while the host loads five protocols into the other, one after the next. No edge of the sound moves by even one clock, on the model, the RTL and the gates of the finished layout ([gate run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51246724000)). [Repeat it in your browser](https://xiuruichen.github.io/Jane-Street-ASIC/live.html).
 
 What is different from a PIO-style engine:
 
 - **Fewer instructions per bit.** Raspberry Pi's [PIO program](https://github.com/raspberrypi/pico-examples/blob/master/pio/manchester_encoding/manchester_encoding.pio) spends 4 instructions on every Manchester bit. Here, one `out line, 32` sends 32 coded bits and updates the CRC on the way. The same coder does NRZ, NRZI, bit stuffing and differential pairs, and the CRC unit takes any polynomial.
-- **Timing you can read.** An instruction takes one tick (one period of the engine's clock divider) plus the delay written in it. A formal proof shows this for every possible program.
-- **Engines that do not disturb each other.** Shared memory runs on a fixed rota. Load any program into one engine, and no edge of the other moves, unless the two are told to talk. This is proven on the RTL of the whole chip ([scope](docs/verification/formal.md#isolation-between-the-engines)). The run above is one [test](sw/tests/test_fw_live_swap.py) of it.
+- **Timing you can read.** An instruction takes one tick (one period of the engine's clock divider) plus the delay written in it, unless it has to wait for data or a pin. A formal proof shows this for every possible program.
+- **Engines that do not disturb each other.** Shared memory runs on a fixed rota. Load any program into one engine, and no edge of the other moves, as long as four rules keep the two from sharing pins, flags or queues. This is proven on the RTL of the whole chip ([the rules](docs/verification/formal.md#isolation-between-the-engines)). The run above is one [test](sw/tests/test_fw_live_swap.py) of it.
 - **Decisions at packet speed.** Waits have timeouts, `MATCH` compares the newest 16 bits under a mask, and `JTAB` jumps through a table in the program.
 
 No block in the chip is dedicated to one protocol. USB, Ethernet, CAN, FlexRay, I2C and the rest are programs.
@@ -32,10 +32,10 @@ If you have five minutes, read sections 1, 2 and 5 of the [write-up](docs/writeu
 | Model and assembler | ✅ | `sw/lyrebird/`: 2,228 tests pass, none skipped ([run 51248870421](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51248870421)) |
 | RTL equals model | ✅ | Lockstep on random programs: 534 tests pass; one expected failure marks the 27 state elements that are checked only through the pins ([run 51195104791](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51195104791)) |
 | Formal proofs | ✅ | Timing contract, instruction fetch, reset, FIFOs, chip-level engine isolation, ring bounds; 46 of 46 planted bugs caught ([formal](docs/verification/formal.md)) |
-| Mutation testing | ✅ | 3,229 of 3,474 mutants killed on the frozen RTL; all 245 survivors classified as equivalent ([mutations](docs/verification/mutations.md)) |
+| Mutation testing | ✅ | Coders, CRC, shifter, fetch, divider and memory rings: 3,229 of 3,474 generated mutants killed, all 245 survivors classified as equivalent. Engine control logic: 22 of 22 hand-planted bugs caught ([mutations](docs/verification/mutations.md)) |
 | FPGA or silicon | ⏳ | None yet. A bitstream for a Cmod A7-35T builds in CI at 40 MHz ([fpga](fpga/README.md)). It has not run on a board |
 
-The RTL freezes by Jan 12, 2027. After that, only firmware and documents change.
+The RTL has not changed since `v5-closes`. Only firmware, tests and documents change now.
 
 ## Quick start
 

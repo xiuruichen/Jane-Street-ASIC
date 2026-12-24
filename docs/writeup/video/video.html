@@ -1,0 +1,110 @@
+<!doctype html><meta charset="utf-8"><title>Lyrebird in 90 seconds</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400&display=block">
+<style>body{margin:0;background:#000}canvas{display:block;width:100vw}</style>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+/* draw(t) paints the film at second t. build_video.py puts the data in window.D and saves every frame.
+   Two typefaces, white and grey on black, and one colour that only ever means "this is changing now". */
+const c = document.getElementById("c"), x = c.getContext("2d");
+const FG = "#fff", DIM = "#7a7a7a", FAINT = "#333", LIVE = "#ff4d00", SANS = "Geist", MONO = '"Geist Mono"';
+const L = 140, R = 1780;
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = (v) => 1 - (1 - clamp(v)) ** 3;
+const int = (n) => Math.round(n).toLocaleString("en-US");
+function text(s, px, py, size, { color = FG, font = SANS, align = "left", weight = font === SANS ? 500 : 400 } = {}) {
+  x.fillStyle = color; x.font = `${weight} ${size}px ${font}`; x.letterSpacing = font === SANS ? `${-size * 0.035}px` : "0px"; x.textAlign = align;
+  x.fillText(s, px, py);
+}
+const at = (ch, t) => { let lo = 0, hi = ch.length - 1, r = 0; while (lo <= hi) { const m = (lo + hi) >> 1; if (ch[m][0] <= t) { r = m; lo = m + 1; } else hi = m - 1; } return r; };
+function wire(ch, t0, t1, px, w, yHi, yLo, color, width = 2.5, shown = 1) {
+  const X = (t) => px + (t - t0) / (t1 - t0) * w, stop = t0 + (t1 - t0) * shown;
+  let i = at(ch, t0), y = ch[i][1] ? yHi : yLo;
+  x.strokeStyle = color; x.lineWidth = width; x.lineJoin = "miter"; x.beginPath(); x.moveTo(px, y);
+  for (i++; i < ch.length && ch[i][0] < stop; i++) { const n = ch[i][1] ? yHi : yLo; x.lineTo(X(ch[i][0]), y); x.lineTo(X(ch[i][0]), n); y = n; }
+  x.lineTo(X(stop), y); x.stroke();
+}
+
+// -- scenes: [seconds, painter(time inside the scene)], joined by hard cuts ------------------------------------------
+function title(t) {
+  text("Lyrebird", L - 8, 585, 200);
+  if (t > 1.6) text("Wire protocols as programs.", L, 690, 48, { color: DIM });
+}
+
+const RUN = 26;                                             // seconds the playhead takes for the 10 ms
+function reload(t) {
+  const D = window.D, X = (clk) => L + clk / D.end * (R - L), now = clamp((t - 1.5) / RUN) * D.end;
+  text("engine 0", L, 160, 26, { font: MONO, color: DIM });
+  text("48 kHz stereo", R, 160, 26, { font: MONO, color: DIM, align: "right" });
+  [[1, 235], [2, 335]].forEach(([k, y0]) => {
+    x.strokeStyle = FG; x.lineWidth = 2.5; x.lineJoin = "round"; x.beginPath();
+    let first = true;
+    for (const s of D.sound) { if (s[0] > now) break; const y = y0 - s[k] / 32768 * 42; first ? x.moveTo(X(s[0]), y) : x.lineTo(X(s[0]), y); first = false; }
+    x.stroke();
+  });
+  text("engine 1", L, 455, 26, { font: MONO, color: DIM });
+  text((now / 60000).toFixed(2) + " ms", R, 455, 26, { font: MONO, color: DIM, align: "right" });
+  let live = null;
+  for (const s of D.swaps) {
+    const [halt, begin, end] = s.span;
+    if (now > halt) { live = s; x.fillStyle = LIVE; x.fillRect(X(halt), 484, X(Math.min(now, begin)) - X(halt), 6); }
+    if (now > begin) { x.fillStyle = FG; x.fillRect(X(begin), 484, X(Math.min(now, end)) - X(begin), 6); }
+  }
+  if (live) {
+    const [, begin, end] = live.span, on = now > begin;
+    text(live.label.split(",")[0], L - 4, 660, 110, { color: on ? FG : FAINT });
+    if (on) live.pins.forEach((n, i) => { const y = live.pins.length > 1 ? 730 + 74 * i : 767; wire(D.nets[n], live.view, live.view + live.width, L, R - L, y, y + 46, FG, 2.5, ease((now - begin) / (end - begin) * 2.5)); });
+    else text("loading " + live.program + " instructions", L, 780, 34, { font: MONO, color: LIVE });
+  }
+  const n = D.edges.reduce((s, e) => s + (e <= now ? 1 : 0), 0);
+  text(int(n).padStart(6, " ") + " sound edges", L, 965, 34, { font: MONO });
+  text("0 moved", R, 965, 34, { font: MONO, align: "right" });
+}
+
+const OURS = ["word_loop:", "    pull block", "    out line, 32", "    sub x, 1", "    jmp !x last_word", "    jmp word_loop"];
+function code(t) {
+  const D = window.D, e = D.swaps[1], b = t > 3;
+  text("32 bits of 10 Mb/s Manchester", L, 160, 26, { font: MONO, color: DIM });
+  text("128", L - 10, 440, 260, { color: b ? FAINT : FG });
+  text("instructions, RP2040 PIO", L, 510, 30, { font: MONO, color: DIM });
+  if (!b) return;
+  text("5", 960, 440, 260);
+  text("instructions, Lyrebird", 970, 510, 30, { font: MONO, color: DIM });
+  if (t > 5) OURS.forEach((l, i) => text(l, 970, 590 + i * 44, 32, { font: MONO, color: i === 2 && t > 6.5 ? LIVE : FG }));
+  if (t > 6.5) {
+    text("coded and CRC'd in hardware", R, 678, 26, { font: MONO, color: LIVE, align: "right" });
+    const s = clamp((t - 6.5) / 4);
+    wire(D.nets.p, e.view, e.view + 420, L, R - L, 880, 916, FG, 2.5, s); wire(D.nets.n, e.view, e.view + 420, L, R - L, 944, 980, FG, 2.5, s);
+  }
+}
+
+function blind(t) {
+  const B = window.D.blind;
+  text(B.line, L, 160, 26, { font: MONO, color: DIM });
+  B.rows.forEach((r, i) => {
+    if (t < 1 + i * 0.35) return;
+    const px = i < 8 ? L : 990, y = 270 + (i & 7) * 74;
+    text(r.name, px, y, 40); text(r.result, px + 790, y, 28, { font: MONO, align: "right", color: r.good ? FG : r.bad ? LIVE : DIM });
+  });
+  if (t > 7.5) text(B.sum, L, 965, 64);
+}
+
+function gates(t) {
+  const im = window.D.img, z = 1.35 - 0.35 * ease(t / 7), W = 1640, H = W * im.height / im.width;
+  x.save(); x.beginPath(); x.rect(L, 110, W, H); x.clip(); x.filter = "grayscale(1) contrast(1.35) brightness(.8)";
+  x.drawImage(im, 960 - W * z / 2, 110 + H / 2 - H * z / 2, W * z, H * z); x.restore();
+  text("587 million clocks on the final gates. 0 differences.", L - 2, 890, 58);
+  if (t > 2) text("107 program files   IHP 130 nm   8x4 tiles   60 MHz   precheck pass", L, 965, 30, { font: MONO, color: DIM });
+}
+
+function end(t) {
+  text("Run it in your browser.", L - 5, 560, 130);
+  text("xiuruichen.github.io/Jane-Street-ASIC", L, 660, 40, { font: MONO, color: DIM });
+}
+
+const film = () => [[4, title], [29.5, reload], [12, code], ...(window.D.blind ? [[13, blind]] : []), [8, gates], [5, end]];
+window.total = () => film().reduce((s, [d]) => s + d, 0);
+window.draw = (t) => {
+  x.fillStyle = "#000"; x.fillRect(0, 0, 1920, 1080);
+  for (const [d, f] of film()) { if (t < d) { f(t); break; } t -= d; }
+  text("simulation", R, 1035, 22, { font: MONO, color: "#5c5c5c", align: "right" });
+};
+</script>

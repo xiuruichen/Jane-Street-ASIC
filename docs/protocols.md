@@ -189,7 +189,17 @@ All other firmware runs unchanged at divider 2 (the whole firmware suite passes 
 
 ## P12 breadth batches (rows 54 on)
 
-**Running total: 102 programs** (row 102 is `flexray_tx`, a new family; distinct line protocols and physical layers among them: rows 72, 76, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99 and 100 are new protocols in this stretch; rows 73, 74, 75, 77, 78 and 79 are device variants on the one I2C controller and are tagged as such in their rows) after batch 3 and the first task B programs (53 above + rows 55 to 100 with row 59 reworked; row 68 is `i2c_multimaster`, row 69 is `can_ack_node`, row 70 is `smbus_host`, row 71 is `onewire_search`, row 72 is `spdif_tx`, row 73 is `ds1307_rtc`, row 74 is `lm75_ctl`, row 75 is `nunchuk_poll`, row 76 is `dcc_tx`, row 77 is `tca6408a_gpio`, row 78 is `edid_read`, row 79 is `pcf8563_rtc`, row 80 is `ssi_encoder`, row 81 is `ir_rc5_rx`, row 82 is `dmx512_rx`, row 83 is `ir_sirc_rx`, row 84 is `dcf77_tx`, row 85 is `pt2262_tx`, row 86 is `tdm_audio_tx`, row 87 is `qi_tx`, row 88 is `quadrature_dec`, row 89 is `maple_tx`, row 90 is `t55xx_write`, row 91 is `lpc_host`, row 92 is `miller_pcd_tx`, row 93 is `iec_talker`, row 94 is `usbpd_bmc_tx`; its helper `spdif_line.pasm` is the second engine of the same program and is not counted; the 61 after batch 2 grew by the five rows 63 to 67; this is the single running total). `ws2811_tx.pasm` exists with its own test (`test_fw_p11_sensors.py`, sigrok `rgb_led_ws281x`) but is NOT counted: it is the WS2812 encoding at 400 kHz, the same decoder and the same file structure as `ws2812_tx.pasm`, i.e. a rate variant. 107 `.pasm` files in `sw/firmware`, 102 counted. **The counting rule (one rule):** a program is a `.pasm` file that has its own test and an independent oracle, except five files that are not counted: `uart_tx.pasm` and `uart_rx.pasm` (the early plain-ISA UARTs, superseded by the `_line` versions), `ws2811_tx.pasm` (a rate variant of `ws2812_tx.pasm`), `spdif_line.pasm` (the second engine of `spdif_tx`) and `spi_sink.pasm` (a test-support receiver used by the SPI chain test and the `v0-safe` gate-level replay). Same counting rule: one `.pasm` file, its own test, an independent oracle; the test is `sw/tests/test_fw_p11_sensors.py` and runs at the real 60 MHz clock. "Self-oracle" means a model written from the data sheet inside the test, separate from the firmware. The Python suite runs in CI (`.github/workflows/sw.yaml`, sharded, oracles required).
+**102 programs count, out of 107 `.pasm` files in `sw/firmware`.** A program counts if it has its own test and an independent check. "Self-oracle" in the tables means a model written from the data sheet inside the test, separate from the firmware. Five files are not counted:
+
+| File | Why it is not counted |
+|---|---|
+| `uart_tx.pasm`, `uart_rx.pasm` | early UARTs without the line coder, replaced by the `_line` versions |
+| `ws2811_tx.pasm` | `ws2812_tx.pasm` at another rate |
+| `spdif_line.pasm` | the second engine of `spdif_tx` |
+| `spi_sink.pasm` | a receiver that only supports the SPI chain test and a gate-level test |
+
+Rows marked "device variant" use a protocol that another row already covers. The write-up counts them as programs but not as families.
+
 
 | # | Protocol | Firmware | Instr. | Engines | Oracle | Rates / modes tested | Spec |
 |---|---|---|---|---|---|---|---|

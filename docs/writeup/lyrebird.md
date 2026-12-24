@@ -17,9 +17,9 @@ The chip has two engines. In this run engine 0 plays 48 kHz stereo sound. Over t
 | 10BASE-T Ethernet | 57 instructions | Manchester code, differential pair, CRC-32 | 0.72 ms |
 | WS2812 pixels | 4 instructions | fractional clock divider | 0.49 ms |
 | DMX512 lighting | 20 instructions | plain bits, a break queued behind the data | 0.56 ms |
-| USB Power Delivery | 139 instructions | NRZI, which gives its biphase code; the host supplies the CRC | 1.07 ms |
+| USB Power Delivery | 139 instructions | NRZI at twice the bit rate, which produces USB PD's biphase mark code; the host supplies the CRC | 1.07 ms |
 
-We compared every edge of the sound with a run in which engine 1 is never touched. They are the same, clock for clock. The test gives this result on the model, on the RTL and on the gates of the finished layout. sigrok, an open-source logic analyser program, reads back four of the five protocols. A frame reader of our own reads Ethernet. **[Try it in your browser](https://xiuruichen.github.io/Jane-Street-ASIC/live.html)**: load the five in any order, or starve the sound queue and watch the comparison fail.
+We compared every edge of the sound with a run in which engine 1 is never touched. They are the same, clock for clock. The [test](../../sw/tests/test_fw_live_swap.py) gives this result on the model, on the RTL and on the gates of the finished layout ([gate run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51246724000)). sigrok, an open-source logic analyser program, reads back FlexRay, WS2812, DMX512 and USB Power Delivery. A frame reader of our own reads Ethernet. **[Try it in your browser](https://xiuruichen.github.io/Jane-Street-ASIC/live.html)**: load the five in any order, or starve the sound queue and watch the comparison fail.
 
 Two things make this possible. The engines share no resource that one can take from the other (section 4). And a protocol is a short program, because the hard parts are hardware.
 
@@ -93,7 +93,7 @@ The line force shows how we worked. USB ends a packet by holding both wires low.
 | | RP2040 / RP2350 PIO | TI PRU (ICSSG, AM64x) | Lyrebird |
 |---|---|---|---|
 | Engines | 8 / 12 state machines | 2 PRU cores plus 4 auxiliary cores | 2 |
-| Program memory | 32 instructions, shared by 4 state machines | 12 KB per PRU core | 256 instructions per engine |
+| Program memory | 32 instructions, shared by 4 state machines, so a new program for one must fit beside the others | 12 KB per PRU core | 256 instructions per engine, private: this is what makes the reload in section 1 possible |
 | Manchester, NRZI, bit stuffing | in program code | in program code; Manchester decoding exists for sigma-delta inputs only | programmable hardware, both directions |
 | CRC | none in PIO; the DMA engine offers CRC-32 and CRC-16-CCITT | hardware for three fixed polynomials | hardware, any polynomial |
 | Clock recovery | in program code (`WAIT` on an edge) | in program code, or fixed-function capture units | divider re-centres on edges |
@@ -112,11 +112,11 @@ AI tools wrote both the reference model and the RTL (section 8). Agreement betwe
 | Does the RTL equal the model? | Lockstep: random programs, random power-up state and random host traffic. 179 of the model's 206 state elements are compared on every clock; the other 27 sit inside the SPI and memory ports and are checked through the pins | 534 tests pass; one expected failure marks those 27 ([run 51195104791](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51195104791)) |
 | Do the *gates* equal the model? | The firmware tests replayed on the netlist of the layout | section 5 |
 | Does it hold for *all* programs? | Unbounded formal proofs on the RTL | timing contract, instruction fetch, reset, FIFOs, engine isolation, ring bounds |
-| Would we notice a bug? | Mutation testing: change the RTL in every way the tool knows, and require a test to fail (coders, CRC, shifter, fetch, divider and memory rings) | 3,229 of 3,474 mutants killed on the frozen RTL; each of the 245 survivors is classified as equivalent. The campaign first exposed 36 mutants that our bench missed, and we closed that hole ([tables and runs](../verification/mutations.md#generated-campaigns-in-total)) |
+| Would we notice a bug? | Mutation testing: change the RTL of the coders, CRC, shifter, fetch, divider and memory rings in every way the tool knows, and require a test to fail. The engine's control logic has 22 bugs planted by hand instead, all caught | 3,229 of 3,474 mutants killed on the frozen RTL; each of the 245 survivors is classified as equivalent. The campaign first exposed 36 mutants that our bench missed, and we closed that hole ([tables and runs](../verification/mutations.md#generated-campaigns-in-total)) |
 
 **The timing contract is a theorem.** For any program, an instruction retires on exactly the (1 + delay)-th divider tick after the one before it, unless it stalls. A stalled instruction changes nothing and keeps its delay. The solver proves this from any power-up state, with no limit on run length.
 
-**Isolation is a theorem about the whole chip.** Load any other program and any other configuration into one engine. The pins of the other engine do not change, on any clock. The proof compares two copies of the machine. The host sends both the same frames on the same clocks, but the words meant for the first engine may differ in every bit. The proof comes in two halves that meet at the engine's ports:
+**Isolation is a theorem about the whole chip.** Under four rules, listed below, load any other program and any other configuration into one engine: the pins of the other engine do not change, on any clock. The proof compares two copies of the machine. The host sends both the same frames on the same clocks, but the words meant for the first engine may differ in every bit. The proof comes in two halves that meet at the engine's ports:
 
 1. *The engine.* Two copies of the real engine get the same inputs. All their state and all their outputs stay equal.
 2. *Everything around it.* Two copies of the real chip, with SPI host, registers, memory rota, rings and pin logic, in which both engines are replaced by a black box that may do anything at all. One black box behaves the same in both copies, the other does not. Every input of the first one, and every pin it owns, stays equal.
@@ -130,11 +130,11 @@ The proof has four rules, and each one names a deliberate way for engines to tal
 - the engines' rings do not overlap in memory and are not chained into each other;
 - the host does not pop the other engine's receive queue, and if it pushes data to that engine, the engine's output ring is on in both cases or off in both.
 
-**Isolation makes live reload safe.** The run in section 1 is a test of this. It also showed what a reload has to do. A restart clears the program counter and the queues, but not the registers, the line settings or the pin levels. Without a clean-up, the previous program leaks into the next one. So the host first runs a short clean-up program on the stopped engine. A test dirties an engine on purpose and checks that after the clean-up its state equals that of an engine that never ran, apart from three things a new program cannot see and one that it can: side-set pins that the old program used stay driven low ([test](../../sw/tests/test_fw_live_swap.py), [how to reload](../host.md#reloading-one-engine-while-the-other-runs)).
+**Isolation makes live reload safe.** The run in section 1 is a test of this. It also showed what a reload has to do. A restart clears the program counter and the queues, but not the registers, the line settings or the pin levels. Without a clean-up, the previous program leaks into the next one. So the host first runs a short clean-up program on the stopped engine. A test changes every kind of state in an engine on purpose, reloads it, and compares it with an engine that never ran. A new program can see one difference: if the old program used side-set pins, the new program's side-set pins are driven low from its configuration on, not from its first instruction on ([test](../../sw/tests/test_fw_live_swap.py), [how to reload](../host.md#reloading-one-engine-while-the-other-runs)).
 
 **The proofs are tested too.** 46 bugs planted in the RTL must each make a proof fail, and all 46 do ([`formal/mutate.py`](../../formal/mutate.py)). Seven of them open a hidden path between the engines, such as a memory rota that skips a slot nobody needs. That one is a tempting optimisation, and it would break the isolation.
 
-**Signals we did not make.** A test that generates its own input can share a misunderstanding with the program. So we also replay 31 public logic-analyzer recordings of real devices into the chip's pins: RFID cards, remote controls, a PC keyboard, lighting controllers, a CAN board and the CAN bus of a boat. For the 15 RFID cards, one engine reads the card while the other listens to the serial port of the commercial reader that was reading it at the time, and the two agree on every card. All results, including the frames we lose, are in [`real-captures.md`](../verification/real-captures.md).
+**Signals we did not make.** A test that generates its own input can share a misunderstanding with the program. So we also replay 31 public logic-analyzer recordings of real devices into the chip's pins: RFID cards, remote controls, a PC keyboard, lighting controllers, a CAN board and the CAN bus of a boat. For the 15 RFID cards, one engine reads the card while the other listens to the serial port of the commercial reader that was reading it at the time, and the two report the same number for every card. All results, including the frames we lose, are in [`real-captures.md`](../verification/real-captures.md).
 
 **What this found.** Five examples, and section 5 adds a sixth:
 
@@ -174,6 +174,19 @@ Method and full table: [`docs/verification/gate-level.md`](../verification/gate-
 | Tiny Tapeout precheck, with the main KLayout design rule table on the final GDS (density is not in that table) | pass |
 | Tiny Tapeout gate-level test | pass |
 | Logic cells / SRAM / core area | 0.605 / 0.179 / 1.208 mm² |
+| Power at 60 MHz, typical corner, the flow's default activity | 16 mW |
+
+Where the logic goes, after synthesis and before the layout tools add buffers:
+
+| Part | Area | Share |
+|---|---|---|
+| Two engines | 0.276 mm² | 69 % |
+| of which line coders, CRC units and clock dividers | 0.070 mm² | 17 % |
+| Host interface: SPI and configuration registers | 0.076 mm² | 19 % |
+| Memory rings and host access to memory | 0.044 mm² | 11 % |
+| Pins, synchronisers and the rest | 0.006 mm² | 1 % |
+
+The units that PIO does not have take a quarter of each engine. Layout then grows the logic by half, from 0.403 to 0.605 mm². Most of that is 0.171 mm² of buffers that fix setup and hold times.
 
 Five lessons may help others on this process.
 
@@ -185,7 +198,7 @@ A second default hurt in the same way. The cell library asks for at most 8 loads
 
 **Area-first synthesis turns fast adders back into slow ones.** The option that made the logic small enough to route also rebuilt our 32-bit adder as a ripple chain, 4.17 ns long. Writing a prefix adder out by hand and marking each node `keep` cut that to 1.76 ns.
 
-**The repair tool can build the critical path itself.** After one RTL change the slack fell to +0.667 ns. The worst path ran through 48 buffers in a row, 46 of them inserted by timing repair, each driving only the next. OpenROAD adds such buffers but does not remove them again. We wrote a replacement step that repairs, removes the chains, and repairs once more. With the same RTL, the longest chain went from 49 buffers to 9 and the slow corner from +0.667 to **+1.585 ns** ([method and comparison](timing-history.md#collapsing-the-repair-tools-own-buffer-chains)).
+**The repair tool can build the critical path itself.** After one RTL change the slack fell to +0.667 ns. The worst path ran through 48 buffers in a row, 46 of them inserted by timing repair, each driving only the next. OpenROAD adds such buffers but does not remove them again. We wrote a replacement step that repairs, removes the chains, and repairs once more. With the same RTL, the longest chain of any kind went from 49 buffers to 9 and the slow corner from +0.667 to **+1.585 ns** ([method and comparison](timing-history.md#collapsing-the-repair-tools-own-buffer-chains)).
 
 **When the voltage-drop tool fails, solve the grid yourself.** The flow's own step stops on a false short at the SRAM macros, in our chip and in the unmodified Tiny Tapeout SRAM example. We extract the power grid and the power of every cell from the layout, and a script of about 150 lines solves the resistor network. It works on any layout run ([`voltage-drop.md`](../verification/voltage-drop.md)).
 
@@ -209,7 +222,7 @@ Every layout run, including the ones that failed, is in [`spike-results.md`](../
 
 ### Was it designed for them, or is it flexible?
 
-The fair test is a protocol that arrives after the hardware is finished. **FlexRay** did. We chose the automotive bus after the `v3-closes` layout had closed. Its transmitter took 40 instructions and no hardware change. The 24-bit frame CRC was only a matter of loading other parameters. sigrok decodes the frames with both CRCs correct.
+The fair test is a protocol that arrives after the hardware is finished. **FlexRay** did. We chose the automotive bus after the `v3-closes` layout had closed. Its transmitter took 40 instructions and no hardware change. The chip computes the 24-bit frame CRC, which was only a matter of loading other parameters; the host computes the short header CRC. sigrok decodes the frames with both CRCs correct. Our constants came from that same decoder, so this shows that the hardware fits, not that we read the FlexRay specification correctly.
 
 Choosing our own test is still weaker than being given one, so after the RTL freeze people outside the project will pick protocols for us. We will publish what they asked for and what happened, failures included.
 
@@ -219,17 +232,18 @@ Some things do not fit, and the matrix says so. The receive coder removes stuffe
 
 AI tools wrote the code, tests and documents. Claude Code (Claude Opus and Claude Sonnet models) did most of the work. OpenAI Codex and OpenCode with a DeepSeek model reviewed and audited it. A human set the goals, made the decisions on scope and approved the milestones. The full list is in [`ai-tools.md`](../process/ai-tools.md).
 
-What made this workable was distrust, organised in advance:
+The working rules that mattered:
 
 - **Nobody marks their own work.** One agent implements and another reviews. At milestones a third scores the repository as a competition judge. The scores were harsh at first (verification: 3 out of 10), and the unedited log is public: [`judge-log.md`](../process/judge-log.md).
 - **Outside referees.** sigrok, scapy, tshark, CRC libraries and formal solvers do not share our misunderstandings.
 - **Decide on numbers.** Limits and fallbacks were written down before the run that tested them ([`risk-register.md`](../process/risk-register.md)).
 
-The main lesson: AI writes plausible RTL and plausible tests quickly, and both can be wrong in the same way. The clock-recovery bug in section 4 is the example. Time spent on independent checks paid back more than time spent on more code.
+The clock-recovery bug in section 4 shows why. AI tools had written the rule, the model and the RTL, so all three agreed and all three were wrong. Sweeping the sender's clock error over a range found it, because a receiver must work there no matter what the model says.
 
 ## 9. Known limitations
 
 - **No silicon and no FPGA run yet.** All results are from simulation, formal proof and layout analysis. A [bitstream](../../fpga/README.md) for a small Artix-7 board builds in CI at 40 MHz, but it has not run on a board.
+- **Bring-up is planned, not done.** The first step on silicon is to read a fixed identification word over SPI, which checks clock, reset and wiring. Then a UART program at 115,200 baud, then the live reload of section 1 with a logic analyser on the sound pins ([steps](../info.md#how-to-test)).
 - **Gate-level simulation has no gate delays**, and it proves equality on the waveforms we ran, not on all of them.
 - **Isolation holds under the four rules in section 4.** The step that joins its two halves is an argument on paper, not a third machine proof.
 - **Voltage drop is an average figure.** It does not cover the short dip when many cells switch at once, or the resistance outside our tile.

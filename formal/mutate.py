@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Planted-bug kills for the formal proofs (F1a). Each mutant patches a COPY of rtl/ (never the tree), runs the
-sby file of the property it should break, and expects FAIL. Usage: formal/mutate.py [--only name,name]
+sby file of the property it should break, and expects FAIL. Usage: formal/mutate.py [--join] [--only name,name]
+MUTATE_LOGS=dir keeps the solver logs.
 Exit 1 if a mutant survives or a patch does not apply exactly once."""
 import os, re, shutil, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
@@ -100,6 +101,9 @@ def run(mutant):
         r = subprocess.run(["sby", "-f", "-d", "work/m", f"{stem}.sby", sub or "prove"], cwd=t / "formal",
                            capture_output=True, text=True)
         out = r.stdout + r.stderr
+        if logs := os.environ.get("MUTATE_LOGS"):
+            Path(logs).mkdir(parents=True, exist_ok=True)
+            (Path(logs) / f"{name}.{stem}.log").write_text(out)
         fail = r.returncode != 0 and re.search(r"Assert failed|DONE \(FAIL", out)
         asserts = sorted(set(re.findall(r"Assert failed in \S+: (\S+)", out)))[:2]
         return bool(fail), (f"{name}: {'KILLED' if fail else 'SURVIVED (rc=%d)' % r.returncode} "

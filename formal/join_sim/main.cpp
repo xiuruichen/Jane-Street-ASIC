@@ -15,16 +15,18 @@ int main(int argc, char** argv) {
   t.any_x = atoi(argv[3]); t.any_y = rand();
   t.clk = 0; t.rst_n = 0; t.ui_in = 0x40; t.mosi_b = 0; t.uio_in = 0;
   auto* r = t.rootp;
+  FILE* f = fopen(argv[1], "r");
+  unsigned a, b, u; long n = 0;
+  auto premise_m = [&] {       // K's program memory and its output register: equal garbage when reset takes hold
 #ifdef F_K1
-  r->f_join__DOT__b__DOT__imem1__DOT__mem = r->f_join__DOT__a__DOT__imem1__DOT__mem;      // premise M
+  r->f_join__DOT__b__DOT__imem1__DOT__mem = r->f_join__DOT__a__DOT__imem1__DOT__mem;
   r->f_join__DOT__b__DOT__imem1__DOT__dr_r = r->f_join__DOT__a__DOT__imem1__DOT__dr_r;
 #else
   r->f_join__DOT__b__DOT__imem0__DOT__mem = r->f_join__DOT__a__DOT__imem0__DOT__mem;
   r->f_join__DOT__b__DOT__imem0__DOT__dr_r = r->f_join__DOT__a__DOT__imem0__DOT__dr_r;
 #endif
-  FILE* f = fopen(argv[1], "r");
-  unsigned a, b, u; long n = 0;
-  auto clk = [&] { t.eval(); t.clk = 1; t.eval(); t.clk = 0; t.eval(); n++; };
+  };
+  auto clk = [&] { t.eval(); t.clk = 1; t.eval(); if (n == 1) premise_m(); t.clk = 0; t.eval(); n++; };
   for (int i = 0; i < 8; i++) clk();
   t.rst_n = 1;
   for (int i = 0; i < 20; i++) clk();

@@ -79,7 +79,7 @@ module f_join (
            (op == isa_pkg::OP_JMP && w[isa_pkg::F_JMP_COND_LSB+:isa_pkg::F_JMP_COND_W] == isa_pkg::COND_IRQ_SET);
   endfunction
 `ifndef F_NO_P0
-  always_comb assume (!(`EA.execute && reads_irq(`EA.f_instr)));    // program words and EXEC words alike, at the clk they run
+  always_comb if (up) assume (!(`EA.execute && reads_irq(`EA.f_instr)));    // program words and EXEC words alike, at the clk they run
 `endif
 
   // ---- host config of K: the register block lets only valid CRC widths through (invariant, not an assumption) -------------------
@@ -97,6 +97,7 @@ module f_join (
     f_commit_b: assert (commit_ok(b.u_chip.u_host.u_regs.g_e[K].u_regs.sw_q, 8'(b.u_chip.u_host.u_regs.off_q), b.u_chip.u_host.u_regs.wdata_q[5:0]));
   end
 
+  // The premises hold from the first clk after reset on; the power-up garbage before that is not restricted (except M).
   // ---- chip-level premises -------------------------------------------------------------------------------------------------
   wire [7:0] ui_in_s_a = a.u_chip.ui_in_s, ui_in_s_b = b.u_chip.ui_in_s;
   wire [3:0] f_cmd = a.u_chip.u_host.u_spi.cmd_q;
@@ -104,7 +105,7 @@ module f_join (
   wire       j_payload = (f_cmd == 4'd1 && a.u_chip.u_host.u_spi.nbyte_q == 3'd3 && a.u_chip.u_host.u_spi.addr_q[15:8] == 8'(J + 1)) ||
                          (f_cmd == 4'd3 && a.u_chip.u_host.u_spi.nbyte_q == 3'd3 && a.u_chip.u_host.u_spi.h0_q == 8'(J)) ||
                          ((f_cmd == 4'd6 || f_cmd == 4'd9) && a.u_chip.u_host.u_spi.nbyte_q == 3'd2 && a.u_chip.u_host.u_spi.h0_q == 8'(J));
-  always_comb if (a.u_chip.u_host.u_spi.rise && !j_payload) assume (ui_in_s_a[5] == ui_in_s_b[5]);
+  always_comb if (up && a.u_chip.u_host.u_spi.rise && !j_payload) assume (ui_in_s_a[5] == ui_in_s_b[5]);
 
   wire [39:0] ck = a.u_chip.ring_cfg[K*40+:40], cj = a.u_chip.ring_cfg[J*40+:40];
   function automatic logic apart(input logic [9:0] b1, s1, b2, s2);
@@ -114,7 +115,7 @@ module f_join (
     rings_apart = apart(k[9:0], k[19:10], j[9:0], j[19:10]) && apart(k[9:0], k[19:10], j[29:20], j[39:30]) &&
                   apart(k[29:20], k[39:30], j[9:0], j[19:10]) && apart(k[29:20], k[39:30], j[29:20], j[39:30]);
   endfunction
-  always_comb begin
+  always_comb if (up) begin
 `ifndef F_NO_P1
     assume (a.u_chip.rx_dest[J*4+:4] == 4'd15 && b.u_chip.rx_dest[J*4+:4] == 4'd15);
     assume (rings_apart(ck, cj) && rings_apart(ck, b.u_chip.ring_cfg[J*40+:40]));
@@ -151,10 +152,16 @@ module f_join (
   end
   logic i_bad_q = 1'b0, d_bad_q = 1'b0;
   // Premise M: K's program memory and its output register hold the same garbage when reset takes hold.
-`ifndef F_NO_M
-  always_comb if (rst_q <= 3'd2) assume (`IA.mem[y] == `IB.mem[y] && `IA.dr_r == `IB.dr_r);
+  // Needed on that one clk only: before it, the garbage address and write enable may still change either copy.
+`ifdef VERILATOR                    // the replay sets up M between the two clock edges of that clk (join_sim/main.cpp)
+`define F_AT always @(negedge clk)
+`else
+`define F_AT always_comb
 `endif
-  always_comb if (rst_q >= 3'd2) begin
+`ifndef F_NO_M
+  `F_AT if (rst_q == 3'd2) assume (`IA.mem[y] == `IB.mem[y] && `IA.dr_r == `IB.dr_r);
+`endif
+  `F_AT if (rst_q >= 3'd2) begin
     f_imem: assert (`IA.mem[y] == `IB.mem[y]);
     f_imem_q: assert (`IA.dr_r == `IB.dr_r);
   end

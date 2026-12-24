@@ -1,213 +1,127 @@
-"""IRIG-B DC level-shift transmitter (irigb_dc.pasm), checked by an independent decoder.
+"""IRIG-B DC level shift transmitter (``irigb_dc.pasm``), checked by a decoder that sees only the pin.
 
-Spec: IRIG Standard 200-04, format B. Text read from the standard (extracted PDF):
-  * index count 10 ms; binary 0 high 0.2 (2 ms); binary 1 high 0.5 (5 ms); marker high 0.8
-    (8 ms) (sections 3.2.3 and 3.2.5, 3.2.8).
-  * Markers: Pr at index 0 and P0 at index 99 (one index count before Pr, section 3.2.4), P1..P9
-    at 9, 19, ..., 89 (section 3.2.5). That is 11 markers and 89 data positions.
-  * BCD time of year (Table 3-3): seconds units 1-4 (1,2,4,8), seconds tens 6-8
-    (10,20,40); minutes units 10-13, tens 15-17; hours units 20-23, tens 25-26; days units
-    30-33, tens 35-38 (10,20,40,80), hundreds 40-41 (100,200).
-  * SBS (section 3.2.6): 2^0..2^8 at indices 80-88, P9 at 89, 2^9..2^16 at 90-97.
-  * Not covered: year (Table 6-6; the tens weights are garbled in the extracted text) and the
-    control function bits (host sends zeros).
-
-The decoder reads the pin waveform and the literal tables above. It does not read the program,
-its defines or the host packing helpers.
-Scaled clock: 60 kHz, 15 clk per 0.25 ms tick, 60 clk per ms. The default 60 MHz build has a
-15000-clk tick (divider), checked separately.
+From IRIG Standard 200-04 (sections 3.2 and 6.3, tables 3-3, 6-2, 6-5 and 6-6): 100 pulses per second, 10 ms
+apart; zero 2 ms, one 5 ms, marker 8 ms; markers at 0, 9, 19, ..., 99; BCD time of year, year and binary seconds
+of the day, least significant bit first, at the positions in FIELDS.
 """
 import pytest
 
-from fw_helpers import Bench, build
+from fw_helpers import Bench, build, fw_source, ticks_clks
+from lyrebird.asm import assemble
 
-SCALE_FCLK = 60000
-PIN = 14
-MARKERS = {0, 9, 19, 29, 39, 49, 59, 69, 79, 89, 99}
-DATA_INDICES = [i for i in range(100) if i not in MARKERS]          # 89 positions
-SBS_INDICES = list(range(80, 89)) + list(range(90, 98))              # 2^0..2^16
-ONE_MS_HIGH = {"0": 2, "1": 5, "M": 8}                               # high time in ms
+TICK = 4                        # clks per 0.25 ms tick, to keep the tests short; the real divider is tested below
+MS = 4 * TICK
+MARKERS = [0] + list(range(9, 100, 10))
+BCD = (1, 2, 4, 8)
 FIELDS = {
-    "seconds_units": ([1, 2, 3, 4], [1, 2, 4, 8]),
-    "seconds_tens": ([6, 7, 8], [10, 20, 40]),
-    "minutes_units": ([10, 11, 12, 13], [1, 2, 4, 8]),
-    "minutes_tens": ([15, 16, 17], [10, 20, 40]),
-    "hours_units": ([20, 21, 22, 23], [1, 2, 4, 8]),
-    "hours_tens": ([25, 26], [10, 20]),
-    "days_units": ([30, 31, 32, 33], [1, 2, 4, 8]),
-    "days_tens": ([35, 36, 37, 38], [10, 20, 40, 80]),
-    "days_hundreds": ([40, 41], [100, 200]),
+    "s": ((1, BCD), (6, (10, 20, 40))),
+    "m": ((10, BCD), (15, (10, 20, 40))),
+    "h": ((20, BCD), (25, (10, 20))),
+    "day": ((30, BCD), (35, (10, 20, 40, 80)), (40, (100, 200))),
+    "year": ((50, BCD), (55, (10, 20, 40, 80))),
+    "sbs": ((80, tuple(1 << k for k in range(9))), (90, tuple(1 << k for k in range(9, 17)))),
+}
+TIMES = [(26, 358, 12, 34, 57), (99, 366, 23, 59, 59), (0, 1, 0, 0, 0)]        # year, day, h, m, s
+
+
+def host_words(year, day, h, m, s):
+    def bcd(v):
+        return v % 10 | v // 10 % 10 << 5 | v // 100 << 10          # one empty position between the digits
+    sbs = 3600 * h + 60 * m + s
+    line = (bcd(s) << 1 | bcd(m) << 10 | bcd(h) << 20 | bcd(day) << 30 | bcd(year) << 50
+            | (sbs & 0x1FF) << 80 | (sbs >> 9) << 90)
+    v = 0
+    for i in range(100):
+        if i not in MARKERS:
+            v |= (line >> i & 1) << (i - 1 - i // 10)
+    return [v >> 32 * k & 0xFFFFFFFF for k in range(3)]
+
+
+def simulate(frames, src=None, late=0):
+    """Rising edges and widths of all pulses, in clks. The last frame is pushed after ``late`` ms."""
+    b = Bench()
+    b.add_net("irig", lambda bb: bb.pin(14))
+    b.load(0, assemble(src or fw_source("irigb_dc.pasm"), defines={"TICK_CLKS": TICK}), tx_ring=(0, 32))
+    words = [host_words(*f) for f in frames]
+    b.host.tx_push(0, sum(words[:-1] if late else words, []))
+    b.host.start(1)
+    if late:
+        b.run(late * MS)
+        b.host.tx_push(0, words[-1])
+    b.run(8000 + len(frames) * 1000 * MS)
+    ch = b.rec.changes["irig"]
+    return [(c, e - c) for (c, v), (e, _) in zip(ch, ch[1:]) if v]
+
+
+def decode(pulses):
+    """One dict per frame. Every width must be exact, and every pulse of a frame 10 ms after the last one."""
+    frames = []
+    for k in range(0, len(pulses), 100):
+        start = pulses[k][0]
+        symbols = []
+        for i, (c, w) in enumerate(pulses[k:k + 100]):
+            if c != start + 10 * MS * i:
+                raise ValueError(f"pulse {i} is not on the 10 ms grid")
+            if w not in (2 * MS, 5 * MS, 8 * MS):
+                raise ValueError(f"pulse {i} is {w / MS} ms long")
+            symbols.append({2: "0", 5: "1", 8: "M"}[w // MS])
+        if [i for i, s in enumerate(symbols) if s == "M"] != MARKERS:
+            raise ValueError("markers")
+        values, used = {}, set(MARKERS)
+        for name, parts in FIELDS.items():
+            values[name] = sum(w for pos, ws in parts for j, w in enumerate(ws) if symbols[pos + j] == "1")
+            used |= {pos + j for pos, ws in parts for j in range(len(ws))}
+        if any(symbols[i] != "0" for i in range(100) if i not in used):
+            raise ValueError("a one in an unused position")
+        if values.pop("sbs") != 3600 * values["h"] + 60 * values["m"] + values["s"]:
+            raise ValueError("seconds of the day")
+        frames.append((start, tuple(values[n] for n in ("year", "day", "h", "m", "s"))))
+    return frames
+
+
+def check(pulses):
+    got = decode(pulses)
+    if [t for _, t in got] != TIMES:
+        raise ValueError("time")
+    if [b[0] - a[0] for a, b in zip(got, got[1:])] != [1000 * MS] * (len(TIMES) - 1):
+        raise ValueError("frames are not 1 s apart")
+
+
+def test_three_frames():
+    check(simulate(TIMES))
+
+
+def test_tick_is_a_quarter_of_a_millisecond():
+    assert ticks_clks(build("irigb_dc.pasm")) * 4000 == 60_000_000
+
+
+def test_line_stays_low_while_the_host_is_late():
+    (a, t0), (b, t1) = decode(simulate(TIMES[:2], late=1500))
+    assert (t0, t1) == (TIMES[0], TIMES[1])
+    assert 1490 * MS < b - a
+
+
+FAULTS = {
+    "MSB first": ("out_shift_right=1", "out_shift_right=0"),
+    "ones and zeros swapped": ("jmp !x zero", "jmp x-- zero"),
+    "marker 7.75 ms": ("[26]", "[25]"),
+    "one 4.75 ms, same period": ("[19]                ; one: 20 ticks high, 20 low\n    set pins, 0 [14]",
+                                 "[18]\n    set pins, 0 [15]"),
+    "zero 2.25 ms, same period": ("[7]                 ; zero: 8 ticks high, 32 low\n    set pins, 0 [27]",
+                                  "[8]\n    set pins, 0 [26]"),
+    "gap after a marker too long": ("set pins, 0 [4]", "set pins, 0 [5]"),
+    "one pulse too few in a group": ("set y, 8", "set y, 7"),
+    "one marker missing": ("set x, 9", "set x, 8"),
+    "no marker at index 99": ("    set pins, 1 [26]                ; marker: 32 ticks\n    mov x, isr\n    jmp x-- more\n",
+                              "    mov x, isr\n    set pins, 1 [26]\n    jmp x-- more\n    set pins, 0\n"),
+    "frame 0.25 ms long": ("set pins, 0 [5]", "set pins, 0 [6]"),
 }
 
 
-def host_bits(day, hh, mm, ss):
-    """Host side: the 89 data bits of one frame in index order (Table 3-3 positions)."""
-    values = {
-        "seconds_units": ss % 10, "seconds_tens": ss // 10 * 10,
-        "minutes_units": mm % 10, "minutes_tens": mm // 10 * 10,
-        "hours_units": hh % 10, "hours_tens": hh // 10 * 10,
-        "days_units": day % 10, "days_tens": day // 10 % 10 * 10,
-        "days_hundreds": day // 100 * 100,
-    }
-    bits = {i: 0 for i in range(100)}
-    for name, (idx, weights) in FIELDS.items():
-        n = values[name] // weights[0]
-        for j, pos in enumerate(idx):
-            bits[pos] = (n >> j) & 1
-    sbs = hh * 3600 + mm * 60 + ss
-    for j, pos in enumerate(SBS_INDICES):
-        bits[pos] = (sbs >> j) & 1
-    return [bits[i] for i in DATA_INDICES]
-
-
-def host_words(bits):
-    """MSB first, 32 bits per word, last partial word left-aligned."""
-    words = []
-    for i in range(0, len(bits), 32):
-        chunk = bits[i:i + 32]
-        v = 0
-        for bit in chunk:
-            v = (v << 1) | bit
-        words.append(v << (32 - len(chunk)))
-    return words
-
-
-def simulate(frames, fclk=SCALE_FCLK):
-    prog = build("irigb_dc.pasm", FCLK=fclk)
-    bits = []
-    for f in frames:
-        bits += host_bits(*f)
-    per_ms = fclk // 1000
-    n = 50000 + (len(frames) + 2) * 1000 * per_ms
-    b = Bench(f_clk=fclk)
-    b.add_net("bus", lambda bb: bb.pin(PIN))
-    b.load(0, prog, tx_ring=(0, 64))
-    b.host.tx_push(0, host_words(bits))
-    b.host.start(1)
-    b.run(n)
-    ch = b.rec.changes["bus"]
-    wave = [0] * n
-    for i, (c, v) in enumerate(ch):
-        nxt = ch[i + 1][0] if i + 1 < len(ch) else n
-        for x in range(c, min(nxt, n)):
-            wave[x] = v
-    return wave, per_ms
-
-
-def high_runs(wave, per_ms):
-    """Map rising-edge clk -> high width in ms, for each high run in the waveform."""
-    runs, r = {}, None
-    for x in range(len(wave)):
-        if wave[x] and r is None:
-            r = x
-        if not wave[x] and r is not None:
-            runs[r] = (x - r) / per_ms
-            r = None
-    return runs
-
-
-def decode_frames(wave, per_ms, count):
-    """Read `count` index counts from the first P0 (index 99) that is followed by Pr 10 ms later.
-
-    Raises ValueError on a missing symbol on the 10 ms grid or a width not 2, 5 or 8 ms.
-    """
-    runs = high_runs(wave, per_ms)
-    start = None
-    for r in sorted(runs):
-        if runs[r] == 8 and runs.get(r + 10 * per_ms) == 8:
-            start = r + 10 * per_ms       # index 0 (Pr) of the frame after P0
-            break
-    if start is None:
-        raise ValueError("no P0 followed by Pr (8 ms, 8 ms on the 10 ms grid)")
-    out = []
-    for k in range(count):
-        r = start + k * 10 * per_ms
-        if r not in runs:
-            raise ValueError(f"no high pulse at index {k} (clk {r})")
-        sym = {v: s for s, v in ONE_MS_HIGH.items()}.get(runs[r])
-        if sym is None:
-            raise ValueError(f"index {k} high {runs[r]} ms is not 2, 5 or 8 ms")
-        out.append(sym)
-    return "".join(out)
-
-
-def read_time(sym):
-    """Decode (day, hh, mm, ss, sbs) from one 100-index frame string; checks marker positions."""
-    assert len(sym) == 100
-    marks = {i for i, s in enumerate(sym) if s == "M"}
-    if marks != MARKERS:
-        raise ValueError(f"markers at {sorted(marks)}, expected {sorted(MARKERS)}")
-    for i in DATA_INDICES:
-        if sym[i] == "M":
-            raise ValueError(f"data index {i} is a marker")
-
-    def field(name):
-        idx, weights = FIELDS[name]
-        return sum(w for i, w in zip(idx, weights) if sym[i] == "1")
-
-    ss = field("seconds_units") + field("seconds_tens")
-    mm = field("minutes_units") + field("minutes_tens")
-    hh = field("hours_units") + field("hours_tens")
-    day = field("days_units") + field("days_tens") + field("days_hundreds")
-    sbs = sum((1 << j) for j, i in enumerate(SBS_INDICES) if sym[i] == "1")
-    if sbs != hh * 3600 + mm * 60 + ss:
-        raise ValueError(f"SBS {sbs} does not match BCD time {hh}:{mm}:{ss}")
-    return day, hh, mm, ss, sbs
-
-
-def test_two_frames_known_time_and_sbs_with_marker_positions():
-    # The first frame's Pr has no preceding P0, so the decoder syncs on the first P0-Pr pair:
-    # frames sent as :56 (lost sync), :57 and :58 are decoded as :57 and :58.
-    # day 358 = 24 Dec 2026; 12:34:57 = SBS 45297, 12:34:58 = SBS 45298.
-    wave, per_ms = simulate([(358, 12, 34, 56), (358, 12, 34, 57), (358, 12, 34, 58)])
-    syms = decode_frames(wave, per_ms, 200)
-    assert read_time(syms[:100]) == (358, 12, 34, 57, 45297)
-    assert read_time(syms[100:200]) == (358, 12, 34, 58, 45298)
-
-
-def test_symbol_widths_and_marker_grid_are_exact():
-    wave, per_ms = simulate([(1, 0, 0, 0), (1, 0, 0, 1)])
-    syms = decode_frames(wave, per_ms, 100)
-    assert set(syms) <= {"0", "1", "M"}
-    assert {i for i, s in enumerate(syms) if s == "M"} == MARKERS
-
-
-def test_default_60_mhz_build_has_quarter_ms_tick_and_divider_15000():
-    prog = build("irigb_dc.pasm")
-    assert prog.config.div_int == 15000
-
-
-def test_negative_3ms_data_width_is_rejected():
-    wave, per_ms = simulate([(358, 12, 34, 56), (358, 12, 34, 57)])
-    runs = high_runs(wave, per_ms)
-    start = next(r for r in sorted(runs) if runs[r] == 8 and runs.get(r + 10 * per_ms) == 8) + 10 * per_ms
-    bad = list(wave)
-    base = start + 10 * per_ms * 1 + 0            # index 1 of the frame (data, after Pr)
-    # index 1 becomes a 3 ms high pulse (not 2, 5 or 8) whatever its bit value
-    bad[base:base + 3 * per_ms] = [1] * (3 * per_ms)
-    bad[base + 3 * per_ms:base + 5 * per_ms] = [0] * (2 * per_ms)
-    with pytest.raises(ValueError):
-        decode_frames(bad, per_ms, 10)
-
-
-def test_negative_missing_marker_pulse_is_rejected():
-    wave, per_ms = simulate([(358, 12, 34, 56), (358, 12, 34, 57)])
-    runs = high_runs(wave, per_ms)
-    start = next(r for r in sorted(runs) if runs[r] == 8 and runs.get(r + 10 * per_ms) == 8) + 10 * per_ms
-    bad = list(wave)
-    p9 = start + 89 * 10 * per_ms                 # P9 marker, index 89
-    bad[p9:p9 + 3 * per_ms] = [0] * (3 * per_ms)   # marker high 8 ms becomes 0
-    with pytest.raises(ValueError):
-        decode_frames(bad, per_ms, 100)
-
-
-def test_negative_symbol_one_ms_late_is_rejected():
-    wave, per_ms = simulate([(358, 12, 34, 56), (358, 12, 34, 57)])
-    runs = high_runs(wave, per_ms)
-    start = next(r for r in sorted(runs) if runs[r] == 8 and runs.get(r + 10 * per_ms) == 8) + 10 * per_ms
-    bad = list(wave)
-    base = start + 2 * 10 * per_ms                # index 2: shift its high pulse 1 ms late
-    bad[base:base + per_ms] = [0] * per_ms
-    bad[base + per_ms:base + 2 * per_ms] = [1] * per_ms
-    with pytest.raises(ValueError):
-        decode_frames(bad, per_ms, 5)
+@pytest.mark.parametrize("name", FAULTS)
+def test_faults_in_the_program_are_seen(name):
+    old, new = FAULTS[name]
+    src = fw_source("irigb_dc.pasm")
+    assert src.count(old) == 1
+    with pytest.raises((ValueError, IndexError)):
+        check(simulate(TIMES, src=src.replace(old, new)))

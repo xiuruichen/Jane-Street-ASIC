@@ -77,13 +77,19 @@ MUTANTS = [
     ("C-imem-write-refused-by-other-engine", "chip_ni:k1", "rtl/host_if.sv", "imem_we[e] = ~eng_running[e];", "imem_we[e] = ~|eng_running;"),
 ]
 
+# The same bugs planted against the proof of the whole chip with both real engines (chip_join.sby): the seven leaks in the shared
+# logic and two in the engine that the chip-level miter with abstract engines cannot see. Run with --join; not counted twice.
+JOIN = {"C-tdm-skips-idle-slot": "k0", "C-host-slot-waits-for-engine": "k0", "C-ring-room-shared": "k1", "C-pin-merge-ignores-oe": "k1",
+        "C-write-refused-by-other-engine": "k0", "C-program-load-writes-both": "k0", "C-imem-write-refused-by-other-engine": "k1",
+        "N-irq-leaks-into-jmp": "k0", "N-dmem-data-leaks-into-pins": "k1"}
+
 def run(mutant):
     """Returns (caught, one line of report)."""
     name, task, f, old, new = mutant
     stem, _, sub = task.partition(":")
     with tempfile.TemporaryDirectory(prefix="fm_") as t:
         t = Path(t)
-        shutil.copytree(ROOT / "rtl", t / "rtl", ignore=shutil.ignore_patterns("sim", "stubs"))
+        shutil.copytree(ROOT / "rtl", t / "rtl", ignore=shutil.ignore_patterns("stubs"))
         shutil.copytree(ROOT / "formal", t / "formal", ignore=shutil.ignore_patterns("work"))
         p = t / f
         s = p.read_text()
@@ -104,7 +110,10 @@ def main():
     only = None
     if "--only" in sys.argv:
         only = set(sys.argv[sys.argv.index("--only") + 1].split(","))
-    todo = [m for m in MUTANTS if not only or m[0] in only]
+    todo = MUTANTS
+    if "--join" in sys.argv:
+        todo = [(m[0], f"chip_join:{JOIN[m[0]]}", *m[2:]) for m in MUTANTS if m[0] in JOIN]
+    todo = [m for m in todo if not only or m[0] in only]
     bad = 0
     with ThreadPoolExecutor(int(os.environ.get("JOBS", os.cpu_count() or 1))) as pool:
         for caught, line in pool.map(run, todo):

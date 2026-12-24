@@ -1,21 +1,23 @@
 // Chip-level isolation with the real engines (one miter, no assume-guarantee join).
 //
-// Two copies of the complete chip (rtl/chip.sv, unmodified, both engines real) get the same input pins, except that the host
-// may send J something else: the data bits of a program load, a register write, an EXEC or a TX push addressed to J differ
-// freely (MOSI, sampled on the rising edges of SCK), and J's IMEM words differ. Engine K (= `F_K`) is the same in both copies;
-// engine J behaves differently and arbitrarily. Every output of K is derived from K's state and inputs, not assumed.
-// Proven unbounded by 1-induction with strengthening invariants. The invariant set is the union of ni.sby's (f_pair.sv,
-// the engine on its own) and of the shared-logic equalities that used to live in f_chip_ni.sv.
+// Two copies of the complete chip (rtl/lyrebird_chip.sv, unmodified, both engines real, the simulation models of the SRAM
+// macros) get the same input pins, except that the host may send J something else: the data bits of a program load, a register
+// write, an EXEC or a TX push addressed to J differ freely (MOSI, sampled on the rising edges of SCK). J's program memory
+// returns anything on every clk, separately in each copy. Engine K (= `F_K`) runs the same program with the same
+// configuration in both copies. Claim: K's state, its queues and rings, and the pins that J does not drive are equal on every
+// clk after reset. Every output of K is derived from K's state and inputs, not assumed. Proven unbounded by 1-induction with
+// strengthening invariants.
 //
 // Premises (each one is a rule for the user, see docs/verification/formal.md):
-//   P0  K's program does not read the shared IRQ flags: K's IMEM words and K's EXEC words carry no IRQ op, no WAIT IRQ, no
-//       JMP IRQ_SET (over what K executes, as in f_pair.sv)
+//   P0  K does not execute an instruction that reads the shared IRQ flags (IRQ, WAIT IRQ, JMP IRQ_SET), from its program or
+//       from a host EXEC
 //   P1  no RX chaining between the engines (RX_DEST = 15), and J's DMEM rings do not overlap K's
 //   P2  J does not drive the pins that K drives, nor P13-P15
 //   P3  the host does not send RX_POP frames for J, and when it pushes data to J, J's output ring is on in both copies or in
 //       neither
-//   M   K's IMEM is equal in both copies at every clk (the same writes and the same initial contents): see the imem note below
-// The DMEM is one symbolic word `x` (f_dmem); a word that waits in one of K's rings is proven equal in both copies.
+//   M   when reset takes hold, K's program memory and its output register hold the same power-up garbage in both copies
+//   The host frames have the same timing, commands and addresses in both copies, and the other input pins are equal.
+// Also assumed, and proven on its own in ring_bound.sby: base + size of a ring is at most 512.
 `ifdef F_K1
 `define F_K 1
 `else
@@ -77,11 +79,7 @@ module f_join (
            (op == isa_pkg::OP_JMP && w[isa_pkg::F_JMP_COND_LSB+:isa_pkg::F_JMP_COND_W] == isa_pkg::COND_IRQ_SET);
   endfunction
 `ifndef F_NO_P0
-  always_comb begin
-    assume (!reads_irq(a.imem_q[K*32+:32]));
-    assume (!(`EA.host_exec_valid && reads_irq(`EA.host_exec_word)));
-    assume (!(`EB.host_exec_valid && reads_irq(`EB.host_exec_word)));
-  end
+  always_comb assume (!(`EA.execute && reads_irq(`EA.f_instr)));    // program words and EXEC words alike, at the clk they run
 `endif
 
   // ---- host config of K: the register block lets only valid CRC widths through (invariant, not an assumption) -------------------
@@ -197,7 +195,7 @@ module f_join (
     end
   end
 
-  // ---- K: state, FIFO words and outputs equal (the engine half: f_pair.sv, under up) ------------------------------------
+  // ---- K: state, FIFO words and outputs equal ------------------------------------
   // the engine's state: F_STATE_EQ and the registered flags of f_pair.sv
   always_comb begin
     if (up2) begin  // two clears seen: the pre-clear garbage in the CRC and stall flops is gone (as f_pair seen_clear_q)
@@ -218,7 +216,6 @@ module f_join (
       assert ((`EA.is_wait || `EA.adv_nw == `EA.adv) && (`EB.is_wait || `EB.adv_nw == `EB.adv));
       assert (`EA.dl_zero_q == (`EA.delay_left_q == '0) && `EB.dl_zero_q == (`EB.delay_left_q == '0));
       assert (`EA.ps_dup == {`EA.pd_chk[13], `EA.pd_chk[8], `EA.pd_chk[7]} && `EB.ps_dup == {`EB.pd_chk[13], `EB.pd_chk[8], `EB.pd_chk[7]});
-      assert (!reads_irq(`EA.u_fetch.ir_q) && !reads_irq(`EB.u_fetch.ir_q));
       // outputs of K, derived from K's state and inputs
       assert (`EA.pins_out == `EB.pins_out && `EA.pins_oe == `EB.pins_oe && `EA.chip_out == `EB.chip_out && `EA.chip_oe == `EB.chip_oe);
       assert (`EA.imem_addr == `EB.imem_addr && `EA.irq_set == `EB.irq_set && `EA.irq_clr == `EB.irq_clr);
@@ -234,14 +231,14 @@ module f_join (
     end
   end
 
-  // K's ring reads are the same reads in both copies: same flag, same address (the premise on ramq relies on it)
+  // K's ring reads are the same reads in both copies: same flag, same address
 `define EQ(p) assert (a.p == b.p);
   always_comb if (up) begin
     assert (rd_in_k_a == rd_in_k_b);
     assert (!rd_in_k_a || a.dmem_addr == b.dmem_addr);
   end
 
-  // ---- the shared logic: same requests, same timing, and the rings (f_chip_ni.sv) ---------------------------------------------
+  // ---- the shared logic: same requests, same timing, and the rings ---------------------------------------------
   always_comb if (up) begin
     `EQ(u_chip.ui_in_s[7:6]) `EQ(u_chip.ui_in_s[4:0]) `EQ(u_chip.pin_in_s) `EQ(u_chip.u_sync_ui.s1[7:6]) `EQ(u_chip.u_sync_ui.s1[4:0]) `EQ(u_chip.u_sync_pins.s1)
     `EQ(u_chip.u_host.u_spi.bitc_q) `EQ(u_chip.u_host.u_spi.nbyte_q) `EQ(u_chip.u_host.u_spi.outst_q) `EQ(u_chip.u_host.u_spi.discard_q)

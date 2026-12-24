@@ -1,29 +1,24 @@
-; MIL-STD-1553B bus transmitter: command word, data words, sync, Manchester, odd parity.
+; MIL-STD-1553B transmitter: command or status words and data words with sync, Manchester coding and parity.
 ;
-; Instructions : 42 (of 256)
-; Engines/pins : 1 engine. Bus = PIN (default P14), single-ended, idle low. The TX line coder
-;                (MANCHESTER_INV) drives PIN while it is enabled; side-set drives the sync and
-;                the idle level (side-set has lower pin priority than the coder).
-; Protocol     : 1 us bit, 0.5 us half-bit. Word = 3 us sync + 16 data bits MSB first + 1 odd
-;                parity bit = 20 us. Command sync: high 1.5 us then low 1.5 us. Data sync: low
-;                1.5 us then high 1.5 us. Logic 1 = high then low; logic 0 = low then high.
-;                Words of one message are contiguous (no gap). Each new message starts after
-;                an idle of at least 4 us; the host marks the gap on the command word.
-; Host         : one 32-bit TX word per bus word: bit 31 = command sync flag, bit 30 = idle
-;                4 us before this word, bits 29:14 = 16 data bits (MSB first on the wire).
-;                Message = command word, then 1 to 32 data words. Parity is computed by the
-;                engine (CRC bank B).
-; CRC          : bank B = host-loaded odd parity (x + 1, init 1); the 16 data bits go through
-;                the CRC tap and CRC EMIT queues the parity bit behind them.
-; Timing       : tick = 0.5 us (baud 2000000 = 30 clk). Sync = 6 ticks (3 + 3). A word is
-;                34 coder half-bit slots after its enabling CFG, so the next word's sync starts
-;                exactly 34 ticks after that CFG (fixed delay, no drain poll): word period
-;                40 ticks = 1200 clk. Idle gap = 8 ticks (4 us) before a sync marked by the host.
-; Oracle       : Python decoder written from MIL-STD-1553B (test_fw_mil1553b.py), checking
-;                exact sync halves, Manchester bit pairs and the half-bit grid.
-;                Spec: MIL-STD-1553B. Contiguous words within a message and a 4 us minimum idle
-;                between messages, from the standard's message-format description (as
-;                summarised by secondary sources; primary paragraph numbers not verified here).
+; Instructions : 33 (of 256)
+; Engines/pins : 1 engine. P14 = data to a 1553 transceiver, single-ended: high = positive bus voltage.
+;                The pin is low between messages, but an idle bus carries no voltage. The transceiver's
+;                transmit enable must therefore be switched outside this program.
+; Protocol     : 1 Mbit/s. Word = 3 us sync, 16 bits, most significant first, odd parity bit = 20 us.
+;                One = high then low, zero = low then high. Command and status sync = high 1.5 us, low
+;                1.5 us. Data sync = the inverse. The words of a message follow each other without a gap.
+; Host         : one word per bus word: bit 31 = 1 for a command or status sync, bit 30 = 1 to idle for 4 us
+;                first (command words only), bits 29:14 = the 16 bits. The next data word must be queued
+;                before the current one ends, or the message is broken.
+;                CRC bank B must be loaded with the 1-bit odd parity setting (see the test).
+; Timing       : tick = 0.5 us (30 clk). Sync = 3 + 3 ticks, then 34 half-bits from the line coder. The program
+;                counts these instead of polling, so the next sync starts exactly 20 us after the last.
+;                The 4 us are measured on the pin, from the end of the parity bit to the start of the sync.
+;                The standard measures from the middle of that bit to the middle of the sync: 6 us here,
+;                against a minimum of 4 us.
+; Not included : receiver, response time, bus controller schedule.
+; Source       : MIL-STD-1553B (1978), read: 4.3.3.2 to 4.3.3.7 and 4.5.2.1.1.2.
+; Oracle       : sw/tests/test_fw_mil1553b.py, a decoder in Python that requires every edge to be exact.
 .define PIN 14
 .define FCLK 60000000
 
@@ -38,12 +33,12 @@
     set pindirs, 1          side 0
     cfg crc_ctl bank=b      side 0
 top:
-    pull block              side 0          ; cmd<<31 | gap<<30 | data<<14
+    pull block              side 0          ; command<<31 | idle<<30 | data<<14
     out x, 1                side 0          ; command flag
     out y, 1                side 0          ; idle-before flag
     jmp !x dsync            side 0
-    jmp !y cnogap side 0 [27]         ; 28 ticks: the next sync starts 34 ticks after the CFG
-cgap:                                        ; command after a message gap
+    jmp !y cnogap           side 0 [27]     ; 28 ticks: the next sync starts 34 ticks after the CFG
+                                             ; command after an idle bus
     cfg coder_tx mode=manch_inv side 0 [7]  ; coder off; 8 ticks = 4 us idle low
     crc reset               side 1
     crc enable              side 1
@@ -62,19 +57,8 @@ cnogap:                                      ; command, contiguous with the prev
     crc emit                side 0
     cfg coder_tx mode=manch_inv en side 0   ; first data slot
     jmp top                 side 0
-dsync:
-    jmp !y dnogap side 0 [27]
-dgap:                                        ; data word after a message gap
-    cfg coder_tx mode=manch_inv side 0 [7]
-    crc reset               side 0
-    crc enable              side 0
-    out line, 16            side 0
-    crc disable             side 1
-    crc emit                side 1
-    nop                     side 1
-    cfg coder_tx mode=manch_inv en side 1
-    jmp top                 side 1
-dnogap:                                      ; data word, contiguous
+dsync:                                       ; data word: always contiguous
+    nop                     side 0 [27]     ; 28 ticks, as above
     cfg coder_tx mode=manch_inv side 0      ; coder off; tick 1 of 3 low
     crc reset               side 0
     crc enable              side 0

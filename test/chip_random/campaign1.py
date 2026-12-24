@@ -85,7 +85,7 @@ def family_a(bin_: Path, seed: int) -> tuple[Bench, int, int | None]:
         b.write_imem(e, 0, [r.getrandbits(32) for _ in range(256)])
     for e in (0, 1):
         b.write_reg(eng_reg(e, DIV), [r.choice([1, 2, 3, 5, 9])])
-        b.write_reg(eng_reg(e, FIFO), [r.choice([2, 4])])
+        b.write_reg(eng_reg(e, FIFO), [2])   # the depth is a build parameter (2); the model follows the register
     for idx, (base, size) in enumerate(ring_layout(r)):
         e = idx // 2
         rb, rs = (TX_BASE, TX_SIZE) if idx % 2 == 0 else (RX_BASE, RX_SIZE)

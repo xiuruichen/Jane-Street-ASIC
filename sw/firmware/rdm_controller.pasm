@@ -1,29 +1,40 @@
-; RDM controller (ANSI E1.20 request, GET or SET): sends one request frame, turns the line around and receives
-; the response with its 16-bit checksum, verifies it, and reports the result to the host.
+; RDM controller (ANSI E1.20): sends one GET or SET request, turns the line around, receives the
+; response, checks its 16-bit checksum and reports the result to the host.
 ;
-; Instructions : 103 (of 256)
-; Engines/pins : 1 engine. DE (driver enable, RS-485) = P13 (set bit 0), DMX/RDM data out = P14 (out pin),
-;                data in = P8 (in pin, jmp pin). The 2-pin set group is P13..P14.
-; Protocol     : DMX512 framing at 250 kbaud (E1.11): start bit 0, 8 data bits LSB first, 2 stop bits.
-;                Request = BREAK (192 us low) + mark after break (24 us) + frame bytes (the host supplies them,
-;                start code 0xCC first, checksum last). Response = no break, start code 0xCC, sub start 0x01,
-;                message length L (bytes 0..L-1, sum over them), checksum = 16-bit sum of bytes 0..L-1, high
-;                byte first (bytes L and L+1).
-; Method       : one tick = 0.5 us (div 30), 8 ticks per bit. Request: bit-bang on OUT PINS. Response: first
-;                sample 12 ticks after the start edge, then every 8 ticks; each byte is resynchronised on its
-;                start edge (wait), the 16 stop-bit ticks leave slack for the per-byte bookkeeping.
-;                The response sum is accumulated in Y, the remaining byte count is kept in OSR.
-; Host         : request: first word = number of frame bytes N, then N words (low 8 bits each).
-;                Result: one word per received byte (0..255), then the two checksum bytes, then a status word:
-;                0x200 checksum good, 0x201 checksum bad, 0x100 no response (timeout), 0x101 framing error.
-; Timing       : response timeout 3000 us (the responder must answer within 2 ms, E1.20 Table 3-4,
-;                via the OLA transceiver_timing.h constants). Break 192 us and mark 24 us for the request
-;                (E1.11 range for RDM: break 176-352 us, mark 12-88 us, TeensyDMX break-timing notes).
-; Oracle       : sigrok-cli dmx512 decodes the request; the test's own RDM responder and decoder build and
-;                check the response from the spec numbers above. Sources: see the test module docstring.
+; Instructions : 124 (of 256)
+; Engines/pins : 1 engine. P13 = driver enable (RS-485 DE), P14 = data out, P8 = data in.
+; Protocol     : DMX512 framing: 250 kbit/s, start bit 0, 8 data bits LSB first, 2 stop bits.
+;                Request = break 192 us, mark 24 us, then the frame bytes. Start code 0xCC comes first,
+;                the checksum last (sum of all earlier bytes, high byte first).
+;                The response has the same form. Its third byte is the message length L, which counts
+;                every byte before the checksum.
+;                DISC_UNIQUE_BRANCH is not supported: its response has no break and is encoded differently.
+; Host         : one word = number of request bytes N, then N words (byte in bits 7:0). The host supplies
+;                every byte, the checksum included.
+;                Result: one word per received byte, checksum included, then one status word:
+;                0x200 checksum good           0x201 checksum bad
+;                0x100 no response in 3 ms     0x101 bad stop bit, L below 3, or 2.1 ms without a byte
+;                0x102 break too short, too long or absent        0x103 mark too short or too long
+;                The program does not match the response to the request (UID, transaction number).
+; Timing       : tick = 0.5 us (30 clk), 8 ticks per bit. Each byte is timed from its own start edge and
+;                sampled in the middle of the bits.
+;                After the status word the program waits until the line has been high for 2.1 ms, the longest
+;                gap allowed inside a response. So it does not drive the line during a rejected response.
+; Accepted     : response break 88 to 352 us, mark 8 to 88 us (each limit is up to 2 us wider), start of the
+;                response within 3 ms, bit rate of the responder within 4 %.
+; Sources      : the ANSI text was not read. Secondary sources, both read:
+;                OpenLightingProject ja-rule, transceiver_timing.h, which quotes E1.20 Tables 3-1, 3-3 and
+;                3-4: break and mark limits at a receiver, 2.1 ms between bytes, 3 ms lost-response time,
+;                responder delay 176 us to 2 ms, 1.3 ms break to break. It gives the 8 us minimum mark
+;                for responders only; using it for a controller is our assumption.
+;                TeensyDMX extras/break-timing.md: a sender's RDM break is 176 to 352 us, its mark 12 to 88 us.
+;                ja-rule rdm_handler.c and rdm_model.h: GET and SET responses start with a break.
+; Oracle       : sw/tests/test_fw_rdm_controller.py, a responder model and a wire decoder in Python.
 .define FCLK 60000000
-.define BRK_LOOPS 11                ; break = (BRK_LOOPS + 1) * 32 = 384 ticks = 192 us
+.define BRK_LOOPS 11                ; request break = (BRK_LOOPS + 1) * 32 = 384 ticks = 192 us
 .define RESP_T 6000                 ; response timeout in ticks (3000 us)
+.define QUIET_T 4200                ; line high this long before the next request (2.1 ms)
+.define BYTE_T 4200                 ; byte timeout in ticks (2.1 ms)
 
 .config {
     in_base=8 jmp_pin=8
@@ -34,7 +45,7 @@
 }
     set pins, 2                     ; DE low (receive), P14 high (idle)
     set pindirs, 3
-.wrap_target
+top:
     pull block                      ; number of frame bytes N
     mov y, osr
     sub y, 1                        ; the byte loop runs N times
@@ -56,7 +67,19 @@ dbit:
     set pins, 2                     ; DE low: driver off after the last stop bit
     set y, 0
     setr tmr, RESP_T
-    wait 0 pin 0 timeout nores      ; start bit of the first response byte
+    wait 0 pin 0 timeout nores      ; line falls: the response break (or a start bit, if there is no break)
+    setr tmr, 173                   ; 88 us with the instructions around it
+    wait 1 pin 0 timeout brk_min_ok ; still low after 88 us: long enough
+    jmp st_brk                      ; rose earlier: a short break, or a start bit
+brk_min_ok:
+    setr tmr, 530                   ; 352 us in total
+    wait 1 pin 0 timeout st_brk
+    setr tmr, 13                    ; 8 us
+    wait 0 pin 0 timeout mab_min_ok ; still high after 8 us: long enough
+    jmp st_mab
+mab_min_ok:
+    setr tmr, 162                   ; 88 us in total
+    wait 0 pin 0 timeout st_mab     ; the falling edge is the first start bit
 
 .macro RXBODY
     set x, 7 [9]                    ; first sample 12 ticks after the start edge (centre of data bit 0)
@@ -83,34 +106,44 @@ dbit:
 \@good:
 .endm
 
+.macro WAITBYTE
+    setr tmr, BYTE_T
+    wait 0 pin 0 timeout frame_err  ; start bit of the next byte, or a truncated frame
+.endm
+
     RXBODY                          ; start code
-    wait 0 pin 0
+    WAITBYTE
     RXBODY                          ; sub start code
-    wait 0 pin 0
+    WAITBYTE
     RXBODY                          ; message length L (in X)
-    sub x, 3                        ; data bytes still to come: L - 3
-    mov osr, x
-data:
-    mov x, osr
-    jmp x-- dbody
+    sub x, 3                        ; bytes still to come before the checksum; below 0 it is a huge
+    jmp x-- data                    ; number, and the byte timeout ends the response
     jmp chk
-dbody:
-    wait 0 pin 0
+data:
     mov osr, x
+    WAITBYTE
     RXBODY
-    jmp data
+    mov x, osr
+    jmp x-- data
+    jmp chk
 nores:
     set x, 0x100
     jmp report
 frame_err:
     set x, 0x101
     jmp report
+st_brk:
+    set x, 0x102
+    jmp report
+st_mab:
+    set x, 0x103
+    jmp report
 chk:
-    wait 0 pin 0
+    WAITBYTE
     RXRAW                           ; checksum high byte
     mov osr, isr
     push block
-    wait 0 pin 0
+    WAITBYTE
     RXRAW                           ; checksum low byte
     mov x, isr
     push block
@@ -129,6 +162,7 @@ good:
 report:
     mov isr, x
     push block
-done:
-    nop
-.wrap
+quiet:
+    setr tmr, QUIET_T
+    wait 0 pin 0 timeout top        ; high for the whole time: ready for the next request
+    jmp quiet                       ; low: start the time again

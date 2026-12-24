@@ -80,9 +80,12 @@ MUTANTS = [
 
 # The same bugs planted against the proof of the whole chip with both real engines (chip_join.sby): the seven leaks in the shared
 # logic and two in the engine that the chip-level miter with abstract engines cannot see. Run with --join; not counted twice.
+# (The dm_rdata leaks do not belong here: the chip ties that input of the engine to 0, so they change nothing in the real chip.)
+# MUTATE_REPLAY=1 also replays the host session of join_sim from reset on each leaky chip: an assertion that fails there is a
+# violation that really happens, not only a step the induction cannot take. The replay is reported, it does not decide.
 JOIN = {"C-tdm-skips-idle-slot": "k0", "C-host-slot-waits-for-engine": "k0", "C-ring-room-shared": "k1", "C-pin-merge-ignores-oe": "k1",
         "C-write-refused-by-other-engine": "k0", "C-program-load-writes-both": "k0", "C-imem-write-refused-by-other-engine": "k1",
-        "N-irq-leaks-into-jmp": "k0", "N-dmem-data-leaks-into-pins": "k1"}
+        "N-irq-leaks-into-jmp": "k0", "N-irq-leaks-into-osr": "k1"}
 
 def run(mutant):
     """Returns (caught, one line of report)."""
@@ -106,8 +109,18 @@ def run(mutant):
             (Path(logs) / f"{name}.{stem}.log").write_text(out)
         fail = r.returncode != 0 and re.search(r"Assert failed|DONE \(FAIL", out)
         asserts = sorted(set(re.findall(r"Assert failed in \S+: (\S+)", out)))[:2]
+        real = ""
+        if os.environ.get("MUTATE_REPLAY"):
+            (t / "sw").symlink_to(ROOT / "sw")
+            shutil.rmtree(t / "formal/join_sim/work", ignore_errors=True)
+            q = subprocess.run(["bash", "formal/join_sim/run.sh"], cwd=t, capture_output=True, text=True)
+            hit = re.search(r"f_join\.sv:(\d+): Assertion failed", q.stdout + q.stderr)
+            src = (t / "formal/f_join.sv").read_text().splitlines()[int(hit[1]) - 1].strip()[:110] if hit else ""
+            real = f" replay from reset: rc={q.returncode} " + (f"line {hit[1]}: {src}" if hit else "no violation in this session")
+            if logs:
+                (Path(logs) / f"{name}.replay.log").write_text(q.stdout + q.stderr)
         return bool(fail), (f"{name}: {'KILLED' if fail else 'SURVIVED (rc=%d)' % r.returncode} "
-                            f"[{task}] {time.time()-t0:.0f}s {asserts}")
+                            f"[{task}] {time.time()-t0:.0f}s {asserts}{real}")
 
 
 def main():

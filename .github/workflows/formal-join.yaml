@@ -36,7 +36,7 @@ jobs:
           - {name: "leak C-program-load-writes-both", kind: leak, arg: "C-program-load-writes-both", id: 9}
           - {name: "leak C-imem-write-refused-by-other-engine", kind: leak, arg: "C-imem-write-refused-by-other-engine", id: 10}
           - {name: "leak N-irq-leaks-into-jmp", kind: leak, arg: "N-irq-leaks-into-jmp", id: 11}
-          - {name: "leak N-dmem-data-leaks-into-pins", kind: leak, arg: "N-dmem-data-leaks-into-pins", id: 12}
+          - {name: "leak N-irq-leaks-into-osr", kind: leak, arg: "N-irq-leaks-into-osr", id: 12}
           - {name: "without P0", kind: premise, arg: "P0", id: 13}
           - {name: "without P1", kind: premise, arg: "P1", id: 14}
           - {name: "without P2", kind: premise, arg: "P2", id: 15}
@@ -66,7 +66,7 @@ jobs:
         if: matrix.kind == 'leak'
         run: |
           set -o pipefail
-          MUTATE_LOGS=$PWD/logs python3 formal/mutate.py --join --only "$ARG" 2>&1 | tee logs/result.txt
+          MUTATE_LOGS=$PWD/logs MUTATE_REPLAY=1 python3 formal/mutate.py --join --only "$ARG" 2>&1 | tee logs/result.txt
           grep -h 'Assert failed\|DONE' logs/*.log
       - name: Proof without this premise must fail
         if: matrix.kind == 'premise'

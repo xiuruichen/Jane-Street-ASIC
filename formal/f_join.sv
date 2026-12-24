@@ -239,7 +239,7 @@ module f_join (
   end
 
   // K's ring reads are the same reads in both copies: same flag, same address
-`define EQ(p) assert (a.p == b.p);
+`define EQ(l, p) f_eq_``l: assert (a.p == b.p);
   always_comb if (up) begin
     assert (rd_in_k_a == rd_in_k_b);
     assert (!rd_in_k_a || a.dmem_addr == b.dmem_addr);
@@ -247,18 +247,18 @@ module f_join (
 
   // ---- the shared logic: same requests, same timing, and the rings ---------------------------------------------
   always_comb if (up) begin
-    `EQ(u_chip.ui_in_s[7:6]) `EQ(u_chip.ui_in_s[4:0]) `EQ(u_chip.pin_in_s) `EQ(u_chip.u_sync_ui.s1[7:6]) `EQ(u_chip.u_sync_ui.s1[4:0]) `EQ(u_chip.u_sync_pins.s1)
-    `EQ(u_chip.u_host.u_spi.bitc_q) `EQ(u_chip.u_host.u_spi.nbyte_q) `EQ(u_chip.u_host.u_spi.outst_q) `EQ(u_chip.u_host.u_spi.discard_q)
+    `EQ(ui_in_s_7_6, u_chip.ui_in_s[7:6]) `EQ(ui_in_s_4_0, u_chip.ui_in_s[4:0]) `EQ(pin_in_s, u_chip.pin_in_s) `EQ(u_sync_ui_s1_7_6, u_chip.u_sync_ui.s1[7:6]) `EQ(u_sync_ui_s1_4_0, u_chip.u_sync_ui.s1[4:0]) `EQ(u_sync_pins_s1, u_chip.u_sync_pins.s1)
+    `EQ(u_spi_bitc_q, u_chip.u_host.u_spi.bitc_q) `EQ(u_spi_nbyte_q, u_chip.u_host.u_spi.nbyte_q) `EQ(u_spi_outst_q, u_chip.u_host.u_spi.outst_q) `EQ(u_spi_discard_q, u_chip.u_host.u_spi.discard_q)
     assert (a.u_chip.u_host.u_spi.nbyte_q <= 3'd4);
     for (int i = 0; i < 7; i++) if (i < 32'(a.u_chip.u_host.u_spi.bitc_q) && !j_payload) assert (a.u_chip.u_host.u_spi.sh_q[i] == b.u_chip.u_host.u_spi.sh_q[i]);
     for (int i = 0; i < 3; i++) if (i < 32'(a.u_chip.u_host.u_spi.wb_q) && !j_payload)
       assert (a.u_chip.u_host.u_spi.acc_q[i*8+:8] == b.u_chip.u_host.u_spi.acc_q[i*8+:8]);
-    `EQ(u_chip.u_host.u_spi.h0_q) `EQ(u_chip.u_host.u_spi.cmd_q) `EQ(u_chip.u_host.u_spi.bad_q)
-    `EQ(u_chip.u_host.u_spi.wdone_q) `EQ(u_chip.u_host.u_spi.hdone_q) `EQ(u_chip.u_host.u_spi.dstart_q) `EQ(u_chip.u_host.u_spi.sck_prev_q)
-    `EQ(u_chip.u_host.u_spi.addr_q) `EQ(u_chip.u_host.u_spi.wb_q) `EQ(u_chip.u_host.u_spi.cur_q) `EQ(u_chip.u_host.u_spi.dbit_q)
-    `EQ(u_chip.u_host.u_regs.g_we_q)
-    `EQ(u_chip.u_hostdm.hq_rd_q) `EQ(u_chip.u_hostdm.hq_wr_q) `EQ(u_chip.u_hostdm.hq_cnt_q) `EQ(u_chip.u_hostdm.pk_v_q)
-    `EQ(u_chip.u_hostdm.rq_rd_q) `EQ(u_chip.u_hostdm.rq_wr_q) `EQ(u_chip.u_hostdm.rq_cnt_q)
+    `EQ(u_spi_h0_q, u_chip.u_host.u_spi.h0_q) `EQ(u_spi_cmd_q, u_chip.u_host.u_spi.cmd_q) `EQ(u_spi_bad_q, u_chip.u_host.u_spi.bad_q)
+    `EQ(u_spi_wdone_q, u_chip.u_host.u_spi.wdone_q) `EQ(u_spi_hdone_q, u_chip.u_host.u_spi.hdone_q) `EQ(u_spi_dstart_q, u_chip.u_host.u_spi.dstart_q) `EQ(u_spi_sck_prev_q, u_chip.u_host.u_spi.sck_prev_q)
+    `EQ(u_spi_addr_q, u_chip.u_host.u_spi.addr_q) `EQ(u_spi_wb_q, u_chip.u_host.u_spi.wb_q) `EQ(u_spi_cur_q, u_chip.u_host.u_spi.cur_q) `EQ(u_spi_dbit_q, u_chip.u_host.u_spi.dbit_q)
+    `EQ(u_regs_g_we_q, u_chip.u_host.u_regs.g_we_q)
+    `EQ(u_hostdm_hq_rd_q, u_chip.u_hostdm.hq_rd_q) `EQ(u_hostdm_hq_wr_q, u_chip.u_hostdm.hq_wr_q) `EQ(u_hostdm_hq_cnt_q, u_chip.u_hostdm.hq_cnt_q) `EQ(u_hostdm_pk_v_q, u_chip.u_hostdm.pk_v_q)
+    `EQ(u_hostdm_rq_rd_q, u_chip.u_hostdm.rq_rd_q) `EQ(u_hostdm_rq_wr_q, u_chip.u_hostdm.rq_wr_q) `EQ(u_hostdm_rq_cnt_q, u_chip.u_hostdm.rq_cnt_q)
     assert (!a.u_chip.u_hostdm.pk_v_q || (a.u_chip.u_hostdm.pk_e_q == b.u_chip.u_hostdm.pk_e_q && a.u_chip.u_hostdm.pk_e_q == 2'(K) &&
                                    a.u_chip.u_hostdm.pk_off_q == b.u_chip.u_hostdm.pk_off_q));
     assert (a.u_chip.u_hostdm.hq_cnt_q <= 3'd2 && {1'b0, a.u_chip.u_hostdm.rq_cnt_q} + 4'(a.u_chip.u_rings.hp_v_q) <= 4'd2);
@@ -275,9 +275,9 @@ module f_join (
       if (a.u_chip.u_hostdm.rq_cnt_q == 3'd2 || (a.u_chip.u_hostdm.rq_cnt_q == 3'd1 && a.u_chip.u_hostdm.rq_rd_q == 1'(i)))
         assert (a.u_chip.u_hostdm.rq_mem[i][32] == b.u_chip.u_hostdm.rq_mem[i][32]);
     end
-    `EQ(u_chip.u_rings.slot_r) `EQ(u_chip.u_rings.hp_v_q) `EQ(u_chip.u_rings.hp_ok_q)
-    `EQ(u_chip.u_rings.txh_q[K]) `EQ(u_chip.u_rings.txt_q[K]) `EQ(u_chip.u_rings.txc_q[K])
-    `EQ(u_chip.u_rings.rxh_q[K]) `EQ(u_chip.u_rings.rxt_q[K]) `EQ(u_chip.u_rings.rxc_q[K]) `EQ(u_chip.u_rings.prio_r[K])
+    `EQ(u_rings_slot_r, u_chip.u_rings.slot_r) `EQ(u_rings_hp_v_q, u_chip.u_rings.hp_v_q) `EQ(u_rings_hp_ok_q, u_chip.u_rings.hp_ok_q)
+    `EQ(u_rings_txh_q_K, u_chip.u_rings.txh_q[K]) `EQ(u_rings_txt_q_K, u_chip.u_rings.txt_q[K]) `EQ(u_rings_txc_q_K, u_chip.u_rings.txc_q[K])
+    `EQ(u_rings_rxh_q_K, u_chip.u_rings.rxh_q[K]) `EQ(u_rings_rxt_q_K, u_chip.u_rings.rxt_q[K]) `EQ(u_rings_rxc_q_K, u_chip.u_rings.rxc_q[K]) `EQ(u_rings_prio_r_K, u_chip.u_rings.prio_r[K])
     assert (a.u_chip.u_rings.slot_r <= 2'd2);
     assert ((a.u_chip.u_rings.rdp_v_q && a.u_chip.u_rings.rdp_e_q == 2'(K)) == (b.u_chip.u_rings.rdp_v_q && b.u_chip.u_rings.rdp_e_q == 2'(K)));
     assert (!a.u_chip.u_rings.rdp_v_q || 2'(a.u_chip.u_rings.slot_r) == a.u_chip.u_rings.rdp_e_q + 2'd1);
@@ -288,11 +288,11 @@ module f_join (
 
   // ---- the inputs of K: equal on every clk after reset (the chip passes them on; this is what the engine half needs) ----------
 `define KEQ(p) f_in_``p: assert (`EA.p == `EB.p);
-`define RQ(p) assert (a.u_chip.u_host.u_regs.g_e[K].u_regs.p == b.u_chip.u_host.u_regs.g_e[K].u_regs.p);
+`define RQ(l, p) f_reg_``l: assert (a.u_chip.u_host.u_regs.g_e[K].u_regs.p == b.u_chip.u_host.u_regs.g_e[K].u_regs.p);
   always_comb if (up) begin
-    `RQ(sw_q) `RQ(fwd_q) `RQ(err_q) `RQ(crc_a_chg_q) `RQ(crc_b_chg_q) `RQ(line_chg_q) `RQ(fifo4_q) `RQ(resync_q)
-    `RQ(coder_tx_q) `RQ(coder_rx_q) `RQ(crc_ctl_q[0]) `RQ(crc_ctl_q[1]) `RQ(cqa_q[0]) `RQ(cqa_q[1]) `RQ(cqa_q[2]) `RQ(cqa_q[3])
-    `RQ(cqb_q[0]) `RQ(cqb_q[1]) `RQ(cqb_q[2]) `RQ(cqb_q[3]) `RQ(tx_base_q) `RQ(tx_size_q) `RQ(rx_base_q) `RQ(rx_size_q) `RQ(rx_dest_q)
+    `RQ(sw_q, sw_q) `RQ(fwd_q, fwd_q) `RQ(err_q, err_q) `RQ(crc_a_chg_q, crc_a_chg_q) `RQ(crc_b_chg_q, crc_b_chg_q) `RQ(line_chg_q, line_chg_q) `RQ(fifo4_q, fifo4_q) `RQ(resync_q, resync_q)
+    `RQ(coder_tx_q, coder_tx_q) `RQ(coder_rx_q, coder_rx_q) `RQ(crc_ctl_q_0, crc_ctl_q[0]) `RQ(crc_ctl_q_1, crc_ctl_q[1]) `RQ(cqa_q_0, cqa_q[0]) `RQ(cqa_q_1, cqa_q[1]) `RQ(cqa_q_2, cqa_q[2]) `RQ(cqa_q_3, cqa_q[3])
+    `RQ(cqb_q_0, cqb_q[0]) `RQ(cqb_q_1, cqb_q[1]) `RQ(cqb_q_2, cqb_q[2]) `RQ(cqb_q_3, cqb_q[3]) `RQ(tx_base_q, tx_base_q) `RQ(tx_size_q, tx_size_q) `RQ(rx_base_q, rx_base_q) `RQ(rx_size_q, rx_size_q) `RQ(rx_dest_q, rx_dest_q)
   end
   always_comb if (up) begin
     `KEQ(crc_a_ctl) `KEQ(crc_a_poly) `KEQ(crc_a_init) `KEQ(crc_a_xorout) `KEQ(crc_a_residue) `KEQ(crc_b_ctl) `KEQ(crc_b_poly)

@@ -8,6 +8,8 @@ Written after the draw and before any test or firmware existed. The [rules](READ
 2. The SHA-256 of every `judge.py` and the text of every request sheet are pushed in one commit.
 3. The firmware is written in draw order. Nothing learned from one protocol changes the test of another.
 
+Step 2 is done: [`judges.sha256`](judges.sha256) holds the 16 hashes and [`sheets/`](sheets/) the 16 request sheets. The tests themselves are published with the results. On Dec 24 each test accepted legal waveforms for at least 20 random draws and rejected its planted faults.
+
 ## What the author gets
 
 - The request sheet `sheet.md`: the public specification, pin numbers, signal polarity and pull-ups, bit rate, the fields of a transaction, and what `transact` must return. It holds no hints on how the test decides.
@@ -29,7 +31,7 @@ Unless the sheet says otherwise, the chip is the controller or transmitter, and 
 
 ## Verdict
 
-[`blind_run.py`](../../../scripts/challenge/blind/blind_run.py) runs the submission on the model, applies the judge's test, and replays all 24 pins on the RTL with random power-up state. A chip changed behind its pins fails. The author of a failed submission gets the text after `FAIL:` and nothing else.
+[`blind_run.py`](../../../scripts/challenge/blind/blind_run.py) runs the submission on the model, applies the judge's test, and replays all 24 pins on the RTL with random power-up state. [`build_replay.sh`](../../../scripts/challenge/blind/build_replay.sh) builds that RTL simulator. A chip changed behind its pins fails. The author of a failed submission gets the text after `FAIL:` and nothing else.
 
 If the judge's test itself crashes, or the bench does, that is not a submission. It is repaired and recorded.
 

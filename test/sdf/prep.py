@@ -242,9 +242,9 @@ def sram_model(text):
     s = ["\n    specify\n"]
     for i in range(32):
         s.append(f"      (posedge A_CLK => (A_DOUT[{i}] : A_DIN[{i}])) = 0;\n")
-    s += ["      $width(posedge A_CLK, 0, 0, notifier); $width(negedge A_CLK, 0, 0, notifier);\n"]
     for b in ("A_", "A_BIST_"):
         clk = f"posedge {b}CLK"
+        s.append(f"      $width(posedge {b}CLK, 0, 0, notifier); $width(negedge {b}CLK, 0, 0, notifier);\n")
         pins = [("MEN", None)] + [(p, f"{b}MEN") for p in ("REN", "WEN")]
         for bus, cond in (("ADDR", "RW_ACCESS"), ("DIN", "W_ACCESS"), ("BM", "W_ACCESS")):
             pins += [(f"{bus}[{i}]", b + cond) for i in range(text_ports[b + bus] + 1)]
@@ -253,6 +253,17 @@ def sram_model(text):
             for e in ("posedge", "negedge"):
                 s.append(f"      $setup({e} {b}{p}, {ref}, 0, notifier); $hold({ref}, {e} {b}{p}, 0, notifier);\n")
     return body + "".join(s) + "    endspecify" + rest
+
+
+def name_open_outputs(netlist, model_text):
+    """Write unconnected outputs (clock load cells) as `.X()`, so that a really missing pin would stand out in the log."""
+    outputs = {m[1]: re.findall(r"^\s*output\s+(\w+)\s*;", m[0], re.M)
+               for m in re.finditer(r"(?ms)^module (\w+) .*?^endmodule", model_text)}
+
+    def add(m):
+        missing = [o for o in outputs.get(m[1], []) if not re.search(rf"\.{o}\s*\(", m[3])]
+        return f" {m[1]} {m[2]} ({m[3]}{''.join(f',{chr(10)}    .{o}()' for o in missing)});"
+    return Netlist.INST.sub(add, netlist)
 
 
 def models(root, cells, out):
@@ -267,6 +278,7 @@ def models(root, cells, out):
     # Only the cells that the chip uses: an unused module would become a second top module.
     text = re.sub(r"(?ms)^module (sg13cmos5l_\w+) .*?^endmodule", lambda m: m[0] if m[1] in cells else "", text)
     assert all(re.search(rf"(?m)^module {c}\b", text) for c in cells)
+    text = re.sub(r"\bspecify\s*endspecify\b", "", text)          # tie, fill and antenna cells
     text = re.sub(r"`timescale\s+\S+\s*/\s*\S+", "`timescale 1ps/1ps", text)
     out.write_text("`timescale 1ps/1ps\n" + text)
 
@@ -283,7 +295,9 @@ def main():
     a = a.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     count = collections.Counter()
-    nl = Netlist(a.netlist.read_text())
+    source = a.netlist.read_text()
+    models(a.pdk, set(re.findall(r"^ ((?:sg13cmos5l|RM)_\w+) ", source, re.M)), a.out / "models.v")
+    nl = Netlist(name_open_outputs(source, (a.out / "models.v").read_text()))
     entries, cells = convert_sdf(a.sdf, a.pick, count)
     text, wires = insert_wires(nl, entries, count)
     for kind, inst, *_ in cells:
@@ -295,7 +309,6 @@ def main():
     count.update({f"cells without SDF entry: {c}": v for c, v in untimed.items()})
     (a.out / "netlist.v").write_text(text)
     write_sdf(cells, wires, a.plant, a.out / "corner.sdf", count)
-    models(a.pdk, set(re.findall(r"^ ((?:sg13cmos5l|RM)_\w+) ", nl.text, re.M)), a.out / "models.v")
     (a.out / "counts.json").write_text(json.dumps(count, indent=1) + "\n")
     for k, v in count.items():
         print(f"{v:8d}  {k}")

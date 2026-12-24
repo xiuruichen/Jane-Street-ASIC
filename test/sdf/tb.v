@@ -63,9 +63,26 @@ module tb;
         errors = errors + 1;
         if (errors <= 5) $display("MISMATCH clk %0d time %0t: got %h want %h", s - PRE, $time,
                                   {uo_out, uio_out, uio_oe}, vec[s - PRE][23:0]);
+        if (errors == 200) begin n = s - PRE + 1; s = cycles; end      // clearly broken: a negative control
       end
     end
+    $display("MEMORY imem0 %0d reads %0d writes, imem1 %0d reads %0d writes, dmem %0d reads %0d writes",
+             rd[0], wr[0], rd[1], wr[1], rd[2], wr[2]);
     $display("RESULT clocks=%0d mismatches=%0d period=%0d", n, errors, T);
     $finish;
   end
+
+  // How much each memory macro was used, so that a claim about its delays and checks has something behind it.
+  integer rd [0:2], wr [0:2];
+  integer mi;
+  initial for (mi = 0; mi < 3; mi = mi + 1) begin rd[mi] = 0; wr[mi] = 0; end
+  task used(input integer m, input men, input ren, input wen);
+    if (s >= PRE && men === 1'b1) begin
+      if (ren === 1'b1) rd[m] = rd[m] + 1;
+      if (wen === 1'b1) wr[m] = wr[m] + 1;
+    end
+  endtask
+  always @(posedge dut.\core.imem0 .A_CLK) used(0, dut.\core.imem0 .A_MEN, dut.\core.imem0 .A_REN, dut.\core.imem0 .A_WEN);
+  always @(posedge dut.\core.imem1 .A_CLK) used(1, dut.\core.imem1 .A_MEN, dut.\core.imem1 .A_REN, dut.\core.imem1 .A_WEN);
+  always @(posedge dut.\core.dmem .A_CLK) used(2, dut.\core.dmem .A_MEN, dut.\core.dmem .A_REN, dut.\core.dmem .A_WEN);
 endmodule

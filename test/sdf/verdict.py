@@ -13,6 +13,7 @@ where = collections.Counter(re.findall(r"\[566\] timing violation in (\S+)", tex
 kinds = collections.Counter(re.findall(r"^\s*\$(setup|hold|recovery|removal|width|period)\(", text, re.M))
 first = re.search(r"now (\d+) \[566\]", text)
 print(f"{Path(sys.argv[1]).parent}/{Path(sys.argv[1]).name}:", result[0] if result else "NO RESULT")
+print("  " + (re.search(r"^MEMORY.*", text, re.M) or [""])[0])
 print(f"  annotation messages: {dict(other) or 'none'}; timing checks fired: {fired} {dict(kinds) if fired else ''}")
 if fired:
     print(f"  first at {first[1]} ps; cells: {len(where)}, most often {where.most_common(4)}")

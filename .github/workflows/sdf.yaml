@@ -1,0 +1,73 @@
+name: sdf
+# Gate-level simulation of a gds run with its extracted delays, in three corners (test/sdf/README.md).
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "gds run whose netlist and delays are simulated"
+        required: true
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: false
+
+env:
+  GDS_RUN: ${{ inputs.run_id }}
+  PDK_ROOT: ${{ github.workspace }}/pdk
+  PDK_HASH: e73adb4045731ddec21634146d536380057f6a26
+  CVC_COMMIT: 1c5e043   # github.com/cambridgehackers/open-src-cvc
+
+jobs:
+  sdf:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {corner: nom_slow_1p08V_125C, pick: ""}
+          - {corner: nom_typ_1p20V_25C, pick: ""}
+          - {corner: nom_fast_1p32V_m40C, pick: "--early"}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: GDS_logs
+          run-id: ${{ env.GDS_RUN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: logs
+      - run: pip install ciel -e "sw[dev]" && ciel enable --pdk-family ihp-sg13 --pdk-root "$PDK_ROOT" "$PDK_HASH"
+      - name: Build the simulator
+        run: |
+          sudo apt-get update && sudo apt-get install -y zlib1g-dev
+          git clone https://github.com/cambridgehackers/open-src-cvc cvc
+          git -C cvc checkout "$CVC_COMMIT"
+          make -C cvc/src -f makefile.cvc cvc64 > cvc.log 2>&1 || { tail -30 cvc.log; exit 1; }
+          echo "CVC=$(find "$PWD/cvc" -name cvc64 -type f | head -1)" >> "$GITHUB_ENV"
+      - name: Record the pins of the programs
+        run: test/sdf/programs.sh "$PWD/vec"
+      - name: Prepare the netlist and the delays
+        run: |
+          run=logs/runs/wokwi
+          python3 test/sdf/prep.py $run/final/nl/*.nl.v $run/final/sdf/${{ matrix.corner }}/*.sdf \
+            "$PDK_ROOT/ihp-sg13cmos5l/libs.ref" work ${{ matrix.pick }}
+      - name: Run the programs at 60 MHz
+        run: |
+          bad=0
+          for v in vec/*.hex; do test/sdf/run.sh work "$v" || bad=1; done
+          exit $bad
+      - name: Negative control (a clock that is too fast must be noticed)
+        if: matrix.corner == 'nom_slow_1p08V_125C'
+        run: EXPECT=fail test/sdf/run.sh work vec/spi.hex +T=10000
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sdf-${{ matrix.corner }}
+          path: |
+            work/*.log
+            work/counts.json

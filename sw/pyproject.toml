@@ -11,7 +11,8 @@ dependencies = ["crcmod"]
 
 [project.optional-dependencies]
 # Hypothesis is pinned: the derandomized ci profile draws the same examples only on the same version.
-dev = ["pytest", "hypothesis==6.177.1"]
+# scapy, usb-protocol and crccheck are the outside decoders that the firmware tests compare with.
+dev = ["pytest", "pytest-xdist", "hypothesis==6.177.1", "scapy==2.8.0", "usb-protocol==0.9.1", "crccheck==1.3.1"]
 
 [tool.setuptools.packages.find]
 include = ["lyrebird*"]

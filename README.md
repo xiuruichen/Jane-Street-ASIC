@@ -44,7 +44,7 @@ Python 3.12 or newer, from the repository root:
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
-pip install -e "sw[dev]" scapy==2.8.0 usb-protocol==0.9.1 crccheck==1.3.1
+pip install -e "sw[dev]"
 
 # Assemble a program, look at it, and print its exact timing
 python -m lyrebird.asm sw/firmware/uart_tx_line.pasm -D BAUD=115200 -o uart_tx.json
@@ -149,13 +149,13 @@ The [`gds`](.github/workflows/gds.yaml) workflow runs the Tiny Tapeout flow, the
 
 ```sh
 git clone https://github.com/TinyTapeout/tt-support-tools tt
-git -C tt checkout 213aaa9129cba4434c079619dd96121ba8984f9a
+git -C tt checkout a329b99ef7e38e8c7953c06e2a02fb94bf67dbdd
 . scripts/env.sh
 ./tt/tt_tool.py --pdk $PDK --create-user-config
 ./tt/tt_tool.py --pdk $PDK --harden
 ```
 
-`v5-closes` was built with LibreLane 3.1.0rc1, PDK `e73adb40` and tt-support-tools `213aaa9` ([all versions](docs/env.md)). The workflow follows Tiny Tapeout's `ttihp27a` release of the flow, which moved to LibreLane 3.1.0 on Dec 23.
+`v5-closes` was built with LibreLane 3.1.0rc1, PDK `e73adb40` and tt-support-tools `a329b99` ([all versions](docs/env.md)). The workflow follows Tiny Tapeout's `ttihp27a` release of the flow, which moved to LibreLane 3.1.0 on Dec 23.
 
 ## Roadmap and key dates
 

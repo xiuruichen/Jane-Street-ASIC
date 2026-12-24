@@ -9,7 +9,7 @@ You can also include images in this folder and reference them in the markdown. E
 
 ## How it works
 
-Lyrebird speaks serial protocols from small programs. A microcontroller loads a program over SPI, and the chip then drives and samples its pins to the exact clock without further help.
+Lyrebird speaks serial protocols from small programs. A microcontroller loads a program over SPI, and the chip then drives and samples its pins to the exact clock. The microcontroller only moves the data, through FIFOs or the on-chip memory.
 
 The chip has two independent engines. Each engine has its own 256-word instruction memory, two shift registers, two counters, a timer and FIFOs. An instruction takes one tick plus a delay written in the instruction, so you can read the timing of a program from its text.
 
@@ -20,9 +20,9 @@ Each engine also has hardware that other programmable I/O blocks leave to softwa
 - a clock divider that re-centres its sampling point on input edges
 - waits with a timeout, masked compare and jump tables
 
-None of this hardware belongs to one protocol. The repository has 102 tested programs in 60 protocol families, among them UART, SPI, I2C, 1-Wire, low-speed USB, 10BASE-T Ethernet, CAN, JTAG, SWD, DMX512 and WS2812.
+None of this hardware belongs to one protocol. The repository has more than 100 tested programs, among them UART, SPI, I2C, 1-Wire, low-speed USB, 10BASE-T Ethernet, CAN, JTAG, SWD, DMX512 and WS2812.
 
-The engines share a 512-word data memory on a fixed rota, so the memory traffic of one engine cannot change the timing of the other.
+The engines share a 512-word data memory on a fixed rota: every engine has its own time slots, so one engine cannot delay the memory access of the other.
 
 Documentation: the write-up (`docs/writeup/lyrebird.md`), the instruction set (`docs/isa.md`), the host interface (`docs/host.md`) and the assembler (`docs/pasm.md`) are in the project repository. A browser playground runs the programs on the chip model: https://xiuruichen.github.io/Jane-Street-ASIC/playground.html
 

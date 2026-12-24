@@ -4,7 +4,7 @@ One command runs the parts of the submission that can be checked from a fresh
 clone without hardening the chip:
 
 ```sh
-pip install -e "sw[dev]" scapy==2.8.0 usb-protocol==0.9.1 crccheck==1.3.1
+pip install -e "sw[dev]"
 ./scripts/judge_replay.sh          # quick, about two minutes
 ./scripts/judge_replay.sh full     # adds the full model and lockstep suites
 ```
@@ -52,7 +52,7 @@ All known gaps are listed in section 9 of the [write-up](writeup/lyrebird.md).
 
 ## Check each claim yourself
 
-Commands run from the repository root. Run `pip install -e "sw[dev]" scapy==2.8.0 usb-protocol==0.9.1 crccheck==1.3.1` first. The full Python suite is long: allow 30 minutes or more on one core, or add `pytest-xdist` and `-n auto`. Tools for the RTL steps (Verilator, SymbiYosys, Yosys) come from `. scripts/env.sh`. CI run numbers are public: `gh run view <id>` or `https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/<id>`.
+Commands run from the repository root. Run `pip install -e "sw[dev]"` first. The full Python suite is long: allow 30 minutes or more on one core, or add `-n auto`. Tools for the RTL steps (Verilator, SymbiYosys, Yosys) come from `. scripts/env.sh`. CI run numbers are public: `gh run view <id>` or `https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/<id>`.
 
 | Claim | Command | Expect |
 |---|---|---|

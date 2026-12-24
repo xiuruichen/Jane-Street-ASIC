@@ -11,7 +11,7 @@
 ;                Bit k sampled at 1.5 + k etu; parity sampled at 9.5 etu; error signal from 10.5 etu.
 ; Oracle       : card model in test_fw_iso7816.py, written from ISO/IEC 7816-3 and the error signalling
 ;                timing of ETSI TS 102 221 (quoted in public copies). Shares no code or constants with this file.
-; Spec         : ISO/IEC 7816-3:2006 section 6.3 (character frame, parity error signalling).
+; Spec         : ISO/IEC 7816-3 character frame and error signalling clause (section number unverified; the 2006 edition was not opened).
 .define IO 0
 .config {
     in_base=IO out_base=IO out_count=1 set_base=IO set_count=1
@@ -50,7 +50,7 @@ even1:
     jmp pin okp                     ; y != 0: P = 1 is good
 errp:                               ; error path, entered at tick 153 from both branches
     nop [14]                        ; drive from tick 168 = 10.5 etu
-    set pindirs, 1 [23]             ; I/O low for 24 ticks = 1.5 etu
+    set pindirs, 1 [21]             ; I/O low for 24 ticks (22 + set x + jmp) = 1.5 etu
     set x, 1
     jmp done
 okp:

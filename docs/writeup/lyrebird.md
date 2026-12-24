@@ -38,7 +38,7 @@ word_loop:
     jmp word_loop
 ```
 
-That is **5 instructions for the same 32 bits**, and the frame check sequence is computed on the way through. The engine is busy for 15 of every 192 clocks. The other 52 instructions of the program send the preamble, the FCS, the end-of-frame pulse, the interframe gap and the idle link pulses that a real Ethernet port expects.
+That is **5 instructions for the same 32 bits**, and the frame check sequence is computed on the way through. Those 32 bits take 192 clocks on the wire, and the engine is busy for 15 of them. The other 52 instructions of the program send the preamble, the FCS, the end-of-frame pulse, the interframe gap and the idle link pulses that a real Ethernet port expects.
 
 Nothing in the chip belongs to Ethernet. `out line` goes through a line coder that the program has set to "Manchester, differential", and past a CRC unit that the host has loaded with the Ethernet polynomial. Set the same two units to "NRZI, stuff after six ones" and to USB's CRC-5 and CRC-16, and the engine sends and receives low-speed USB packets. That is the whole design:
 
@@ -135,11 +135,11 @@ The proof has four rules, and each one names a deliberate way for engines to tal
 
 **The proofs are tested too.** 46 bugs planted in the RTL must each make a proof fail, and all 46 do ([`formal/mutate.py`](../../formal/mutate.py)). Seven of them open a hidden path between the engines, such as a memory rota that skips a slot nobody needs. That one is a tempting optimisation, and it would break the isolation.
 
-**Signals we did not make.** A test that generates its own input can share a misunderstanding with the program. So we also replay 31 public logic-analyzer recordings of real devices into the chip's pins: RFID cards, remote controls, a PC keyboard, lighting controllers, a CAN board and the CAN bus of a boat. For the 15 RFID cards, one engine reads the card while the other listens to the serial port of the commercial reader that was reading it at the time, and the two report the same number for every card. All results, including the frames we lose, are in [`real-captures.md`](../verification/real-captures.md).
+**Signals we did not make.** A test that generates its own input can share a misunderstanding with the program. So we also replay 31 public logic-analyzer recordings of real devices into the chip's pins: RFID cards, remote controls, a PC keyboard, lighting controllers, a CAN board and the CAN bus of a boat. For the 15 RFID cards, one engine reads the card while the other listens to the serial port of the commercial reader that was reading it at the time, and the two report the same tag number for every card. All results, including the frames we lose, are in [`real-captures.md`](../verification/real-captures.md).
 
 **What this found.** Five examples, and section 5 adds a sixth:
 
-- *A bug in the specification.* The clock-recovery rule placed the sampling point one clock off centre at odd divider settings. Nothing disagreed with the model, because the model was the thing that was wrong. A sweep of transmitter frequency error found it: 10BASE-T reception failed at -100 ppm. After the fix it works over the whole range that we sweep, 15 % slow to 15 % fast.
+- *A bug in the specification.* The clock-recovery rule placed the sampling point one clock off centre at odd divider settings. Nothing disagreed with the model, because the model was the thing that was wrong. A sweep of transmitter frequency error found it: 10BASE-T reception failed at -100 ppm. After the fix it works over the whole range that we sweep, 15 % slow to 15 % fast ([sweep](../protocols.md)).
 - *A receiver that depended on luck.* The Manchester decoder assumed that the first pulse it saw was the first half of a bit. A frame that lost an odd number of preamble bits vanished. The fix needed no new state: two equal half-bits in a row can only straddle a bit boundary, so the decoder shifts by one half-bit when it sees them.
 - *A hole that mutation testing found.* When the host writes a program word, the fetch pipeline must wait 2 clocks for the memory. We deleted that wait, and the lockstep tests still passed: the RTL was right, but nothing checked it, because an SPI host is too slow to hit the 2-clock window. A proof now shows that no engine ever runs a stale instruction, and that the wait is exactly as long as the ISA says.
 - *Three bugs that only real devices showed.* Our RFID reader passed all its synthetic tests, but on the recordings it read nothing: we had assumed the wrong polarity. Once that was fixed, it still lost every second frame, because it gave up its lock after each one. Our keyboard receiver took a busy PC, which holds the clock line low, for a broken keyboard, and lost 10 of 18 bytes. All three fixes are in the programs only and added no instructions.
@@ -195,7 +195,7 @@ Five lessons may help others on this process.
 
 **The process files leave out most of the wire load.** The first real chip missed the slow corner by 3.1 ns, and later builds showed a strange pattern: the repair tool reported +0.82 ns and stopped, then the final extraction found -3.63 ns on the same netlist. We fitted wire capacitance to 23,013 extracted nets. The values in the technology file are about half of the real ones (0.92 against 2.15 × 10⁻⁴ pF/µm on Metal3), because they contain no coupling to neighbouring wires. With the fitted values, the tool's own estimate becomes -4.03 ns, so it now sees the problem and repairs it. Any dense design on this process can use the same few lines of configuration ([method and values](../research/rc-correlation.md)).
 
-A second default hurt in the same way. The cell library asks for at most 8 loads per output, and that silently overrides the flow's own setting. Raising it to 32 improved the estimated slack before routing from +0.26 to +1.50 ns.
+A second default hurt in the same way. The cell library asks for at most 8 loads per output, and that silently overrides the flow's own setting. Raising it to 32 improved the estimated slack before routing from +0.26 to +1.50 ns ([commit with the measurement](https://github.com/xiuruichen/Jane-Street-ASIC/commit/90f6e7e)).
 
 **Area-first synthesis turns fast adders back into slow ones.** The option that made the logic small enough to route also rebuilt our 32-bit adder as a ripple chain, 4.17 ns long. Writing a prefix adder out by hand and marking each node `keep` cut that to 1.76 ns.
 
@@ -225,10 +225,10 @@ Every layout run, including the ones that failed, is in [`spike-results.md`](../
 
 The fair test is a protocol that arrives after the hardware is finished, that we did not choose, and that is judged by a test the programmer cannot see. We ran that test 16 times.
 
-**The blind round.** A public random beacon picked 8 device protocols from sigrok's catalogue, and we added every remaining one with new signalling that fits the pins, another 8. One AI agent wrote a test for each, and we published the hashes. A second agent got only the chip's manual, the assembler, the model and a one-page request per protocol. It wrote all 16 programs in 35 minutes, each 8 to 72 instructions long.
+**The blind round.** A public random beacon picked 8 device protocols from sigrok's catalogue, and we added every remaining one with new signalling that fits the pins, another 8. One AI agent wrote a test for each, and we published the hashes. A second agent got the chip's manual, the assembler, the model and a one-page request per protocol. It could also look up public data sheets, and opened three. It never saw a test or a verdict, and its command log shows no access to either. It wrote all 16 programs in 35 minutes, each 8 to 72 instructions long.
 
 - **15 of 16 passed on the first try**, with no change to the hardware, the assembler or the model. Among them are an AC'97 audio controller locked to the codec's clock, an EEPROM on a three-wire bus of its own, a processor trace port and a two-device JTAG chain.
-- The 16th, an EM4305 RFID writer, failed its test. The fault was in the test: it also rejects its own correct waveform after a slightly longer pause. The same program, unchanged, passes the corrected test.
+- The 16th, an EM4305 RFID writer, failed its test. We looked into it after seeing that result and found the fault in the test: it also rejects its own correct waveform after a slightly longer pause. The same program, unchanged, passes the corrected test. We still count it as a miss.
 - All 16 runs also match, pin for pin, on the RTL and on the gates of the finished layout.
 
 Both agents are the same AI model, so they could share a misreading; sigrok's decoders are the independent check. [Results, tests, programs and the audit of the author](../process/blind-round/results.md) are public, and one CI workflow repeats the round.

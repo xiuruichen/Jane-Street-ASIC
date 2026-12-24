@@ -94,6 +94,7 @@ Considered: 16-bit TX and RX line buffers, to save flops. Rejected because `OUT 
 | `v3-closes` | more antenna repair after detailed routing | +1.105 ns, no antenna violation ([run 51013766937](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51013766937)) |
 | `v4-closes` | the Manchester receiver corrects its own bit alignment | +0.667 ns ([run 51095223336](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51095223336)) |
 | `v5-closes` | same RTL; buffer chains collapsed during repair ([`rsz_postcts_collapse.tcl`](../../rsz_postcts_collapse.tcl)) | **+1.585 ns** ([run 51162158236](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51162158236)) |
+| `v6-closes` | same RTL and settings; LibreLane 3.1.0 instead of 3.1.0rc1, as Tiny Tapeout requires. The netlist differs only in antenna diodes and in fill and decap cells | +1.574 ns ([run 51655282802](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51655282802)) |
 
 ### Collapsing the repair tool's own buffer chains
 

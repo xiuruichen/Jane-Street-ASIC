@@ -24,10 +24,10 @@ Pinned versions of the local environment, set up 2026-12-09. Everything lives in
 | cocotb | 2.0.1 (pinned by `test/requirements.txt`) | PyPI, `~/polyglot/.venv` |
 | pytest (test/requirements.txt) | 8.4.2 pinned there; the venv has 9.2.0 from `sw[dev]` | PyPI |
 | crcmod / scapy | 1.7 / 2.8.0 | PyPI |
-| LibreLane | 3.1.0rc1 (the version that hardened `v5-closes`; `tt-gds-action@ttihp27a` moved to 3.1.0 on Dec 23) | PyPI, `~/ttsetup/venv` |
+| LibreLane | 3.1.0rc1 locally. CI builds with 3.1.0 since Dec 23, when `tt-gds-action@ttihp27a` moved to it: 3.1.0 built `v6-closes`, 3.1.0rc1 built `v5-closes` | PyPI, `~/ttsetup/venv` |
 | ciel | 3.3.0 | PyPI, `~/ttsetup/venv` |
 | LibreLane Docker image | `ghcr.io/librelane/librelane:3.1.0rc1` (tt_tool runs the flow inside it) | |
-| tt-support-tools | `a329b99ef7e38e8c7953c06e2a02fb94bf67dbdd` built `v5-closes`; `213aaa9129cba4434c079619dd96121ba8984f9a` (`main` on 2026-12-09) is the local copy (the action defaults `tools-ref` to `main`) | TinyTapeout GitHub, cloned to `~/polyglot/tt` (gitignored) |
+| tt-support-tools | `18d837117bb87eb958fb0bd8702b498aed1652f7` built `v6-closes`; `213aaa9129cba4434c079619dd96121ba8984f9a` (`main` on 2026-12-09) is the local copy (the action defaults `tools-ref` to `main`) | TinyTapeout GitHub, cloned to `~/polyglot/tt` (gitignored) |
 | PDK ihp-sg13cmos5l | `e73adb4045731ddec21634146d536380057f6a26` (the version the precheck action pins) | ciel, `PDK_ROOT=~/ttsetup/pdk` |
 | klayout (apt, precheck only) | 0.28.16 | apt |
 

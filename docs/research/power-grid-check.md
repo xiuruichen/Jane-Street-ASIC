@@ -26,9 +26,9 @@ Layout run 51013766937 (tag `v3-closes`) reports 142. `scripts/overlap_check.py`
 
 TT precheck (KLayout DRC, main rule table) passes on this layout.
 
-## The same checks on `v5-closes`
+## The same checks on `v6-closes`
 
-Layout run 51162158236 reports 318 power-grid violations and 140 illegal overlaps. `scripts/pdn_check.py` gives the same table as above for all three macros, with no overlap of a wrong net. `scripts/overlap_check.py` explains all 140 markers: 48 in the data memory, 44 and 48 in the instruction memories. LVS is clean.
+Layout run 51655282802 reports 318 power-grid violations and 140 illegal overlaps. `scripts/pdn_check.py` gives the same table as above for all three macros, with no overlap of a wrong net. `scripts/overlap_check.py` explains all 140 markers: 48 in the data memory, 44 and 48 in the instruction memories. LVS is clean.
 
 The flow's own Magic DRC, KLayout DRC and XOR steps are off. The design rule check for this layout is the one in TT precheck: the main KLayout rule table on the final GDS, which passes. That table has the front-end, metal, pin, grid and angle rules. It has no density and no antenna rules; the router checks antennas and reports 0.
 

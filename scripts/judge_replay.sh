@@ -6,7 +6,7 @@
 #
 # The script does not harden the chip. The committed src/ is a copy of rtl/ (the
 # current chip); the GDS, precheck and gate-level evidence are CI artifacts of
-# run 51162158236 (tag v5-closes), linked in docs/judge-replay.md. Everything this script reports
+# run 51655282802 (tag v6-closes), linked in docs/judge-replay.md. Everything this script reports
 # is run locally, from this checkout, with the Python environment and the
 # open-source tools named in the output.
 set -uo pipefail
@@ -150,7 +150,7 @@ if [ -d src ]; then
   printf '    committed src/: a copy of rtl/ (generated)\n'
 fi
 printf '    gds + precheck + gl_test: see the Actions runs linked in docs/judge-replay.md\n'
-printf '    v5-closes (tag): GDS, precheck and gl_test green in run 51162158236; gl_test replays 63,366 pin cycles (zero-delay, no SDF)\n'
+printf '    v6-closes (tag): GDS, precheck and gl_test green in run 51655282802; gl_test replays 63,366 pin cycles (zero-delay, no SDF)\n'
 skp "GDS/GL not rebuilt locally; use the linked CI artifacts"
 
 printf '\nSummary: %d passed, %d failed, %d skipped.\n' "$PASS" "$FAIL" "$SKIP"

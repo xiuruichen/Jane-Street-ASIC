@@ -8,7 +8,7 @@ Entry to the [Jane Street protocol-emulator ASIC competition](https://blog.janes
 
 ![Two unbroken sine waves from one engine above five reloads of the other](docs/writeup/img/live-reload.svg)
 
-One engine plays 48 kHz sound while the host loads five protocols into the other, one after the next. No edge of the sound moves by even one clock, on the model, the RTL and the gates of the finished layout ([gate run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51246724000)). [Repeat it in your browser](https://xiuruichen.github.io/Jane-Street-ASIC/live.html).
+One engine plays 48 kHz sound while the host loads five protocols into the other, one after the next. No edge of the sound moves by even one clock, on the model, the RTL and the gates of the finished layout ([gate run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51680790637)). [Repeat it in your browser](https://xiuruichen.github.io/Jane-Street-ASIC/live.html).
 
 What is different from a PIO-style engine:
 
@@ -25,10 +25,10 @@ If you have five minutes, read sections 1, 2 and 7 of the [write-up](docs/writeu
 
 | Deliverable | State | Evidence |
 |---|---|---|
-| Chip layout | ✅ | Tag `v5-closes`: slow-corner setup slack +1.585 ns at 60 MHz, no routing, antenna or LVS errors, Tiny Tapeout precheck (with the main KLayout DRC rule table) and gate-level test pass ([run 51162158236](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51162158236)) |
+| Chip layout | ✅ | Tag `v6-closes`: slow-corner setup slack +1.574 ns at 60 MHz, no routing, antenna or LVS errors, Tiny Tapeout precheck (with the main KLayout DRC rule table) and gate-level test pass ([run 51655282802](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51655282802)) |
 | Protocol firmware | ✅ | 102 programs in 60 families (56 protocols and 4 signal utilities); 89 programs are checked by an outside tool or library, 13 by a reference written here ([matrix](docs/protocols.md)) |
 | Protocols picked after the design was fixed | ✅ | Blind round: 16 protocols, hidden tests, an author who saw neither the tests nor our firmware. 15 passed on the first try; the 16th was failed by a fault in its test and passes the corrected one unchanged ([results](docs/process/blind-round/results.md)) |
-| Firmware on the gate-level netlist | ✅ | 1,144 firmware tests, including 31 recordings of real devices, replayed on the netlist of `v5-closes`: every output pin equals the model on every one of 587 million clocks. All 107 program files ran. No gate delays; timing is checked separately ([method and results](docs/verification/gate-level.md)) |
+| Firmware on the gate-level netlist | ✅ | 1,145 firmware tests, including 31 recordings of real devices, replayed on the netlist of `v6-closes`: every output pin equals the model on every one of 589 million clocks. All 107 program files ran. No gate delays; timing is checked separately ([method and results](docs/verification/gate-level.md)) |
 | Real devices | ✅ | 31 public logic-analyzer recordings replayed into the chip model and the netlist: 15 RFID cards, 9 remote-control recordings, 3 CAN, 2 of a keyboard and 2 of lighting controllers. Every card number matches what a commercial reader reported ([results and losses](docs/verification/real-captures.md)) |
 | Model and assembler | ✅ | `sw/lyrebird/`: 2,228 tests pass at commit 06d91f4, none skipped ([run 51248870421](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51248870421)) |
 | RTL equals model | ✅ | Lockstep on random programs: 534 tests pass; one expected failure marks the 27 state elements that are checked only through the pins ([run 51195104791](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51195104791)) |
@@ -36,7 +36,7 @@ If you have five minutes, read sections 1, 2 and 7 of the [write-up](docs/writeu
 | Mutation testing | ✅ | Coders, CRC, shifter, fetch, divider and memory rings: 3,229 of 3,474 generated mutants killed, all 245 survivors classified as equivalent, 8 of them under a rule that no proof enforces yet (CI runs [51169400944](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51169400944) and, for the three modules whose checks were then extended, [51287898191](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51287898191)). Engine control logic: 22 of 22 hand-planted bugs caught ([mutations](docs/verification/mutations.md)) |
 | FPGA or silicon | ⏳ | None yet. A bitstream for a Cmod A7-35T builds in CI at 40 MHz ([fpga](fpga/README.md)). It has not run on a board |
 
-The RTL has not changed since `v5-closes`. Only firmware, tests and documents change now.
+The RTL has not changed since `v5-closes` (Dec 22). Only firmware, tests and documents change now.
 
 ## Quick start
 
@@ -122,7 +122,7 @@ AI tools wrote both the model and the RTL, so agreement between the two is not e
 
 - There is no silicon and no FPGA run. USB and Ethernet are checked as digital signals, without electrical levels or live peers.
 - Voltage drop is computed as an average (15 mV at the default activity, 66 mV if every signal toggles on every clock), not as a dynamic dip ([method](docs/verification/voltage-drop.md)).
-- 113 pins exceed the slew limit in the slow corner, and one memory output its capacitance limit by 2 % in the other two. Setup and hold are met.
+- 112 pins exceed the slew limit in the slow corner, and one memory output exceeds its capacitance limit by 2 % in the fast corner. Setup and hold are met.
 - Full-speed USB is not implemented.
 
 The write-up has the [full list](docs/writeup/lyrebird.md#9-known-limitations).
@@ -155,7 +155,7 @@ git -C tt checkout a329b99ef7e38e8c7953c06e2a02fb94bf67dbdd
 ./tt/tt_tool.py --pdk $PDK --harden
 ```
 
-`v5-closes` was built with LibreLane 3.1.0rc1, PDK `e73adb40` and tt-support-tools `a329b99` ([all versions](docs/env.md)). The workflow follows Tiny Tapeout's `ttihp27a` release of the flow, which moved to LibreLane 3.1.0 on Dec 23.
+`v6-closes` was built with LibreLane 3.1.0, the version that Tiny Tapeout requires for this process, PDK `e73adb40` and tt-support-tools `18d8371` ([all versions](docs/env.md)).
 
 ## Roadmap and key dates
 
@@ -163,6 +163,7 @@ git -C tt checkout a329b99ef7e38e8c7953c06e2a02fb94bf67dbdd
 |---|---|
 | Dec 16, 2026 | `v0-safe`: first complete chip through precheck |
 | Dec 22, 2026 | `v5-closes`: coders, CRC and memory rings in the chip, timing closed with 1.585 ns to spare |
+| Dec 24, 2026 | `v6-closes`: the same RTL rebuilt with LibreLane 3.1.0, the build to submit |
 | by Jan 12, 2027 | RTL freeze. Then people outside the project pick protocols for the frozen chip ([rules](docs/process/outsider-challenge.md)) |
 | Jan 17, 2027 | Submission, one day before the deadline |
 

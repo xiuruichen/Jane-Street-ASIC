@@ -1,10 +1,10 @@
 # Voltage drop on the power grid
 
-**Result for `v5-closes`: at the flow's default activity a cell sees at most 14.9 mV less than the chip's supply, and at most 66.4 mV less if every signal in the chip changes on every clock.** Timing is signed off at 1.08 V, which is 120 mV below the nominal 1.2 V. The drop uses 12 % and 55 % of that margin; the rest is left for the board supply and the package.
+**Result for `v6-closes`: at the flow's default activity a cell sees at most 14.9 mV less than the chip's supply, and at most 66.4 mV less if every signal in the chip changes on every clock.** Timing is signed off at 1.08 V, which is 120 mV below the nominal 1.2 V. The drop uses 12 % and 55 % of that margin; the rest is left for the board supply and the package.
 
 ## Why we wrote our own solver
 
-The voltage-drop step of the pinned flow (LibreLane 3.1.0rc1) stops with `PSM-0069` before it prints a voltage. It reports shorted shapes where the power stripes cross the SRAM macros. The unmodified Tiny Tapeout SRAM example fails in the same way. The layout itself is sound: LVS matches it to a netlist in which every macro supply pin is on the right net ([details](../research/spike-results.md)).
+The voltage-drop step of the flow (tried with LibreLane 3.1.0rc1) stops with `PSM-0069` before it prints a voltage. It reports shorted shapes where the power stripes cross the SRAM macros. The unmodified Tiny Tapeout SRAM example fails in the same way. The layout itself is sound: LVS matches it to a netlist in which every macro supply pin is on the right net ([details](../research/spike-results.md)).
 
 The calculation is Ohm's law on a grid, so we did it directly. The scripts are about 200 lines: [`scripts/ir_drop/`](../../scripts/ir_drop).
 
@@ -25,7 +25,7 @@ We do not know how the shuttle feeds the tile, so we solve three cases: supply a
 | every signal, every clock | 98.6 mW | bottom end only | 30.9 mV | 31.1 mV | 62.0 mV, 52 % |
 | every signal, every clock | 98.6 mW | top end only | 33.1 mV | 33.3 mV | 66.4 mV, 55 % |
 
-Layout: `v5-closes`. Solver run: [51190458033](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51190458033).
+Layout: `v6-closes`. Solver run: [51680793863](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51680793863).
 
 ## Checks inside the script
 

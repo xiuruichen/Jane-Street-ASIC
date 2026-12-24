@@ -19,7 +19,7 @@ The chip has two engines. In this run engine 0 plays 48 kHz stereo sound. Over t
 | DMX512 lighting | 20 instructions | plain bits, a break queued behind the data | 0.56 ms |
 | USB Power Delivery | 139 instructions | NRZI at twice the bit rate, which produces USB PD's biphase mark code; the host supplies the CRC | 1.07 ms |
 
-We compared every edge of the sound with a run in which engine 1 is never touched. They are the same, clock for clock. The [test](../../sw/tests/test_fw_live_swap.py) gives this result on the model, on the RTL and on the gates of the finished layout ([gate run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51246724000)). sigrok, an open-source logic analyser program, reads back FlexRay, WS2812, DMX512 and USB Power Delivery. A frame reader of our own reads Ethernet. **[Try it in your browser](https://xiuruichen.github.io/Jane-Street-ASIC/live.html)**: load the five in any order, or starve the sound queue and watch the comparison fail.
+We compared every edge of the sound with a run in which engine 1 is never touched. They are the same, clock for clock. The [test](../../sw/tests/test_fw_live_swap.py) gives this result on the model, on the RTL and on the gates of the finished layout ([gate run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51680790637)). sigrok, an open-source logic analyser program, reads back FlexRay, WS2812, DMX512 and USB Power Delivery. A frame reader of our own reads Ethernet. **[Try it in your browser](https://xiuruichen.github.io/Jane-Street-ASIC/live.html)**: load the five in any order, or starve the sound queue and watch the comparison fail.
 
 Two things make this possible. The engines share no resource that one can take from the other (section 4). And a protocol is a short program, because the hard parts are hardware.
 
@@ -105,6 +105,8 @@ The other two chips have more engines and faster clocks, and the PRU is the stro
 
 ## 4. How we know it works
 
+*This shows that the RTL behaves like the model, and that the model speaks the protocols as outside decoders and real recordings understand them. It does not show voltage levels, or a conversation with a live device.*
+
 AI tools wrote both the reference model and the RTL (section 8). Agreement between the two is therefore not enough, and the verification is built around that problem. It has two halves: *does the chip equal the model*, and *is the model right*.
 
 | Question | Method | Result |
@@ -149,13 +151,15 @@ Details: [`mutations.md`](../verification/mutations.md), [`formal.md`](../verifi
 
 ## 5. The firmware runs on the gates
 
-Gate-level simulation usually means one short smoke test, because it is slow and test benches are hard to move. We have that test too: the flow replays 63,366 clocks on every layout. We wanted more, and found a cheap way to get it.
+*This shows that the finished layout's netlist drives the same pins as the model in every firmware test. It does not show gate delays, which static timing analysis covers in section 6.*
+
+Gate-level simulation usually means one short smoke test, because it is slow and test benches are hard to move. We have that test too: the flow replays 63,366 clocks on every layout. We wanted every firmware test on the gates, not one.
 
 Our firmware tests touch the model only through its 24 pins. Even the program arrives over SPI. So a small pytest plugin records every pin on every clock, and, once a test has passed, plays the same inputs into the gate-level netlist. The netlist starts from random flip-flop and SRAM contents and must drive the same outputs on every clock.
 
 This carries the decoder's verdict over to the gates. If sigrok accepts the waveform as a valid USB packet and the netlist produces the identical waveform, then the netlist, apart from gate delays, sends a valid USB packet.
 
-Result on the netlist of `v5-closes`: **1,282 chip runs from 1,144 tests match on every output pin at every clock. That is 587.4 million clocks, or 9.79 seconds of chip time, and covers all 107 firmware files** ([run 51246724000](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51246724000)). The 31 recordings of real devices from section 4 are included, so the netlist reads the signals of real cards, remote controls and buses too. So are the programs that a test broke on purpose: the gates must be wrong in exactly the same way as the model, and they are. Three runs are left out, because their tests build a chip with three engines.
+Result on the netlist of `v6-closes`: **1,283 chip runs from 1,145 tests match on every output pin at every clock. That is 589.3 million clocks, or 9.82 seconds of chip time, and covers all 107 firmware files** ([run 51680790637](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51680790637)). The 31 recordings of real devices from section 4 are included, so the netlist reads the signals of real cards, remote controls and buses too. So are the programs that a test broke on purpose: the gates must be wrong in exactly the same way as the model, and they are. Three runs are left out, because their tests build a chip with three engines.
 
 **It found a bug that every other test had missed.** Two programs ended with a jump to a label *after* their last instruction, on the belief that the hardware loop would catch it. It does not: the chip runs whatever word the memory holds there. In the model, unwritten memory was zero, and zero happens to mean "jump to 0", so both programs worked by accident. On the gates that memory is random, and the direction pin of the stepper driver was wrong. We fixed the programs, made the assembler reject such a jump, and now fill the model's memories with random words too.
 
@@ -165,11 +169,11 @@ Method and full table: [`docs/verification/gate-level.md`](../verification/gate-
 
 ## 6. Physical design
 
-| Tag `v5-closes`, [run 51162158236](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51162158236) | |
+| Tag `v6-closes`, [run 51655282802](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51655282802) | |
 |---|---|
 | Contents | 2 engines, line coders, CRC units, SPI host, 3 SRAM macros |
-| Setup slack at 60 MHz: slow / typical / fast corner | +1.585 / +6.949 / +10.049 ns |
-| Hold slack: slow / typical / fast corner | +0.814 / +0.497 / +0.232 ns |
+| Setup slack at 60 MHz: slow / typical / fast corner | +1.574 / +6.930 / +10.041 ns |
+| Hold slack: slow / typical / fast corner | +0.817 / +0.500 / +0.234 ns |
 | Routing violations, antenna violations, LVS errors | 0, 0, 0 |
 | Largest voltage drop to any cell, supply and ground added: default activity / every signal toggling every clock | 15 mV / 66 mV, of the 120 mV between the nominal supply and the slow corner |
 | Tiny Tapeout precheck, with the main KLayout design rule table on the final GDS (density is not in that table) | pass |
@@ -199,11 +203,11 @@ A second default hurt in the same way. The cell library asks for at most 8 loads
 
 **Area-first synthesis turns fast adders back into slow ones.** The option that made the logic small enough to route also rebuilt our 32-bit adder as a ripple chain, 4.17 ns long. Writing a prefix adder out by hand and marking each node `keep` cut that to 1.76 ns.
 
-**The repair tool can build the critical path itself.** After one RTL change the slack fell to +0.667 ns. The worst path ran through 48 buffers in a row, 46 of them inserted by timing repair, each driving only the next. OpenROAD adds such buffers but does not remove them again. We wrote a replacement step that repairs, removes the chains, and repairs once more. With the same RTL, the longest chain of any kind went from 49 buffers to 9 and the slow corner from +0.667 to **+1.585 ns** ([method and comparison](timing-history.md#collapsing-the-repair-tools-own-buffer-chains)).
+**The repair tool can build the critical path itself.** After one RTL change the slack fell to +0.667 ns. The worst path ran through 48 buffers in a row, 46 of them inserted by timing repair, each driving only the next. OpenROAD adds such buffers but does not remove them again. We wrote a replacement step that repairs, removes the chains, and repairs once more. With the same RTL, the longest chain of any kind went from 49 buffers to 9 and the slow corner from +0.667 to **+1.585 ns**. The final build, made with a newer release of the flow, has +1.574 ns ([method and comparison](timing-history.md#collapsing-the-repair-tools-own-buffer-chains)).
 
 **When the voltage-drop tool fails, solve the grid yourself.** The flow's own step stops on a false short at the SRAM macros, in our chip and in the unmodified Tiny Tapeout SRAM example. We extract the power grid and the power of every cell from the layout, and a script of about 150 lines solves the resistor network. It works on any layout run ([`voltage-drop.md`](../verification/voltage-drop.md)).
 
-**The result can be rebuilt.** We ran the whole flow two more times on later commits with the same RTL. Both runs produced the same final netlist, byte for byte (SHA-256 `ba8c7c1f…`; runs [51217071471](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51217071471) and [51240999456](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51240999456)). For the latest one we also compared the layout itself. Its GDS file, 4.6 million records, equals the one of `v5-closes` in everything but the date stamps ([`gds_same.py`](../../scripts/gds_same.py)). The results in sections 5 and 6 therefore hold for the build on `main`.
+**The result can be rebuilt.** We ran the whole flow on two commits with the same RTL. Both runs produced the same final netlist, byte for byte (SHA-256 `a74e8d46…`; runs [51632613488](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51632613488) and [51655282802](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51655282802)). The layouts match too: the GDS files, 4.6 million records each, are equal in everything but the date stamps ([`gds_same.py`](../../scripts/gds_same.py)). An earlier release of the flow (tag `v5-closes`) gave a netlist that differs only in antenna diodes and in fill and decoupling cells.
 
 Every layout run, including the ones that failed, is in [`spike-results.md`](../research/spike-results.md). How the timing closed, step by step, is in [`timing-history.md`](timing-history.md).
 
@@ -258,7 +262,7 @@ The clock-recovery bug in section 4 shows why. AI tools had written the rule, th
 - **Gate-level simulation has no gate delays**, and it proves equality on the waveforms we ran, not on all of them.
 - **Isolation holds under the four rules in section 4.** The step that joins its two halves is an argument on paper, not a third machine proof.
 - **Voltage drop is an average figure.** It does not cover the short dip when many cells switch at once, or the resistance outside our tile.
-- **113 pins exceed the slew limit** in the slow corner, 2 in the typical corner and 3 in the fast corner (`metrics.json` of the layout run). One output of an instruction memory carries 2 % more capacitance than its limit in the typical and fast corners. Setup and hold are met.
+- **112 pins exceed the slew limit** in the slow corner, 3 in the typical corner and 3 in the fast corner (`metrics.json` of the layout run). One output of an instruction memory carries 2 % more capacitance than its limit in the fast corner. Setup and hold are met.
 - **Mutation testing** covers the coders, CRC, shifter, fetch, divider and memory rings with every mutant that our tool generates, but the engine control logic only with 22 hand-planted bugs. Eight of the 245 equivalents rest on rules about how the engine uses the line coder; the lockstep tests exercise those rules, but no proof covers them.
 - **13 programs have only a reference that we wrote**, because no public decoder exists for them or we found none.
 - **Ethernet and USB are checked as digital signals.** Voltage levels and pulse shapes are not tested, and no live device has been connected. The recordings of real devices in section 4 cover listening only, and not these two protocols. A real connection needs an external transceiver or magnetics.

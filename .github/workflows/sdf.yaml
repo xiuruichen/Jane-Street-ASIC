@@ -47,7 +47,7 @@ jobs:
           sudo apt-get update && sudo apt-get install -y zlib1g-dev
           git clone https://github.com/cambridgehackers/open-src-cvc cvc
           git -C cvc checkout "$CVC_COMMIT"
-          make -C cvc/src -f makefile.cvc cvc64 > cvc.log 2>&1 || { tail -30 cvc.log; exit 1; }
+          make -C cvc/src > cvc.log 2>&1 || { tail -30 cvc.log; exit 1; }
           echo "CVC=$(find "$PWD/cvc" -name cvc64 -type f | head -1)" >> "$GITHUB_ENV"
       - name: Record the pins of the programs
         run: test/sdf/programs.sh "$PWD/vec"

@@ -1,16 +1,19 @@
 """ARINC 429 transmitter (arinc429_tx.pasm), checked by an independent BPRZ decoder.
 
 The decoder reads only the two pin waveforms (Data A on P14, Data B on P15, one level per clk)
-and the constants below. It does not read the program, the defines or the host packing helper.
+and the constants below. It does not read the program, its defines or the word packing helper.
 sigrok has no ARINC 429 decoder.
 
-Constants (ARINC 429, high speed 100 kbit/s; cited from memory of ARINC Specification 429 /
-Mark 33 and checked against the Wikipedia summary, which gives 100 kbit/s and 32-bit words but
-no bit timing). UNVERIFIED against the primary text, which is paywalled:
-  bit = 10 us; a 1 is a positive pulse (A high, B low) for 5 us then null for 5 us;
-  a 0 is a negative pulse (A low, B high) for 5 us then null; null is both low.
-  Word = 32 bits, bit 1 first. Gap of at least 4 bit times between words.
-  Layout (wire bit numbers 1..32): label 1-8, SDI 9-10, data 11-29, SSM 30-31, parity 32 (odd).
+Constants (ARINC 429 high speed, 100 kbit/s, as recalled from ARINC Specification 429; the
+primary text is paywalled and was not read):
+  bit = 10 us. A 1 is A high / B low for 5 us then null; a 0 is A low / B high for 5 us then
+  null; null is both low. Word = 32 bits, wire bit 1 first. Gap of at least 4 bit times.
+  Layout (wire bits 1-32): label 1-8 (MSB first), SDI 9-10, data 11-29 (LSB first),
+  SSM 30-31, parity 32 (odd over all 32 bits).
+
+Anchor: the Rust arinc429 crate test vector 0xE01F4050 (label octal 012 ground speed,
+data 2000, SSM 3, SDI 0, odd parity). The crate writes wire bit k at integer bit k-1 with the
+label bit-reversed. Anchor source: https://docs.rs/arinc429 (third party, not the standard).
 """
 import dataclasses
 
@@ -18,55 +21,36 @@ import pytest
 
 from fw_helpers import Bench, build
 
-CLK_PER_US = 60
-BIT = 600          # 10 us
-PULSE = 300        # 5 us
-GAP_MIN = 2400     # 4 bit times
+BIT = 600           # 10 us at 60 MHz
+PULSE = 300         # 5 us
+WORD = 32 * BIT
+PERIOD = WORD + 2400   # word + 4 bit times
 PIN_A, PIN_B = 14, 15
-WORD_BITS = 32
+ANCHOR = 0xE01F4050
 
 
-def wire_word(label8, sdi, data19, ssm):
-    """Build wire bits 1..32 from the field values (label8 sent as bits 1..8 in the order given)."""
-    bits = [(label8 >> (7 - i)) & 1 for i in range(8)]          # bit 1 is the MSB of label8
-    bits += [(sdi >> (1 - i)) & 1 for i in range(2)]           # SDI bits 9-10
-    bits += [(data19 >> (18 - i)) & 1 for i in range(19)]      # data bits 11-29, MSB first
-    bits += [(ssm >> (1 - i)) & 1 for i in range(2)]           # SSM bits 30-31
-    if sum(bits) % 2 == 0:                                     # odd parity over bits 1-31 -> bit 32
-        bits.append(1)
-    else:
-        bits.append(0)
-    assert len(bits) == WORD_BITS
-    return bits
+def wire_bits(word32):
+    """Wire bit k (1..32) is integer bit k-1 of the word."""
+    return [(word32 >> k) & 1 for k in range(32)]
 
 
-def host_pushes(bits_list):
-    """Host packing: each wire bit b becomes the pair (1-b, b); 16 pairs per 32-bit push."""
-    pushes = []
-    for bits in bits_list:
-        pairs = []
-        for b in bits:
-            pairs += [1 - b, b]
-        for i in range(0, len(pairs), 32):
-            v = 0
-            for bit in pairs[i:i + 32]:
-                v = (v << 1) | bit
-            pushes.append(v)
-    return pushes
+def odd_word(value):
+    """Set bit 31 so that the 32-bit word has an odd number of ones."""
+    v = value & 0x7FFFFFFF
+    return v | (0 if bin(v).count("1") % 2 == 1 else 1 << 31)
 
 
-def simulate(bits_list):
+def simulate(words):
     prog = build("arinc429_tx.pasm")
-    words = len(bits_list)
-    n = 32000 + words * 72 * 300 + 4000   # first word starts near clk 29860
+    n = 32000 + len(words) * PERIOD + 4000   # first word starts near clk 29860
     b = Bench()
     b.add_net("A", lambda bb: bb.pin(PIN_A))
     b.add_net("B", lambda bb: bb.pin(PIN_B))
     b.load(0, prog, tx_ring=(0, 32))
-    b.host.tx_push(0, host_pushes(bits_list))
+    b.host.tx_push(0, list(words))
     b.host.start(1)
     b.run(n)
-    out = {}
+    waves = {}
     for name in ("A", "B"):
         ch = b.rec.changes[name]
         wave = [0] * n
@@ -74,27 +58,25 @@ def simulate(bits_list):
             nxt = ch[i + 1][0] if i + 1 < len(ch) else n
             for x in range(c, min(nxt, n)):
                 wave[x] = v
-        out[name] = wave
-    return out["A"], out["B"]
+        waves[name] = wave
+    return waves["A"], waves["B"]
 
 
 def decode(wa, wb):
     """Find words from the pin waveforms. Raise ValueError on a bad symbol or width."""
-    words, t = [], 0
-    n = len(wa)
-    while t + BIT * WORD_BITS <= n:
-        # a word starts at the first non-null symbol
+    words, t, n = [], 0, len(wa)
+    while t < n:
         if (wa[t], wb[t]) == (0, 0):
             t += 1
             continue
+        if t + WORD > n:
+            break
         bits = []
-        for i in range(WORD_BITS):
+        for i in range(32):
             s = t + i * BIT
-            pa = wa[s:s + PULSE]
-            pb = wb[s:s + PULSE]
-            na = wa[s + PULSE:s + BIT]
-            nb = wb[s + PULSE:s + BIT]
-            if len(set(pa)) != 1 or len(set(pb)) != 1 or set(na) != {0} or set(nb) != {0}:
+            pa, pb = wa[s:s + PULSE], wb[s:s + PULSE]
+            na, nb = wa[s + PULSE:s + BIT], wb[s + PULSE:s + BIT]
+            if len(set(pa)) != 1 or len(set(pb)) != 1 or any(na) or any(nb):
                 raise ValueError(f"bit {i + 1}: pulse or null not held for 5 us")
             pair = (pa[0], pb[0])
             if pair == (1, 0):
@@ -103,83 +85,76 @@ def decode(wa, wb):
                 bits.append(0)
             else:
                 raise ValueError(f"bit {i + 1}: invalid pair {pair}")
-        # the next symbol after the word must start at least 4 bit times after the last null
-        end = t + WORD_BITS * BIT
-        nxt = end
-        while nxt < n and (wa[nxt], wb[nxt]) == (0, 0):
-            nxt += 1
-        gap = nxt - end
-        if nxt < n and gap < GAP_MIN:
-            raise ValueError(f"gap {gap} clk is less than 4 bit times")
-        words.append({"start": t, "bits": bits, "gap": gap,
-                      "parity_ok": sum(bits) % 2 == 1})
-        t = nxt if nxt < n else n
+        words.append({"start": t, "bits": bits, "parity_ok": sum(bits) % 2 == 1})
+        t += WORD
+        while t < n and (wa[t], wb[t]) == (0, 0):
+            t += 1
     return words
 
 
-def _word_start(wa, wb):
-    return next(x for x in range(len(wa)) if wa[x] or wb[x])
+def as_word(bits):
+    return sum(b << k for k, b in enumerate(bits))
 
 
 def fields(bits):
-    label = sum(bits[i] << (7 - i) for i in range(8))
-    sdi = bits[8] * 2 + bits[9]
-    data = 0
-    for i in range(19):
-        data = (data << 1) | bits[10 + i]
-    ssm = bits[29] * 2 + bits[30]
+    """Decode a wire-bit list with the spec layout (label MSB first, data LSB first)."""
+    label = sum(bits[k] << (7 - k) for k in range(8))          # wire bit 1 is label MSB
+    sdi = bits[8] + 2 * bits[9]
+    data = sum(bits[10 + j] << j for j in range(19))            # wire bit 11 is data LSB
+    ssm = bits[29] + 2 * bits[30]
     return label, sdi, data, ssm
 
 
-def test_word_round_trips_through_pins_with_fields_and_odd_parity():
-    w1 = wire_word(0xC2, 0b10, 0x2A5C3, 0b11)
-    w2 = wire_word(0x03, 0b01, 0x00001, 0b00)
-    got = decode(*simulate([w1, w2]))
-    assert [g["bits"] for g in got] == [w1, w2]
+def test_published_word_e01f4050_decodes_to_ground_speed():
+    wa, wb = simulate([ANCHOR])
+    got = decode(wa, wb)
+    assert len(got) == 1
+    assert got[0]["bits"] == wire_bits(ANCHOR)
+    label, sdi, data, ssm = fields(got[0]["bits"])
+    assert (label, sdi, data, ssm) == (0o12, 0, 2000, 3)
+    assert got[0]["parity_ok"]
+
+
+def test_two_words_with_odd_parity_and_4_bit_gap():
+    w1 = odd_word(0x0000_0001)
+    w2 = odd_word(0x1234_5678)
+    wa, wb = simulate([w1, w2])
+    got = decode(wa, wb)
+    assert [g["bits"] for g in got] == [wire_bits(w1), wire_bits(w2)]
     assert all(g["parity_ok"] for g in got)
-    assert fields(got[0]["bits"]) == (0xC2, 0b10, 0x2A5C3, 0b11)
-    assert fields(got[1]["bits"]) == (0x03, 0b01, 0x00001, 0b00)
+    # word starts 32 bits + 4 bit times apart: exact at 60 MHz
+    assert got[1]["start"] - got[0]["start"] == PERIOD
 
 
-def test_timing_is_10_us_bits_5_us_pulses_and_4_bit_gap():
-    w = wire_word(0x55, 0, 0x7FFFF, 0)
-    got = decode(*simulate([w, w]))
-    assert len(got) == 2
-    assert got[0]["bits"] == w
-    # 5 us pulses and nulls: the decoder already requires them, and the gap is at least 40 us
-    assert got[0]["gap"] >= GAP_MIN, got[0]["gap"]
-
-
-def test_negative_pulse_width_error_is_rejected():
-    w = wire_word(0x11, 0, 0x12345, 0)
-    wa, wb = simulate([w])
-    decode(wa, wb)
-    # bit 7: the pulse runs 30 clk into the null slot
-    s = _word_start(wa, wb) + 6 * BIT
-    bad_a = list(wa)
-    bad_a[s + PULSE:s + PULSE + 30] = [1] * 30   # the pulse runs 0.5 us into the null
+def test_negative_stretched_pulse_is_rejected():
+    wa, wb = simulate([ANCHOR])
+    s = _start(wa, wb) + 6 * BIT
+    bad = list(wa)
+    bad[s + PULSE:s + PULSE + 30] = [1] * 30        # pulse runs 0.5 us into the null
     with pytest.raises(ValueError):
-        decode(bad_a, wb)
+        decode(bad, wb)
 
 
 def test_negative_invalid_symbol_is_rejected():
-    w = wire_word(0x0F, 0, 0x00FF0, 0)
-    wa, wb = simulate([w])
-    s = _word_start(wa, wb) + 3 * BIT
+    wa, wb = simulate([ANCHOR])
+    s = _start(wa, wb) + 3 * BIT
     bad_a, bad_b = list(wa), list(wb)
-    for x in range(s, s + PULSE):           # bit 4: both lines high is not a valid symbol
+    for x in range(s, s + PULSE):
         bad_a[x] = 1
         bad_b[x] = 1
     with pytest.raises(ValueError):
         decode(bad_a, bad_b)
 
 
-def test_negative_flipped_bit_fails_parity():
-    w = wire_word(0xAA, 0, 0x0F0F0, 0)
-    wa, wb = simulate([w])
-    s = _word_start(wa, wb) + 12 * BIT      # bit 13: swap A and B for its pulse
+def test_negative_wrong_parity_is_reported():
+    wa, wb = simulate([ANCHOR])
+    s = _start(wa, wb) + 12 * BIT                    # bit 13: swap the A and B pulses
     bad_a, bad_b = list(wa), list(wb)
     for x in range(s, s + PULSE):
         bad_a[x], bad_b[x] = wb[x], wa[x]
     got = decode(bad_a, bad_b)
     assert got and got[0]["parity_ok"] is False
+
+
+def _start(wa, wb):
+    return next(x for x in range(len(wa)) if wa[x] or wb[x])

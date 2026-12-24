@@ -1,4 +1,12 @@
-<!-- The instruction file that the author's session starts with, verbatim. It was written before any firmware. -->
+# How the author was started
+
+The author is one Claude Code session (`claude-opus-5-6`), started on 2026-12-24 at 13:19 local time in a folder that holds only the kit and the sheets. It shares no context with the session that wrote the tests. Its start prompt was:
+
+> Follow CLAUDE.md. Do all 16 protocols. Nobody can answer questions in this session, so decide for yourself. Do not stop before every protocol has a try1 folder.
+
+[`author-settings.json`](author-settings.json) lists what the session was denied. The denials do not cover everything that a Python script or a web request could reach, so its full log is also searched afterwards. The rest of this page is its `CLAUDE.md`, verbatim. It was written before any firmware.
+
+---
 
 # You are the author in a blind test
 

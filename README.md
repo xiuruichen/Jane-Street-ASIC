@@ -152,7 +152,7 @@ The [`gds`](.github/workflows/gds.yaml) workflow runs the Tiny Tapeout flow, the
 ./tt/tt_tool.py --pdk $PDK --harden
 ```
 
-Every tool version is pinned in [`docs/env.md`](docs/env.md): LibreLane 3.1.0rc1, PDK `e73adb40`, tt-support-tools `213aaa9`.
+`v5-closes` was built with LibreLane 3.1.0rc1, PDK `e73adb40` and tt-support-tools `213aaa9` ([all versions](docs/env.md)). The workflow follows Tiny Tapeout's `ttihp27a` release of the flow, which moved to LibreLane 3.1.0 on Dec 23.
 
 ## Roadmap and key dates
 

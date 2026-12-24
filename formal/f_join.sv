@@ -33,6 +33,8 @@ module f_join (
     input logic        clk,
     input logic        rst_n,
     input logic [7:0]  ui_in,
+    input logic [7:0]  any_y,      // free: the program address and the data address that the claims are made for
+    input logic [8:0]  any_x,
     input logic        mosi_b,     // MOSI of copy b (copy a: ui_in[5])
     input logic [7:0]  uio_in
 );
@@ -82,17 +84,20 @@ module f_join (
   end
 `endif
 
-  // ---- host config premises of K (host_eng_regs guarantees these) --------------------------------------------------------
-`ifndef F_NO_CFG
-  always_comb begin
-    assume (`EA.crc_a_ctl[5:0] >= 6'd1 && `EA.crc_a_ctl[5:0] <= 6'd32 && `EA.crc_b_ctl[5:0] >= 6'd1 && `EA.crc_b_ctl[5:0] <= 6'd16);
-    assume (`EB.crc_a_ctl[5:0] >= 6'd1 && `EB.crc_a_ctl[5:0] <= 6'd32 && `EB.crc_b_ctl[5:0] >= 6'd1 && `EB.crc_b_ctl[5:0] <= 6'd16);
-    assume (`EA.coder_tx_cfg[3:2] == 2'd0 && `EA.coder_rx_cfg[3:2] == 2'd0);
-    assume (`EB.coder_tx_cfg[3:2] == 2'd0 && `EB.coder_rx_cfg[3:2] == 2'd0);
-    assume (!`EA.line_changed || `EA.cp_cnt_q == 6'd0);
-    assume (!`EB.line_changed || `EB.cp_cnt_q == 6'd0);
+  // ---- host config of K: the register block lets only valid CRC widths through (invariant, not an assumption) -------------------
+  function automatic logic width_ok(input logic [5:0] wa, wb);
+    width_ok = wa >= 6'd1 && wa <= 6'd32 && wb >= 6'd1 && wb <= 6'd16;
+  endfunction
+  // a write that is about to commit was checked in the clk before (the register block ignores the two low address bits)
+  function automatic logic commit_ok(input logic sw, input logic [7:0] off, input logic [5:0] w);
+    commit_ok = !sw || ((off[7:2] != 6'(isa_pkg::REG_E_CRC_A_CTL_OFF >> 2) || width_ok(w, 6'd1)) && (off[7:2] != 6'(isa_pkg::REG_E_CRC_B_CTL_OFF >> 2) || width_ok(6'd1, w)));
+  endfunction
+  always_comb if (up) begin
+    f_width_a: assert (width_ok(`EA.crc_a_ctl[5:0], `EA.crc_b_ctl[5:0]));
+    f_width_b: assert (width_ok(`EB.crc_a_ctl[5:0], `EB.crc_b_ctl[5:0]));
+    f_commit_a: assert (commit_ok(a.u_chip.u_host.u_regs.g_e[K].u_regs.sw_q, 8'(a.u_chip.u_host.u_regs.off_q), a.u_chip.u_host.u_regs.wdata_q[5:0]));
+    f_commit_b: assert (commit_ok(b.u_chip.u_host.u_regs.g_e[K].u_regs.sw_q, 8'(b.u_chip.u_host.u_regs.off_q), b.u_chip.u_host.u_regs.wdata_q[5:0]));
   end
-`endif
 
   // ---- chip-level premises -------------------------------------------------------------------------------------------------
   wire [7:0] ui_in_s_a = a.u_chip.ui_in_s, ui_in_s_b = b.u_chip.ui_in_s;
@@ -139,8 +144,13 @@ module f_join (
   // which proves it for all. The induction hypothesis therefore also holds at the address that was read in the previous clk;
   // the two `f_hyp` assumptions are that instance and nothing else: `*_bad_q` looks at the previous clk only, never at the
   // clk that is being proven.
-  (* anyconst *) logic [7:0] y;
-  (* anyconst *) logic [8:0] x;
+  // read_slang ignores (* anyconst *), so the constants are registers: loaded from free inputs in the first clk, then held.
+  logic [7:0] y;
+  logic [8:0] x;
+  always_ff @(posedge clk) if (rst_q == 3'd0) begin
+    y <= any_y;
+    x <= any_x;
+  end
   logic i_bad_q = 1'b0, d_bad_q = 1'b0;
   // Premise M: K's program memory and its output register hold the same garbage when reset takes hold.
 `ifndef F_NO_M

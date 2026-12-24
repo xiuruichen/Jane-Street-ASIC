@@ -1,99 +1,51 @@
-; SMPTE 12M LTC transmitter (biphase mark) on P14, one 80-bit codeword per 80 bit cells.
+; SMPTE 12M linear time code (LTC) transmitter: 80-bit codewords in biphase mark.
 ;
-; Instructions : 48 (of 256)
-; Engines/pins : 1 engine. Output PIN = P14 (SET PINS). Idle level before the first cell is low.
-; Protocol     : SMPTE 12M-1-2008 section 9. Codeword = 80 bits, bit 0 transmitted first (section 9.1).
-;                Biphase mark (section 9.3): a transition at every bit-cell boundary; a logical 1 has
-;                an extra transition at the cell midpoint; a logical 0 has none.
-;                Bit rate 2400 bit/s at 30 fps: Fe = 80 x Ff (section 9.4).
-; Host         : one config word first (value 79, loaded to ISR). Then 5 TX words per codeword. Word w
-;                carries codeword bits 16w..16w+15 in its LOW 16 bits, bit 16w+j at bit j (LSB first).
-;                The high 16 bits of each word are discarded. The host supplies every bit: the time
-;                address, flags, binary groups, the polarity correction bit (section 9.2.3) and the
-;                sync word (Table 5). The engine does the modulation and the bit timing only.
-; Timing       : one tick = FCLK/120000 clk (500 clk at 60 MHz, tick rate 120 kHz). A bit cell is 50 ticks
-;                = 25000 clk = 1/2400 s; each cell is two halves of 25 ticks, each half exact.
-;                The codeword boundary is handled by a copy of the cell with one tick more (the reload
-;                of Y) and one tick less in the first-half delay, so every cell is 50 ticks.
-; Oracle       : sw/tests/test_fw_smpte_ltc.py (independent decoder). It reads the pin edges, finds the
-;                cell grid, decodes biphase mark from the midpoint transitions and checks the sync word,
-;                the polarity rule and the Table 2-4 fields against literal tables from the standard.
-; Spec         : SMPTE 12M-1-2008 sections 9.1-9.4, Tables 2-5. Text read from the public PDF.
-;
-; Count: Y = 79 at the start of each codeword; the second half of each bit does jmp y--, so the
-; fall-through happens on the 80th bit (Y = 0). Labels: F = first half (set pins, out x,1, jmp !x),
-; B = second half for a 1 (level inverted, state kept), Z = second half for a 0 (level kept,
-; state inverted), FB = codeword-boundary first half (mov y,isr added, delay one tick less).
+; Instructions : 22 (of 256)
+; Engines/pins : 1 engine. P14 = the biphase-mark signal as a logic level. The standard asks for a rise time
+;                of 40 us +-10 us, so a real LTC output needs a filter and a line driver after the pin.
+; Protocol     : bit 0 first. Every bit cell starts with an edge; a one has a second edge in its middle.
+;                Bits 0-63 are time, flags and user bits; bits 64-79 are the fixed sync word.
+; Host         : two words per codeword: bits 0-31, then bits 32-63, each least significant bit first.
+;                The engine adds the sync word. The host sets every other bit: BCD time, the drop-frame and
+;                colour-frame flags, the user bits and the polarity correction bit (bit 27 at 24 and 30
+;                frames/s, bit 59 at 25). If the next codeword comes late, the last cell gets longer.
+; Timing       : 50 ticks per cell. TICK_CLKS sets the frame rate, each one exactly:
+;                30 -> 500, 30/1.001 (29.97) -> 500.5, 25 -> 600, 24 -> 625, 24/1.001 (23.98) -> 625.625.
+; Sources      : SMPTE 12M-1-2008, read: section 9 and tables 2, 3 and 5.
+; Oracle       : sw/tests/test_fw_smpte_ltc.py, a decoder in Python that sees only the pin.
 .define PIN 14
-.define FCLK 60000000
+.define TICK_CLKS 500
 
 .config {
-    set_base=PIN set_count=1
-    out_shift_right=1
-    autopull=1 pull_thresh=16
-    div=FCLK/120000
+    out_base=PIN out_count=1 set_base=PIN set_count=1
+    out_shift_right=1 pull_thresh=32
+    div=TICK_CLKS
 }
+    set pins, 0
     set pindirs, 1
-    pull block                  ; config word = 79
-    mov isr, osr
-    out null, 32                ; consume config; autopull fetches codeword word 0
-FBH0:                           ; start in state H (first half high), boundary entry
-    set pins, 1 [21]
-    mov y, isr
+    mov isr, null                   ; ISR holds the line level
+codeword:
+    pull block                      ; bits 0-31
+    set y, 63
+bit:
+    mov isr, ~isr
+    mov pins, isr [19]              ; edge at the start of the cell
+    pull ifempty block              ; bits 32-63
     out x, 1
-    jmp !x ZH
-BH0:                            ; second half of a 1, state H (level low)
-    set pins, 0 [23]
-    jmp y-- FH
-FH:                             ; first half, state H (level high)
-    set pins, 1 [22]
-    out x, 1
-    jmp !x ZH
-BH1:                            ; second half of a 1, state H, then boundary copy
-    set pins, 0 [23]
-    jmp y-- FH
-FBH1:                           ; boundary first half, state H (after BH1)
-    set pins, 1 [21]
-    mov y, isr
-    out x, 1
-    jmp !x ZH
-BH2:
-    set pins, 0 [23]
-    jmp y-- FH
-ZH:                             ; second half of a 0, state H (level high), next state L
-    set pins, 1 [23]
-    jmp y-- FL
-FBL0:                           ; boundary first half, state L (after ZH)
-    set pins, 0 [21]
-    mov y, isr
-    out x, 1
-    jmp !x ZL
-BL0:
-    set pins, 1 [23]
-    jmp y-- FL
-FL:                             ; first half, state L (level low)
-    set pins, 0 [22]
-    out x, 1
-    jmp !x ZL
-BL1:                            ; second half of a 1, state L, then boundary copy
-    set pins, 1 [23]
-    jmp y-- FL
-FBL1:                           ; boundary first half, state L (after BL1)
-    set pins, 0 [21]
-    mov y, isr
-    out x, 1
-    jmp !x ZL
-BL2:
-    set pins, 1 [23]
-    jmp y-- FL
-ZL:                             ; second half of a 0, state L (level low), next state H
-    set pins, 0 [23]
-    jmp y-- FH
-FBH2:                           ; boundary first half, state H (after ZL)
-    set pins, 1 [21]
-    mov y, isr
-    out x, 1
-    jmp !x ZH
-BH3:
-    set pins, 0 [23]
-    jmp y-- FH
+    jmp !x zero
+    mov isr, ~isr                   ; a one: second edge
+    jmp half
+zero:
+    nop [1]
+half:
+    mov pins, isr [17]              ; 25 ticks after the edge
+    jmp y-- next
+    jmp osre sync                   ; OSR is empty after the data, not after the 16 bits of the sync word
+    jmp codeword [1]
+sync:
+    set x, 0xBFFC                   ; bits 64-79 = 0011 1111 1111 1101, bit 64 first
+    mov osr, x
+    set y, 15
+    jmp bit
+next:
+    jmp bit [4]

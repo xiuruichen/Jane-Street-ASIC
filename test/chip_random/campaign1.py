@@ -1,172 +1,227 @@
-"""Campaign 1: random host traffic and random/echo firmware on the real lyrebird_top.
+"""Campaign 1: random host traffic on the real lyrebird_top.
 
-Each seed runs two families on the same RTL binary:
-  family A  random IMEM, random config and rings, random host ops. Checked by lockstep only.
-  family B  echo/forwarding firmware (plan.FamilyB). Checked by lockstep AND by the scoreboard below.
+Each seed gives these cases, all replayed on the RTL:
+  A  random instruction words, configuration, rings and host frames; resets and ena at random clks. Lockstep only.
+  B  echo and forwarding firmware (plan.FamilyB). Lockstep and scoreboard.
+  S  engine 0's word and a host push reach engine 1's TX FIFO within a few clks of each other. Lockstep and scoreboard.
+     Only every fourth seed.
 
-Lockstep: every output clk of the RTL equals the golden model (sw/lyrebird Chip).
-Scoreboard (independent of the model): from the host frames and the RTL outputs only,
-  - the words each engine's RX delivers, in order, equal the words the host sent in front of it (no loss,
-    repeat or reorder), and every word sent is delivered by the end of the run;
-  - the strobed P0-P7 bytes equal the low byte of each word engine 1 echoes.
+Lockstep: every output on every clk equals the golden model (sw/lyrebird Chip).
+Scoreboard (check_b): uses only the frames the host sent and the RTL outputs, never the model:
+  - the words read back equal the words sent, in order for each sender, none lost or repeated;
+  - the bytes engine 1 strobes on P0-P7 equal the low bytes of the words read back from it;
+  - DMEM words that belong to no ring still hold what the host wrote (every fourth seed).
 
-usage: campaign1.py BIN SEED_FROM SEED_TO [--steps N] [--faultname NAME]
+usage: campaign1.py BIN SEED_FROM SEED_TO [--steps N] [--ops N] [--json FILE]
 """
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import random
 import sys
 from collections import Counter
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Callable
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from bench import Bench, eng_reg, DIV, FIFO, TX_BASE, TX_SIZE, RX_BASE, RX_SIZE, RX_DEST, G_CTRL  # noqa: E402
+from bench import (Bench, eng_reg, DIV, FIFO, TX_BASE, TX_SIZE, RX_BASE, RX_SIZE, G_CTRL, G_ERR_FLAGS,  # noqa: E402
+                   G_IRQ_FLAGS)
 from plan import FamilyB, ring_layout  # noqa: E402
-from run import rtl_run, lockstep, miso_bits, words_from_bits  # noqa: E402
+from run import rtl_run, lockstep, read_words  # noqa: E402
 
 P13 = 1 << 3   # uo_out[3]
 
 
-def check_b(b: Bench, out) -> tuple[int, dict]:
-    """Scoreboard for family B. Returns (mismatch count, details)."""
-    exp = {0: [], 1: []}
+@dataclass
+class Case:
+    """One stimulus. check(out) returns (number of violated checks, counts); None = lockstep only."""
+    name: str
+    seed: int
+    bench: Bench
+    check: Callable | None = None
+    counts: dict = field(default_factory=dict)
+
+
+def check_b(fb: FamilyB, out) -> tuple[int, dict]:
+    exp = {(e, src): [] for e in (0, 1) for src in (0, 1)}    # (engine that echoes, sender) -> words
     got = {0: [], 1: []}
-    n_pop_words = Counter()
-    for fr in b.frames:
+    for fr in fb.b.frames:
         if fr.kind == "TX_PUSH":
             k = len(fr.words_in)
-            if fr.aborted:
+            if fr.aborted:      # a word counts once its 32nd bit was clocked in
                 k = max(0, (len(fr.rises) - 8 * fr.hdr_len) // 32)
-            exp[fr.route] += fr.words_in[:k]
+            exp[fr.route, fr.eng] += fr.words_in[:k]
         elif fr.kind == "RX_POP":
-            words = words_from_bits(miso_bits(out, fr, fr.rx_bits))
-            got[fr.eng] += words
-            n_pop_words[fr.eng] += len(words)
+            got[fr.eng] += read_words(out, fr)
     bad = 0
-    for e in (0, 1):
-        if got[e] != exp[e][:len(got[e])]:
-            bad += 1
-        if len(got[e]) != len(exp[e]):
-            bad += 1
-    # strobed pin bytes: P13 rising edge samples P0-P7 (uio_out)
-    strobes = []
-    for k in range(1, len(out)):
-        if out[k][0] & P13 and not out[k - 1][0] & P13:
-            strobes.append(out[k][1] & 0xFF)
-    want = [w & 0xFF for w in exp[1]]
-    if strobes != want[:len(strobes)] or len(strobes) != len(want):
-        bad += 1
-    return bad, dict(sent=[len(exp[0]), len(exp[1])], popped=[len(got[0]), len(got[1])],
-                     strobes=len(strobes))
+    for (e, src), want in exp.items():
+        bad += [w for w in got[e] if w >> 8 & 1 == src] != want
+    strobes = [out[k][1] for k in range(1, len(out)) if out[k][0] & P13 and not out[k - 1][0] & P13]
+    bad += strobes != [w & 0xFF for w in got[1]]
+    n_guard = 0
+    for fr in fb.guard_reads:
+        words = read_words(out, fr)
+        bad += words != fb.guard_mem[fr.addr:fr.addr + fr.rx_bits // 32]
+        n_guard += len(words)
+    return bad, dict(words_sent=sum(map(len, exp.values())), words_read=len(got[0]) + len(got[1]),
+                     strobes=len(strobes), guard_words=n_guard)
 
 
-def family_b(bin_: Path, seed: int, steps: int):
-    fb = FamilyB(seed, steps=steps)
-    b = fb.run()
-    out = rtl_run(bin_, seed, b.ui, b.uio)
-    n_lock, first = lockstep(b.exp, out)
-    n_sb, info = check_b(b, out)
-    return b, n_lock, first, n_sb, info
+def case_b(seed: int, steps: int) -> Case:
+    fb = FamilyB(seed, steps=steps, guard=seed % 4 == 0)
+    return Case("B", seed, fb.run(), lambda out: check_b(fb, out))
 
 
-def family_a(bin_: Path, seed: int) -> tuple[Bench, int, int | None]:
-    """Random firmware and random host ops (lockstep only)."""
+def case_s(seed: int, trials: int) -> Case:
+    fb = FamilyB(seed, abort_p=0, layout=[(0, 0), (0, 0), (0, 0), (100, 9)], div={0: 100, 1: 2}, fixed_sck=(2, 2))
+    b = fb.run_sweep(trials)
+    return Case("S", seed, b, lambda out: check_b(fb, out), dict(same_clk_pushes=fb.both))
+
+
+def random_word(r: random.Random) -> int:
+    """A random instruction word. One in ten has a reserved opcode; most delays are short."""
+    op = r.randrange(17) if r.random() < 0.9 else r.randrange(17, 32)
+    delay = r.choice([0, 0, 0, 1, 2, r.randrange(32)])
+    return op << 27 | delay << 22 | r.getrandbits(22)
+
+
+def case_a(seed: int, ops: int) -> Case:
     r = random.Random(seed ^ 0xA5A5)
-    b = Bench(seed, peer_ui=r.random() < 0.5)
-    b.ctrl(halt=3)
-    # unwritten DMEM and IMEM are undefined (docs): the RTL's power-up state shows through, so write all of both
-    b.write_dmem(0, [r.getrandbits(32) for _ in range(512)])
-    for e in (0, 1):
-        b.write_imem(e, 0, [r.getrandbits(32) for _ in range(256)])
-    for e in (0, 1):
-        b.write_reg(eng_reg(e, DIV), [r.choice([1, 2, 3, 5, 9])])
-        b.write_reg(eng_reg(e, FIFO), [2])   # the depth is a build parameter (2); the model follows the register
-    for idx, (base, size) in enumerate(ring_layout(r)):
-        e = idx // 2
-        rb, rs = (TX_BASE, TX_SIZE) if idx % 2 == 0 else (RX_BASE, RX_SIZE)
-        b.write_reg(eng_reg(e, rb), [base])
-        b.write_reg(eng_reg(e, rs), [size])
-    b.ctrl(run=r.choice([1, 2, 3]))
-    addrs = [0x0C, 0x14, 0x1C, G_CTRL] + [eng_reg(e, o) for e in (0, 1) for o in
-                                         (DIV, 0x08, 0x0C, 0x10, 0x14, 0x18, 0x54, 0x58, 0x5C, 0x60,
-                                          0x64, 0x68, 0x6C, 0x70, 0x74, 0x78, 0x7C, 0x80, 0x84, 0x88)]
-    waddrs = [a for a in addrs if a & 0xFF != FIFO or a < 0x100]   # FIFO depth is fixed in the chip: never write 4
-    for _ in range(r.randint(40, 120)):
+    b = Bench(seed, peer_ui=r.random() < 0.5, peer_uio=r.random() < 0.5)
+    counts = Counter()
+    fast = dict(sck_fixed=(2, 2))
+    regs = (0x00, 0x04, 0x08, 0x0C, 0x10, 0x14, 0x1C, 0x20, 0x24, 0x28, 0x2C, 0x30, 0x34, 0x38, 0x3C, 0x40, 0x44, 0x48,
+            0x4C, 0x50, 0x54, 0x58, 0x5C, 0x60, 0x64, 0x68, 0x6C, 0x70, 0x74, 0x78, 0x7C, 0x80, 0x84, 0x88)
+    addrs = [G_IRQ_FLAGS, G_ERR_FLAGS, 0x10, G_CTRL] + [eng_reg(e, o) for e in (0, 1) for o in regs]
+
+    def configure() -> None:
+        b.ctrl(halt=3, **fast)
+        for e in (0, 1):
+            b.write_reg(eng_reg(e, DIV), [r.choice([1, 2, 3, 5, 9])], **fast)
+            b.write_reg(eng_reg(e, FIFO), [2], **fast)   # the depth is fixed at 2 in the chip; the model follows the register
+        for idx, (base, size) in enumerate(ring_layout(r)):
+            rb, rs = (TX_BASE, TX_SIZE) if idx % 2 == 0 else (RX_BASE, RX_SIZE)
+            b.write_reg(eng_reg(idx // 2, rb), [base], **fast)
+            b.write_reg(eng_reg(idx // 2, rs), [size], **fast)
+        b.ctrl(run=r.choice([1, 2, 3, 3]), **fast)
+
+    def step() -> None:
         c = r.random()
-        ab = {"abort_at": r.randint(0, 40)} if r.random() < 0.1 else {}
-        if c < 0.25:
-            b.tx_push(r.choice([0, 1]), [r.getrandbits(32) for _ in range(r.randint(1, 4))], **ab)
-        elif c < 0.45:
-            b.rx_pop(r.choice([0, 1]), r.randint(1, 3), **ab)
-        elif c < 0.55:
+        ab = {"abort_at": r.randint(0, 60)} if r.random() < 0.1 else {}
+        e = r.choice([0, 1])
+        if c < 0.20:
+            b.tx_push(e, [r.getrandbits(32) for _ in range(r.randint(1, 4))], **ab)
+        elif c < 0.38:
+            b.rx_pop(e, r.randint(1, 3), **ab)
+        elif c < 0.48:
             b.read_reg(r.choice(addrs), r.randint(1, 2), **ab)
+        elif c < 0.56:
+            b.write_reg(r.choice(addrs), [r.getrandbits(r.choice([4, 9, 32]))], **ab)
         elif c < 0.62:
-            b.write_reg(r.choice(waddrs), [r.getrandbits(32)], **ab)
+            b.write_dmem(r.randint(0, 1023), [r.getrandbits(32) for _ in range(r.randint(1, 3))], **ab)
         elif c < 0.68:
-            b.write_dmem(r.randint(0, 511), [r.getrandbits(32)], **ab)
-        elif c < 0.72:
-            b.read_dmem(r.randint(0, 511), r.randint(1, 2), **ab)
+            b.read_dmem(r.randint(0, 1023), r.randint(1, 3), **ab)
+        elif c < 0.71:
+            b.status(**ab)
         elif c < 0.76:
-            b.status()
-        elif c < 0.80:
-            b.ctrl(run=r.getrandbits(2), halt=r.getrandbits(2) & 1, restart=r.getrandbits(2) & 1 if r.random() < 0.3 else 0)
+            b.ctrl(run=r.getrandbits(2), halt=r.choice([0, 0, 1, 2]), step=r.getrandbits(2), restart=r.choice([0, 0, 1, 2, 3]))
+        elif c < 0.81:
+            b.exec_(e, random_word(r), **ab)
         elif c < 0.84:
-            b.exec_(r.choice([0, 1]), r.getrandbits(32))
+            b.ctrl(halt=1 << e)
+            b.write_imem(e, r.randrange(256), [random_word(r) for _ in range(r.randint(1, 3))], **ab)
+            b.ctrl(run=1 << e, restart=r.getrandbits(1) << e)
+        elif c < 0.86:
+            b.rst_at[b.now + r.randint(0, 250)] = r.choice([1, 1, 2, 3, 10])     # usually inside one of the next frames
+            for _ in range(r.randint(1, 3)):
+                b.tx_push(e, [r.getrandbits(32)])
+                b.read_dmem(r.randint(0, 511), 1)
+            configure()
         else:
-            b.idle(r.choice([0, 1, 3, 17, 60]))
-    b.idle(30)
-    out = rtl_run(bin_, seed, b.ui, b.uio)
+            b.idle(r.choice([0, 1, 3, 17, 60, 200]))
+
+    b.idle(seed % 3)
+    b.ena_rng = random.Random(seed) if r.random() < 0.7 else None
+    b.ctrl(halt=3)
+    # memory that nobody has written is undefined, so the host fills all of it; resets later keep the contents
+    b.write_dmem(0, [r.getrandbits(32) for _ in range(512)], **fast)
+    for e in (0, 1):
+        b.write_imem(e, 0, [random_word(r) for _ in range(256)], **fast)
+    configure()
+    try:
+        for _ in range(ops):
+            step()
+        b.idle(30)
+    except ValueError as err:
+        # the model refuses a few configurations that docs/isa.md rules out; the run is compared up to that clk
+        if "CRC" not in str(err):
+            raise
+        counts["stopped_by_model"] += 1
+        n = len(b.exp)
+        del b.ui[n:], b.uio[n:], b.ctl[n:]
+    counts["resets"] += b.n_resets
+    return Case("A", seed, b, None, dict(counts))
+
+
+def cases(seed: int, steps: int, ops: int):
+    yield case_b(seed, steps)
+    yield case_a(seed, ops)
+    if seed % 4 == 0:
+        yield case_s(seed, 21)
+
+
+def verdict(binary: Path, case: Case) -> tuple[int, int | None, int, dict]:
+    """Replay a case: (clks that differ from the model, first such clk, violated scoreboard checks, counts)."""
+    b = case.bench
+    out = rtl_run(binary, case.seed, b.ui, b.uio, b.ctl)
     n, first = lockstep(b.exp, out)
-    return b, n, first
+    bad, info = case.check(out) if case.check else (0, {})
+    return n, first, bad, info
+
+
+def tally(tot: Counter, case: Case, info: dict) -> None:
+    b = case.bench
+    tot["clks"] += len(b.ui)
+    tot[f"clks_{case.name}"] += len(b.ui)
+    tot[f"cases_{case.name}"] += 1
+    for f in b.frames:
+        tot["frames_aborted" if f.aborted else "transactions"] += 1
+        if f.kind == "TX_PUSH" and f.rises:
+            tot[f"push_ends_at_slot_{(f.rises[-1]) % 3}"] += 1
+    for src in (info, case.counts):
+        for k, v in src.items():
+            tot[k] += v
+
+
+def report(tot: Counter, fails: list, path: str | None) -> int:
+    res = dict(totals=dict(tot), n_fails=len(fails), fails=fails[:20])
+    print(json.dumps(res, indent=1, sort_keys=True))
+    if path:
+        Path(path).write_text(json.dumps(res, indent=1, sort_keys=True) + "\n")
+    return 1 if fails else 0
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("bin")
+    ap.add_argument("bin", type=Path)
     ap.add_argument("seed_from", type=int)
     ap.add_argument("seed_to", type=int)
     ap.add_argument("--steps", type=int, default=150)
+    ap.add_argument("--ops", type=int, default=300)
     ap.add_argument("--json", default=None)
     a = ap.parse_args()
-    bin_ = Path(a.bin)
-    tot = Counter()
-    fails = []
-    offs = Counter()
+    tot, fails = Counter(), []
     for seed in range(a.seed_from, a.seed_to):
-        b, n_lock, first, n_sb, info = family_b(bin_, seed, a.steps)
-        tot["B_seeds"] += 1
-        tot["B_frames"] += len(b.frames)
-        tot["B_clks"] += len(b.ui)
-        tot["B_lockstep_clks_bad"] += n_lock
-        tot["B_scoreboard_bad"] += n_sb
-        tot["B_sent_e0"] += info["sent"][0]
-        tot["B_sent_e1"] += info["sent"][1]
-        tot["B_popped_e0"] += info["popped"][0]
-        tot["B_popped_e1"] += info["popped"][1]
-        tot["B_strobes"] += info["strobes"]
-        for f in b.frames:
-            if f.kind == "TX_PUSH" and f.rises:
-                offs[f.rises[-1] % 3] += 1
-        if n_lock or n_sb:
-            fails.append(dict(family="B", seed=seed, lockstep_bad=n_lock, first=first, scoreboard_bad=n_sb))
-        ba, la, fa = family_a(bin_, seed)
-        tot["A_seeds"] += 1
-        tot["A_frames"] += len(ba.frames)
-        tot["A_clks"] += len(ba.ui)
-        tot["A_lockstep_clks_bad"] += la
-        if la:
-            fails.append(dict(family="A", seed=seed, lockstep_bad=la, first=fa))
-    tot["transactions"] = tot["B_frames"] + tot["A_frames"]
-    res = dict(totals=dict(tot), fails=fails[:20], n_fails=len(fails), push_end_offset_mod3=dict(offs))
-    print(json.dumps(res, indent=1, sort_keys=True))
-    if a.json:
-        Path(a.json).write_text(json.dumps(res, indent=1, sort_keys=True))
-    return 1 if fails else 0
+        for case in cases(seed, a.steps, a.ops):
+            n, first, bad, info = verdict(a.bin, case)
+            tally(tot, case, info)
+            if n or bad:
+                fails.append(dict(case=case.name, seed=seed, lockstep_clks=n, first_clk=first, scoreboard=bad))
+                print("FAIL", fails[-1], flush=True)
+    return report(tot, fails, a.json)
 
 
 if __name__ == "__main__":

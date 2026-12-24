@@ -84,12 +84,14 @@ class Bench:
         self.ena_rng = None          # a Random: ena takes a random value on every clk
         self.probe = None            # called with the model after each model clk (event counting only)
         self.ui_hold = 0            # engine input pins (P8-P12) held at this value
-        self.n_ops = 0
+        self.toggle_p = 0.0         # chance per clk that P8 (held in ui_hold) toggles
 
     # ------------------------------------------------------------------ pins
     def clk(self, ui: int, uio: int = 0) -> None:
         ui &= 0xFF
         uio &= 0xFF
+        if self.toggle_p and self.rng.random() < self.toggle_p:
+            self.ui_hold ^= 1
         self.ui.append(ui)
         self.uio.append(uio)
         self.rst_left = max(self.rst_left - 1, 0)
@@ -135,14 +137,13 @@ class Bench:
     def now(self) -> int:
         return len(self.ui)
 
-    def model(self):
-        return self.chip
-
     # ------------------------------------------------------------------ SPI frames
     def frame(self, kind: str, mosi: bytes, hdr_len: int, *, rx_bits: int = 0, eng: int | None = None,
-              abort_at: int | None = None, words_in=(), sck_fixed: tuple[int, int] | None = None) -> Frame:
+              abort_at: int | None = None, words_in=(), sck_fixed: tuple[int, int] | None = None,
+              lead: int | None = None) -> Frame:
         """One SPI frame. mosi = all MOSI bytes (command, header, data). rx_bits extra clocks with MOSI 0.
-        abort_at = number of SCK rising edges after which CS_n goes high (None = complete)."""
+        abort_at = number of SCK rising edges after which CS_n goes high (None = complete).
+        lead = clks from CS_n low to the first SCK low half (None = random)."""
         r = self.rng
         total = 8 * len(mosi) + rx_bits
         bits = [0] * total
@@ -155,7 +156,8 @@ class Bench:
             lo_max, hi_max = sck_fixed
         lo_base, hi_base = r.randint(2, lo_max), r.randint(2, hi_max)
         seq: list[tuple[int, int, int]] = []         # (csn, sck, mosi) per clk, relative to the frame start
-        lead = r.randint(self.min_lead, self.min_lead + 2)
+        rnd_lead = r.randint(self.min_lead, self.min_lead + 2)
+        lead = rnd_lead if lead is None else lead
         seq += [(0, 0, 0)] * lead
         rises: list[int] = []
         his: list[int] = []

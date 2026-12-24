@@ -62,6 +62,11 @@ def words_from_bits(bits: list[int]) -> list[int]:
     return res
 
 
+def read_words(out, fr) -> list[int]:
+    """The complete data words the host read in frame fr."""
+    return words_from_bits(miso_bits(out, fr, fr.rx_bits))
+
+
 def smoke() -> None:
     """Clean RTL vs model on a short stimulus with a known register read (ID = 'PLYG')."""
     import sys

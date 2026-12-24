@@ -12,6 +12,7 @@ interleave in any way.
 """
 from __future__ import annotations
 
+import copy
 import random
 
 from lyrebird.asm import assemble
@@ -76,13 +77,16 @@ class FamilyB:
     """One family B run. Each push frame is tagged with the engine whose RX receives its echo (route)."""
 
     def __init__(self, seed: int, *, steps: int = 150, abort_p: float = 0.08, layout=None, div=None,
-                 fixed_sck=None):
+                 fixed_sck=None, guard: bool = False):
         self.seed = seed
         self.rng = random.Random(seed ^ 0x5EED)
         self.steps = steps
         self.abort_p = abort_p
         self.b = Bench(seed, peer_ui=self.rng.random() < 0.5, peer_uio=False, min_csn_high=1)
         self.chain = False
+        self.guard = guard          # write all of DMEM first and read back every word outside the rings at the end
+        self.guard_mem: list[int] = []
+        self.guard_reads: list[Frame] = []
         self.word_no = 0
         self.sck = {} if fixed_sck is None else dict(sck_fixed=fixed_sck)
         self.layout = layout if layout is not None else ring_layout(self.rng)
@@ -101,7 +105,8 @@ class FamilyB:
         s = self.b.chip.snapshot()
         eng = s["engines"][e]
         tx, rx = s["rings"][e]
-        return dict(tx_size=tx[1], tx_count=tx[4], rx_size=rx[1], rx_count=rx[4],
+        pend = s["dmem_rd_pend"]
+        return dict(rd_pend=int(pend is not None and pend[0] == e), tx_size=tx[1], tx_count=tx[4], rx_size=rx[1], rx_count=rx[4],
                     tx_fifo=len(eng["tx_fifo"]), rx_fifo=len(eng["rx_fifo"]),
                     stalled=eng["stalled"], hostq=len(s["hostq"]),
                     pops=sum(1 for q in s["hostq"] if q[0] == "pop" and q[1] == e))
@@ -125,7 +130,7 @@ class FamilyB:
         engine 0 may arrive first, so each of them (and one the engine may hold in OSR or ISR) keeps its place."""
         s = self.st(0)
         held = 0 if s["stalled"] and s["tx_fifo"] == 0 and s["rx_fifo"] == 0 else 1
-        return self.tx_space(1) - s["tx_count"] - s["tx_fifo"] - s["rx_fifo"] - held
+        return self.tx_space(1) - s["tx_count"] - s["rd_pend"] - s["tx_fifo"] - s["rx_fifo"] - held
 
     def quiet(self, e: int) -> bool:
         s = self.st(e)
@@ -153,12 +158,12 @@ class FamilyB:
             return dict(abort_at=self.rng.randint(0, total - 1))
         return {}
 
-    def push(self, e: int, n: int) -> Frame:
+    def push(self, e: int, n: int, **kw) -> Frame:
         words = []
         for _ in range(n):
             self.word_no += 1
             words.append(self.rng.getrandbits(23) << 9 | e << 8 | self.word_no & 0xFF)
-        fr = self.b.tx_push(e, words, **self._abort(8 * (2 + 4 * n)), **self.sck)
+        fr = self.b.tx_push(e, words, **self._abort(8 * (2 + 4 * n)), **self.sck, **kw)
         fr.route = 1 if (e == 1 or self.chain) else 0
         return fr
 
@@ -186,6 +191,9 @@ class FamilyB:
     def setup(self) -> None:
         b = self.b
         b.ctrl(halt=3)
+        if self.guard:
+            self.guard_mem = [self.rng.getrandbits(32) for _ in range(512)]
+            b.write_dmem(0, self.guard_mem, sck_fixed=(2, 2))
         w0, c0 = program(ECHO0, div=self.div[0])
         w1, c1 = program(ECHO1, div=self.div[1])
         b.write_imem(0, 0, w0)
@@ -199,6 +207,56 @@ class FamilyB:
             b.write_reg(eng_reg(e, r_base), [base])
             b.write_reg(eng_reg(e, r_size), [size])
         b.ctrl(run=3)
+
+    def read_guard(self) -> None:
+        """Read every DMEM word that belongs to no ring."""
+        used = {a for base, size in self.layout for a in range(base, base + size)}
+        a = 0
+        while a < 512:
+            n = 0
+            while a + n < 512 and a + n not in used:
+                n += 1
+            if n:
+                fr = self.b.read_dmem(a, n, sck_fixed=(2, 2))
+                fr.addr = a
+                self.guard_reads.append(fr)
+            a += n + 1
+
+    def run_sweep(self, trials: int) -> Bench:
+        """Engine 0 chained into engine 1's TX FIFO (no TX ring): in every trial the host push into engine 1 is placed
+        within 3 clks of the clk in which engine 0's word is moved, so that some trials land both in the same clk.
+        A copy of the model run ahead gives that clk."""
+        self.setup()
+        self.set_chain(True)
+        b = self.b
+        self.both = 0
+        for i in range(trials):
+            self.push(0, 1)
+            ahead = copy.deepcopy(b.chip)
+            t = 0
+            while not ahead.engines[1].tx_fifo:
+                ahead.step(64 | b.ui_hold, 0)
+                t += 1
+                if t > 5000:
+                    raise RuntimeError("sweep: engine 0's word was not moved")
+            # last SCK rise of a 6-byte frame: lead 2, then low 2 and high 2 per bit; commit 2 clks later
+            wait = t - 1 - (2 + 2 + 4 * 47 + 2) + i % 7 - 3
+            if wait < 0:
+                raise RuntimeError("sweep: engine 0 is too fast")
+            b.idle(wait)
+            n0 = len(b.chip.engines[1].tx_fifo)
+
+            def probe(chip):
+                nonlocal n0
+                n = len(chip.engines[1].tx_fifo)
+                self.both += n - n0 == 2
+                n0 = n
+            b.probe = probe
+            self.push(1, 1, lead=2)
+            b.probe = None
+            self.settle_all()
+        b.idle(20)
+        return b
 
     def run(self) -> Bench:
         self.setup()
@@ -227,6 +285,8 @@ class FamilyB:
         if self.chain:
             self.set_chain(False)
             self.settle_all()
+        if self.guard:
+            self.read_guard()
         b.idle(20)
         return b
 

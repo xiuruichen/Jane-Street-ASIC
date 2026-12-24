@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -e sw
+      - run: pip install -e "sw[dev]"
       - name: Install sigrok (independent protocol decoders)
         run: sudo apt-get update && sudo apt-get install -y sigrok-cli
       - uses: YosysHQ/setup-oss-cad-suite@v3

@@ -8,11 +8,10 @@ from the published timing (no code or constants shared with the firmware):
                                                 50 % low, controller stop 33 % low.
 Those pages give nominal values only. The tolerance of +-0.5 us is this test's choice.
 Bit order within a byte is not stated in either page; MSB first is assumed on both sides."""
-import pytest
 
 from fw_helpers import Bench, build
 from lyrebird.asm import assemble
-from lyrebird.trace import F_CLK, write_vcd
+from lyrebird.trace import F_CLK
 
 US = F_CLK // 1_000_000
 NOBODY = 0xFFFFFFFF

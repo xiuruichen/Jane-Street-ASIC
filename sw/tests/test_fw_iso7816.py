@@ -1,10 +1,10 @@
 """ISO/IEC 7816-3 T=0 character receiver (reader side, I/O on P0) on the Chip model at 60 MHz.
 
-The card is a model written from ISO/IEC 7816-3 (character frame, error signalling) and the
-timing given in ETSI TS 102 221 (as quoted in public copies). The card, trace decoder and checks
+The card is a model written from ETSI TS 102 221 V18.4.0, clause 7.2.2.4 (T = 0 error detection and
+correction), which restates ISO/IEC 7816-3. The card, trace decoder and checks
 share no code or constants with the firmware.
 
-Facts used (public sources; section numbers unverified):
+Facts used:
   character = start bit (0), 8 data bits LSB first, even parity bit, guard; direct convention.
   TS = 0x3B in direct convention: on the line (H)LHHLHHHLLH with the parity H included.
   error signal: I/O driven L from (10.5 +- 0.2) etu after the start bit leading edge, held 1 to 2 etu;

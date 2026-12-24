@@ -9,9 +9,11 @@
 ;                1 = parity error, error signal sent).
 ; Timing       : tick = 1/16 etu = 372 clks (1 etu = 16 ticks = 5952 clks at 60 MHz, card CLK 3.75 MHz).
 ;                Bit k sampled at 1.5 + k etu; parity sampled at 9.5 etu; error signal from 10.5 etu.
-; Oracle       : card model in test_fw_iso7816.py, written from ISO/IEC 7816-3 and the error signalling
-;                timing of ETSI TS 102 221 (quoted in public copies). Shares no code or constants with this file.
-; Spec         : ISO/IEC 7816-3 character frame and error signalling clause (section number unverified; the 2006 edition was not opened).
+; Oracle       : card model in test_fw_iso7816.py, written from the error signalling
+;                clause of ETSI TS 102 221 (see Spec). Shares no code or constants with this file.
+; Spec         : ETSI TS 102 221 V18.4.0 (2026-05), clause 7.2.2.4 "Error detection and correction" for T = 0: I/O low at
+;                10.5 +- 0.2 etu for 1 to 2 etu, sender checks at 11 +- 0.2 etu and repeats after at least 2 etu.
+;                It restates ISO/IEC 7816-3, which is not free to read and was not opened.
 .define IO 0
 .config {
     in_base=IO out_base=IO out_count=1 set_base=IO set_count=1

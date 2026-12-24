@@ -6,13 +6,13 @@ Lyrebird is a chip that speaks serial protocols as firmware. Two small engines r
 
 **Change one protocol while another runs.** One engine plays 48 kHz sound. The host loads FlexRay, Ethernet, WS2812, DMX512 and USB Power Delivery into the other engine, one after the next. No edge of the sound moves by even one clock. [Try it in your browser](https://xiuruichen.github.io/Jane-Street-ASIC/live.html).
 
-**Short programs.** Raspberry Pi's Manchester transmitter runs 128 PIO instructions for a 32-bit word. Ours runs 5, and the CRC is computed on the way. The same hardware, set up differently, serves USB, HDLC and FlexRay.
+**Short programs.** To send a 32-bit word in Manchester code, Raspberry Pi's PIO program executes 128 instructions. Ours executes 5, and the CRC is computed on the way. (The complete Ethernet transmitter is 57 instructions long.) The same hardware, set up differently, serves USB, HDLC and FlexRay.
 
-**Protocols it was not designed for.** After the design was fixed, we picked 16 more protocols: 8 by a public random draw, and 8 that were all the remaining ones with new signalling that fit the pins. One AI agent wrote hidden tests, and another wrote the programs without seeing them. 15 of 16 passed on the first try, with no hardware change. The 16th failed because of a fault in its test; we count it as a miss. [Results](process/blind-round/results.md).
+**Protocols it was not designed for.** After the design was fixed, we tried 16 more protocols. A public random draw picked 8. The other 8 are every remaining protocol in the same catalogue whose signalling was new to us and fits the pins. One AI agent wrote hidden tests, and another wrote the programs without seeing them. 15 of 16 passed on the first try, with no hardware change. The 16th failed because of a fault in its test; we count it as a miss. [Results](process/blind-round/results.md).
 
 | | |
 |---|---|
-| Firmware | 102 programs in 60 families; 89 are checked by an outside decoder or library, 13 by a reference written here ([matrix](protocols.md)) |
+| Firmware | 102 programs in 60 families; an outside decoder or library takes part in checking 89, and 13 have only a reference written here ([matrix](protocols.md)) |
 | Real signals | 31 public recordings of real devices, played into the pins ([results, including lost frames](verification/real-captures.md)) |
 | Proofs, for every program | an instruction takes one tick plus its written delay unless it stalls; one engine cannot disturb the other, under four stated rules ([proofs](verification/formal.md)) |
 | The finished layout | its gates match the model on every pin for 589 million clocks, with all 107 program files ([replay](verification/gate-level.md)) |

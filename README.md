@@ -26,11 +26,11 @@ Short of time? Read the [one-page summary](docs/summary.md), then section 1 of t
 | Deliverable | State | Evidence |
 |---|---|---|
 | Chip layout | ✅ | Tag `v6-closes`: slow-corner setup slack +1.574 ns at 60 MHz, no routing, antenna or LVS errors, Tiny Tapeout precheck (with the main KLayout DRC rule table) and gate-level test pass ([run 51655282802](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51655282802)) |
-| Protocol firmware | ✅ | 102 programs in 60 families (56 protocols and 4 signal utilities); 89 programs are checked by an outside tool or library, 13 by a reference written here ([matrix](docs/protocols.md)) |
+| Protocol firmware | ✅ | 102 programs in 60 families (56 protocols and 4 signal utilities); an outside tool or library takes part in checking 89 programs, and 13 have only a reference written here ([matrix](docs/protocols.md)) |
 | Protocols picked after the design was fixed | ✅ | Blind round: 16 protocols, hidden tests, an author who saw neither the tests nor our firmware. 15 passed on the first try; the 16th was failed by a fault in its test and passes the corrected one unchanged ([results](docs/process/blind-round/results.md)) |
 | Firmware on the gate-level netlist | ✅ | 1,145 firmware tests, including 31 recordings of real devices, replayed on the netlist of `v6-closes`: every output pin equals the model on every one of 589 million clocks. All 107 program files ran. No gate delays; timing is checked separately ([method and results](docs/verification/gate-level.md)) |
 | Real devices | ✅ | 31 public logic-analyzer recordings replayed into the chip model and the netlist: 15 RFID cards, 9 remote-control recordings, 3 CAN, 2 of a keyboard and 2 of lighting controllers. Every card number matches what a commercial reader reported ([results and losses](docs/verification/real-captures.md)) |
-| Model and assembler | ✅ | `sw/lyrebird/`: 2,228 tests pass at commit 06d91f4, none skipped ([run 51248870421](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51248870421)) |
+| Model and assembler | ✅ | `sw/lyrebird/`: 2,228 tests pass at commit 06d91f4, none skipped. 91 more test the model at one clock per tick, which the chip does not support, and are left out ([run 51248870421](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51248870421)) |
 | RTL equals model | ✅ | Lockstep on random programs: 534 tests pass; one expected failure marks the 27 state elements that are checked only through the pins ([run 51195104791](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51195104791)) |
 | Formal proofs | ✅ | Timing contract, instruction fetch, reset, FIFOs, chip-level engine isolation, ring bounds; 46 of 46 planted bugs caught ([formal](docs/verification/formal.md)) |
 | Mutation testing | ✅ | Coders, CRC, shifter, fetch, divider and memory rings: 3,229 of 3,474 generated mutants killed, all 245 survivors classified as equivalent, 8 of them under a rule that no proof enforces yet (CI runs [51169400944](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51169400944) and, for the three modules whose checks were then extended, [51287898191](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51287898191)). Engine control logic: 22 of 22 hand-planted bugs caught ([mutations](docs/verification/mutations.md)) |
@@ -149,7 +149,7 @@ The [`gds`](.github/workflows/gds.yaml) workflow runs the Tiny Tapeout flow, the
 
 ```sh
 git clone https://github.com/TinyTapeout/tt-support-tools tt
-git -C tt checkout a329b99ef7e38e8c7953c06e2a02fb94bf67dbdd
+git -C tt checkout 18d837117bb87eb958fb0bd8702b498aed1652f7
 . scripts/env.sh
 ./tt/tt_tool.py --pdk $PDK --create-user-config
 ./tt/tt_tool.py --pdk $PDK --harden

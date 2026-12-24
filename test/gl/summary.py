@@ -38,9 +38,11 @@ out = ["# Firmware on the signed-off netlist", "",
        f"- {len(have & set(per))} of {len(have)} firmware files ran.",
        f"- {len(bad)} runs differ. {len(back)} runs could not be replayed (the test changes the model behind its pins, "
        "or uses another engine count).",
-       f"- Nothing is left out: the tests ran {stepped:,} clocks on model chips, and {lost:,} of them are missing from "
-       "this report.",
-       f"- {len(ctl)} control runs with a fault planted in the model: the netlist differs, as it must.", "",
+       f"- {len(ctl)} control run(s) with a fault planted in the model: the netlist differs, as it must.",
+       f"- Every clock is accounted for: the tests ran {stepped:,} clocks on model chips. {clks:,} match, "
+       f"{sum(r['new'] for r in back):,} are in the runs that could not be replayed, "
+       f"{sum(r['new'] for r in ctl):,} are in control runs, {sum(r['new'] for r in bad):,} are in runs that differ "
+       f"and {lost:,} are missing.", "",
        "| Firmware | Tests | Chip runs | Clocks |", "|---|---:|---:|---:|"]
 out += [f"| `{f}` | {len(t)} | {c} | {n:,} |" for f, (t, c, n) in sorted(per.items())]
 mod = [r for r in ok if not r["firmware"]]

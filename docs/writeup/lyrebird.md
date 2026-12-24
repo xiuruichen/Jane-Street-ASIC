@@ -9,7 +9,7 @@ Entry to the Jane Street protocol-emulator ASIC competition. IHP SG13 CMOS5L thr
 
 ![Two unbroken sine waves from engine 0 above five reloads of engine 1, with the waveform of each protocol it then sends](img/live-reload.svg)
 
-The chip has two engines. In this run engine 0 plays 48 kHz stereo sound. Over the chip's SPI port, the host stops engine 1, gives it a new program and starts it again, five times in 10 ms. Each time engine 1 becomes a different transmitter:
+The chip has two engines. In this run engine 0 plays 48 kHz stereo sound. Over the chip's SPI port, the host stops engine 1, gives it a new program and starts it again, five times. The whole run takes 10 ms, reloads and transmissions together. Each time engine 1 becomes a different transmitter:
 
 | Engine 1 becomes | Program size | What it asks of the shared hardware | Reload time |
 |---|---|---|---|
@@ -21,7 +21,7 @@ The chip has two engines. In this run engine 0 plays 48 kHz stereo sound. Over t
 
 We compared every edge of the sound with a run in which engine 1 is never touched. They are the same, clock for clock. The [test](../../sw/tests/test_fw_live_swap.py) gives this result on the model, on the RTL and on the gates of the finished layout ([gate run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51680790637)). sigrok, an open-source logic analyser program, reads back FlexRay, WS2812, DMX512 and USB Power Delivery. A frame reader of our own reads Ethernet. **[Try it in your browser](https://xiuruichen.github.io/Jane-Street-ASIC/live.html)**: load the five in any order, or starve the sound queue and watch the comparison fail.
 
-Two things make this possible. The engines share no resource that one can take from the other (section 4). And a protocol is a short program, because the hard parts are hardware.
+Two things make this possible. Neither engine can take time, memory or pins from the other, as long as the programs and the host keep to four rules (section 4). And a protocol is a short program, because the hard parts are hardware.
 
 ### Why the programs are short
 
@@ -38,7 +38,7 @@ word_loop:
     jmp word_loop
 ```
 
-That is **5 instructions for the same 32 bits**, and the frame check sequence is computed on the way through. Those 32 bits take 192 clocks on the wire, and the engine is busy for 15 of them. The other 52 instructions of the program send the preamble, the FCS, the end-of-frame pulse, the interframe gap and the idle link pulses that a real Ethernet port expects.
+That is **5 instructions for the same 32 bits**, and the frame check sequence is computed on the way through. Those 32 bits take 192 clocks on the wire, and the engine works for only 15 of the 192. The other 52 instructions of the program send the preamble, the FCS, the end-of-frame pulse, the interframe gap and the idle link pulses that a real Ethernet port expects.
 
 Nothing in the chip belongs to Ethernet. `out line` goes through a line coder that the program has set to "Manchester, differential", and past a CRC unit that the host has loaded with the Ethernet polynomial. Set the same two units to "NRZI, stuff after six ones" and to USB's CRC-5 and CRC-16, and the engine sends and receives low-speed USB packets. That is the whole design:
 
@@ -111,11 +111,12 @@ AI tools wrote both the reference model and the RTL (section 8). Agreement betwe
 
 | Question | Method | Result |
 |---|---|---|
-| Is the model right? | Every program is checked by a decoder or reference: sigrok, scapy, tshark or a CRC library for 89 of them, and a reference written here from the public specification for 13 | 2,228 tests pass, none skipped, no expected failures ([run 51248870421](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51248870421)) |
+| Is the model right? | Every program is checked. For 89, an outside tool takes part: sigrok, scapy, tshark or a CRC library. For some devices it reads the bus, and a model of ours checks the commands. The other 13 have only a reference written here ([list](../protocols.md)) | 2,228 tests pass, none skipped, no expected failures ([run 51248870421](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51248870421)) |
 | Does the RTL equal the model? | Lockstep: random programs, random power-up state and random host traffic. 179 of the model's 206 state elements are compared on every clock; the other 27 sit inside the SPI and memory ports and are checked through the pins | 534 tests pass; one expected failure marks those 27 ([run 51195104791](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51195104791)) |
 | Do the *gates* equal the model? | The firmware tests replayed on the netlist of the layout | section 5 |
 | Does it hold for *all* programs? | Unbounded formal proofs on the RTL | timing contract, instruction fetch, reset, FIFOs, engine isolation, ring bounds |
-| Would we notice a bug? | Mutation testing: change the RTL in every way the tool knows, and require a test to fail. The engine's control logic has 22 bugs planted by hand instead | 3,229 of 3,474 mutants killed; the other 245 are classified as equivalent. All 22 planted bugs caught ([tables, and the hole this exposed](../verification/mutations.md#generated-campaigns-in-total)) |
+| Would we notice a bug? | Mutation testing: change the RTL in every way the tool knows, and require a test to fail | 3,229 of 3,474 mutants killed; the other 245 are classified as equivalent ([tables, and the hole this exposed](../verification/mutations.md#generated-campaigns-in-total)) |
+| And in the engine's control logic? | 22 bugs planted by hand, because the tool does not cover this part | All 22 caught ([list](../verification/mutations.md)) |
 
 **The timing contract is a theorem.** For any program, an instruction retires on exactly the (1 + delay)-th divider tick after the one before it, unless it stalls. A stalled instruction changes nothing and keeps its delay. The solver proves this from any power-up state, with no limit on run length.
 
@@ -133,7 +134,9 @@ The proof has four rules, and each one names a deliberate way for engines to tal
 - the engines' rings do not overlap in memory and are not chained into each other;
 - the host does not pop the other engine's receive queue, and if it pushes data to that engine, the engine's output ring is on in both cases or off in both.
 
-**Isolation makes live reload safe.** The run in section 1 is a test of this. It also showed what a reload has to do. A restart clears the program counter and the queues, but not the registers, the line settings or the pin levels. Without a clean-up, the previous program leaks into the next one. So the host first runs a short clean-up program on the stopped engine. A test changes every kind of state in an engine on purpose, reloads it, and compares it with an engine that never ran. A new program can see one difference: if the old program used side-set pins, the new program's side-set pins are driven low from its configuration on, not from its first instruction on ([test](../../sw/tests/test_fw_live_swap.py), [how to reload](../host.md#reloading-one-engine-while-the-other-runs)).
+**Isolation makes live reload safe.** The run in section 1 is a test of this. It also showed what a reload has to do. A restart clears the program counter and the queues, but not the registers, the line settings or the pin levels. Without a clean-up, the previous program leaks into the next one, so the host first runs a short clean-up program on the stopped engine.
+
+A test changes every kind of state in an engine on purpose, reloads it, and compares it with an engine that never ran. A new program can see one difference: if the old program used side-set pins, the new program's side-set pins are driven low from its configuration on, not from its first instruction on ([test](../../sw/tests/test_fw_live_swap.py), [how to reload](../host.md#reloading-one-engine-while-the-other-runs)).
 
 **The proofs are tested too.** 46 bugs planted in the RTL must each make a proof fail, and all 46 do ([`formal/mutate.py`](../../formal/mutate.py)). Seven of them open a hidden path between the engines through the shared logic ([list](../verification/formal.md#planted-bug-kills-formalmutatepy-patches-applied-to-a-copy-of-rtl), marked N2), such as a memory rota that skips a slot nobody needs. That one is a tempting optimisation, and it would break the isolation.
 
@@ -159,7 +162,11 @@ Our firmware tests touch the model only through its 24 pins. Even the program ar
 
 This carries the decoder's verdict over to the gates. If sigrok accepts the waveform as a valid USB packet and the netlist produces the identical waveform, then the netlist, apart from gate delays, sends a valid USB packet.
 
-Result on the netlist of `v6-closes`: **1,283 chip runs from 1,145 tests match on every output pin at every clock. That is 589.3 million clocks, or 9.82 seconds of chip time, and covers all 107 firmware files** ([run 51680790637](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51680790637)). The 31 recordings of real devices from section 4 are included, so the netlist reads the signals of real cards, remote controls and buses too. So are the programs that a test broke on purpose: the gates must be wrong in exactly the same way as the model, and they are. Three runs are left out, because their tests build a chip with three engines.
+Result on the netlist of `v6-closes`: **1,283 chip runs from 1,145 tests match on every output pin at every clock. That is 589.3 million clocks, or 9.82 seconds of chip time, and covers all 107 firmware files** ([run 51680790637](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51680790637)).
+
+- The 31 recordings of real devices from section 4 are included, so the netlist reads the signals of real cards, remote controls and buses too.
+- Programs that a test broke on purpose are included. The gates must be wrong in exactly the same way as the model, and they are.
+- Three runs are left out, because their tests build a chip with three engines.
 
 **It found a bug that every other test had missed.** Two programs ended with a jump to a label *after* their last instruction, on the belief that the hardware loop would catch it. It does not: the chip runs whatever word the memory holds there. In the model, unwritten memory was zero, and zero happens to mean "jump to 0", so both programs worked by accident. On the gates that memory is random, and the direction pin of the stepper driver was wrong. We fixed the programs, made the assembler reject such a jump, and now fill the model's memories with random words too.
 
@@ -179,7 +186,7 @@ Method and full table: [`docs/verification/gate-level.md`](../verification/gate-
 | Tiny Tapeout precheck, with the main KLayout design rule table on the final GDS (density is not in that table) | pass |
 | Tiny Tapeout gate-level test | pass |
 | Logic cells / SRAM / core area | 0.605 / 0.179 / 1.208 mm² |
-| Power at 60 MHz, typical corner, the flow's default activity | 16 mW |
+| Power at 60 MHz, the flow's default activity: typical corner / fast corner, which the voltage drop uses | 16 / 20 mW |
 
 Where the logic goes, after synthesis and before the layout tools add buffers:
 
@@ -233,9 +240,9 @@ Every layout run, including the ones that failed, is in [`spike-results.md`](../
 
 ### Was it designed for them, or is it flexible?
 
-The fair test is a protocol that arrives after the hardware is finished, that we did not choose, and that is judged by a test the programmer cannot see. We ran that test 16 times.
+The fair test is a protocol that arrives after the hardware is finished, that nobody picked because it is easy, and that is judged by a test the programmer cannot see. We ran that test 16 times.
 
-**The blind round.** A public random beacon picked 8 device protocols from sigrok's catalogue, and we added every remaining one with new signalling that fits the pins, another 8. One AI agent wrote a test for each, and we published the hashes. A second agent got the chip's manual, the assembler, the model and a one-page request per protocol. It could also look up public data sheets, and opened three. It never saw a test or a verdict, and its command log shows no access to either. It wrote all 16 programs in 35 minutes, each 8 to 72 instructions long.
+**The blind round.** A public random beacon picked 8 device protocols from sigrok's catalogue. The other 8 are every remaining protocol there whose signalling was new to us and fits the pins. One AI agent wrote a test for each, and we published the hashes. A second agent got the chip's manual, the assembler, the model and a one-page request per protocol. It could also look up public data sheets, and opened three. It never saw a test or a verdict, and its command log shows no access to either. It wrote all 16 programs in 35 minutes, each 8 to 72 instructions long.
 
 - **15 of 16 passed on the first try**, with no change to the hardware, the assembler or the model. Among them are an AC'97 audio controller locked to the codec's clock, an EEPROM on a three-wire bus of its own, a processor trace port and a two-device JTAG chain.
 - The 16th, an EM4305 RFID writer, failed its test. We looked into it after seeing that result and found the fault in the test: it also rejects its own correct waveform after a slightly longer pause. The same program, unchanged, passes the corrected test. We still count it as a miss.

@@ -75,8 +75,8 @@ The netlist comes from layout run 51655282802 (`f8f9cbb`). The tests and the mod
 - 1283 chip runs from 1145 tests match the golden model on every output pin at every clock: 589,318,152 clocks (9.82 s of chip time at 60 MHz).
 - 107 of 107 firmware files ran.
 - 0 runs differ. 3 runs could not be replayed (the test changes the model behind its pins, or uses another engine count).
-- Nothing is left out: the tests ran 589,402,890 clocks on model chips, and 0 of them are missing from this report.
-- 1 control runs with a fault planted in the model: the netlist differs, as it must.
+- 1 control run with a fault planted in the model: the netlist differs, as it must.
+- Every clock is accounted for: the tests ran 589,402,890 clocks on model chips. 589,318,152 match, 48,194 are in the runs that could not be replayed, 36,544 are in the control run and 0 are missing.
 
 | Firmware | Tests | Chip runs | Clocks |
 |---|---:|---:|---:|

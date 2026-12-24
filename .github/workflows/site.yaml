@@ -74,6 +74,13 @@ jobs:
         working-directory: site
         run: node test/smoke.mjs dist
 
+      - name: Add the film (a release asset, too large for git; source in docs/writeup/video/)
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release download v5-closes -p lyrebird.mp4 -D site/dist
+
       - name: Nest the GDS viewer under /gds/
         if: github.event_name != 'pull_request'
         continue-on-error: true   # the site must deploy even if the viewer cannot be rebuilt

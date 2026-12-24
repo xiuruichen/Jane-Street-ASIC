@@ -1,6 +1,6 @@
 # Lyrebird: a protocol-emulator ASIC
 
-[Write-up](docs/writeup/lyrebird.md) · [Live reload demo](https://xiuruichen.github.io/Jane-Street-ASIC/live.html) · [Playground in the browser](https://xiuruichen.github.io/Jane-Street-ASIC/playground.html) · [Website](https://xiuruichen.github.io/Jane-Street-ASIC/) · [Protocol matrix](docs/protocols.md) · [Instruction set](docs/isa.md)
+[Write-up](docs/writeup/lyrebird.md) · [Film (1 min)](https://xiuruichen.github.io/Jane-Street-ASIC/lyrebird.mp4) · [Live reload demo](https://xiuruichen.github.io/Jane-Street-ASIC/live.html) · [Playground in the browser](https://xiuruichen.github.io/Jane-Street-ASIC/playground.html) · [Website](https://xiuruichen.github.io/Jane-Street-ASIC/) · [Protocol matrix](docs/protocols.md) · [Instruction set](docs/isa.md)
 
 **A small array of cycle-exact bit engines that speaks serial protocols as firmware, with line coding, CRC and clock recovery in programmable hardware instead of in the program.**
 

@@ -24,7 +24,7 @@ Pinned versions of the local environment, set up 2026-12-09. Everything lives in
 | cocotb | 2.0.1 (pinned by `test/requirements.txt`) | PyPI, `~/polyglot/.venv` |
 | pytest (test/requirements.txt) | 8.4.2 pinned there; the venv has 9.2.0 from `sw[dev]` | PyPI |
 | crcmod / scapy | 1.7 / 2.8.0 | PyPI |
-| LibreLane | 3.1.0rc1 (the version `tt-gds-action@ttihp27a` pins for ihp-sg13cmos5l) | PyPI, `~/ttsetup/venv` |
+| LibreLane | 3.1.0rc1 (the version that hardened `v5-closes`; `tt-gds-action@ttihp27a` moved to 3.1.0 on Dec 23) | PyPI, `~/ttsetup/venv` |
 | ciel | 3.3.0 | PyPI, `~/ttsetup/venv` |
 | LibreLane Docker image | `ghcr.io/librelane/librelane:3.1.0rc1` (tt_tool runs the flow inside it) | |
 | tt-support-tools | `213aaa9129cba4434c079619dd96121ba8984f9a` (`main` on 2026-12-09; the action defaults `tools-ref` to `main`) | TinyTapeout GitHub, cloned to `~/polyglot/tt` (gitignored) |

@@ -21,6 +21,7 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
+  if (url.pathname.endsWith(".mp4")) return;   // the film is large and is fetched in ranges: leave it to the browser
   if (url.origin === self.location.origin) {
     e.respondWith((async () => {
       const cache = await caches.open(SHELL);

@@ -210,6 +210,7 @@ def build_home(readme: str) -> None:
 <section>
 <h2>One engine plays on while the other is reloaded</h2>
 <div class="prose">{demo_h}</div>
+<video class="film" src="lyrebird.mp4" poster="film.jpg" controls preload="none" width="1920" height="1080" aria-label="One-minute film of the live reload, recorded from the chip simulation"></video>
 <div class="card figure"><img src="live-reload.svg" width="980" height="500" alt="{html.escape(demo.group(1), quote=True)}"></div>
 </section>
 

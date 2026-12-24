@@ -215,6 +215,25 @@ def test_bit_timing_is_exact():
     assert all(w % 100 == 0 for w in widths)
 
 
+def test_late_host_push_is_caught_by_bit_timing():
+    # sensitivity check for the test above: a word pushed late (FIFO empty) holds the line and the width test fails
+    slots = batch_infos(SCENARIO)
+    words = tx_words(slots)
+    prog = build("pocsag_tx.pasm", FCLK=FCLK)
+    prog.config = dataclasses.replace(prog.config, crc_a=BANK_A)
+    b = Bench()
+    b.add_net("tx", lambda b: b.pin(14))
+    b.load(0, prog, tx_ring=(0, 64))
+    b.host.tx_push(0, words[:2])
+    b.host.start(1)
+    b.run(4200)
+    b.host.tx_push(0, words[2:])
+    b.run(RUN_CLKS - 4200)
+    ch = b.rec.changes["tx"]
+    widths = {(ch[i + 1][0] - ch[i][0]) for i in range(1, len(ch) - 1)}
+    assert not widths <= {100, 200, 300, 400, 500, 600}
+
+
 @pytest.mark.parametrize("check", ["address", "message"])
 def test_multimon_decodes_the_batch(tmp_path, check):
     oracle_or_skip()

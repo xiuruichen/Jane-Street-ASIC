@@ -9,7 +9,7 @@ Scored on 2026-12-24. The [rules](README.md) were pushed before the draw, the [h
 | wire: signalling new to us | 8 | 7 | 1 (EM4305, passes the corrected test) |
 | device: command set new to us | 8 | 8 | 0 |
 
-"Passed" means all of this, for one chip load: sigrok reads back the expected content of at least three different transactions, the pin trace meets the timing limits that the sheet takes from the specification, and all 24 pins of the RTL equal the model on every clock. We then replayed the same runs on the gate-level netlist of `v5-closes`. All 16 match there too.
+"Passed" means all of this, for one chip load: sigrok reads back the expected content of at least three different transactions, the pin trace meets the timing limits that the sheet takes from the specification, and all 24 pins of the RTL equal the model on every clock. We then replayed the same runs on the gate-level netlist of `v5-closes`, and later on that of `v6-closes`, the build we submit ([run 51684385149](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51684385149)). All 16 match on both.
 
 ## Wire protocols
 

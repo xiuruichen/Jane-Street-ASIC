@@ -24,7 +24,7 @@ FRAME_END = 3212            # measured last space: 1036 + gap loop + loop-exit t
 PAYLOADS = [
     (0x4B, 0x12, 0x34, 0x56),   # id 177, 56.4 C, 86 %
     (0x43, 0x00, 0xF6, 0x3C),   # id 48, 24.6 C, 60 %
-    (0x47, 0x60, 0xD7, 0x51),   # id 230, 21.5 C, 81 %
+    (0x47, 0x60, 0xD7, 0x51),   # id 118, 21.5 C, 81 %
 ]
 SRC = Path(__file__).resolve().parents[1] / "firmware" / "wh2_tx.pasm"
 

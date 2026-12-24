@@ -9,8 +9,9 @@
 ; CRC          : crc_a = CRC8_MAXIM, used with its poly 0x31 and init 0. The engine feeds the data bits MSB first (out line taps
 ;                them as they enter the line buffer), so the register is the plain non-reflected CRC-8. `in crc, 8` gives the
 ;                value (reflected register), which `mov osr, ::isr` turns back into MSB-first wire order.
-; Timing       : tick = 4 us (div 240 clks at 60 MHz). Mark widths are whole ticks: 136 (544 us), 380 (1520 us, 1524 us exact is
-;                381 ticks, one tick short); space 259 ticks (1036 us). Each bit is one out, one branch and one mark/space path.
+; Timing       : tick = 4 us (div 240 clks at 60 MHz). Mark widths are whole ticks: 136 (544 us), 380 (1520 us; 1524 us exact
+;                is 381 ticks, one tick short). Nominal space 259 ticks (1036 us). Measured on the pin test: 1048 us after the
+;                preamble, 1056 us after the last data bit (CRC setup ticks), frame gap about 3212 us. Decoder tolerance is +-160 us.
 ; Assumptions  : (1) the decoder (rtl_433) has no mark width tables beyond short/long +-160 us, so the 4 us rounding is harmless.
 ;                (2) the preamble is a fixed sequence of 1s (no OSR use), so it does not need the payload.
 ; Oracle       : rtl_433 25.12 decoder id 18 (fineoffset.c, "Fine Offset Electronics, WH2, WH5, Telldus"): frame 48 bits,

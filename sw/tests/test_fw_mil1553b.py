@@ -1,15 +1,15 @@
-"""P13: MIL-STD-1553B bus transmitter (mil1553b_tx.pasm), checked by an independent decoder.
+"""MIL-STD-1553B bus transmitter (mil1553b_tx.pasm), checked by an independent decoder.
 
-The decoder sees only the pin waveform (one level per clock) and the constants below. It does
-not read the program, its defines, the CRC bank or the host packing helper. sigrok has no 1553
+The decoder sees only the pin waveform (one level per clk) and the constants below. It does not
+read the program, its defines, the CRC bank or the host packing helper. sigrok has no 1553
 decoder, so this decoder is the oracle.
 
-Constants (MIL-STD-1553B, 1 Mbit/s Manchester II). Section numbers are recalled from the 1978
-issue and are not yet checked against a copy of the standard:
+Constants (MIL-STD-1553B, 1 Mbit/s Manchester II; from the standard's word and message
+descriptions as summarised by secondary sources, primary paragraphs not verified here):
   bit = 1 us, half-bit = 0.5 us. Logic 1 = high then low; logic 0 = low then high.
   Command sync = high 1.5 us then low 1.5 us; data sync = the inverse. Sync = 3 us.
   Word = sync + 16 data bits MSB first + 1 odd-parity bit = 20 us.
-  Idle between words: at least 4 us.
+  Words of one message are contiguous. Messages are separated by an idle of at least 4 us.
 """
 import dataclasses
 
@@ -18,25 +18,33 @@ import pytest
 from fw_helpers import Bench, build
 from test_fw_sensors import ODD_PARITY_1BIT
 
-HALF = 30        # 0.5 us at 60 MHz
-SYNC = 90        # 1.5 us
-WORD = 1200      # 20 us
-GAP_MIN = 240    # 4 us
-TOL = 6          # 0.1 us allowed on edge placement
+HALF = 30          # 0.5 us at 60 MHz
+SYNC = 90          # 1.5 us
+BODY = 34 * HALF   # 17 us of data and parity
+WORD = 1200        # 20 us
+GAP = 240          # 4 us idle between messages
+TOL = 6            # 0.1 us allowed on edge placement
 PIN = 14
 
 
-def simulate(words):
-    """Run the firmware on (command_flag, data) words. Return the pin waveform, one level per clk."""
+def simulate(messages):
+    """Run the firmware on messages. Each message is a list of 16-bit words, command first.
+
+    Return the pin waveform, one level per clk.
+    """
     prog = build("mil1553b_tx.pasm")
     prog = dataclasses.replace(prog, config=dataclasses.replace(prog.config, crc_b=ODD_PARITY_1BIT))
-    n = 20000 + len(words) * (WORD + GAP_MIN + 200)   # first edge appears near clk 17830
+    total = sum(len(m) for m in messages)
+    n = 20000 + total * WORD + len(messages) * GAP + 4000   # first edge near clk 17830
     b = Bench()
     b.add_net("bus", lambda bb: bb.pin(PIN))
-    b.load(0, prog, tx_ring=(0, 32))
+    b.load(0, prog, tx_ring=(0, 64))
     pushes = []
-    for cmd, data in words:
-        pushes += [1 if cmd else 0, (data & 0xFFFF) << 16]
+    for k, msg in enumerate(messages):
+        for i, data in enumerate(msg):
+            cmd = 1 if i == 0 else 0
+            gap = 1 if (i == 0 and k > 0) else 0
+            pushes.append((cmd << 31) | (gap << 30) | ((data & 0xFFFF) << 14))
     b.host.tx_push(0, pushes)
     b.host.start(1)
     b.run(n)
@@ -49,102 +57,144 @@ def simulate(words):
     return wave
 
 
-def _try(wave, r, cmd):
-    """Test one sync hypothesis for a rising edge at clk r. Return a word dict, 'bad', or None."""
-    if cmd:
-        start, pattern = r, (1, 0)       # high 1.5 us then low 1.5 us; body starts after 3 us
-    else:
-        start, pattern = r - SYNC, (0, 1)  # low 1.5 us then high 1.5 us
-    body = start + 2 * SYNC
-    if start < 0 or body + WORD - 2 * SYNC > len(wave):
-        return None
-    if (wave[start + SYNC // 2], wave[start + SYNC + SYNC // 2]) != pattern:
-        return None
-    halves = [wave[body + k * HALF + HALF // 2] for k in range(34)]
-    bits = []
-    for k in range(0, 34, 2):
-        a, b = halves[k], halves[k + 1]
-        if a == b:
-            return "bad"                  # no Manchester transition in this bit
-        bits.append(1 if (a, b) == (1, 0) else 0)
-    for x in range(start, body + 34 * HALF):
-        if wave[x] != wave[x - 1] and x > start:
+def _body(wave, body):
+    """Decode the 34 half-bits after a sync. Raise ValueError on a grid or Manchester violation."""
+    for x in range(body + 1, body + BODY):
+        if wave[x] != wave[x - 1]:
             off = (x - body) % HALF
             if min(off, HALF - off) > TOL:
-                return "bad"              # edge off the half-bit grid
-    data_bits, parity_bit = bits[:16], bits[16]
-    value = 0
-    for bit in data_bits:
-        value = (value << 1) | bit
-    return {"start": start, "body": body, "kind": "command" if cmd else "data",
-            "data": value, "parity_ok": (sum(data_bits) + parity_bit) % 2 == 1,
-            "end": body + 34 * HALF}
+                raise ValueError(f"edge off the half-bit grid at clk {x}")
+    bits = []
+    for k in range(0, 34, 2):
+        first = wave[body + k * HALF + HALF // 2]
+        second = wave[body + (k + 1) * HALF + HALF // 2]
+        if first == second:
+            raise ValueError(f"no Manchester transition in bit {k // 2} at clk {body}")
+        bits.append(1 if first == 1 else 0)
+    return bits
+
+
+def _body(wave, body):
+    """Decode the 34 half-bits after a sync. Raise ValueError on a grid or Manchester violation."""
+    for x in range(body + 1, body + BODY):
+        if wave[x] != wave[x - 1]:
+            off = (x - body) % HALF
+            if min(off, HALF - off) > TOL:
+                raise ValueError(f"edge off the half-bit grid at clk {x}")
+    bits = []
+    for k in range(0, 34, 2):
+        first = wave[body + k * HALF + HALF // 2]
+        second = wave[body + (k + 1) * HALF + HALF // 2]
+        if first == second:
+            raise ValueError(f"no Manchester transition in bit {k // 2} at clk {body}")
+        bits.append(1 if first == 1 else 0)
+    return bits
+
+
+def _candidates(wave):
+    """Every position where an exact command or data sync pattern starts."""
+    out = []
+    for s in range(len(wave) - 2 * SYNC - BODY + 1):
+        if all(wave[s:s + SYNC]) and not any(wave[s + SYNC:s + 2 * SYNC]):
+            out.append((s, "command"))
+        elif not any(wave[s:s + SYNC]) and all(wave[s + SYNC:s + 2 * SYNC]):
+            out.append((s, "data"))
+    return out
 
 
 def decode(wave):
-    """Find every word. Raise ValueError on any coding or timing violation."""
+    """Find every word from exact sync patterns. Raise ValueError on a coding or timing violation.
+
+    The idle low before a command sync matches a data sync pattern 1.5 us earlier. Such a
+    candidate is ignored when the other hypothesis 1.5 us later decodes; otherwise it is an error.
+    """
+    good, bad = {}, {}
+    for s, kind in _candidates(wave):
+        try:
+            good[(s, kind)] = _body(wave, s + 2 * SYNC)
+        except ValueError as exc:
+            bad[(s, kind)] = str(exc)
+    for (s, kind), msg in bad.items():
+        other = (s + SYNC, "command") if kind == "data" else (s - SYNC, "data")
+        if other not in good:
+            raise ValueError(msg)
     words, last_end = [], -1
-    for r in range(1, len(wave)):
-        if wave[r] != 1 or wave[r - 1] != 0 or r <= last_end:
+    for (s, kind) in sorted(good):
+        if s < last_end:
             continue
-        results = [_try(wave, r, cmd) for cmd in (True, False)]
-        found = [w for w in results if isinstance(w, dict)]
-        if len(found) > 1:
-            raise ValueError(f"ambiguous sync at clk {r}")
-        if found:
-            words.append(found[0])
-            last_end = found[0]["end"]
-        elif "bad" in results:
-            raise ValueError(f"1553 coding or timing violation near clk {r}")
+        other = (s + SYNC, "command") if kind == "data" else (s - SYNC, "data")
+        if other in good and other[0] > s - 2 * SYNC and kind == "command":
+            pass
+        bits = good[(s, kind)]
+        data_bits, parity_bit = bits[:16], bits[16]
+        value = 0
+        for bit in data_bits:
+            value = (value << 1) | bit
+        end = s + 2 * SYNC + BODY
+        words.append({"start": s, "kind": kind, "data": value, "parity_bit": parity_bit,
+                      "parity_ok": (sum(data_bits) + parity_bit) % 2 == 1, "end": end})
+        last_end = end
     return words
 
 
-def _first_sync_rise(wave):
-    return next(x for x in range(1, len(wave)) if wave[x] == 1 and wave[x - 1] == 0)
+def _first_sync(wave):
+    return next(x for x in range(len(wave)) if wave[x] == 1)
 
 
-def test_words_decode_with_spec_sync_manchester_and_parity():
-    wave = simulate([(True, 0xA5C3), (False, 0x1234), (True, 0x0000)])
+def test_message_command_then_two_data_words_are_contiguous():
+    wave = simulate([[0xA5C3, 0x1234, 0x00FF]])
     got = decode(wave)
-    assert [w["kind"] for w in got] == ["command", "data", "command"]
-    assert [w["data"] for w in got] == [0xA5C3, 0x1234, 0x0000]
+    assert [w["kind"] for w in got] == ["command", "data", "data"]
+    assert [w["data"] for w in got] == [0xA5C3, 0x1234, 0x00FF]
+    assert all(w["parity_ok"] for w in got)
+    # no interword gap: each word starts exactly one 20 us word after the previous one
+    assert got[1]["start"] - got[0]["start"] == WORD
+    assert got[2]["start"] - got[1]["start"] == WORD
+
+
+def test_two_messages_are_separated_by_exactly_4_us_idle():
+    wave = simulate([[0xA5C3, 0x0F0F], [0x8001, 0x7FFE]])
+    got = decode(wave)
+    assert [w["kind"] for w in got] == ["command", "data", "command", "data"]
+    assert [w["data"] for w in got] == [0xA5C3, 0x0F0F, 0x8001, 0x7FFE]
+    # command of message 2 starts 4 us after the end of the last word of message 1
+    assert got[2]["start"] - got[1]["end"] == GAP
+    assert got[2]["start"] - got[1]["start"] == WORD + GAP
+
+
+def test_odd_parity_bit_values():
+    # 0x0000: no ones -> parity bit 1. 0xFFFF: sixteen ones -> parity bit 1 (17 ones total).
+    # 0x0001: one one -> parity bit 0. Every word must have an odd total.
+    wave = simulate([[0x0000, 0xFFFF, 0x0001]])
+    got = decode(wave)
+    assert [w["data"] for w in got] == [0x0000, 0xFFFF, 0x0001]
+    assert [w["parity_bit"] for w in got] == [1, 1, 0]
     assert all(w["parity_ok"] for w in got)
 
 
-def test_odd_parity_values():
-    # 0x0000 has no ones -> parity bit 1; 0xFFFF has sixteen ones -> parity bit 0;
-    # 0x0001 has one one -> parity bit 0. Every word must have an odd total.
-    wave = simulate([(True, 0x0000), (False, 0xFFFF), (True, 0x0001)])
-    got = decode(wave)
-    assert [w["data"] for w in got] == [0x0000, 0xFFFF, 0x0001]
-    assert [w["parity_ok"] for w in got] == [True, True, True]
-
-
-def test_timing_half_bit_30_clk_sync_1p5_us_word_20_us_gap_4_us():
-    wave = simulate([(True, 0xA5C3), (False, 0x0F0F)])
+def test_timing_sync_halves_exact_and_half_bit_grid_exact():
+    wave = simulate([[0xA5C3, 0x0F0F]])
     got = decode(wave)
     assert len(got) == 2
     w0, w1 = got
-    # sync halves are exactly 1.5 us each
+    # command sync: 1.5 us high then 1.5 us low, exact in clk
     assert sum(wave[w0["start"]:w0["start"] + SYNC]) == SYNC
     assert sum(wave[w0["start"] + SYNC:w0["start"] + 2 * SYNC]) == 0
+    # data sync: low then high
     assert sum(wave[w1["start"]:w1["start"] + SYNC]) == 0
     assert sum(wave[w1["start"] + SYNC:w1["start"] + 2 * SYNC]) == SYNC
-    # word is 3 us sync + 17 us of data and parity = 20 us
     assert w0["end"] - w0["start"] == WORD
-    # next word's sync starts at least 4 us after this word ends
-    assert w1["start"] - w0["end"] >= GAP_MIN, w1["start"] - w0["end"]
-    # every data half-bit boundary is an exact 30 clk step (60 MHz build)
-    edges = [x for x in range(w0["body"], w0["end"]) if wave[x] != wave[x - 1]]
-    assert edges and all((x - w0["body"]) % HALF == 0 for x in edges)
+    # every data edge sits on the 30 clk half-bit grid exactly (60 MHz build)
+    body = w0["start"] + 2 * SYNC
+    edges = [x for x in range(body, w0["end"]) if wave[x] != wave[x - 1]]
+    assert edges and all((x - body) % HALF == 0 for x in edges)
 
 
 def test_negative_edge_moved_0p2_us_is_rejected():
-    wave = simulate([(True, 0xA5C3)])
+    wave = simulate([[0xA5C3]])
     assert decode(wave)[0]["data"] == 0xA5C3
-    r = _first_sync_rise(wave)
-    body = r + 2 * SYNC
-    e = next(x for x in range(body + 1, body + 34 * HALF) if wave[x] != wave[x - 1])
+    body = _first_sync(wave) + 2 * SYNC
+    e = next(x for x in range(body + 1, body + BODY) if wave[x] != wave[x - 1])
     bad = list(wave)
     bad[e:e + 12] = [wave[e - 1]] * 12          # this edge comes 0.2 us late
     with pytest.raises(ValueError):
@@ -152,9 +202,9 @@ def test_negative_edge_moved_0p2_us_is_rejected():
 
 
 def test_negative_missing_transition_is_rejected():
-    wave = simulate([(False, 0xA5C3)])
-    r = _first_sync_rise(wave)
-    body = r + SYNC
+    wave = simulate([[0xA5C3]])
+    r = _first_sync(wave)
+    body = r + 2 * SYNC
     k = 3                                        # half-bit 3 joins half-bit 2: no transition
     lvl = wave[body + (k - 1) * HALF + HALF // 2]
     bad = list(wave)
@@ -165,9 +215,8 @@ def test_negative_missing_transition_is_rejected():
 
 
 def test_negative_swapped_bit_fails_parity():
-    wave = simulate([(True, 0x8001)])
-    r = _first_sync_rise(wave)
-    body = r + 2 * SYNC
+    wave = simulate([[0x8001]])
+    body = _first_sync(wave) + 2 * SYNC
     k = 2 * 5                                    # data bit 5: swap its two halves
     h0, h1 = body + k * HALF, body + (k + 1) * HALF
     bad = list(wave)

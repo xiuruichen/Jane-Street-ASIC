@@ -1,0 +1,50 @@
+name: blind-round
+# Repeats the published blind round: the sealed tests on the unchanged first submissions, on the model and the RTL, and
+# again on the netlist of the closed layout. Fails if any verdict differs from docs/process/blind-round/results.md.
+on:
+  push:
+    paths: ['docs/process/blind-round/tests*/**', 'docs/process/blind-round/submissions/**', 'scripts/challenge/blind/**', '.github/workflows/blind-round.yaml']
+  workflow_dispatch:
+jobs:
+  rerun:
+    strategy:
+      fail-fast: false
+      matrix:
+        on: [rtl, gates]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e sw
+      - name: Install sigrok (independent protocol decoders)
+        run: sudo apt-get update && sudo apt-get install -y sigrok-cli
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        if: matrix.on == 'rtl'
+        with:
+          version: "2026-12-09"
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build the RTL replay
+        if: matrix.on == 'rtl'
+        run: JOBS=4 bash scripts/challenge/blind/build_replay.sh sim && mv sim/rtlsim sim/replay
+      - name: Fetch the compiled v5-closes netlist (gl-firmware run 51246724000)
+        if: matrix.on == 'gates'
+        uses: actions/download-artifact@v4
+        with:
+          name: gl-sim
+          run-id: 51246724000
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: sim
+      - if: matrix.on == 'gates'
+        run: mv sim/glsim sim/replay && chmod +x sim/replay && sha256sum sim/netlist.v
+      - name: Repeat the round
+        run: bash scripts/challenge/blind/rerun.sh sim/replay out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blind-round-${{ matrix.on }}
+          path: out

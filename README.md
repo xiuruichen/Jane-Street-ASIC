@@ -19,7 +19,7 @@ What is different from a PIO-style engine:
 
 No block in the chip is dedicated to one protocol. USB, Ethernet, CAN, FlexRay, I2C and the rest are programs.
 
-If you have five minutes, read sections 1, 2 and 5 of the [write-up](docs/writeup/lyrebird.md).
+If you have five minutes, read sections 1, 2 and 7 of the [write-up](docs/writeup/lyrebird.md).
 
 ## Status at a glance
 
@@ -27,6 +27,7 @@ If you have five minutes, read sections 1, 2 and 5 of the [write-up](docs/writeu
 |---|---|---|
 | Chip layout | ✅ | Tag `v5-closes`: slow-corner setup slack +1.585 ns at 60 MHz, no routing, antenna or LVS errors, Tiny Tapeout precheck (with the main KLayout DRC rule table) and gate-level test pass ([run 51162158236](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51162158236)) |
 | Protocol firmware | ✅ | 102 programs in 60 families (56 protocols and 4 signal utilities); 89 programs are checked by an outside tool or library, 13 by a reference written here ([matrix](docs/protocols.md)) |
+| Protocols picked after the design was fixed | ✅ | Blind round: 16 protocols, hidden tests, an author who saw neither the tests nor our firmware. 15 passed on the first try; the 16th was failed by a fault in its test and passes the corrected one unchanged ([results](docs/process/blind-round/results.md)) |
 | Firmware on the gate-level netlist | ✅ | 1,144 firmware tests, including 31 recordings of real devices, replayed on the netlist of `v5-closes`: every output pin equals the model on every one of 587 million clocks. All 107 program files ran. No gate delays; timing is checked separately ([method and results](docs/verification/gate-level.md)) |
 | Real devices | ✅ | 31 public logic-analyzer recordings replayed into the chip model and the netlist: 15 RFID cards, 9 remote-control recordings, 3 CAN, 2 of a keyboard and 2 of lighting controllers. Every card number matches what a commercial reader reported ([results and losses](docs/verification/real-captures.md)) |
 | Model and assembler | ✅ | `sw/lyrebird/`: 2,228 tests pass, none skipped ([run 51248870421](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51248870421)) |

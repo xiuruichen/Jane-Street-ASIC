@@ -46,12 +46,13 @@ Nothing in the chip belongs to Ethernet. `out line` goes through a line coder th
 
 The result is 102 firmware programs in 60 protocol families on one fixed chip. That chip closes timing at 60 MHz at the slow corner, passes the Tiny Tapeout precheck, and runs the firmware on its own gate-level netlist.
 
-## 2. Four things we would like you to take away
+## 2. Five things we would like you to take away
 
 1. **Generic line machinery beats protocol blocks.** One coder, one CRC unit with two banks and one resynchronising divider cover USB, Ethernet, CAN transmit, HDLC, FlexRay and others (section 3).
 2. **You can read the timing off the program.** An instruction takes one tick plus its `delay` field, and a stall never uses up the delay. This is proven for every program, not tested on some (section 4).
 3. **One engine cannot disturb another.** The picture above is one run. Behind it, shared memory runs on a fixed time schedule. Two machine-checked proofs on the RTL, joined by a short written argument, cover the whole chip under four rules that we list (section 4).
-4. **The programs run on the gates.** We replay the firmware test suite, pin for pin, on the netlist of the closed layout (section 5).
+4. **Protocols picked later needed no new hardware.** Of 16 protocols picked after the design was fixed, 15 passed a hidden test on the first try. The 16th met a fault in its test (section 7).
+5. **The programs run on the gates.** We replay the firmware test suite, pin for pin, on the netlist of the closed layout (section 5).
 
 ### Words used below
 
@@ -222,9 +223,19 @@ Every layout run, including the ones that failed, is in [`spike-results.md`](../
 
 ### Was it designed for them, or is it flexible?
 
-The fair test is a protocol that arrives after the hardware is finished. **FlexRay** did. We chose the automotive bus after the `v3-closes` layout had closed. Its transmitter took 40 instructions and no hardware change. The chip computes the 24-bit frame CRC, which was only a matter of loading other parameters; the host computes the short header CRC. sigrok decodes the frames with both CRCs correct. Our constants came from that same decoder, so this shows that the hardware fits, not that we read the FlexRay specification correctly.
+The fair test is a protocol that arrives after the hardware is finished, that we did not choose, and that is judged by a test the programmer cannot see. We ran that test 16 times.
 
-Choosing our own test is still weaker than being given one, so after the RTL freeze people outside the project will pick protocols for us. We will publish what they asked for and what happened, failures included.
+**The blind round.** A public random beacon picked 8 device protocols from sigrok's catalogue, and we added every remaining one with new signalling that fits the pins, another 8. One AI agent wrote a test for each, and we published the hashes. A second agent got only the chip's manual, the assembler, the model and a one-page request per protocol. It wrote all 16 programs in 35 minutes, each 8 to 72 instructions long.
+
+- **15 of 16 passed on the first try**, with no change to the hardware, the assembler or the model. Among them are an AC'97 audio controller locked to the codec's clock, an EEPROM on a three-wire bus of its own, a processor trace port and a two-device JTAG chain.
+- The 16th, an EM4305 RFID writer, failed its test. The fault was in the test: it also rejects its own correct waveform after a slightly longer pause. The same program, unchanged, passes the corrected test.
+- All 16 runs also match, pin for pin, on the RTL and on the gates of the finished layout.
+
+Both agents are the same AI model, so they could share a misreading; sigrok's decoders are the independent check. [Results, tests, programs and the audit of the author](../process/blind-round/results.md) are public, and one CI workflow repeats the round.
+
+**FlexRay** came late too. We chose the automotive bus after the `v3-closes` layout had closed. Its transmitter took 40 instructions and no hardware change. The chip computes the 24-bit frame CRC, which was only a matter of loading other parameters; the host computes the short header CRC. sigrok decodes the frames with both CRCs correct. Our constants came from that same decoder, so this shows that the hardware fits, not that we read the FlexRay specification correctly.
+
+Next, people outside the project will pick protocols for us. We will publish what they asked for and what happened, failures included.
 
 Some things do not fit, and the matrix says so. The receive coder removes stuffed bits after a run of ones, but CAN stuffs after five equal bits of either value, so CAN reception does that work in program code. Full-speed USB (12 Mb/s) is not implemented.
 
@@ -260,6 +271,7 @@ The clock-recovery bug in section 4 shows why. AI tools had written the rule, th
 | Instruction set and assembler | [`docs/isa.md`](../isa.md), [`docs/pasm.md`](../pasm.md) |
 | Host interface | [`docs/host.md`](../host.md) |
 | Every protocol and its check | [`docs/protocols.md`](../protocols.md) |
+| The blind round | [`results.md`](../process/blind-round/results.md) |
 | Verification | [`docs/verification/`](../verification), [`formal/`](../../formal), [`test/lockstep/`](../../test/lockstep) |
 | RTL | [`rtl/`](../../rtl) |
 | Experiments, failures and decisions | [`notebook.md`](notebook.md), [`spike-results.md`](../research/spike-results.md) |

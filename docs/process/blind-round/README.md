@@ -1,6 +1,6 @@
 # Blind round: protocols drawn after the design was fixed
 
-The outsider challenge ([`outsider-challenge.md`](../outsider-challenge.md)) needs people. This round needs none: the pool, the rules and the pass criteria below are committed first, and a public random beacon that did not exist yet picks the protocols. Results, failures included, will go in `results.md` next to this file after the draw.
+The outsider challenge ([`outsider-challenge.md`](../outsider-challenge.md)) needs people. This round needs none: the pool, the rules and the pass criteria below are committed first, and a public random beacon that did not exist yet picks the protocols. **The results, failures included, are in [`results.md`](results.md).**
 
 ## What is fixed
 

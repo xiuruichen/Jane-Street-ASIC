@@ -1,0 +1,86 @@
+{
+ "line": "16 protocols picked after the design was fixed, judged by hidden tests",
+ "rows": [
+  {
+   "name": "Seven-segment",
+   "result": "first try",
+   "good": true
+  },
+  {
+   "name": "DSI lighting",
+   "result": "first try",
+   "good": true
+  },
+  {
+   "name": "Morse",
+   "result": "first try",
+   "good": true
+  },
+  {
+   "name": "EM4305 RFID",
+   "result": "failed, test at fault",
+   "bad": true
+  },
+  {
+   "name": "SDA 2506 EEPROM",
+   "result": "first try",
+   "good": true
+  },
+  {
+   "name": "AUD trace",
+   "result": "first try",
+   "good": true
+  },
+  {
+   "name": "AC'97 audio",
+   "result": "first try",
+   "good": true
+  },
+  {
+   "name": "ST7735 display",
+   "result": "first try",
+   "good": true
+  },
+  {
+   "name": "DS2433 EEPROM",
+   "result": "first try",
+   "good": true
+  },
+  {
+   "name": "Arm TPIU trace",
+   "result": "first try",
+   "good": true
+  },
+  {
+   "name": "STM32 JTAG",
+   "result": "first try",
+   "good": true
+  },
+  {
+   "name": "MRF24J40 radio",
+   "result": "first try",
+   "good": true
+  },
+  {
+   "name": "MIPS EJTAG",
+   "result": "first try",
+   "good": true
+  },
+  {
+   "name": "DS2408 port",
+   "result": "first try",
+   "good": true
+  },
+  {
+   "name": "PCA9571 port",
+   "result": "first try",
+   "good": true
+  },
+  {
+   "name": "RFM12 radio",
+   "result": "first try",
+   "good": true
+  }
+ ],
+ "sum": "15 of 16 passed on the first try."
+}

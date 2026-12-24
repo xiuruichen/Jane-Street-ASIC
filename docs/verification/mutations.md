@@ -42,7 +42,7 @@ Proof (`formal/dmem_room.sby`, tasks n2 and n3, k-induction, pass; invariants in
 
 ## Generated campaigns in total
 
-This table covers every mutant that the tool generates for these nine modules, on the frozen RTL. 16 more mutants were rejected by lint and are not counted.
+This table covers every mutant that the tool generates for these nine modules, on the frozen RTL. In this campaign, 16 more mutants were rejected by lint and are not counted; the older campaigns below have their own counts.
 
 | Module | Valid mutants | Killed | Survived | Equivalent, no assumption | Equivalent under a proven rule | Equivalent under an unproven rule | Kill rate |
 |---|---|---|---|---|---|---|---|
@@ -62,7 +62,7 @@ Every survivor is classified as equivalent. 8 of the 245 are equivalent only und
 The numbers come from two steps, because the first one found a hole in our own test bench:
 
 1. CI run [51169400944](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51169400944) ran all 3,474 mutants. It killed 3,193 and left 281, and its gate failed because 36 of those were not equivalent.
-2. All 36 were in logic added late for timing: the predicted next buffer counts of the two line coders (`rx_cnt_nx`, `ltx_cnt_nx`), which the module bench left unconnected, and the zero padding of the 16-bit CRC bank. The bench (`test/lockstep/coder/spec.py`) now checks on every clk that each predicted count equals the count one clk later, and that the padding is zero. The unmodified RTL passes, and all 36 mutants are killed. That second step ran on a workstation with the same tool, not in CI.
+2. All 36 were in logic added late for timing: the predicted next buffer counts of the two line coders (`rx_cnt_nx`, `ltx_cnt_nx`), which the module bench left unconnected, and the zero padding of the 16-bit CRC bank. The bench (`test/lockstep/coder/spec.py`) now checks on every clk that each predicted count equals the count one clk later, and that the padding is zero. The unmodified RTL passes, and all 36 mutants are killed. CI run [51287898191](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51287898191) then repeated the three modules concerned (`line_tx`, `line_rx`, `crc_actmux`) with the extended bench: 1,520 of 1,594 killed, all 74 survivors classified, gate green.
 
 The two sections below describe the method and the earlier campaigns, on older RTL.
 

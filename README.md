@@ -30,10 +30,10 @@ If you have five minutes, read sections 1, 2 and 7 of the [write-up](docs/writeu
 | Protocols picked after the design was fixed | ✅ | Blind round: 16 protocols, hidden tests, an author who saw neither the tests nor our firmware. 15 passed on the first try; the 16th was failed by a fault in its test and passes the corrected one unchanged ([results](docs/process/blind-round/results.md)) |
 | Firmware on the gate-level netlist | ✅ | 1,144 firmware tests, including 31 recordings of real devices, replayed on the netlist of `v5-closes`: every output pin equals the model on every one of 587 million clocks. All 107 program files ran. No gate delays; timing is checked separately ([method and results](docs/verification/gate-level.md)) |
 | Real devices | ✅ | 31 public logic-analyzer recordings replayed into the chip model and the netlist: 15 RFID cards, 9 remote-control recordings, 3 CAN, 2 of a keyboard and 2 of lighting controllers. Every card number matches what a commercial reader reported ([results and losses](docs/verification/real-captures.md)) |
-| Model and assembler | ✅ | `sw/lyrebird/`: 2,228 tests pass, none skipped ([run 51248870421](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51248870421)) |
+| Model and assembler | ✅ | `sw/lyrebird/`: 2,228 tests pass at commit 06d91f4, none skipped ([run 51248870421](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51248870421)) |
 | RTL equals model | ✅ | Lockstep on random programs: 534 tests pass; one expected failure marks the 27 state elements that are checked only through the pins ([run 51195104791](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51195104791)) |
 | Formal proofs | ✅ | Timing contract, instruction fetch, reset, FIFOs, chip-level engine isolation, ring bounds; 46 of 46 planted bugs caught ([formal](docs/verification/formal.md)) |
-| Mutation testing | ✅ | Coders, CRC, shifter, fetch, divider and memory rings: 3,229 of 3,474 generated mutants killed, all 245 survivors classified as equivalent. Engine control logic: 22 of 22 hand-planted bugs caught ([mutations](docs/verification/mutations.md)) |
+| Mutation testing | ✅ | Coders, CRC, shifter, fetch, divider and memory rings: 3,229 of 3,474 generated mutants killed, all 245 survivors classified as equivalent, 8 of them under a rule that no proof enforces yet (CI runs [51169400944](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51169400944) and, for the three modules whose checks were then extended, [51287898191](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51287898191)). Engine control logic: 22 of 22 hand-planted bugs caught ([mutations](docs/verification/mutations.md)) |
 | FPGA or silicon | ⏳ | None yet. A bitstream for a Cmod A7-35T builds in CI at 40 MHz ([fpga](fpga/README.md)). It has not run on a board |
 
 The RTL has not changed since `v5-closes`. Only firmware, tests and documents change now.
@@ -44,7 +44,7 @@ Python 3.12 or newer, from the repository root:
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
-pip install -e "sw[dev]"
+pip install -e "sw[dev]" scapy==2.8.0 usb-protocol==0.9.1 crccheck==1.3.1
 
 # Assemble a program, look at it, and print its exact timing
 python -m lyrebird.asm sw/firmware/uart_tx_line.pasm -D BAUD=115200 -o uart_tx.json
@@ -70,7 +70,7 @@ PY
 sigrok-cli -i tx.vcd -I vcd -P uart:rx=tx:baudrate=1920000 -A uart=rx-data
 ```
 
-The Python step prints `b'Hello, Lyrebird!'`. To run the checks, use `./scripts/judge_replay.sh`: model, formal and lockstep in 5 to 10 minutes ([what it proves](docs/judge-replay.md)).
+The Python step prints `b'Hello, Lyrebird!'`. To run the checks, use `./scripts/judge_replay.sh`: model, formal and lockstep in about two minutes ([what it proves](docs/judge-replay.md)).
 
 ## Architecture
 
@@ -145,9 +145,11 @@ AI tools wrote the code, tests and documents: mostly Claude Code (Claude Opus an
 
 ## Reproducing the GDS
 
-The [`gds`](.github/workflows/gds.yaml) workflow runs the Tiny Tapeout flow, the precheck and the gate-level test. Its artifacts hold the submission. To run it locally, use Linux or WSL2 with Docker and a checkout of tt-support-tools in `tt/`:
+The [`gds`](.github/workflows/gds.yaml) workflow runs the Tiny Tapeout flow, the precheck and the gate-level test. Its artifacts hold the submission. To run it locally, use Linux or WSL2 with Docker. The tool versions and one-time setup are in [`docs/env.md`](docs/env.md); `scripts/env.sh` expects the PDK in `~/ttsetup/pdk`.
 
 ```sh
+git clone https://github.com/TinyTapeout/tt-support-tools tt
+git -C tt checkout 213aaa9129cba4434c079619dd96121ba8984f9a
 . scripts/env.sh
 ./tt/tt_tool.py --pdk $PDK --create-user-config
 ./tt/tt_tool.py --pdk $PDK --harden

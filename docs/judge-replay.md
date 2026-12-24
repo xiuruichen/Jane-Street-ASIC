@@ -4,8 +4,8 @@ One command runs the parts of the submission that can be checked from a fresh
 clone without hardening the chip:
 
 ```sh
-pip install -e "sw[dev]"
-./scripts/judge_replay.sh          # quick, about 5-10 minutes
+pip install -e "sw[dev]" scapy==2.8.0 usb-protocol==0.9.1 crccheck==1.3.1
+./scripts/judge_replay.sh          # quick, about two minutes
 ./scripts/judge_replay.sh full     # adds the full model and lockstep suites
 ```
 
@@ -13,10 +13,10 @@ pip install -e "sw[dev]"
 PDK paths) is picked up automatically. Missing `verilator` or `sby` produces a
 labelled SKIP, not a failure; the Python model still runs.
 
-Tested from a fresh worktree at `23b71a0` on 2026-12-12: **7 passed, 0 failed,
-1 skipped** (the skip is the labelled GDS/GL step). The UART demo decoded
-`Hello, Lyrebird!`, the model slice ran 91 tests in 5.97 s, the formal timing
-proof passed, and the lockstep build plus directed test passed.
+Tested from a fresh clone at `c4dc028` on 2026-12-24: **7 passed, 0 failed,
+1 skipped** in 80 seconds (the skip is the labelled GDS/GL step). The UART demo
+decoded `Hello, Lyrebird!`, the model slice ran 103 tests in 5.84 s, the formal
+timing proof passed, and the lockstep build plus directed test passed.
 
 ## What the replay proves
 
@@ -52,7 +52,7 @@ All known gaps are listed in section 9 of the [write-up](writeup/lyrebird.md).
 
 ## Check each claim yourself
 
-Commands run from the repository root. Run `pip install -e "sw[dev]"` first. Tools for the RTL steps (Verilator, SymbiYosys, Yosys) come from `. scripts/env.sh`. CI run numbers are public: `gh run view <id>` or `https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/<id>`.
+Commands run from the repository root. Run `pip install -e "sw[dev]" scapy==2.8.0 usb-protocol==0.9.1 crccheck==1.3.1` first. The full Python suite is long: allow 30 minutes or more on one core, or add `pytest-xdist` and `-n auto`. Tools for the RTL steps (Verilator, SymbiYosys, Yosys) come from `. scripts/env.sh`. CI run numbers are public: `gh run view <id>` or `https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/<id>`.
 
 | Claim | Command | Expect |
 |---|---|---|
@@ -67,7 +67,7 @@ Commands run from the repository root. Run `pip install -e "sw[dev]"` first. Too
 | Engine proofs hold for any program | `. scripts/env.sh && bash formal/run.sh` | all sby tasks pass |
 | The proofs catch planted bugs (46 of 46) | `python3 formal/mutate.py`; in CI `gh run view 51217071602 --log` and search for `KILLED` | 46 different bugs `KILLED`, none `SURVIVED` |
 | 22 hand-planted engine mutants are killed by lockstep | `python3 scripts/mutate.py`; in CI `gh run view 51565157969 --log` and search for `/22]` (four parallel jobs) | 22 of 22 killed |
-| Generated mutants on the frozen RTL: 3,229 of 3,474 killed, 245 equivalent, 0 unclassified | `gh run view 51169400944 --log` and search for `Raw kill rate`; then the bench checks in `test/lockstep/coder/spec.py`. To rerun: `python3 scripts/mutgen/mutgen.py plan --out plan.json`, then `run --plan plan.json --shard 0 --shards 40 --out res_0.jsonl` per shard | the run shows 3,193 of 3,474 and failed its gate on 36 survivors that were not equivalent; the added checks kill all 36 (run on a workstation, not in CI). Table and history in `docs/verification/mutations.md` |
+| Generated mutants on the frozen RTL: 3,229 of 3,474 killed, 245 equivalent, 0 unclassified | `gh run view 51169400944 --log` and search for `Raw kill rate`; then the bench checks in `test/lockstep/coder/spec.py`. To rerun: `python3 scripts/mutgen/mutgen.py plan --out plan.json`, then `run --plan plan.json --shard 0 --shards 40 --out res_0.jsonl` per shard | the run shows 3,193 of 3,474 and failed its gate on 36 survivors that were not equivalent; the added checks kill all 36 (`gh run view 51287898191 --log`: the three modules concerned, 1,520 of 1,594 killed, gate green). Table and history in `docs/verification/mutations.md` |
 | Nightly mutation gate status on main | `gh run list --workflow mutation --branch main --limit 5` | read the newest run; 51565157969 (Dec 24, on b1e3d76) passed. A nightly run covers fewer modules, so its counts are lower than those of the full campaign |
 | N=3 test harden numbers (H7) | `docs/research/spike-results.md`, section "FP4 harden 7" | slow -1.734 ns, DRT 0, LVS clean |
 | `v5-closes`: the complete chip closes 60 MHz | `git show v5-closes` (annotated tag on 194abea); `gh run view 51162158236 --json conclusion,headSha`; `gh release download v5-closes -p tt_submission.zip` (the GDS); also `precheck_reports.zip`, `gatelevel_test_results.zip`, `GDS_logs.zip`. In `GDS_logs`, read the timing reports per corner in `runs/wokwi/59-openroad-stapostpnr`, and area and utilisation in `runs/wokwi/final/metrics.json` | gds, precheck, gl_test green; setup slow +1.585, typ +6.949, fast +10.049 ns, TNS 0; hold +0.814 / +0.497 / +0.232; DRT 0, LVS clean, antenna 0; `design__instance__area` 1,151,250 with 178,697 macros and 368,020 fill; `design__instance__utilization__stdcell` 0.587 |

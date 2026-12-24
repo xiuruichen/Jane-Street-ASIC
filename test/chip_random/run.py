@@ -14,14 +14,17 @@ HERE = Path(__file__).resolve().parent
 WORK = Path(os.environ.get("CS_WORK", str(Path.home() / "scoreboard-build" / "work")))
 
 
-def rtl_run(binary: Path, seed: int, ui: list[int], uio: list[int]) -> list[tuple[int, int, int]]:
-    """Drive the RTL with the pin lists and return (uo_out, uio_out, uio_oe) for every clk."""
+def rtl_run(binary: Path, seed: int, ui: list[int], uio: list[int],
+            ctl: list[int] | None = None) -> list[tuple[int, int, int]]:
+    """Drive the RTL with the pin lists and return (uo_out, uio_out, uio_oe) for every clk.
+    ctl = control byte per clk (bit 0 rst_n, bit 1 ena); None = 3 on every clk."""
     WORK.mkdir(parents=True, exist_ok=True)
-    tag = f"{binary.name}_{seed}_{len(ui)}"
+    tag = f"{binary.name}_{seed}_{os.getpid()}"
     inp, outp = WORK / f"in_{tag}.bin", WORK / f"out_{tag}.bin"
-    data = bytearray(2 * len(ui))
-    data[0::2] = bytes(ui)
-    data[1::2] = bytes(uio)
+    data = bytearray(3 * len(ui))
+    data[0::3] = bytes(ui)
+    data[1::3] = bytes(uio)
+    data[2::3] = bytes(ctl) if ctl is not None else b"\x03" * len(ui)
     inp.write_bytes(bytes(data))
     res = subprocess.run([str(binary), str(seed), str(inp), str(outp)], capture_output=True, text=True)
     if res.returncode != 0 or not res.stdout.startswith("DONE"):

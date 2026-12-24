@@ -6,7 +6,9 @@ The scoreboard knows which words each host push puts in front of the echo engine
 host reads back and the strobed pin bytes against that list, from the RTL outputs only. The model is used only as a
 flow-control oracle: the host never pushes into a full ring and never pops more than the ring holds.
 
-Family A (random firmware): random IMEM and random host traffic on both engines, checked by lockstep only.
+While engine 0 is chained into engine 1 the host also pushes into engine 1 directly, so that engine 1's TX side has two
+writers. Bit 8 of a word says which path it was sent on. The order of the words of one path is fixed; the two paths may
+interleave in any way.
 """
 from __future__ import annotations
 
@@ -27,7 +29,7 @@ ECHO0 = """
 """
 
 ECHO1 = """
-.config {{ out_base=0 out_count=8 set_base=13 set_count=1 fifo_depth={fifo} div={div} }}
+.config {{ out_base=0 out_count=8 set_base=13 set_count=1 div={div} }}
     mov osr, ~null
     out pindirs, 8
     set pindirs, 1
@@ -43,10 +45,9 @@ ECHO1 = """
 
 
 def program(src: str, **kw):
-    """Assemble, return (words padded to 256, EngineConfig)."""
+    """Assemble, return (program words, EngineConfig). Words above the program are never executed (it ends in .wrap)."""
     prog = assemble(src.format(**kw))
-    words = list(prog.words)
-    return words + [0] * (256 - len(words)), prog.config
+    return list(prog.words), prog.config
 
 
 def ring_layout(rng: random.Random) -> list[tuple[int, int]]:
@@ -74,7 +75,8 @@ def ring_layout(rng: random.Random) -> list[tuple[int, int]]:
 class FamilyB:
     """One family B run. Each push frame is tagged with the engine whose RX receives its echo (route)."""
 
-    def __init__(self, seed: int, *, steps: int = 150, abort_p: float = 0.08):
+    def __init__(self, seed: int, *, steps: int = 150, abort_p: float = 0.08, layout=None, div=None,
+                 fixed_sck=None):
         self.seed = seed
         self.rng = random.Random(seed ^ 0x5EED)
         self.steps = steps
@@ -82,9 +84,14 @@ class FamilyB:
         self.b = Bench(seed, peer_ui=self.rng.random() < 0.5, peer_uio=False, min_csn_high=1)
         self.chain = False
         self.word_no = 0
-        self.layout = []
-        self.div: dict[int, int] = {}
-        self.fifo: dict[int, int] = {}
+        self.sck = {} if fixed_sck is None else dict(sck_fixed=fixed_sck)
+        self.layout = layout if layout is not None else ring_layout(self.rng)
+        c = [2, 3, 4, 5]
+        self.div = div if div is not None else {0: self.rng.choice(c + [23, 61]), 1: self.rng.choice(c)}
+        self.fifo = {0: 2, 1: 2}    # FIFO depth of the chip
+        self.b.idle(seed % 3)       # moves the whole run against the DMEM slot (clk count mod 3)
+        if self.rng.random() < 0.5:
+            self.b.ena_rng = random.Random(seed)
 
     # --- model oracle (flow control only) ---------------------------------
     def st(self, e: int) -> dict:
@@ -112,6 +119,13 @@ class FamilyB:
         if s["tx_size"]:
             return s["tx_size"] - s["tx_count"] - s["hostq"]
         return self.fifo[e] - s["tx_fifo"] - s["hostq"]
+
+    def direct_space(self) -> int:
+        """Words the host may push into engine 1 while engine 0 is chained into it: the words still inside
+        engine 0 may arrive first, so each of them (and one the engine may hold in OSR or ISR) keeps its place."""
+        s = self.st(0)
+        held = 0 if s["stalled"] and s["tx_fifo"] == 0 and s["rx_fifo"] == 0 else 1
+        return self.tx_space(1) - s["tx_count"] - s["tx_fifo"] - s["rx_fifo"] - held
 
     def quiet(self, e: int) -> bool:
         s = self.st(e)
@@ -143,8 +157,8 @@ class FamilyB:
         words = []
         for _ in range(n):
             self.word_no += 1
-            words.append((self.rng.getrandbits(24) << 8 | self.word_no & 0xFF) & 0xFFFFFFFF)
-        fr = self.b.tx_push(e, words, **self._abort(8 * (2 + 4 * n)))
+            words.append(self.rng.getrandbits(23) << 9 | e << 8 | self.word_no & 0xFF)
+        fr = self.b.tx_push(e, words, **self._abort(8 * (2 + 4 * n)), **self.sck)
         fr.route = 1 if (e == 1 or self.chain) else 0
         return fr
 
@@ -163,25 +177,22 @@ class FamilyB:
         self.settle_all()
         b = self.b
         b.ctrl(halt=2)
-        words, _ = program(ECHO1, fifo=self.fifo[1], div=self.div[1])
+        words, _ = program(ECHO1, div=self.div[1])
         b.write_imem(1, 0, words)
         b.ctrl(restart=2)
         b.ctrl(run=2)
 
     # --- run -------------------------------------------------------------------
     def setup(self) -> None:
-        b, rng = self.b, self.rng
-        self.div = {0: rng.choice([2, 3, 4]), 1: rng.choice([2, 3, 4])}
-        self.fifo = {0: rng.choice([2, 4]), 1: rng.choice([2, 4])}
+        b = self.b
         b.ctrl(halt=3)
         w0, c0 = program(ECHO0, div=self.div[0])
-        w1, c1 = program(ECHO1, fifo=self.fifo[1], div=self.div[1])
+        w1, c1 = program(ECHO1, div=self.div[1])
         b.write_imem(0, 0, w0)
         b.write_imem(1, 0, w1)
         for e, cfg in ((0, c0), (1, c1)):
             for off, val in config_words(cfg):
                 b.write_reg(eng_reg(e, off), [val])
-        self.layout = ring_layout(rng)
         for idx, (base, size) in enumerate(self.layout):
             e = idx // 2
             r_base, r_size = (TX_BASE, TX_SIZE) if idx % 2 == 0 else (RX_BASE, RX_SIZE)
@@ -195,8 +206,8 @@ class FamilyB:
         for _ in range(self.steps):
             r = rng.random()
             if r < 0.42:
-                e = 0 if self.chain else rng.choice([0, 1])
-                space = self.tx_space(e)
+                e = rng.choice([0, 1])
+                space = self.direct_space() if self.chain and e == 1 else self.tx_space(e)
                 if space > 0:
                     self.push(e, rng.randint(1, min(space, 4)))
             elif r < 0.74:
@@ -219,8 +230,3 @@ class FamilyB:
         b.idle(20)
         return b
 
-
-if __name__ == "__main__":
-    fb = FamilyB(1, steps=20)
-    b = fb.run()
-    print("clks", len(b.ui), "frames", len(b.frames))

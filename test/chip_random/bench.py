@@ -57,13 +57,14 @@ class Frame:
 
 class Bench:
     def __init__(self, seed: int, *, peer_ui: bool = False, peer_uio: bool = False, max_div: int = 8,
-                 min_csn_high: int = 1, min_lead: int = 2, model: bool = True, prime: int = 9):
+                 min_csn_high: int = 1, min_lead: int = 2, model: bool = True, prime: int = 6):
         self.rng = random.Random(seed)
         self.seed = seed
         self.chip = Chip(n_engines=2) if model else None
-        # replay.cpp runs 8 post-reset clks (ui_in = 64) before the first input byte. The model must be primed with 9 clks:
-        # the slot phase (cycle mod 3) of the RTL is only matched mod 3 (prime 6 and 9 agree; 7, 8, 10, 11 do not).
-        # (not recorded in exp), so both clocks start at the same point.
+        # replay.cpp runs 8 idle clks (ui_in = 64) between reset release and the first input byte. The reset
+        # synchronizer holds the chip in reset for the first 2 of them, so the chip has then run 6 clks. The model
+        # must have run the same number mod 3 (the DMEM slot is the clk count mod 3), and long enough for CS_n = 1
+        # to pass the input flops. These clks are not recorded in exp.
         if self.chip is not None:
             for _ in range(prime):
                 self.chip.step(64, 0)
@@ -75,6 +76,13 @@ class Bench:
         self.max_div = max_div
         self.min_csn_high = min_csn_high
         self.min_lead = min_lead
+        self.ctl: list[int] = []     # control byte per clk: bit 0 rst_n, bit 1 ena
+        self.rst_at: dict[int, int] = {}   # clk -> number of clks with rst_n low, starting there
+        self.rst_left = 0
+        self.n_resets = 0
+        self.clear_pipe = [0, 0]     # the chip's 2-flop reset synchronizer
+        self.ena_rng = None          # a Random: ena takes a random value on every clk
+        self.probe = None            # called with the model after each model clk (event counting only)
         self.ui_hold = 0            # engine input pins (P8-P12) held at this value
         self.n_ops = 0
 
@@ -84,8 +92,33 @@ class Bench:
         uio &= 0xFF
         self.ui.append(ui)
         self.uio.append(uio)
-        if self.chip is not None:
+        self.rst_left = max(self.rst_left - 1, 0)
+        if len(self.ctl) in self.rst_at:
+            self.rst_left = self.rst_at[len(self.ctl)]
+            self.n_resets += 1
+        rst = self.rst_left > 0
+        ena = 1 if self.ena_rng is None else self.ena_rng.getrandbits(1)
+        self.ctl.append((not rst) | ena << 1)
+        clear = self.clear_pipe[1]
+        self.clear_pipe = [int(rst), self.clear_pipe[0]]
+        if self.chip is None:
+            return
+        if clear:
+            self.chip = self._after_reset(self.chip)
+            self.exp.append((self.chip.uo_out, self.chip.uio_out, self.chip.uio_oe))
+        else:
             self.exp.append(self.chip.step(ui, uio))
+            if self.probe is not None:
+                self.probe(self.chip)
+
+    @staticmethod
+    def _after_reset(old):
+        """A chip in its reset state with the memory contents of `old`: reset does not clear the SRAMs."""
+        new = Chip(n_engines=2)
+        new.dmem.mem[:] = old.dmem.mem
+        for a, b in zip(new.engines, old.engines):
+            a.imem[:] = b.imem
+        return new
 
     def _noise(self) -> tuple[int, int]:
         r = self.rng
@@ -107,11 +140,9 @@ class Bench:
 
     # ------------------------------------------------------------------ SPI frames
     def frame(self, kind: str, mosi: bytes, hdr_len: int, *, rx_bits: int = 0, eng: int | None = None,
-              abort_at: int | None = None, words_in=(), sck_fixed: tuple[int, int] | None = None,
-              cut_on_rise: bool = False) -> Frame:
+              abort_at: int | None = None, words_in=(), sck_fixed: tuple[int, int] | None = None) -> Frame:
         """One SPI frame. mosi = all MOSI bytes (command, header, data). rx_bits extra clocks with MOSI 0.
-        abort_at = number of SCK rising edges after which CS_n goes high (None = complete).
-        cut_on_rise = CS_n rises in the clk of the last completed rising edge (that edge is masked)."""
+        abort_at = number of SCK rising edges after which CS_n goes high (None = complete)."""
         r = self.rng
         total = 8 * len(mosi) + rx_bits
         bits = [0] * total
@@ -137,7 +168,6 @@ class Bench:
             seq += [(0, 1, bits[k])] * hi
         fr = Frame(kind=kind, start=self.now, hdr_len=hdr_len, rx_bits=rx_bits, eng=eng, words_in=list(words_in))
         last = total                      # edges that the master completes
-        extra = []                        # clks after the cut that stay in the frame (the masked rise)
         if abort_at is not None and abort_at < total:
             a = abort_at
             if a == 0:
@@ -146,16 +176,12 @@ class Bench:
                 cut = rises[a - 1] + r.randint(1, his[a - 1] + 1)   # CS_n rises inside edge a-1's high or low
             last = a
             fr.aborted = True
-        elif cut_on_rise:
-            cut = rises[-1]              # CS_n rises in the clk of the last rise: that edge is masked
-            extra = [(1, 1, bits[total - 1])]
-            last = total - 1
         else:
             h = r.randint(1, his[-1])    # CS_n rises 1 or more clks after the last rise
             cut = rises[-1] + h
         seq = seq[:cut]
         fr.rises = [self.now + rises[k] for k in range(last) if rises[k] < cut]
-        for csn, sck, m in seq + extra:
+        for csn, sck, m in seq:
             ui = (MOSI if m else 0) | (SCK if sck else 0) | (CSN if csn else 0)
             _, uio = self._noise()
             self.clk(ui | (self.rng.getrandbits(5) if self.peer_ui else self.ui_hold), uio)

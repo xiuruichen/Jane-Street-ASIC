@@ -95,6 +95,7 @@ def family_a(bin_: Path, seed: int) -> tuple[Bench, int, int | None]:
     addrs = [0x0C, 0x14, 0x1C, G_CTRL] + [eng_reg(e, o) for e in (0, 1) for o in
                                          (DIV, 0x08, 0x0C, 0x10, 0x14, 0x18, 0x54, 0x58, 0x5C, 0x60,
                                           0x64, 0x68, 0x6C, 0x70, 0x74, 0x78, 0x7C, 0x80, 0x84, 0x88)]
+    waddrs = [a for a in addrs if a & 0xFF != FIFO or a < 0x100]   # FIFO depth is fixed in the chip: never write 4
     for _ in range(r.randint(40, 120)):
         c = r.random()
         ab = {"abort_at": r.randint(0, 40)} if r.random() < 0.1 else {}
@@ -105,7 +106,7 @@ def family_a(bin_: Path, seed: int) -> tuple[Bench, int, int | None]:
         elif c < 0.55:
             b.read_reg(r.choice(addrs), r.randint(1, 2), **ab)
         elif c < 0.62:
-            b.write_reg(r.choice(addrs), [r.getrandbits(32)], **ab)
+            b.write_reg(r.choice(waddrs), [r.getrandbits(32)], **ab)
         elif c < 0.68:
             b.write_dmem(r.randint(0, 511), [r.getrandbits(32)], **ab)
         elif c < 0.72:

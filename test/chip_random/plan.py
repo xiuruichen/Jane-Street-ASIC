@@ -1,0 +1,226 @@
+"""Campaign 1 stimulus.
+
+Family B (forwarding, scoreboard): engine 0 echoes its TX words to its RX, or chains them into engine 1 (RX_DEST=1).
+Engine 1 echoes its words to its RX and writes each word's low byte to P0-P7, strobing P13 after each one.
+The scoreboard knows which words each host push puts in front of the echo engines, in order. It checks the words the
+host reads back and the strobed pin bytes against that list, from the RTL outputs only. The model is used only as a
+flow-control oracle: the host never pushes into a full ring and never pops more than the ring holds.
+
+Family A (random firmware): random IMEM and random host traffic on both engines, checked by lockstep only.
+"""
+from __future__ import annotations
+
+import random
+
+from lyrebird.asm import assemble
+from lyrebird.regmap import config_words
+
+from bench import Bench, Frame, eng_reg, TX_BASE, TX_SIZE, RX_BASE, RX_SIZE, RX_DEST
+
+ECHO0 = """
+.config {{ div={div} }}
+.wrap_target
+    pull block
+    mov isr, osr
+    push block
+.wrap
+"""
+
+ECHO1 = """
+.config {{ out_base=0 out_count=8 set_base=13 set_count=1 fifo_depth={fifo} div={div} }}
+    mov osr, ~null
+    out pindirs, 8
+    set pindirs, 1
+.wrap_target
+    pull block
+    mov isr, osr
+    out pins, 8
+    set pins, 1
+    set pins, 0
+    push block
+.wrap
+"""
+
+
+def program(src: str, **kw):
+    """Assemble, return (words padded to 256, EngineConfig)."""
+    prog = assemble(src.format(**kw))
+    words = list(prog.words)
+    return words + [0] * (256 - len(words)), prog.config
+
+
+def ring_layout(rng: random.Random) -> list[tuple[int, int]]:
+    """Four rings (e0 TX, e0 RX, e1 TX, e1 RX) as (base, size), disjoint, size 0 = FIFO mode. Sizes include
+    1, 2, 3, non-powers of two, and one ring that ends at word 512."""
+    picks, cur = [], 0
+    for _ in range(4):
+        c = rng.random()
+        if c < 0.12:
+            size = rng.randint(1, 3)
+        elif c < 0.25:
+            size = rng.choice([5, 7, 13, 31])
+        elif c < 0.35:
+            size = 0
+        else:
+            size = rng.randint(4, 60)
+        picks.append((cur, size))
+        cur += size
+    if picks[-1][1] and rng.random() < 0.5:
+        size = picks[-1][1]
+        picks[-1] = (512 - size, size)
+    return picks
+
+
+class FamilyB:
+    """One family B run. Each push frame is tagged with the engine whose RX receives its echo (route)."""
+
+    def __init__(self, seed: int, *, steps: int = 150, abort_p: float = 0.08):
+        self.seed = seed
+        self.rng = random.Random(seed ^ 0x5EED)
+        self.steps = steps
+        self.abort_p = abort_p
+        self.b = Bench(seed, peer_ui=self.rng.random() < 0.5, peer_uio=False, min_csn_high=1)
+        self.chain = False
+        self.word_no = 0
+        self.layout = []
+        self.div: dict[int, int] = {}
+        self.fifo: dict[int, int] = {}
+
+    # --- model oracle (flow control only) ---------------------------------
+    def st(self, e: int) -> dict:
+        fr = self.b.frames[-1] if self.b.frames else None   # model sees pins 2 clks late: wait for the
+        if fr is not None and fr.rises and self.b.now - fr.rises[-1] < 4:   # last rise to commit
+            self.b.idle(4 - (self.b.now - fr.rises[-1]))
+        s = self.b.chip.snapshot()
+        eng = s["engines"][e]
+        tx, rx = s["rings"][e]
+        return dict(tx_size=tx[1], tx_count=tx[4], rx_size=rx[1], rx_count=rx[4],
+                    tx_fifo=len(eng["tx_fifo"]), rx_fifo=len(eng["rx_fifo"]),
+                    stalled=eng["stalled"], hostq=len(s["hostq"]),
+                    pops=sum(1 for q in s["hostq"] if q[0] == "pop" and q[1] == e))
+
+    def rx_avail(self, e: int) -> int:
+        """Words a pop may ask for now. A ring pop still in hostq has not reached the ring yet, and a pop
+        issued before it lands reads an empty result (0), so pops wait while any is pending."""
+        s = self.st(e)
+        if s["pops"]:
+            return 0
+        return s["rx_count"] if s["rx_size"] else s["rx_fifo"]
+
+    def tx_space(self, e: int) -> int:
+        s = self.st(e)
+        if s["tx_size"]:
+            return s["tx_size"] - s["tx_count"] - s["hostq"]
+        return self.fifo[e] - s["tx_fifo"] - s["hostq"]
+
+    def quiet(self, e: int) -> bool:
+        s = self.st(e)
+        return s["tx_count"] == 0 and s["tx_fifo"] == 0 and s["stalled"] and s["hostq"] == 0
+
+    def settle_all(self, limit: int = 300000) -> None:
+        """Pop both engines' RX until both TX are empty and both wait on pull. Pops are real host reads."""
+        n = 0
+        while True:
+            for e in (0, 1):
+                if self.chain and e == 0:
+                    continue        # engine 0 RX is not used while chaining (unspecified for FIFO mode)
+                while self.rx_avail(e):
+                    self.pop(e, min(self.rx_avail(e), self.rng.randint(1, 4)))
+            if self.quiet(0) and self.quiet(1) and not self.rx_avail(1) and (self.chain or not self.rx_avail(0)):
+                return
+            self.b.idle(1)
+            n += 1
+            if n > limit:
+                raise RuntimeError(f"seed {self.seed}: engines did not settle")
+
+    # --- host ops -------------------------------------------------------------
+    def _abort(self, total: int) -> dict:
+        if self.rng.random() < self.abort_p:
+            return dict(abort_at=self.rng.randint(0, total - 1))
+        return {}
+
+    def push(self, e: int, n: int) -> Frame:
+        words = []
+        for _ in range(n):
+            self.word_no += 1
+            words.append((self.rng.getrandbits(24) << 8 | self.word_no & 0xFF) & 0xFFFFFFFF)
+        fr = self.b.tx_push(e, words, **self._abort(8 * (2 + 4 * n)))
+        fr.route = 1 if (e == 1 or self.chain) else 0
+        return fr
+
+    def pop(self, e: int, n: int) -> Frame:
+        return self.b.rx_pop(e, n, **self._abort(8 * 3 + 32 * n))
+
+    def set_chain(self, on: bool) -> None:
+        self.settle_all()
+        b = self.b
+        b.ctrl(halt=1)
+        b.write_reg(eng_reg(0, RX_DEST), [1 if on else 0xF])
+        b.ctrl(run=1)
+        self.chain = on
+
+    def reload_e1(self) -> None:
+        self.settle_all()
+        b = self.b
+        b.ctrl(halt=2)
+        words, _ = program(ECHO1, fifo=self.fifo[1], div=self.div[1])
+        b.write_imem(1, 0, words)
+        b.ctrl(restart=2)
+        b.ctrl(run=2)
+
+    # --- run -------------------------------------------------------------------
+    def setup(self) -> None:
+        b, rng = self.b, self.rng
+        self.div = {0: rng.choice([2, 3, 4]), 1: rng.choice([2, 3, 4])}
+        self.fifo = {0: rng.choice([2, 4]), 1: rng.choice([2, 4])}
+        b.ctrl(halt=3)
+        w0, c0 = program(ECHO0, div=self.div[0])
+        w1, c1 = program(ECHO1, fifo=self.fifo[1], div=self.div[1])
+        b.write_imem(0, 0, w0)
+        b.write_imem(1, 0, w1)
+        for e, cfg in ((0, c0), (1, c1)):
+            for off, val in config_words(cfg):
+                b.write_reg(eng_reg(e, off), [val])
+        self.layout = ring_layout(rng)
+        for idx, (base, size) in enumerate(self.layout):
+            e = idx // 2
+            r_base, r_size = (TX_BASE, TX_SIZE) if idx % 2 == 0 else (RX_BASE, RX_SIZE)
+            b.write_reg(eng_reg(e, r_base), [base])
+            b.write_reg(eng_reg(e, r_size), [size])
+        b.ctrl(run=3)
+
+    def run(self) -> Bench:
+        self.setup()
+        rng, b = self.rng, self.b
+        for _ in range(self.steps):
+            r = rng.random()
+            if r < 0.42:
+                e = 0 if self.chain else rng.choice([0, 1])
+                space = self.tx_space(e)
+                if space > 0:
+                    self.push(e, rng.randint(1, min(space, 4)))
+            elif r < 0.74:
+                e = rng.choice([0, 1])
+                if e == 0 and self.chain:
+                    continue
+                n_av = self.rx_avail(e)
+                if n_av:
+                    self.pop(e, rng.randint(1, min(n_av, 4)))
+            elif r < 0.80:
+                self.set_chain(not self.chain)
+            elif r < 0.83:
+                self.reload_e1()
+            else:
+                b.idle(rng.choice([0, 1, 2, 5, 30, 120]))
+        self.settle_all()
+        if self.chain:
+            self.set_chain(False)
+            self.settle_all()
+        b.idle(20)
+        return b
+
+
+if __name__ == "__main__":
+    fb = FamilyB(1, steps=20)
+    b = fb.run()
+    print("clks", len(b.ui), "frames", len(b.frames))

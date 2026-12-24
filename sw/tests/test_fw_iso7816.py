@@ -1,222 +1,161 @@
-"""ISO/IEC 7816-3 T=0 character receiver (reader side, I/O on P0) on the Chip model at 60 MHz.
+"""Smart card T=0 character receiver (``iso7816_t0_rx.pasm``) against a card model.
 
-The card is a model written from ETSI TS 102 221 V18.4.0, clause 7.2.2.4 (T = 0 error detection and
-correction), which restates ISO/IEC 7816-3. The card, trace decoder and checks
-share no code or constants with the firmware.
-
-Facts used:
-  character = start bit (0), 8 data bits LSB first, even parity bit, guard; direct convention.
-  TS = 0x3B in direct convention: on the line (H)LHHLHHHLLH with the parity H included.
-  error signal: I/O driven L from (10.5 +- 0.2) etu after the start bit leading edge, held 1 to 2 etu;
-  the card checks the line at 11 +- 0.2 etu and resends after a minimum delay of 2 etu.
-  1 etu = 372 card clks; card CLK 3.75 MHz (60 MHz / 16), so 1 etu = 5952 engine clks.
+The card follows ETSI TS 102 221 V18.4.0, clauses 7.2.1 and 7.2.2.4 (ISO/IEC 7816-3 itself was not read): start bit
+low, 8 data bits (direct convention: high = 1, least significant bit first), even parity; the error signal starts
+10.5 +-0.2 etu after the start edge and lasts 1 to 2 etu; the card looks for it at 11 +-0.2 etu and repeats the
+character at least 2 etu later. The receiver must sample each bit in the middle +-0.2 etu.
 """
 import pytest
 
-from fw_helpers import Bench, build, fw_source
-from lyrebird.trace import have_sigrok, scaled_rate, sigrok, write_vcd
+from fw_helpers import Bench, fw_source
 from lyrebird.asm import assemble
 
-F = 60_000_000
-ETU = 5952
-NEEDS = pytest.mark.skipif(not have_sigrok(), reason="sigrok-cli missing")
-TS_LINE = "LHHLHHHLLH"          # start, 8 data LSB first, parity (H = 1), for TS = 0x3B; from the public
-                                # NXP AN4453 note (HLHHLHHHLLH with idle H in front)
-ATR = [0x3B, 0x02, 0x13, 0x25]   # constructed for the test (not read from a card)
+ETU = 5952                      # 372 periods of a 3.75 MHz card clock at 60 MHz
 
 
 class Card:
-    """T=0 card. ``plan`` is a list of (byte, bad_parity)."""
+    """Sends ``plan`` = [(byte, first try has a wrong parity bit)], one character every ``guard`` etu.
 
-    def __init__(self, plan):
-        self.plan = list(plan)
-        self.armed = False
-        self.next_at = None
-        self.cur = None
-        self.cycle = 0
-        self.card_low = 0
-        self.reader_low = 0
-        self.io = 1
-        self.starts = []
+    ``skew`` moves the bit edges alternately late and early by this part of an etu."""
 
-    @staticmethod
-    def levels(byte, bad):
-        bits = [(byte >> k) & 1 for k in range(8)]
-        p = (sum(bits) & 1) ^ (1 if bad else 0)
-        return [0] + bits + [p, 1, 1]
+    def __init__(self, plan, etu=ETU, guard=12, skew=0.0, first=20000):
+        self.etu, self.guard, self.skew = etu, guard, skew
+        self.todo = list(plan)
+        self.at, self.levels, self.byte = first, None, None
+        self.starts, self.signals, self.looked = [], [], []
+        self.low = 0
+        self.line = [(0, 1)]        # (cycle, level) at every change
 
-    def arm(self, delay):
-        self.armed = True
-        self.next_at = self.cycle + delay
-
-    def __call__(self, b: Bench, cycle: int) -> None:
-        self.cycle = cycle
-        self.reader_low = int(b.driven(0) and b.pin(0) == 0)
-        if self.armed and self.cur is None and self.plan and cycle >= self.next_at:
-            byte, bad = self.plan.pop(0)
-            self.cur = (cycle, self.levels(byte, bad), byte)
+    def __call__(self, b, cycle):
+        low = int(b.driven(0) and not b.pin(0))
+        if low != self.low:
+            self.signals.append(cycle)
+            self.low = low
+        if self.levels is None and self.todo and cycle >= self.at:
+            self.byte, bad = self.todo.pop(0)
+            bits = [self.byte >> k & 1 for k in range(8)]
+            self.levels = [0, *bits, sum(bits) % 2 ^ bad]
             self.starts.append(cycle)
-        self.card_low = 0
-        if self.cur is not None:
-            t, lv, _ = self.cur
-            e = (cycle - t) // ETU
-            if 0 <= e < len(lv):
-                self.card_low = int(lv[e] == 0)
-            if cycle == t + 11 * ETU:
-                if self.reader_low:
-                    self.plan.insert(0, (self.cur[2], False))
-                    self.next_at = t + 13 * ETU
-                else:
-                    self.next_at = t + 12 * ETU
-            if cycle == t + 12 * ETU:
-                self.cur = None
-        self.io = int(not (self.card_low or self.reader_low))
-        b.set_in(0, self.io)
+        level = 1
+        if self.levels is not None:
+            t = (cycle - self.starts[-1]) / self.etu
+            k = int(t)
+            if k and t - k < self.skew and k % 2:       # odd edges late
+                k -= 1
+            elif k % 2 and t - k > 1 - self.skew:       # even edges early
+                k += 1
+            if k < 10:
+                level = self.levels[k]
+            if t >= 11 and len(self.looked) < len(self.starts):
+                self.looked.append(low)
+                self.at = self.starts[-1] + (13 if low else self.guard) * self.etu
+                if low:
+                    self.todo.insert(0, (self.byte, 0))
+                self.levels = None
+        level = int(level and not low)
+        if level != self.line[-1][1]:
+            self.line.append((cycle, level))
+        b.set_in(0, level)
 
 
-def run(plan, words, prog=None, first_delay=3 * ETU, limit=3_000_000):
-    prog = prog or build("iso7816_t0_rx.pasm")
+def run(plan, src=None, words=None, **card):
+    card = Card(plan, **card)
     b = Bench()
-    card = Card(plan)
-    b.add_net("io", lambda _b: card.io)
-    b.add_net("rdr", lambda _b: card.reader_low)
     b.devices.append(card)
-    b.load(0, prog, rx_ring=(0, 32))
+    b.load(0, assemble(src or fw_source("iso7816_t0_rx.pasm")), rx_ring=(0, 64))
     b.host.start(1)
-    b.run(4000)
-    card.arm(first_delay)
-    got = b.drain_rx(0, words, limit=limit)
+    got = b.drain_rx(0, words or len(plan) + sum(bad for _, bad in plan), limit=20000 + 16 * ETU * (2 * len(plan) + 2))
     b.run(2 * ETU)
-    return b, card, got
+    return card, got
 
 
-def level_fn(changes):
-    def level(c):
-        v = 1
-        for cyc, val in changes:
-            if cyc > c:
-                break
-            v = val
-        return v
-    return level
-
-
-def card_chars(changes):
-    """Independent decoder: [(start clk, byte, parity_ok)] from an error-free I/O trace."""
-    level = level_fn(changes)
-    out, last_end = [], -1
-    for cyc, val in changes:
-        if val != 0 or cyc < last_end:
-            continue
-        bits = [level(cyc + int((k + 0.5) * ETU)) for k in range(10)]
-        if bits[0] != 0:
-            continue
-        out.append((cyc, sum(bit << k for k, bit in enumerate(bits[1:9])), sum(bits[1:10]) % 2 == 0))
-        last_end = cyc + 12 * ETU
+def expected(plan):
+    out = []
+    for byte, bad in plan:
+        p = bin(byte).count("1") % 2
+        out += [byte | (p ^ 1) << 8 | 1 << 9] * bad + [byte | p << 8]
     return out
 
 
-def reader_windows(changes):
-    wins, start = [], None
-    for cyc, val in changes:
-        if val == 1 and start is None:
-            start = cyc
-        elif val == 0 and start is not None:
-            wins.append((start, cyc))
-            start = None
-    return wins
+def check_signals(card, count):
+    """Each error signal starts and ends inside the limits of clause 7.2.2.4."""
+    assert len(card.signals) == 2 * count
+    assert sum(card.looked) == count
+    bad = [s for s, seen in zip(card.starts, card.looked) if seen]
+    for start, a, b in zip(bad, card.signals[::2], card.signals[1::2]):
+        assert 10.3 <= (a - start) / card.etu <= 10.7
+        assert 1 <= (b - a) / card.etu <= 2
 
 
-def check_error_window(win, char_start):
-    s, e = win
-    t0 = (s - char_start) / ETU
-    length = (e - s) / ETU
-    assert 10.3 <= t0 <= 10.7, f"error signal starts at {t0:.3f} etu"
-    assert 1.0 <= length <= 2.0, f"error signal lasts {length:.3f} etu"
+GOOD = [(0x3B, 0), (0x00, 0), (0xFF, 0), (0x01, 0), (0x80, 0), (0xA5, 0)]
+MIXED = [(0x3B, 0), (0x13, 1), (0x55, 1), (0x25, 0), (0xFF, 1), (0x00, 1), (0x80, 0)]
 
 
-def perturb(changes, t, dur):
-    v = level_fn(changes)(t)
-    kept = [x for x in changes if not (t <= x[0] <= t + dur)]
-    return sorted(kept + [(t, 1 - v), (t + dur, v)])
+def test_first_character_on_the_line():
+    """The card model itself: TS = 3B is LHHLHHHLLH on the line in direct convention."""
+    card, got = run([(0x3B, 0)])
+    edges = [(c, v) for c, v in card.line if c >= card.starts[0]]
+    middles = [card.starts[0] + ETU * k + ETU // 2 for k in range(10)]
+    assert "".join("LH"[[v for c, v in edges if c <= m][-1]] for m in middles) == "LHHLHHHLLH"
+    assert got == [0x3B | 1 << 8]
 
 
-def test_ts_line_pattern_literal():
-    """Recorded I/O for TS = 0x3B equals the published line pattern, sampled per etu."""
-    b, card, got = run([(0x3B, False)], 2)
-    level = level_fn(b.rec.changes["io"])
-    s = card.starts[0]
-    seen = "".join("H" if level(s + int((k + 0.5) * ETU)) else "L" for k in range(10))
-    assert seen == TS_LINE
-    assert got == [0x3B, 0]
+def test_good_characters_12_etu_apart():
+    card, got = run(GOOD)
+    assert got == expected(GOOD)
+    assert card.signals == []
 
 
-def test_mixed_parity_stream_both_error_branches():
-    plan = [(0x3B, False), (0x13, True), (0x55, True), (0x25, False)]
-    b, card, got = run(plan, 12)
-    # 0x13 has odd data ones (error via fall-through); 0x55 has even data ones (error via jump)
-    assert got == [0x3B, 0, 0x13, 1, 0x13, 0, 0x55, 1, 0x55, 0, 0x25, 0]
-    wins = reader_windows(b.rec.changes["rdr"])
-    assert len(wins) == 2
-    check_error_window(wins[0], card.starts[1])
-    check_error_window(wins[1], card.starts[3])
-    assert card.starts[2] - card.starts[1] == 13 * ETU
-    assert card.starts[4] - card.starts[3] == 13 * ETU
+def test_parity_errors_are_signalled_and_the_repeat_is_received():
+    card, got = run(MIXED)
+    assert got == expected(MIXED)
+    check_signals(card, 4)
 
 
-def test_atr_characters_good_parity():
-    b, card, got = run([(x, False) for x in ATR], 8)
-    assert got == [v for x in ATR for v in (x, 0)]
-    assert reader_windows(b.rec.changes["rdr"]) == []
-    assert [c[1] for c in card_chars(b.rec.changes["io"])][:4] == ATR
+@pytest.mark.parametrize("rate", [0.99, 1.01])
+def test_card_clock_1_percent_off(rate):
+    card, got = run(MIXED, etu=ETU * rate)
+    assert got == expected(MIXED)
+    check_signals(card, 4)
 
 
-@NEEDS
-def test_sigrok_uart_even_parity_decodes_atr(tmp_path):
-    b, card, got = run([(x, False) for x in ATR], 8)
-    vcd = tmp_path / "io.vcd"
-    write_vcd(vcd, b.rec, ["io"], start=card.starts[0] - ETU)
-    out = sigrok(vcd, f"uart:rx=io:baudrate={scaled_rate(F / ETU):.0f}:data_bits=8:parity=even:stop_bits=1",
-                 "uart=rx-data")
-    assert [int(t, 16) for _, t in out][:4] == ATR
+def test_edges_moved_by_0_2_etu():
+    card, got = run(MIXED, skew=0.2)
+    assert got == expected(MIXED)
+    check_signals(card, 4)
 
 
-def test_parity_error_signalled_at_10_5_etu_and_resent():
-    b, card, got = run([(0x55, True)], 4)
-    assert got == [0x55, 1, 0x55, 0]
-    wins = reader_windows(b.rec.changes["rdr"])
-    assert len(wins) == 1
-    check_error_window(wins[0], card.starts[0])
-    assert card.starts[1] - card.starts[0] == 13 * ETU
+def test_inverse_convention_is_reported_as_an_error():
+    """TS of a card with inverse convention: LHHLLLLLLH on the line."""
+    card, got = run([(0x03, 1)], words=2)
+    assert got[0] >> 9 == 1
 
 
-def test_good_character_not_signalled():
-    b, card, got = run([(0xA5, False)], 2)
-    assert got == [0xA5, 0]
-    assert reader_windows(b.rec.changes["rdr"]) == []
+FAULTS = {
+    "MSB first": ("in_shift_right=1", "in_shift_right=0"),
+    "odd parity": ("    set y, 0", "    set y, 1"),
+    "7 data bits": ("    set x, 8\n", "    set x, 7\n"),
+    "bits 6 % short": ("jmp x-- bit [12]", "jmp x-- bit [11]"),
+    "samples 0.3 etu late": ("[22]", "[27]"),
+    "samples 0.3 etu early": ("[22]", "[17]"),
+    "error signal 0.3 etu late": ("    mov pindirs, y ", "    nop [4]\n    mov pindirs, y "),
+    "error signal 0.8 etu": ("[15]", "[7]"),
+    "error signal 2.1 etu": ("[15]", "[28]"),
+    "no error signal": ("mov pindirs, y", "nop"),
+    "error signal for good characters": ("mov pindirs, y", "mov pindirs, ~y"),
+}
 
 
-def test_negative_firmware_late_error_fails_window_check():
-    """The real firmware with one etu (16 ticks) more before the error drive must fail the window check.
-    A one-tick shift (0.06 etu) is inside the +-0.2 etu tolerance and is not a fault."""
+@pytest.mark.parametrize("name", FAULTS)
+def test_faults_in_the_program_are_seen(name):
+    old, new = FAULTS[name]
     src = fw_source("iso7816_t0_rx.pasm")
-    assert "nop [14]" in src
-    late = assemble(src.replace("nop [14]", "nop [30]"))
-    b, card, got = run([(0x55, True)], 4, prog=late)
-    wins = reader_windows(b.rec.changes["rdr"])
-    assert len(wins) == 1
-    with pytest.raises(AssertionError):
-        check_error_window(wins[0], card.starts[0])
-
-
-def test_negative_checker_rejects_short_error_signal():
-    start = 1000
-    with pytest.raises(AssertionError):
-        check_error_window((start + int(10.5 * ETU), start + int(10.5 * ETU) + ETU // 4), start)
-
-
-def test_negative_planted_data_fault_changes_decoded_byte():
-    b, card, got = run([(0x3B, False)], 2)
-    changes = b.rec.changes["io"]
-    assert card_chars(changes)[0][1] == 0x3B
-    assert card_chars(perturb(changes, card.starts[0] + int(4.5 * ETU), ETU))[0][1] != 0x3B
+    assert old in src
+    src = src.replace(old, new)
+    try:
+        card, got = run(MIXED, src=src, skew=0.2)
+        assert got == expected(MIXED)
+        check_signals(card, 4)
+    except (AssertionError, TimeoutError):
+        return
+    pytest.fail("fault not seen")

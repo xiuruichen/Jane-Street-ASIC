@@ -1,68 +1,51 @@
-; Instructions : 33 (of 256)
-; Engines/pins : 1 engine. I/O = P0 (open drain: the latch stays 0, PINDIRS alone drives it low;
-;                the card and a pull-up hold it high). in_base = out_base = set_base = jmp_pin = P0.
-; Protocol     : ISO/IEC 7816-3 T=0 character receive, direct convention. A character is a start bit (0),
-;                8 data bits LSB first, an even parity bit, then a 2 etu guard. On a parity error the
-;                reader pulls I/O low from 10.5 etu after the start bit leading edge for 1.5 etu; the card
-;                samples at 11 etu and sends the character again. The ATR is a run of these characters.
-; Host         : two RX words per character: the data byte (bits 7:0), then a status word (0 = parity good,
-;                1 = parity error, error signal sent).
-; Timing       : tick = 1/16 etu = 372 clks (1 etu = 16 ticks = 5952 clks at 60 MHz, card CLK 3.75 MHz).
-;                Bit k sampled at 1.5 + k etu; parity sampled at 9.5 etu; error signal from 10.5 etu.
-; Oracle       : card model in test_fw_iso7816.py, written from the error signalling
-;                clause of ETSI TS 102 221 (see Spec). Shares no code or constants with this file.
-; Spec         : ETSI TS 102 221 V18.4.0 (2026-05), clause 7.2.2.4 "Error detection and correction" for T = 0: I/O low at
-;                10.5 +- 0.2 etu for 1 to 2 etu, sender checks at 11 +- 0.2 etu and repeats after at least 2 etu.
-;                It restates ISO/IEC 7816-3, which is not free to read and was not opened.
+; Smart card reader, receive side: ISO/IEC 7816-3 T=0 characters with the parity error signal.
+;
+; Instructions : 19 (of 256)
+; Engines/pins : 1 engine. P0 = I/O, open drain with a pull-up. The engine only ever pulls it low. A 5 V
+;                card needs a level shifter: the pins are not 5 V tolerant.
+; Protocol     : 1 etu per bit: start bit (low), 8 data bits, even parity. Direct convention: high = 1, least
+;                significant bit first. The line then stays high until 12 etu after the start edge or longer.
+;                After a parity error the reader pulls I/O low, and the card sends the character again.
+;                Inverse convention (first character 3F) is not supported: it reads as a parity error.
+; Host         : one RX word per character, received again or not: bits 7:0 data, bit 8 parity bit, bit 9 = 1 for
+;                a parity error. The host interprets the characters. Card clock, reset, supply and the
+;                transmit direction are not part of this program.
+; Timing       : 1 etu = 372 periods of a 3.75 MHz card clock = 16 ticks = 5952 clk. Bits are sampled once, in
+;                the middle. The error signal starts 10.5 etu after the start edge and lasts 1.25 etu. The
+;                next start edge may come 12 etu after the last one. The host must read in time: while the RX
+;                FIFO is full the program does not receive. The card clock must be within 1 % of 3.75 MHz.
+; Sources      : ISO/IEC 7816-3 was not read (it is sold). ETSI TS 102 221 V18.4.0, read: 7.2.1 (character, sampling
+;                at the middle +-0.2 etu) and 7.2.2.4 (error signal at 10.5 +-0.2 etu for 1 to 2 etu, the sender
+;                looks at 11 +-0.2 etu and repeats 2 etu or more later).
+; Oracle       : sw/tests/test_fw_iso7816.py, a card model in Python.
 .define IO 0
 .config {
-    in_base=IO out_base=IO out_count=1 set_base=IO set_count=1
+    in_base=IO set_base=IO set_count=1 out_base=IO out_count=1
     jmp_pin=IO
-    in_shift_right=1
+    in_shift_right=1 push_thresh=32
     div=372
 }
-    set pins, 0                     ; open drain: the latch stays low, PINDIRS releases or pulls low
-    set pindirs, 0                  ; released: the card drives, the pull-up holds high
+    set pins, 0                     ; the level is always low; the direction pulls or releases the line
+    set pindirs, 0
+    mov osr, ~null                  ; source of a 1 bit
+    set x, 8                        ; 8 data bits and parity
+    set y, 0                        ; parity of all bits so far
 .wrap_target
-char:
-    set x, 6                        ; 7 passes for bits 0..6
-    set y, 0                        ; XOR of the data ones
-    wait 0 pin 0 [23]               ; start bit edge; the next op starts 24 ticks later = 1.5 etu (bit 0)
+    wait 0 pin 0 [22]               ; start edge, seen up to 2 ticks late; next instruction near 1.5 etu
 bit:
-    in pins, 1                      ; sample the bit (16 ticks per bit)
-    jmp pin one
-    jmp tail
+    jmp pin one                     ; one sample per bit, every 16 ticks
+    in null, 1
+    jmp next
 one:
+    in osr, 1
     xor y, 1
-tail:
+next:
     jmp x-- bit [12]
-    in pins, 1                      ; bit 7, unrolled
-    jmp pin one7
-    jmp tail7
-one7:
-    xor y, 1
-tail7:
-    nop [11]
-    jmp y-- even1                   ; y != 0: odd number of data ones, so P must be 1
-    jmp pin errp                    ; y == 0: P must be 0; P = 1 is an error (sampled at 9.5 etu)
-    nop [20]                        ; good, expected P = 0
-    set x, 0
-    jmp done
-even1:
-    jmp pin okp                     ; y != 0: P = 1 is good
-errp:                               ; error path, entered at tick 153 from both branches
-    nop [14]                        ; drive from tick 168 = 10.5 etu
-    set pindirs, 1 [21]             ; I/O low for 24 ticks (22 + set x + jmp) = 1.5 etu
-    set x, 1
-    jmp done
-okp:
-    nop [20]
-    set x, 0
-    jmp done
-done:
-    set pindirs, 0                  ; release I/O
-    in null, 24                     ; data byte: first sampled bit lands in ISR[0]
-    push block
-    mov isr, x                      ; status word
+    mov pindirs, y                  ; 10.5 etu: pull low if the number of ones is odd
+    in y, 1
+    in null, 22
+    set x, 8
+    set y, 0 [15]
+    set pindirs, 0                  ; 11.75 etu: release
     push block
 .wrap

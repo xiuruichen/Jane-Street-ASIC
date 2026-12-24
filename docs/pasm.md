@@ -130,6 +130,7 @@ start:
 |---|---|
 | `.wrap_target`, `.wrap` given twice, `.wrap` before any instruction, or no instruction in the wrapped range | Error. |
 | `jmp done` (or a `wait` timeout, or `jtab`) where `done:` is after the last instruction, for example just before `.wrap` | Error: a jump does not trigger the wrap, so the engine would run unwritten memory. Jump to the `.wrap_target`. |
+| A last instruction that is neither a jump nor the end of a `.wrap` range | **Not** rejected. The engine then runs on into unwritten memory, whose content is undefined. End every program with a jump or `.wrap`. |
 | `.side_set n opt` | Error: ISA v1.1 has no side-set enable bit. |
 | `wait 1 pin 16` | Error: pin index is 0-15 (16 pins). |
 | `jtab base, 30, 3` | Error: `lo + width` exceeds 32. |

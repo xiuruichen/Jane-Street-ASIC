@@ -147,7 +147,7 @@ All registers are 32 bits. Reserved bits read 0. Writing them is ignored, except
 | 0x10 | PIN_SIDE | 32 | R/W | 0x00000000 | [3:0] side_base, [12:8] side_count (0..16) |
 | 0x14 | SHIFT | 32 | R/W | 0x00202003 | [0] in_shift_right, [1] out_shift_right, [2] autopush, [3] autopull, [13:8] push_thresh (1..32), [21:16] pull_thresh (1..32) |
 | 0x18 | FIFO | 32 | R/W | 0x00000002 | [2:0] fifo_depth (2 or 4) |
-| 0x1C | RESYNC | 32 | R/W | 0x00000000 | [4:0] initial CFG RESYNC imm; write rebuilds the LINE port |
+| 0x1C | RESYNC | 32 | R/W | 0x00000000 | [4:0] initial CFG RESYNC imm, other bits are ignored; write rebuilds the LINE port |
 | 0x20 | CODER_TX | 32 | R/W | 0x00000000 | [10:0] initial CFG CODER_TX imm (no line_tx_en bit); write rebuilds the LINE port |
 | 0x24 | CODER_RX | 32 | R/W | 0x00000000 | [10:0] initial CFG CODER_RX imm (no line_rx_en bit); write rebuilds the LINE port |
 | 0x28 | CRC_A_CTL | 32 | R/W | 0x00000020 | [5:0] width (1..32), [8] refin, [9] refout |

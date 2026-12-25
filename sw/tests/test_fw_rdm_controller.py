@@ -1,12 +1,9 @@
 """RDM controller firmware (``rdm_controller.pasm``) at the real 60 MHz clock.
 
-The ANSI E1.20 text was not available. The rules used here come from two projects whose sources were read:
-* OpenLightingProject ja-rule, firmware/src/transceiver_timing.h, which quotes the E1.20 tables: a receiver
-  takes a break of 88-352 us and a mark of up to 88 us, bytes at most 2.1 ms apart, responder delay
-  176 us to 2 ms, break to break at least 1.3 ms. rdm_handler.c and rdm_model.h: GET and SET responses
-  start with a break. rdm_util.c: the checksum is the 16-bit sum of all bytes before it, start code
-  included, high byte first.
-* TeensyDMX, extras/break-timing.md: an RDM sender uses a break of 176-352 us and a mark of 12-88 us.
+The rules come from ANSI E1.20-2010 (read): Table 3-1 line 1 for the request (break 176-352 us, mark 12-88 us) and
+line 2 for the response (break 88-352 us, mark 8-88 us, at most 2.1 ms between bytes), Table 3-2 for the times between
+packets (response after 176 us to 2.8 ms). The checksum is the 16-bit sum of all bytes before it, start code included,
+high byte first.
 
 The responder model and the wire decoder are written from these rules and share no code or constants with
 the firmware.
@@ -21,7 +18,7 @@ from lyrebird.asm import assemble
 CLK_PER_US = 60
 BIT = 240                       # 250 kbaud at 60 MHz (E1.11 framing)
 START_CODE = 0xCC
-RESP_MIN_US, RESP_MAX_US = 176, 2000
+RESP_MIN_US, RESP_MAX_US = 176, 2800
 BRK_MIN_US, BRK_MAX_US = 176, 352
 MAB_MIN_US, MAB_MAX_US = 12, 88
 BRK_SEND_US, MAB_SEND_US = 192, 24        # what our own request and our responder model send
@@ -52,10 +49,11 @@ def response_for(req: bytes, pdl: bytes, flip=None):
     return bytes(r)
 
 
-def wave(start: int, data, bit: float):
-    """DMX framing: start 0, 8 data bits LSB first, 2 stop bits, idle high. Returns (clk, level) events."""
+def wave(start: int, data, bit: float, gap=None):
+    """DMX framing: start 0, 8 data bits LSB first, 2 stop bits, idle high. Returns (clk, level) events.
+    ``gap`` = (n, us): line high for this time between byte n and the next one."""
     ev, t = [], float(start)
-    for byte in data:
+    for n, byte in enumerate(data):
         ev.append((round(t), 0))
         t += bit
         for i in range(8):
@@ -63,6 +61,8 @@ def wave(start: int, data, bit: float):
             t += bit
         ev.append((round(t), 1))
         t += 2 * bit
+        if gap and gap[0] == n:
+            t += gap[1] * CLK_PER_US
     ev.append((round(t), 1))
     return ev
 
@@ -72,7 +72,9 @@ class Bus:
     For each request (one per DE fall) the responder pops the next entry of ``queue``: bytes are sent after
     ``delay_us``, as break (``brk_us`` low, 0 = no break), mark (``mab_us`` high) and the frame; None is silent."""
 
-    def __init__(self, queue, delay_us=500.0, scale=1.0, brk_us=BRK_SEND_US, mab_us=MAB_SEND_US, cut=None):
+    def __init__(self, queue, delay_us=500.0, scale=1.0, brk_us=BRK_SEND_US, mab_us=MAB_SEND_US, cut=None,
+                 gap=None):
+        self.gap = gap
         self.queue = list(queue)
         self.delay, self.scale = delay_us, scale
         self.brk_us, self.mab_us, self.cut = brk_us, mab_us, cut
@@ -97,7 +99,7 @@ class Bus:
                 if self.brk_us:                     # break low, then mark high, then the frame
                     ev += [(t0, 0), (t0 + round(self.brk_us * CLK_PER_US), 1)]
                     t = t0 + round((self.brk_us + self.mab_us) * CLK_PER_US)
-                ev += wave(t, resp, BIT * self.scale)
+                ev += wave(t, resp, BIT * self.scale, self.gap)
                 self.ev = ev
                 self.end = ev[-1][0]
         self.prev_de = de
@@ -140,14 +142,14 @@ def decode_dmx(tr: Trace, start: int, bit: float = BIT):
 
 
 def run(reqs, responses, delay_us=500.0, scale=1.0, brk_us=BRK_SEND_US, mab_us=MAB_SEND_US, cut=None,
-        source=None, clks=1_500_000, nwords=None):
+        gap=None, source=None, clks=1_500_000, nwords=None):
     """Send each request in ``reqs`` (one run, back to back); ``responses`` has one entry per request."""
     prog = assemble(source) if source is not None else build("rdm_controller.pasm")
     b = Bench()
     b.add_net("de", lambda b: b.pin(13))
     b.add_net("tx", lambda b: b.pin(14))
     b.add_net("rx", lambda b: b.ext_ui & 1)
-    bus = Bus(responses, delay_us, scale, brk_us, mab_us, cut)
+    bus = Bus(responses, delay_us, scale, brk_us, mab_us, cut, gap)
     b.devices.append(bus)
     b.load(0, prog, tx_ring=(0, 128), rx_ring=(128, 128))
     words = []
@@ -219,8 +221,8 @@ def test_response_bit_rate_tolerance(scale):
     assert got == expect(resp), got
 
 
-@pytest.mark.parametrize("delay_us", [176.1, 1900.0])     # E1.20 responder delay, minimum and near maximum
-def test_responder_delay_min_and_near_max(delay_us):
+@pytest.mark.parametrize("delay_us", [176.1, 2800.0])     # E1.20 Table 3-2 line 3
+def test_responder_delay_min_and_max(delay_us):
     req = frame(DEV_UID, CTL_UID, 0x20, 0x0060, b"")
     resp = response_for(req, bytes(range(20)))
     b, bus, got = run([req], [resp], delay_us=delay_us)
@@ -260,7 +262,7 @@ def test_response_without_break_reports_0x102():
     assert got == [ST_NOBRK], got
 
 
-@pytest.mark.parametrize("brk_us,mab_us", [(92, 24), (176, 12), (348, 84), (192, 9)])
+@pytest.mark.parametrize("brk_us,mab_us", [(88, 24), (176, 12), (352, 88), (192, 8)])
 def test_break_and_mark_at_the_limits_are_accepted(brk_us, mab_us):
     req = frame(DEV_UID, CTL_UID, 0x20, 0x0060, b"")
     resp = response_for(req, b"\x00\x01")
@@ -280,6 +282,40 @@ def test_mark_out_of_range_reports_0x103(mab_us):
     req = frame(DEV_UID, CTL_UID, 0x20, 0x0060, b"")
     b, bus, got = run([req], [response_for(req, b"\x01")], mab_us=mab_us, nwords=1)
     assert got == [ST_MAB], got
+
+
+GAP_RESP = bytes([0xFF, 0xFF, 1, 2])                       # bytes 24 to 27 of the response
+
+
+@pytest.mark.parametrize("n", [0, 2, 24, 27, 28])          # start code, length, data, last data, checksum high byte
+def test_gap_of_2_1_ms_between_bytes_is_accepted(n):
+    req = frame(DEV_UID, CTL_UID, 0x20, 0x0060, b"")
+    resp = response_for(req, GAP_RESP)
+    b, bus, got = run([req], [resp], gap=(n, 2100))
+    assert got == expect(resp), got
+
+
+def test_driver_stays_off_in_a_gap_of_a_rejected_response():
+    """The longest high time in a response: byte 0xFF, two stop bits and 2.1 ms."""
+    req = frame(DEV_UID, CTL_UID, 0x20, 0x0060, b"")
+    b, bus, got = run([req, req], [response_for(req, GAP_RESP), None], gap=(25, 2100), nwords=2, brk_us=400)
+    assert got[0] == ST_NOBRK and len(bus.de_falls) == 2, got
+    assert not bus.de_violation
+
+
+@pytest.mark.parametrize("old,new", [("BYTE_T 4220", "BYTE_T 4180"), ("QUIET_T 4300", "QUIET_T 4200")])
+def test_fault_shorter_timeouts_are_seen(old, new):
+    src = fw_source("rdm_controller.pasm")
+    assert src.count(old) == 1
+    src = src.replace(old, new)
+    req = frame(DEV_UID, CTL_UID, 0x20, 0x0060, b"")
+    resp = response_for(req, GAP_RESP)
+    if "BYTE" in old:
+        b, bus, got = run([req], [resp], gap=(24, 2100), nwords=26, source=src)
+        assert got[25] == ST_FRAME, got
+    else:
+        b, bus, got = run([req, req], [resp, None], gap=(25, 2100), nwords=2, brk_us=400, source=src)
+        assert bus.de_violation
 
 
 @pytest.mark.parametrize("bad", [dict(brk_us=0), dict(brk_us=400), dict(mab_us=100)])

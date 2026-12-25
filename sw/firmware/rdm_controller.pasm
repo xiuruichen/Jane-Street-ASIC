@@ -18,23 +18,19 @@
 ;                The program does not match the response to the request (UID, transaction number).
 ; Timing       : tick = 0.5 us (30 clk), 8 ticks per bit. Each byte is timed from its own start edge and
 ;                sampled in the middle of the bits.
-;                After the status word the program waits until the line has been high for 2.1 ms, the longest
-;                gap allowed inside a response. So it does not drive the line during a rejected response.
-; Accepted     : response break 88 to 352 us, mark 8 to 88 us (each limit is up to 2 us wider), start of the
-;                response within 3 ms, bit rate of the responder within 4 %.
-; Sources      : the ANSI text was not read. Secondary sources, both read:
-;                OpenLightingProject ja-rule, transceiver_timing.h, which quotes E1.20 Tables 3-1, 3-3 and
-;                3-4: break and mark limits at a receiver, 2.1 ms between bytes, 3 ms lost-response time,
-;                responder delay 176 us to 2 ms, 1.3 ms break to break. It gives the 8 us minimum mark
-;                for responders only; using it for a controller is our assumption.
-;                TeensyDMX extras/break-timing.md: a sender's RDM break is 176 to 352 us, its mark 12 to 88 us.
-;                ja-rule rdm_handler.c and rdm_model.h: GET and SET responses start with a break.
+;                After the status word the program waits until the line has been high for 2.15 ms, the longest
+;                high time inside a response (byte 0xFF, two stop bits and a gap of 2.1 ms). So it does not drive the line during a rejected response.
+; Accepted     : response break 88 to 352 us, mark 8 to 88 us (each limit is up to 2 us wider), up to 2.1 ms between
+;                two bytes, start of the response within 3 ms, bit rate of the responder within 4 %.
+; Source       : ANSI E1.20-2010, read: Table 3-1 line 2 (break, mark and time between bytes that a controller must
+;                accept), Table 3-2 lines 3 to 5 (the response may start 176 us to 2.8 ms after the request, a lost
+;                response ends after 3 ms, 176 us before the next request), 3.1.3 (driver off within 88 us).
 ; Oracle       : sw/tests/test_fw_rdm_controller.py, a responder model and a wire decoder in Python.
 .define FCLK 60000000
 .define BRK_LOOPS 11                ; request break = (BRK_LOOPS + 1) * 32 = 384 ticks = 192 us
 .define RESP_T 6000                 ; response timeout in ticks (3000 us)
-.define QUIET_T 4200                ; line high this long before the next request (2.1 ms)
-.define BYTE_T 4200                 ; byte timeout in ticks (2.1 ms)
+.define QUIET_T 4300                ; line high this long before the next request (2150 us)
+.define BYTE_T 4220                 ; byte timeout: 2.1 ms + 10 us, because it starts inside the first stop bit
 
 .config {
     in_base=8 jmp_pin=8

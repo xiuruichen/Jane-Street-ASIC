@@ -75,14 +75,6 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
-      - uses: YosysHQ/setup-oss-cad-suite@v3
-        with:
-          version: "2026-12-09"
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Replay binary of the RTL
-        run: |
-          JOBS=4 bash scripts/challenge/blind/build_replay.sh "$RUNNER_TEMP/sim"
-          mkdir -p tools && cp "$RUNNER_TEMP/sim/rtlsim" tools/
       - uses: actions/cache@v4
         id: multimon
         with:
@@ -95,9 +87,17 @@ jobs:
           git init -q "$src"
           git -C "$src" fetch -q --depth 1 https://github.com/EliasOenal/multimon-ng "$MULTIMON_COMMIT"
           git -C "$src" checkout -q FETCH_HEAD
-          PATH=/usr/bin:/bin cmake -S "$src" -B "$src/build" -DUSE_PULSEAUDIO=OFF -DUSE_X11=OFF -DUSE_ALSA=OFF -DUSE_LIBSNDFILE=OFF
-          PATH=/usr/bin:/bin make -C "$src/build" -j4
+          cmake -S "$src" -B "$src/build" -DUSE_PULSEAUDIO=OFF -DUSE_X11=OFF -DUSE_ALSA=OFF -DUSE_LIBSNDFILE=OFF
+          make -C "$src/build" -j4
           mkdir -p multimon-bin && cp "$src/build/multimon-ng" multimon-bin/
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          version: "2026-12-09"
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Replay binary of the RTL
+        run: |
+          JOBS=4 bash scripts/challenge/blind/build_replay.sh "$RUNNER_TEMP/sim"
+          mkdir -p tools && cp "$RUNNER_TEMP/sim/rtlsim" tools/
       - run: cp multimon-bin/multimon-ng tools/
       - uses: actions/upload-artifact@v4
         with:

@@ -1,6 +1,6 @@
 # How the layout closed, and other decisions made on data
 
-This is the detailed record behind section 6 of the [write-up](lyrebird.md). Each entry gives the measurement, the run it came
+This is the detailed record behind section 7 of the [write-up](lyrebird.md). Each entry gives the measurement, the run it came
 from and the decision. Numbers belong to the run they are quoted with. The current layout is in the write-up. Until Dec 22,
 2026 the project files used the name Polyglot.
 
@@ -94,6 +94,7 @@ Considered: 16-bit TX and RX line buffers, to save flops. Rejected because `OUT 
 | `v3-closes` | more antenna repair after detailed routing | +1.105 ns, no antenna violation ([run 51013766937](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51013766937)) |
 | `v4-closes` | the Manchester receiver corrects its own bit alignment | +0.667 ns ([run 51095223336](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51095223336)) |
 | `v5-closes` | same RTL; buffer chains collapsed during repair ([`rsz_postcts_collapse.tcl`](../../rsz_postcts_collapse.tcl)) | **+1.585 ns** ([run 51162158236](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51162158236)) |
+| `v6-closes` | same RTL and settings; LibreLane 3.1.0 instead of 3.1.0rc1, as Tiny Tapeout requires. The netlist differs only in antenna diodes and in fill and decap cells | +1.574 ns ([run 51655282802](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51655282802)) |
 
 ### Collapsing the repair tool's own buffer chains
 
@@ -114,3 +115,39 @@ Considered: 16-bit TX and RX line buffers, to save flops. Rejected because `OUT 
 | Capacitance violations | 0 | 1 pin, 2 % over its limit |
 
 This is one pair of layouts, not a statistic: placement noise is part of the 0.92 ns. The chain length is the direct effect. The step does not depend on our design, only on the `rebuffer` name and the cell library's buffer prefix, so other designs that use this flow can try it.
+
+## Lessons for other designs on this process
+
+**Routing is the limit, not area.** Signals may use Metal2 to Metal4 only, so Metal3 is the only horizontal layer. Our first three-engine floorplan filled 63 % of the free area, as predicted, and could not be routed: Metal3 was at 95 to 100 % of its usable capacity. That result set the engine count to two.
+
+**The process files leave out about half of the wire load.**
+
+- *Symptom.* The timing repair tool reported +0.82 ns and stopped. The final extraction then found -3.63 ns on the same netlist.
+- *Cause.* The technology file has no coupling between neighbouring wires. On Metal3 it gives 0.92 × 10⁻⁴ pF/µm; a fit to 23,013 extracted nets gives 2.15 × 10⁻⁴ pF/µm.
+- *Fix.* We put the fitted values into the configuration. The tool's own estimate becomes -4.03 ns, so it sees the problem and repairs it.
+
+Any dense design on this process can use the same few lines ([method and values](../research/rc-correlation.md)).
+
+A second default hurt in the same way. The cell library asks for at most 8 loads per output, and that silently overrides the flow's own setting. Raising it to 32 improved the estimated slack before routing from +0.26 to +1.50 ns ([commit with the measurement](https://github.com/xiuruichen/Jane-Street-ASIC/commit/90f6e7e)).
+
+**Area-first synthesis turns fast adders back into slow ones.** The option that made the logic small enough to route also rebuilt our 32-bit adder as a ripple chain, 4.17 ns long. Writing a prefix adder out by hand and marking each node `keep` cut that to 1.76 ns.
+
+**The repair tool can build the critical path itself.** See the [section above](#collapsing-the-repair-tools-own-buffer-chains).
+
+**When the voltage-drop tool fails, solve the grid yourself.** The flow's own step stops on a false short at the SRAM macros, in our chip and in the unmodified Tiny Tapeout SRAM example. We extract the power grid and the power of every cell from the layout, and a script of about 150 lines solves the resistor network. It works on any layout run ([`voltage-drop.md`](../verification/voltage-drop.md)).
+
+**The result can be rebuilt.** We ran the whole flow on two commits with the same RTL. Both runs produced the same final netlist, byte for byte (SHA-256 `a74e8d46…`; runs [51632613488](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51632613488) and [51655282802](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51655282802)). The layouts match too: the GDS files, 4.6 million records each, are equal in everything but the date stamps ([`gds_same.py`](../../scripts/gds_same.py)). An earlier release of the flow (tag `v5-closes`) gave a netlist that differs only in antenna diodes and in fill and decoupling cells.
+
+## Where the logic goes
+
+After synthesis, before the layout tools add buffers:
+
+| Part | Area | Share |
+|---|---|---|
+| Two engines | 0.276 mm² | 69 % |
+| of which line coders, CRC units and clock dividers | 0.070 mm² | 17 % |
+| Host interface: SPI and configuration registers | 0.076 mm² | 19 % |
+| Memory rings and host access to memory | 0.044 mm² | 11 % |
+| Pins, synchronisers and the rest | 0.006 mm² | 1 % |
+
+The units that PIO does not have take a quarter of each engine. Layout then grows the logic by half, from 0.403 to 0.605 mm². Most of that is 0.171 mm² of buffers that fix setup and hold times.

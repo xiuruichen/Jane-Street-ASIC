@@ -1,6 +1,6 @@
 # Lyrebird: a protocol-emulator ASIC
 
-[Write-up](docs/writeup/lyrebird.md) · [Film (1 min)](https://xiuruichen.github.io/Jane-Street-ASIC/lyrebird.mp4) · [Live reload demo](https://xiuruichen.github.io/Jane-Street-ASIC/live.html) · [Playground in the browser](https://xiuruichen.github.io/Jane-Street-ASIC/playground.html) · [Website](https://xiuruichen.github.io/Jane-Street-ASIC/) · [Protocol matrix](docs/protocols.md) · [Instruction set](docs/isa.md)
+[One-page summary](docs/summary.md) · [Write-up](docs/writeup/lyrebird.md) · [Film (1 min)](https://xiuruichen.github.io/Jane-Street-ASIC/lyrebird.mp4) · [Live reload demo](https://xiuruichen.github.io/Jane-Street-ASIC/live.html) · [Playground in the browser](https://xiuruichen.github.io/Jane-Street-ASIC/playground.html) · [Website](https://xiuruichen.github.io/Jane-Street-ASIC/) · [Protocol matrix](docs/protocols.md) · [Instruction set](docs/isa.md)
 
 **A small array of cycle-exact bit engines that speaks serial protocols as firmware, with line coding, CRC and clock recovery in programmable hardware instead of in the program.**
 
@@ -8,35 +8,36 @@ Entry to the [Jane Street protocol-emulator ASIC competition](https://blog.janes
 
 ![Two unbroken sine waves from one engine above five reloads of the other](docs/writeup/img/live-reload.svg)
 
-One engine plays 48 kHz sound while the host loads five protocols into the other, one after the next. No edge of the sound moves by even one clock, on the model, the RTL and the gates of the finished layout ([gate run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51246724000)). [Repeat it in your browser](https://xiuruichen.github.io/Jane-Street-ASIC/live.html).
+One engine plays 48 kHz sound while the host loads five protocols into the other, one after the next. No edge of the sound moves by even one clock, on the model, the RTL and the gates of the finished layout ([gate run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51680790637)). [Repeat it in your browser](https://xiuruichen.github.io/Jane-Street-ASIC/live.html).
 
 What is different from a PIO-style engine:
 
 - **Fewer instructions per bit.** Raspberry Pi's [PIO program](https://github.com/raspberrypi/pico-examples/blob/master/pio/manchester_encoding/manchester_encoding.pio) spends 4 instructions on every Manchester bit. Here, one `out line, 32` sends 32 coded bits and updates the CRC on the way. The same coder does NRZ, NRZI, bit stuffing and differential pairs, and the CRC unit takes any polynomial.
 - **Timing you can read.** An instruction takes one tick (one period of the engine's clock divider) plus the delay written in it, unless it has to wait for data or a pin. A formal proof shows this for every possible program.
-- **Engines that do not disturb each other.** Shared memory runs on a fixed rota. Load any program into one engine, and no edge of the other moves, as long as four rules keep the two from sharing pins, flags or queues. This is proven on the RTL of the whole chip ([the rules](docs/verification/formal.md#isolation-between-the-engines)). The run above is one [test](sw/tests/test_fw_live_swap.py) of it.
+- **Engines that do not disturb each other.** Shared memory runs on a fixed rota. Load any program into one engine, and no edge of the other moves, as long as four rules keep the two from sharing pins, flags or queues. One machine-checked proof on the RTL covers the complete chip with both engines ([the rules](docs/verification/formal.md#isolation-between-the-engines)). The run above is one [test](sw/tests/test_fw_live_swap.py) of it.
 - **Decisions at packet speed.** Waits have timeouts, `MATCH` compares the newest 16 bits under a mask, and `JTAB` jumps through a table in the program.
 
 No block in the chip is dedicated to one protocol. USB, Ethernet, CAN, FlexRay, I2C and the rest are programs.
 
-If you have five minutes, read sections 1, 2 and 7 of the [write-up](docs/writeup/lyrebird.md).
+Short of time? Read the [one-page summary](docs/summary.md), then sections 1 and 2 of the [write-up](docs/writeup/lyrebird.md).
 
 ## Status at a glance
 
 | Deliverable | State | Evidence |
 |---|---|---|
-| Chip layout | ✅ | Tag `v5-closes`: slow-corner setup slack +1.585 ns at 60 MHz, no routing, antenna or LVS errors, Tiny Tapeout precheck (with the main KLayout DRC rule table) and gate-level test pass ([run 51162158236](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51162158236)) |
-| Protocol firmware | ✅ | 102 programs in 60 families (56 protocols and 4 signal utilities); 89 programs are checked by an outside tool or library, 13 by a reference written here ([matrix](docs/protocols.md)) |
+| Chip layout | ✅ | Tag `v6-closes`: slow-corner setup slack +1.574 ns at 60 MHz, no routing, antenna or LVS errors, Tiny Tapeout precheck (with the main KLayout DRC rule table) and gate-level test pass ([run 51655282802](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51655282802)) |
+| Protocol firmware | ✅ | 102 programs in 60 families (56 protocols and 4 signal utilities); an outside tool or library takes part in checking 89 programs, and 13 have only a reference written here ([matrix](docs/protocols.md)) |
 | Protocols picked after the design was fixed | ✅ | Blind round: 16 protocols, hidden tests, an author who saw neither the tests nor our firmware. 15 passed on the first try; the 16th was failed by a fault in its test and passes the corrected one unchanged ([results](docs/process/blind-round/results.md)) |
-| Firmware on the gate-level netlist | ✅ | 1,144 firmware tests, including 31 recordings of real devices, replayed on the netlist of `v5-closes`: every output pin equals the model on every one of 587 million clocks. All 107 program files ran. No gate delays; timing is checked separately ([method and results](docs/verification/gate-level.md)) |
+| Firmware on the gate-level netlist | ✅ | 1,145 firmware tests, including 31 recordings of real devices, replayed on the netlist of `v6-closes`: every output pin equals the model on every one of 589 million clocks. All 107 program files ran. ([Method and results](docs/verification/gate-level.md)) |
+| Netlist with real delays | ✅ | SPI, I2C, and SPI with UART run at 60 MHz with the wire, gate and memory delays extracted from the layout, in the slow, typical and fast corner: 392,196 clocks, no pin differs, no setup or hold violation. Seven planted timing faults are all caught ([method](test/sdf/README.md), [run 51689586257](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51689586257)) |
 | Real devices | ✅ | 31 public logic-analyzer recordings replayed into the chip model and the netlist: 15 RFID cards, 9 remote-control recordings, 3 CAN, 2 of a keyboard and 2 of lighting controllers. Every card number matches what a commercial reader reported ([results and losses](docs/verification/real-captures.md)) |
-| Model and assembler | ✅ | `sw/lyrebird/`: 2,228 tests pass at commit 06d91f4, none skipped ([run 51248870421](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51248870421)) |
+| Model and assembler | ✅ | `sw/lyrebird/`: 2,228 tests pass at commit 06d91f4, none skipped. 91 more test the model at one clock per tick, which the chip does not support, and are left out ([run 51248870421](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51248870421)) |
 | RTL equals model | ✅ | Lockstep on random programs: 534 tests pass; one expected failure marks the 27 state elements that are checked only through the pins ([run 51195104791](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51195104791)) |
-| Formal proofs | ✅ | Timing contract, instruction fetch, reset, FIFOs, chip-level engine isolation, ring bounds; 46 of 46 planted bugs caught ([formal](docs/verification/formal.md)) |
+| Formal proofs | ✅ | Timing contract, instruction fetch, reset, FIFOs, isolation of the engines on the whole chip with both real engines, ring bounds; 46 of 46 planted bugs caught ([formal](docs/verification/formal.md)) |
 | Mutation testing | ✅ | Coders, CRC, shifter, fetch, divider and memory rings: 3,229 of 3,474 generated mutants killed, all 245 survivors classified as equivalent, 8 of them under a rule that no proof enforces yet (CI runs [51169400944](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51169400944) and, for the three modules whose checks were then extended, [51287898191](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51287898191)). Engine control logic: 22 of 22 hand-planted bugs caught ([mutations](docs/verification/mutations.md)) |
 | FPGA or silicon | ⏳ | None yet. A bitstream for a Cmod A7-35T builds in CI at 40 MHz ([fpga](fpga/README.md)). It has not run on a board |
 
-The RTL has not changed since `v5-closes`. Only firmware, tests and documents change now.
+The RTL has not changed since `v5-closes` (Dec 22). Only firmware, tests and documents change now.
 
 ## Quick start
 
@@ -103,11 +104,11 @@ flowchart LR
 - **Host.** SPI mode 0, at most a quarter of the chip clock ([`docs/host.md`](docs/host.md)). The host loads programs, starts both engines on one clock and can single-step them.
 - **Pins.** Eight bidirectional, five inputs, three outputs, with a fixed map.
 
-The write-up [compares the design with PIO and the TI PRU](docs/writeup/lyrebird.md#compared-with-pio-and-the-ti-pru). Both have more engines, and the PRU computes far better. Lyrebird spends its area on needing fewer instructions per bit.
+The write-up [compares the design with PIO and the TI PRU](docs/writeup/comparison.md). Both have more engines, and the PRU computes far better.
 
 ## Verification strategy
 
-AI tools wrote both the model and the RTL, so agreement between the two is not enough. Every layer below either brings in a judge that we did not write or tests the tests.
+AI tools wrote both the model and the RTL, so agreement between the two is not enough.
 
 | Layer | Question | Where |
 |---|---|---|
@@ -122,10 +123,10 @@ AI tools wrote both the model and the RTL, so agreement between the two is not e
 
 - There is no silicon and no FPGA run. USB and Ethernet are checked as digital signals, without electrical levels or live peers.
 - Voltage drop is computed as an average (15 mV at the default activity, 66 mV if every signal toggles on every clock), not as a dynamic dip ([method](docs/verification/voltage-drop.md)).
-- 113 pins exceed the slew limit in the slow corner, and one memory output its capacitance limit by 2 % in the other two. Setup and hold are met.
+- 112 pins exceed the slew limit in the slow corner, and one memory output exceeds its capacitance limit by 2 % in the fast corner. Setup and hold are met.
 - Full-speed USB is not implemented.
 
-The write-up has the [full list](docs/writeup/lyrebird.md#9-known-limitations).
+The write-up has the [full list](docs/writeup/lyrebird.md#8-known-limitations).
 
 ## How AI was used
 
@@ -149,13 +150,13 @@ The [`gds`](.github/workflows/gds.yaml) workflow runs the Tiny Tapeout flow, the
 
 ```sh
 git clone https://github.com/TinyTapeout/tt-support-tools tt
-git -C tt checkout a329b99ef7e38e8c7953c06e2a02fb94bf67dbdd
+git -C tt checkout 18d837117bb87eb958fb0bd8702b498aed1652f7
 . scripts/env.sh
 ./tt/tt_tool.py --pdk $PDK --create-user-config
 ./tt/tt_tool.py --pdk $PDK --harden
 ```
 
-`v5-closes` was built with LibreLane 3.1.0rc1, PDK `e73adb40` and tt-support-tools `a329b99` ([all versions](docs/env.md)). The workflow follows Tiny Tapeout's `ttihp27a` release of the flow, which moved to LibreLane 3.1.0 on Dec 23.
+`v6-closes` was built with LibreLane 3.1.0, the version that Tiny Tapeout requires for this process, PDK `e73adb40` and tt-support-tools `18d8371` ([all versions](docs/env.md)).
 
 ## Roadmap and key dates
 
@@ -163,6 +164,7 @@ git -C tt checkout a329b99ef7e38e8c7953c06e2a02fb94bf67dbdd
 |---|---|
 | Dec 16, 2026 | `v0-safe`: first complete chip through precheck |
 | Dec 22, 2026 | `v5-closes`: coders, CRC and memory rings in the chip, timing closed with 1.585 ns to spare |
+| Dec 24, 2026 | `v6-closes`: the same RTL rebuilt with LibreLane 3.1.0, the build to submit |
 | by Jan 12, 2027 | RTL freeze. Then people outside the project pick protocols for the frozen chip ([rules](docs/process/outsider-challenge.md)) |
 | Jan 17, 2027 | Submission, one day before the deadline |
 

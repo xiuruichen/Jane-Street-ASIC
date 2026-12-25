@@ -31,12 +31,12 @@ jobs:
       - name: Build the RTL replay
         if: matrix.on == 'rtl'
         run: JOBS=4 bash scripts/challenge/blind/build_replay.sh sim && mv sim/rtlsim sim/replay
-      - name: Fetch the compiled v5-closes netlist (gl-firmware run 51246724000)
+      - name: Fetch the compiled v6-closes netlist (gl-firmware run 51680790637)
         if: matrix.on == 'gates'
         uses: actions/download-artifact@v4
         with:
           name: gl-sim
-          run-id: 51246724000
+          run-id: 51680790637
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: sim
       - if: matrix.on == 'gates'

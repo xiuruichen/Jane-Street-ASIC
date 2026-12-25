@@ -34,7 +34,7 @@ timing proof passed, and the lockstep build plus directed test passed.
 ## What it does not prove
 
 - **No GDS is rebuilt.** The GDS, precheck and gate-level test are CI artifacts of run
-  [51162158236](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51162158236) (tag `v5-closes`).
+  [51655282802](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51655282802) (tag `v6-closes`).
 - **No gate-level run.** The firmware replay on the netlist runs in CI; see
   [`gate-level.md`](verification/gate-level.md).
 - **No board.** There is no FPGA bench result in this repository.
@@ -45,7 +45,7 @@ All known gaps are listed in section 9 of the [write-up](writeup/lyrebird.md).
 
 | What | Run |
 |---|---|
-| Layout, precheck, gate-level test (`v5-closes`) | [51162158236](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51162158236) |
+| Layout, precheck, gate-level test (`v6-closes`) | [51655282802](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51655282802) |
 | Full Python suite | [51248870421](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51248870421) |
 | Lint, synthesis, area budget and lockstep | [51195104791](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51195104791) |
 | Formal proofs and 46 planted bugs | [51168559325](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51168559325) |
@@ -70,9 +70,10 @@ Commands run from the repository root. Run `pip install -e "sw[dev]"` first. The
 | Generated mutants on the frozen RTL: 3,229 of 3,474 killed, 245 equivalent, 0 unclassified | `gh run view 51169400944 --log` and search for `Raw kill rate`; then the bench checks in `test/lockstep/coder/spec.py`. To rerun: `python3 scripts/mutgen/mutgen.py plan --out plan.json`, then `run --plan plan.json --shard 0 --shards 40 --out res_0.jsonl` per shard | the run shows 3,193 of 3,474 and failed its gate on 36 survivors that were not equivalent; the added checks kill all 36 (`gh run view 51287898191 --log`: the three modules concerned, 1,520 of 1,594 killed, gate green). Table and history in `docs/verification/mutations.md` |
 | Nightly mutation gate status on main | `gh run list --workflow mutation --branch main --limit 5` | read the newest run; 51565157969 (Dec 24, on b1e3d76) passed. A nightly run covers fewer modules, so its counts are lower than those of the full campaign |
 | N=3 test harden numbers (H7) | `docs/research/spike-results.md`, section "FP4 harden 7" | slow -1.734 ns, DRT 0, LVS clean |
-| `v5-closes`: the complete chip closes 60 MHz | `git show v5-closes` (annotated tag on 194abea); `gh run view 51162158236 --json conclusion,headSha`; `gh release download v5-closes -p tt_submission.zip` (the GDS); also `precheck_reports.zip`, `gatelevel_test_results.zip`, `GDS_logs.zip`. In `GDS_logs`, read the timing reports per corner in `runs/wokwi/59-openroad-stapostpnr`, and area and utilisation in `runs/wokwi/final/metrics.json` | gds, precheck, gl_test green; setup slow +1.585, typ +6.949, fast +10.049 ns, TNS 0; hold +0.814 / +0.497 / +0.232; DRT 0, LVS clean, antenna 0; `design__instance__area` 1,151,250 with 178,697 macros and 368,020 fill; `design__instance__utilization__stdcell` 0.587 |
+| `v6-closes`: the complete chip closes 60 MHz | `git show v6-closes` (annotated tag on f8f9cbb); `gh run view 51655282802 --json conclusion,headSha`; `gh release download v6-closes -p tt_submission.zip` (the GDS); also `precheck_reports.zip`, `gatelevel_test_results.zip`, `GDS_logs.zip`. In `GDS_logs`, read the timing reports per corner in `runs/wokwi/60-openroad-stapostpnr`, and area and utilisation in `runs/wokwi/final/metrics.json` | gds, precheck, gl_test green; setup slow +1.574, typ +6.930, fast +10.041 ns, TNS 0; hold +0.817 / +0.500 / +0.234; DRT 0, LVS clean, antenna 0; `design__instance__area` 1,151,250 with 178,697 macros and 368,037 fill; `design__instance__utilization__stdcell` 0.587 |
 | Why the pipelined fetch was needed | `gh run view 49543666042 --json conclusion,headBranch,headSha`; same for 49557142055 and 49610252207; read the STA reports in each run's `GDS_logs` artifact | branch `v0-real`, all red; setup -3.137, -3.007, -3.79 ns |
 | CI state of main | `gh run list --branch main --limit 10` | read the conclusions; nothing here is claimed green unless it is |
-| Gate-level boot and pin replay on the `v5-closes` netlist (63,366 pin cycles) | `gh release download v5-closes -p gatelevel_test_results.zip`, then read `results.xml`: `spi_boot_pin_replay` passes, `sim_time_ns` 1,014,104 at a 16 ns clock (`test/test.py`: 16 reset clocks, then one compare per clock); the replay is zero-delay (`test/Makefile` has no SDF) | pass; (1,014,104 / 16) - 16 = 63,366 clocks |
-| All 107 program files run on the `v5-closes` netlist | `gh run view 51246724000`; method and per-program table in `docs/verification/gate-level.md` | 1,282 chip runs from 1,144 tests, 587 million clocks, every output pin equal to the model |
-| GDS and logs are kept outside CI retention | GitHub Releases `v5-closes` (the build to submit) and `v0-safe` (the first complete chip) | assets: `tt_submission`, `precheck_reports`, `GDS_logs`, `gatelevel_test_results` |
+| Gate-level boot and pin replay on the `v6-closes` netlist (63,366 pin cycles) | `gh release download v6-closes -p gatelevel_test_results.zip`, then read `results.xml`: `spi_boot_pin_replay` passes, `sim_time_ns` 1,014,104 at a 16 ns clock (`test/test.py`: 16 reset clocks, then one compare per clock); the replay is zero-delay (`test/Makefile` has no SDF) | pass; (1,014,104 / 16) - 16 = 63,366 clocks |
+| All 107 program files run on the `v6-closes` netlist | `gh run view 51680790637`; method and per-program table in `docs/verification/gate-level.md` | 1,283 chip runs from 1,145 tests, 589 million clocks, every output pin equal to the model |
+| Three programs run on the netlist with extracted delays, three corners, 60 MHz | `gh run view 51689586257`; method in `test/sdf/README.md`; repeat with `gh workflow run sdf` | 9 clean runs, 392,196 clocks, 0 mismatches, 0 timing violations; 7 planted faults caught |
+| GDS and logs are kept outside CI retention | GitHub Releases `v6-closes` (the build to submit) and `v0-safe` (the first complete chip) | assets: `tt_submission`, `precheck_reports`, `GDS_logs`, `gatelevel_test_results` |

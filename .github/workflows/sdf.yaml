@@ -1,0 +1,138 @@
+name: sdf
+# Gate-level simulation of a gds run with its extracted delays, in three corners (test/sdf/README.md).
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "gds run whose netlist and delays are simulated"
+        required: false
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+env:
+  GDS_RUN: ${{ inputs.run_id || '51655282802' }}   # default: release v6-closes
+  PDK_ROOT: ${{ github.workspace }}/pdk
+  PDK_HASH: e73adb4045731ddec21634146d536380057f6a26
+  CVC_COMMIT: 1c5e043   # github.com/cambridgehackers/open-src-cvc
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: GDS_logs
+          run-id: ${{ env.GDS_RUN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: logs
+      - run: pip install ciel -e "sw[dev]" && ciel enable --pdk-family ihp-sg13 --pdk-root "$PDK_ROOT" "$PDK_HASH"
+      - name: Build the simulator
+        run: |
+          sudo apt-get update && sudo apt-get install -y zlib1g-dev
+          git clone -q https://github.com/cambridgehackers/open-src-cvc cvc
+          git -C cvc checkout -q "$CVC_COMMIT"
+          make -C cvc/src > cvc.log 2>&1 || { tail -30 cvc.log; exit 1; }
+          mkdir kit && cp "$(find cvc -name cvc64 -type f | head -1)" kit/cvc64
+      - name: Record the pins of the programs
+        run: test/sdf/programs.sh kit/vec
+      - name: Collect netlist, delays and cell models
+        run: |
+          run=logs/runs/wokwi/final
+          cp $run/nl/*.nl.v kit/netlist.nl.v
+          for c in nom_slow_1p08V_125C nom_typ_1p20V_25C nom_fast_1p32V_m40C; do cp $run/sdf/$c/*.sdf kit/$c.sdf; done
+          for d in stdcell sram; do mkdir -p kit/pdk/sg13cmos5l_$d; cp -rL "$PDK_ROOT/ihp-sg13cmos5l/libs.ref/sg13cmos5l_$d/verilog" kit/pdk/sg13cmos5l_$d/; done
+          { echo "gds run $GDS_RUN"; echo '```'; (cd kit && sha256sum netlist.nl.v ./*.sdf vec/*.hex); echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          tar czf kit.tgz kit
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdf-kit
+          path: kit.tgz
+      - name: Static timing of the memory data pins (hold, fast corner)
+        run: |
+          run=logs/runs/wokwi/final; mkdir -p sta/lib
+          cp $run/odb/*.odb sta/final.odb; cp $run/sdc/*.sdc sta/final.sdc; cp $run/spef/nom/*.spef sta/final.spef
+          cp src/lib/*fast*.lib "$PDK_ROOT"/ihp-sg13cmos5l/libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_{256,512}x32_c2_bm_bist_fast_1p32V_m55C.lib sta/lib/
+          cp test/sdf/din_hold.tcl sta/
+          docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/sta:/w" -w /w ghcr.io/librelane/librelane:3.1.0 openroad -exit din_hold.tcl > din_hold.rpt 2>&1 || { tail -20 din_hold.rpt; exit 1; }
+          grep -c slack din_hold.rpt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sdf-sta
+          path: din_hold.rpt
+
+  sdf:
+    needs: prepare
+    name: ${{ matrix.corner }} ${{ matrix.program }} ${{ matrix.fault }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        corner: [slow, typ, fast]
+        program: [spi, i2c, both]
+        fault: [none]
+        include:
+          # Faults that must be noticed.
+          - {corner: slow, program: spi, fault: late-memory, plant: "core.imem0 12000", expect: fail}
+          - {corner: slow, program: spi, fault: late-clock, plant: "clkbuf_leaf_187_clk_regs 3500", expect: fail}
+          - {corner: typ, program: spi, fault: late-clock, plant: "clkbuf_leaf_187_clk_regs 2500", expect: fail}
+          - {corner: fast, program: spi, fault: late-clock, plant: "clkbuf_leaf_187_clk_regs 1500", expect: fail}
+          # A delay that fits into the slack of its paths must do no harm.
+          - {corner: slow, program: spi, fault: late-memory-within-slack, plant: "core.imem0 8000"}
+          # Shorter clock periods, until the chip fails.
+          - {corner: slow, program: spi, fault: fast-clock, periods: "12000 11000 10000 9000 8000 7000"}
+          - {corner: typ, program: spi, fault: fast-clock, periods: "9000 8000 7000 6000 5000 4000"}
+          - {corner: fast, program: spi, fault: fast-clock, periods: "9000 7000 6000 5000 4000 3000"}
+          # Diagnosis of two violations in an earlier attempt (see README.md).
+          - {corner: fast, program: both, fault: placeholder-limits, expect: fail}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdf-kit
+      - name: Simulate
+        env:
+          EXPECT: ${{ matrix.expect || 'pass' }}
+          PLANT: ${{ matrix.plant }}
+          PERIODS: ${{ matrix.periods }}
+          CORNER: ${{ matrix.corner }}
+          PROGRAM: ${{ matrix.program }}
+          FAULT: ${{ matrix.fault }}
+        run: |
+          tar xzf kit.tgz; export CVC=$PWD/kit/cvc64
+          early=(); [ "$CORNER" = fast ] && early=(--early)
+          plant=(); [ -n "$PLANT" ] && read -ra p <<< "$PLANT" && plant=(--plant "${p[@]}")
+          python3 test/sdf/prep.py kit/netlist.nl.v kit/nom_"$CORNER"_*.sdf kit/pdk work "${early[@]}" "${plant[@]}"
+          [ "$FAULT" = placeholder-limits ] && python3 test/sdf/placeholder.py work
+          vec=kit/vec/$PROGRAM.hex; ok=0
+          {
+            if [ -n "$PERIODS" ]; then
+              # EXPECT=fail succeeds as soon as a period is too short; stop there.
+              ok=1
+              for t in $PERIODS; do EXPECT=fail test/sdf/run.sh work "$vec" "+T=$t" && { ok=0; break; }; done
+            else
+              time test/sdf/run.sh work "$vec" || ok=1
+            fi
+            grep -h -A1 '\[566\]' work/run-*.log | head -40 || true
+          } > result.txt 2>&1
+          cat result.txt
+          { echo "**$CORNER, $PROGRAM, fault: $FAULT**"; echo '```'; cat result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$ok"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sdf-${{ matrix.corner }}-${{ matrix.program }}-${{ matrix.fault }}
+          path: |
+            result.txt
+            work/run-*.log
+            work/counts.json

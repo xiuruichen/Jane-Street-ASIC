@@ -1,7 +1,7 @@
 """Solight TE44 frame (``solight_te44_tx.pasm``): pin-level check against an independent encoder, and decode by rtl_433.
 
-Runs on a 1 MHz pretend clock (divider 4 clks = one 4 us tick). The real program at 60 MHz has a divider of 240 clks
-(asserted below). rtl_433 is found by the ``RTL433`` environment variable or on PATH; without it the oracle tests skip,
+Runs on a 1 MHz pretend clock (a 12 us tick is exactly 12 clks). The real program at 60 MHz has a divider of 720 clks
+(asserted below). The expected gaps are the ones that rtl_433 publishes for this sensor. rtl_433 is found by the ``RTL433`` environment variable or on PATH; without it the oracle tests skip,
 and with ``LYREBIRD_REQUIRE_ORACLES=1`` they fail."""
 import json
 import os
@@ -16,9 +16,8 @@ from fw_helpers import Bench, build, ticks_clks
 from lyrebird.asm import assemble
 
 PRETEND_FCLK = 1_000_000
-TOL_US = 16
-MARK_BIT = 516              # 129 ticks: mark, then the jmp that picks the gap
-MARK_ROW = 512              # 128 ticks: row separator mark
+TOL_US = 4
+MARK = 516                  # not published; the decoder reads only the gaps
 GAP = {0: 972, 1: 1932}     # PPM: the gap after a mark is the bit
 ROW_GAP = 3880              # row separator gap (rtl_433: 3000..6000 us ends a row)
 ROWS = 4
@@ -27,7 +26,7 @@ END_GAP = 8000              # open final gap for the decoder
 PAYLOADS = [
     (0x5A, 0x80, 0xD7),     # id 90, battery ok, channel 1, 21.5 C
     (0xC3, 0x90, 0x3A),     # id 195, battery ok, channel 2, 5.8 C
-    (0x21, 0x2F, 0xDD),     # id 33, channel 3, -35 C (12-bit two's complement)
+    (0x21, 0x2F, 0xDD),     # id 33, channel 3, -3.5 C (12-bit two's complement)
 ]
 SRC = Path(__file__).resolve().parents[1] / "firmware" / "solight_te44_tx.pasm"
 
@@ -61,8 +60,8 @@ def expected_pairs(rows):
     pairs = []
     for p in rows:
         for bit in row_bits(p):
-            pairs.append((MARK_BIT, GAP[bit]))
-        pairs.append((MARK_ROW, ROW_GAP))
+            pairs.append((MARK, GAP[bit]))
+        pairs.append((MARK, ROW_GAP))
     return pairs
 
 
@@ -119,14 +118,10 @@ def cached(key, p, faults=()):
 
 
 def pin_ok(got, exp):
-    if len(got) < len(exp):
+    """Every mark and gap against the published widths. Only the very last gap is open (None)."""
+    if len(got) != len(exp):
         return False
-    for i, ((gm, gs), (em, es)) in enumerate(zip(got, exp)):
-        if abs(gm - em) > TOL_US:
-            return False
-        if i < len(exp) - 1 and abs(gs - es) > TOL_US:
-            return False
-    return True
+    return all(abs(gm - em) <= TOL_US and (gs is None or abs(gs - es) <= TOL_US) for (gm, gs), (em, es) in zip(got, exp))
 
 
 @pytest.fixture(scope="session")
@@ -167,14 +162,13 @@ FAULTS = {
     "CRC prefix missing": [("    mov osr, y\n", "    mov osr, null\n")],
     "CRC never fed": [("    crc enable\n", "")],
     "bit order swapped (LSB first)": [("out_shift_right=0", "out_shift_right=1")],
-    "zero gap too long (reads as 1)": [("a_zero:\n    set pins, 0 [16]\n",
-                                        "a_zero:\n    set pins, 0 [16]\n" + "    nop [31]\n" * 8)],
-    "one payload bit missing": [("    set y, 27", "    set y, 26")],
+    "zero gap too long (reads as 1)": [("zero:\n    set pins, 0 [31]", "zero:\n    set pins, 0 [31]\n    nop [31]\n    nop [31]")],
+    "one bit missing in each part": [("pull_thresh=28", "pull_thresh=27")],
 }
 
 
-def test_real_divider_is_four_us_tick():
-    assert ticks_clks(build("solight_te44_tx.pasm")) == 240
+def test_real_divider_is_a_12_us_tick():
+    assert ticks_clks(build("solight_te44_tx.pasm")) == 720
 
 
 @pytest.mark.parametrize("p", PAYLOADS)
@@ -201,3 +195,12 @@ def test_fault_rejected_by_rtl433(rtl433, tmp_path, fault):
     p = PAYLOADS[0]
     recs = decode(rtl433, cached("f", p, (fault,)), tmp_path)
     assert not any(rec_ok(r, p) for r in recs), recs
+
+
+def test_a_flipped_check_bit_is_rejected_by_rtl433(rtl433, tmp_path):
+    p = PAYLOADS[0]
+    pairs = list(cached("ok", p))
+    for row in range(ROWS):
+        i = 38 * row + 35                                              # the last CRC bit
+        pairs[i] = (pairs[i][0], GAP[0] if pairs[i][1] > 1452 else GAP[1])
+    assert not decode(rtl433, pairs, tmp_path)

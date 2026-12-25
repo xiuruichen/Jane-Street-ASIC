@@ -1,9 +1,11 @@
 """Fine Offset WH2 frame (``wh2_tx.pasm``): pin-level check against an independent encoder, and decode by rtl_433.
 
-The run uses a 1 MHz pretend clock (``FCLK 1000000``: the divider is an exact 4 clks = 4 us tick), so one clk is one
-microsecond and widths are read in us directly. The real program at 60 MHz has a divider of 240 clks (asserted below).
+The run uses a 1 MHz pretend clock (``FCLK 1000000``: a 20 us tick is exactly 20 clks), so one clk is one microsecond and
+widths are read in us directly. The real program at 60 MHz has a divider of 1200 clks (asserted below). The expected widths
+are the ones that rtl_433 publishes for this sensor, not measurements of the program.
 rtl_433 is found by the ``RTL433`` environment variable or on PATH; without it the oracle tests skip, and with
 ``LYREBIRD_REQUIRE_ORACLES=1`` they fail."""
+import json
 import os
 import shutil
 import subprocess
@@ -16,11 +18,10 @@ from fw_helpers import Bench, build, ticks_clks
 from lyrebird.asm import assemble
 
 PRETEND_FCLK = 1_000_000
-TICK_US = 4
-TOL_US = 16
+TOL_US = 4
 MARK = {1: 544, 0: 1524}
 SPACE = 1036
-FRAME_END = 3212            # measured last space: 1036 + gap loop + loop-exit ticks
+RESET_US = 1200             # rtl_433 ends a frame at a space longer than this
 PAYLOADS = [
     (0x4B, 0x12, 0x34, 0x56),   # id 177, 56.4 C, 86 %
     (0x43, 0x00, 0xF6, 0x3C),   # id 48, 24.6 C, 60 %
@@ -40,16 +41,13 @@ def crc8(data) -> int:
 
 
 def expected_pairs(payloads):
-    """Independent encoder: (mark_us, space_us) per bit, frames back to back. The last space of a frame is FRAME_END."""
+    """Independent encoder: (mark_us, space_us) per bit, frames back to back. None = the space that ends a frame."""
     pairs = []
     for p in payloads:
         bits = [1] * 8 + [(byte >> (7 - i)) & 1 for byte in p for i in range(8)]
         bits += [(crc8(p) >> (7 - i)) & 1 for i in range(8)]
         for k, bit in enumerate(bits):
-            space = FRAME_END if k == len(bits) - 1 else SPACE
-            if k == 39:  # last data bit: firmware runs CRC setup ticks inside this space (~20 us)
-                space = SPACE + 20
-            pairs.append((MARK[bit], space))
+            pairs.append((MARK[bit], None if k == len(bits) - 1 else SPACE))
     return pairs
 
 
@@ -107,19 +105,15 @@ def cached(key, payloads, faults=()):
 
 
 def pin_ok(got, exp):
-    if len(got) < len(exp):
+    """Every mark and space against the published widths; a space of None is a frame end, which must pass the reset gap."""
+    if len(got) != len(exp):
         return False
-    for i, ((gm, gs), (em, es)) in enumerate(zip(got, exp)):
+    for (gm, gs), (em, es) in zip(got, exp):
         if abs(gm - em) > TOL_US:
             return False
-        if i < len(exp) - 1 and abs(gs - es) > TOL_US:
+        if gs is not None and (gs <= RESET_US if es is None else abs(gs - es) > TOL_US):
             return False
     return True
-
-
-def rtl433_lines(pairs):
-    """Pulse-file pairs; the open final gap is set to the frame-end gap the program makes."""
-    return [(m, FRAME_END if s is None else s) for m, s in pairs]
 
 
 @pytest.fixture(scope="session")
@@ -134,10 +128,9 @@ def rtl433():
 
 def decode(exe, pairs, tmp_path):
     f = tmp_path / "wh2.ook"
-    lines = [";ook 1 pulses", ";samplerate 250000"] + [f"{m} {s}" for m, s in rtl433_lines(pairs)] + [";end"]
+    lines = [";ook 1 pulses", ";samplerate 250000"] + [f"{m} {s or 4000}" for m, s in pairs] + [";end"]
     f.write_text("\n".join(lines) + "\n")
     out = subprocess.run([exe, "-r", str(f), "-R", "18", "-F", "json"], capture_output=True, text=True, timeout=120)
-    import json
     return [json.loads(x) for x in out.stdout.splitlines() if x.startswith("{")]
 
 
@@ -151,27 +144,26 @@ FAULTS = {
     "CRC-16 polynomial": [("crc_a=CRC8_MAXIM", "crc_a=CRC16_USB")],
     "CRC never fed": [("    crc enable\n", "")],
     "bit order swapped (LSB first)": [("out_shift_right=0", "out_shift_right=1")],
-    "1 mark 256 us late": [("    jmp dsp\n", "    nop [31]\n    nop [31]\n    jmp dsp\n")],
-    "one data bit missing": [("    set y, 31                       ; 32 data bits",
-                              "    set y, 30                       ; 32 data bits")],
+    "mark of a 1 is 340 us too long": [("    jmp space\n", "    nop [16]\n    jmp space\n")],
+    "one check bit missing": [("    out null, 24 [10]", "    out null, 25 [10]")],
 }
 
 
-def test_real_divider_is_four_us_tick():
-    assert ticks_clks(build("wh2_tx.pasm")) == 240
+def test_real_divider_is_a_20_us_tick():
+    assert ticks_clks(build("wh2_tx.pasm")) == 1200
 
 
 @pytest.mark.parametrize("p", PAYLOADS)
 def test_pin_widths_match_independent_encoder(p):
     got = measured_pairs(run_pair([p, p]))
-    assert len(got) == 96 and pin_ok(got, expected_pairs([p, p])), got[:12]
+    assert pin_ok(got, expected_pairs([p, p])), got[:12]
 
 
 @pytest.mark.parametrize("p", PAYLOADS)
 def test_rtl433_decodes_every_field(rtl433, tmp_path, p):
     pairs = cached("ok", (p, p))
     recs = decode(rtl433, pairs, tmp_path)
-    assert recs, "rtl_433 decoded nothing"
+    assert len(recs) == 2, recs                                      # both frames
     exp = expected_fields(p)
     for r in recs:
         assert r["model"] == exp["model"]
@@ -193,3 +185,12 @@ def test_fault_rejected_by_rtl433(rtl433, tmp_path, fault):
     p = PAYLOADS[0]
     recs = decode(rtl433, cached("f", (p, p), (fault,)), tmp_path)
     assert not recs, (fault, recs)
+
+
+def test_a_flipped_check_bit_is_rejected_by_rtl433(rtl433, tmp_path):
+    p = PAYLOADS[0]
+    pairs = list(cached("ok", (p, p)))
+    for last in (47, 95):
+        mark, space = pairs[last]
+        pairs[last] = (MARK[0] if mark < 1000 else MARK[1], space)
+    assert not decode(rtl433, pairs, tmp_path)

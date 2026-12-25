@@ -1,161 +1,69 @@
-; Solight TE44 / TE66, EMOS E0107T temperature sensor frame (433.92 MHz OOK), pulse-distance coded (PPM), with CRC-8.
+; Solight TE44 / TE66, EMOS E0107T temperature sensor frame (433.92 MHz OOK), pulse-distance coded, with CRC-8.
 ;
-; Instructions : 128 (of 256)
-; Engines/pins : 1 engine. RF output PIN = P14 (SET PINS), idle low, high = mark. Line coder sink = P15 (CRC taps only).
-; Protocol     : rows of 37 bits, sent MSB first. Each bit is a mark (516 us) followed by a gap: 0 = 972 us, 1 = 1932 us.
-;                A row is b0 (id), b1 (battery, channel, temp high nibble), b2 (temp low byte), 1111, CRC-8 (8 bits),
-;                then a 0 bit (separator). The row ends with a 512 us mark and a 3880 us gap.
-; Host         : one 32-bit TX word per row: b0 b1 b2 in bits [31:8], 0xF0 in bits [7:0] (its 1111 nibble is sent, its 0000
-;                pad is not). The engine adds the CRC and the separator. The host pushes one word per row.
-; CRC          : crc_a = CRC8_MAXIM (poly 0x31, init 0). The protocol CRC starts at 0x6c, so the engine first feeds one
-;                virtual prefix byte PREFIX (crc8(PREFIX) = 0x6c), then the 32 bits b0 b1 b2 0xF0. The wire CRC is the
-;                raw register: `in crc, 8` then `mov osr, ::isr` gives MSB-first wire order.
-; Timing       : tick = 4 us (div 240 clks at 60 MHz). Bit mark 129 ticks (516 us), separator mark 128 ticks (512 us).
-;                Bit gap tuned to 972 us (0) and 1932 us (1). Row gap tuned to 3880 us (measured on the wire). rtl_433 has no PPM tolerance: a gap under 1452 us is 0, 1452..3000 us is 1.
-; Assumptions  : (1) the host pushes one word per row and keeps pushing while the device is on; (2) PREFIX is a protocol
-;                constant (the same for every device), not a key.
-; Oracle       : rtl_433 25.12 decoder id 85 (solight_te44.c, "Solight TE44/TE66, EMOS E0107T, NX-6876-917"): row 37 bits,
-;                const 1111, CRC-8 residue zero with init 0x6c. Source: rtl_433 src/devices/solight_te44.c, tag 25.12.
+; Instructions : 43 (of 256)
+; Engines/pins : 1 engine. RF = P14 (SET pin), idle low, high = carrier on. The line coder drives P15: it only feeds the CRC.
+; Protocol     : a row is 37 bits, MSB first: id (8), battery and channel (4), temperature (12), 1111, CRC-8 (8), 0. Each bit
+;                is a mark and then a gap: 972 us for a 0, 1932 us for a 1. A last mark and a 3880 us gap end the row. A
+;                receiver wants the same row at least three times.
+; Host         : one 32-bit TX word per row: the 24 data bits, then 0xF0. The engine adds the CRC and the last 0.
+; CRC          : poly 0x31, start value 0x6C, over the word above. crc_a = CRC8_MAXIM starts at 0, so the engine feeds
+;                the byte PREFIX first: it takes the register from 0 to 0x6C. `in crc` returns the register bit-reversed
+;                and `mov osr, ::isr` turns it back.
+; Timing       : tick = 12 us (divider 720 at 60 MHz). Mark 516 us, gaps exactly 972 and 1932 us, row gap 3876 us.
+; Structure    : one bit loop sends two parts. pull_thresh = 28, so `jmp osre` ends the 28 data bits, and also the CRC and
+;                the last 0, which start with 19 bits already counted as shifted out. Y = parts left.
+; Oracle       : rtl_433 25.12, decoder 85 (solight_te44.c), and an encoder written in the test.
 .define PIN 14
 .define FCLK 60000000
 .define PREFIX 43
-
-.config { set_base=PIN set_count=1 out_shift_right=0 div=FCLK / 250000 crc_a=CRC8_MAXIM }
-
+.config { set_base=PIN set_count=1  out_base=PIN+1 out_count=1  out_shift_right=0 in_shift_right=0 pull_thresh=28
+          div=FCLK*3/250000  crc_a=CRC8_MAXIM }
     set pindirs, 1
     set pins, 0
     cfg coder_tx mode=nrz idle en
 row:
     pull block
-    mov x, osr
+    mov isr, osr                    ; keep the row
     crc reset
     crc enable
     set y, PREFIX
     mov osr, y
     out null, 24
-    out line, 8
-    mov osr, x
+    out line, 8                     ; start value 0x6C
+    mov osr, isr
     out line, 32
     crc disable
+    mov osr, isr                    ; part 1: 28 data bits
+    set y, 1
+bit:
+    set pins, 1 [31]                ; mark: 43 ticks
+    nop [8]
+    out x, 1
+    jmp !x zero
+    set pins, 0 [31]                ; a 1 has 80 ticks more gap than a 0
+    nop [31]
+    nop [15]
+zero:
+    set pins, 0 [31]                ; 81 ticks up to the next mark, on every path
+    nop [31]
+    jmp osre next
+    nop [14]
+    jmp bit
+next:
+    jmp y-- check
+    nop [14]
+    set pins, 1 [31]                ; last mark: 43 ticks
+    nop [10]
+    set pins, 0 [20]
+    set y, 7 [15]
+gap:
+    nop [31]
+    jmp y-- gap
+    jmp row
+check:
     mov isr, null
     in crc, 8
-    mov osr, x
-    out x, 1
-    set y, 27                       ; a: 28 payload bits b0 b1 b2 1111
-a_mark:
-    set pins, 1 [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    jmp !x a_zero
-a_one:
-    set pins, 0 [0]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [29]
-    out x, 1
-    jmp y--, a_mark
-    jmp b_start
-a_zero:
-    set pins, 0 [16]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    out x, 1
-    jmp y--, a_mark
-    jmp b_start
-b_start:
+    in null, 19
     mov osr, ::isr
-    out null, 24
-    out x, 1
-    set y, 8   ; b: 8 CRC bits + separator 0
-b_mark:
-    set pins, 1 [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    jmp !x b_zero
-b_one:
-    set pins, 0 [0]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [29]
-    out x, 1
-    jmp y--, b_mark
-    jmp sep
-b_zero:
-    set pins, 0 [16]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    out x, 1
-    jmp y--, b_mark
-    jmp sep
-sep:
-    set pins, 1 [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    set pins, 0 [10]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    nop [31]
-    jmp row
+    out null, 19 [9]                ; part 2: the CRC and a 0, nine bits left before the threshold
+    jmp bit

@@ -422,7 +422,7 @@ def blif(path, prob, seqn):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    xmode = a[a.index("--x") + 1] if "--x" in a else "free"
+    xmode = a[a.index("--x") + 1] if "--x" in a else "0"
     main, reset, info, _ = build(a[0], a[1], a[2], xmode)
     print("state:", dict(info))
     res = {}

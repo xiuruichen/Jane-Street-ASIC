@@ -1,4 +1,4 @@
-"""Plant faults in the final netlist. Each must make the proof fail, at exactly the obligations named here in advance.
+"""Plant faults in the final netlist. Each must make the proof fail, at exactly the obligations listed here.
 
 usage: controls.py NETLIST GOLD.json WORKDIR gate.sh...   (called by run.sh)
 
@@ -68,9 +68,9 @@ FAULTS = [
     ("swapped cell: a NOR2 becomes a NAND2", lambda t: retype(t, "_29540_", "sg13cmos5l_nor2_1", "sg13cmos5l_nand2_1"),
      {f"flop: {E1}smask_sh_q[4].D"}),
     ("swapped inputs A0 and A1 of a multiplexer", lambda t: swap(t, "_32412_", "A0", "_32412_", "A1"),
-     {f"flop: {E1}crc_poly_w[9].D"}),
+     {f"flop: {E1}u_crc_core.poly[9].D"}),
     ("stuck net: one gate input at 1", lambda t: tie(t, "_29502_", "A1", "1'b1"),
-     {f"flop: {H}u_regs.g_e[1].u_regs.tx_base_q[7].D"}),
+     {f"flop: {H}u_regs.g_e[1].u_regs.tx_base_q[8].D"}),
     ("two flops with each other's D", lambda t: swap(t, "_57230_", "D", "_57046_", "D"),
      {f"flop: {E1}u_txf.mem[1][30].D", f"flop: {E0}u_txf.mem[0][6].D"}),
     ("data memory address bits 2 and 3 swapped", lambda t: swap_address(t, "\\core.dmem", 2, 3),
@@ -78,7 +78,7 @@ FAULTS = [
     ("one bit of the recoded state register stuck at 0", lambda t: tie(t, "_55105_", "D", "1'b0"),
      {f"one-hot register: {H}u_spi.cur_q[1].D", "invariant: one-hot register stays one-hot"}),
     ("a duplicated flop loads something else", lambda t: tie(t, "_56886_", "D", "_00879_"),
-     {f"invariant: copy _00002_ of {E0}u_rxf.rd_q"}),
+     {f"invariant: copy _00002_ of {E0}u_rxf.rd_q[0]"}),
     ("the reset pin of one flop at 0", lambda t: tie(t, "_55492_", "RESET_B", "1'b0"),
      {"flop reset pin: core.u_chip.ring_cfg[9].RESET_B"}),
     ("one flop on another clock", lambda t: tie(t, "_55417_", "CLK", "_00002_"),
@@ -111,7 +111,7 @@ def main():
         r = subprocess.run([*gate, f"{d}/netlist.v", d], capture_output=True, text=True)
         log = r.stdout + r.stderr
         if r.returncode == 0:
-            r = subprocess.run([sys.executable, "-I", f"{HERE}/miter.py", gold, f"{d}/gate.json", state_map, d],
+            r = subprocess.run([sys.executable, "-I", f"{HERE}/miter.py", gold, f"{d}/gate.json", state_map, d, "--x", "0"],
                                capture_output=True, text=True)
             log += r.stdout + r.stderr
         if isinstance(want, str):

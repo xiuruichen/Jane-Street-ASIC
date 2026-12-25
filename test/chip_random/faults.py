@@ -115,7 +115,7 @@ def try_fault(binary: Path, name: str, seeds: int) -> dict:
 
 
 def try_leak(binary: Path, name: str, pairs: int) -> dict:
-    caught = [s for s in range(pairs) if run_pair(binary, s, 100)[0]["leak"]]
+    caught = [s for s in range(pairs) if run_pair(binary, s, 100, model=False)[0]["leak"]]
     return dict(name=name, pairs=pairs, pairs_that_show_it=len(caught), first=caught[0] if caught else None)
 
 

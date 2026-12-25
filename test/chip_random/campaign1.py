@@ -55,7 +55,10 @@ def check_b(fb: FamilyB, out) -> tuple[int, dict]:
                 k = max(0, (len(fr.rises) - 8 * fr.hdr_len) // 32)
             exp[fr.route, fr.eng] += fr.words_in[:k]
         elif fr.kind == "RX_POP":
-            got[fr.eng] += read_words(out, fr)
+            words = read_words(out, fr)
+            if fr.unf_read and read_words(out, fr.unf_read)[0] & fr.unf_mask:
+                words = []      # the chip reported that this pop found nothing
+            got[fr.eng] += words
     bad = 0
     for (e, src), want in exp.items():
         bad += [w for w in got[e] if w >> 8 & 1 == src] != want
@@ -72,13 +75,15 @@ def check_b(fb: FamilyB, out) -> tuple[int, dict]:
 
 def case_b(seed: int, steps: int) -> Case:
     fb = FamilyB(seed, steps=steps, guard=seed % 4 == 0)
-    return Case("B", seed, fb.run(), lambda out: check_b(fb, out))
+    b = fb.run()
+    return Case("B", seed, b, lambda out: check_b(fb, out), dict(drains=fb.drains, drain_retries=fb.drain_rounds))
 
 
 def case_s(seed: int, trials: int) -> Case:
-    fb = FamilyB(seed, abort_p=0, layout=[(0, 0), (0, 0), (0, 0), (100, 9)], div={0: 100, 1: 2}, fixed_sck=(2, 2))
+    # engine 0 needs at least two ticks for a word. The aimed host frame takes 206 clks, so two ticks must take longer.
+    fb = FamilyB(seed, abort_p=0, layout=[(0, 0), (0, 0), (0, 0), (100, 9)], div={0: 110, 1: 2}, fixed_sck=(2, 2))
     b = fb.run_sweep(trials)
-    return Case("S", seed, b, lambda out: check_b(fb, out), dict(same_clk_pushes=fb.both))
+    return Case("S", seed, b, lambda out: check_b(fb, out), dict(same_clk_pushes=fb.both, drains=fb.drains, drain_retries=fb.drain_rounds))
 
 
 def random_word(r: random.Random) -> int:

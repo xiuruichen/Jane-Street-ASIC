@@ -2,6 +2,8 @@
 
 Family B (forwarding, scoreboard): engine 0 echoes its TX words to its RX, or chains them into engine 1 (RX_DEST=1).
 Engine 1 echoes its words to its RX and writes each word's low byte to P0-P7, strobing P13 after each one.
+Before it chains, unchains or reloads, the host empties the engines with the procedure of docs/host.md ("Emptying an
+engine before a change"): SPI commands and reads only, no model state.
 The scoreboard knows which words each host push puts in front of the echo engines, in order. It checks the words the
 host reads back and the strobed pin bytes against that list, from the RTL outputs only. The model is used only as a
 flow-control oracle: the host never pushes into a full ring and never pops more than the ring holds.
@@ -18,7 +20,9 @@ import random
 from lyrebird.asm import assemble
 from lyrebird.regmap import config_words
 
-from bench import Bench, Frame, eng_reg, TX_BASE, TX_SIZE, RX_BASE, RX_SIZE, RX_DEST
+from bench import (Bench, Frame, eng_reg, TX_BASE, TX_SIZE, RX_BASE, RX_SIZE, RX_DEST, PC, STATE, TX_COUNT, RX_COUNT,
+                   G_ERR_FLAGS)
+from run import read_words
 
 ECHO0 = """
 .config {{ div={div} }}
@@ -84,6 +88,7 @@ class FamilyB:
         self.abort_p = abort_p
         self.b = Bench(seed, peer_ui=self.rng.random() < 0.5, peer_uio=False, min_csn_high=1)
         self.chain = False
+        self.drains = self.drain_rounds = 0
         self.guard = guard          # write all of DMEM first and read back every word outside the rings at the end
         self.guard_mem: list[int] = []
         self.guard_reads: list[Frame] = []
@@ -135,27 +140,60 @@ class FamilyB:
         held = 0 if s["waits"] and s["tx_fifo"] == 0 and s["rx_fifo"] == 0 else 1
         return self.tx_space(1) - s["tx_count"] - s["rd_pend"] - s["tx_fifo"] - s["rx_fifo"] - held
 
-    def quiet(self, e: int) -> bool:
-        s = self.st(e)
-        # a word may still be on its way: read from the TX ring, or in the RX FIFO waiting for a slot into the RX ring
-        moving = s["rd_pend"] or s["rx_fifo"]
-        return s["tx_count"] == 0 and s["tx_fifo"] == 0 and s["waits"] and s["hostq"] == 0 and not moving
+    # --- the host procedure "Emptying an engine before a change" of docs/host.md: SPI commands and reads only ------
+    def host_reads(self, addr: int, n: int = 1) -> list[int]:
+        """Register values as the host sees them on MISO. (In a run without lockstep errors these are the RTL's bits.)"""
+        return read_words(self.b.exp, self.b.read_reg(addr, n, **self.sck))
 
-    def settle_all(self, limit: int = 300000) -> None:
-        """Pop both engines' RX until both TX are empty and both wait on pull. Pops are real host reads."""
-        n = 0
+    def pop_all(self, e: int) -> None:
+        """Pop until engine e's RX side is empty. With a ring the count tells; without one, host_unf does."""
+        b, unf = self.b, 1 << 8 + e
+        if self.layout[2 * e + 1][1]:
+            while n := self.host_reads(eng_reg(e, RX_COUNT))[0]:
+                self.pop(e, min(n, self.rng.randint(1, 4)))
+            return
         while True:
-            for e in (0, 1):
-                if self.chain and e == 0:
-                    continue        # engine 0 RX is not used while chaining (unspecified for FIFO mode)
-                while self.rx_avail(e):
-                    self.pop(e, min(self.rx_avail(e), self.rng.randint(1, 4)))
-            if self.quiet(0) and self.quiet(1) and not self.rx_avail(1) and (self.chain or not self.rx_avail(0)):
+            b.write_reg(G_ERR_FLAGS, [unf], **self.sck)
+            fr = b.rx_pop(e, 1, **self.sck)
+            fr.unf_mask = unf
+            fr.unf_read = b.read_reg(G_ERR_FLAGS, 1, **self.sck)     # the scoreboard drops the word if this says so
+            if read_words(b.exp, fr.unf_read)[0] & unf:
                 return
-            self.b.idle(1)
-            n += 1
-            if n > limit:
-                raise RuntimeError(f"seed {self.seed}: engines did not settle")
+
+    def drain(self, e: int) -> None:
+        """Leaves engine e halted with no word in its TX ring, FIFOs, OSR or ISR. Its RX words have been popped, or,
+        while engine 0 is chained, are on their way into engine 1."""
+        b = self.b
+        for n in range(5000):
+            for k in (0, 1):
+                if not (self.chain and k == 0):
+                    self.pop_all(k)             # an engine that cannot push does not get back to its `pull`
+            if self.host_reads(eng_reg(e, TX_COUNT))[0]:
+                continue
+            b.idle(2 * self.div[e] + 8)         # the last word has left the ring: let `pull` run once more
+            b.ctrl(halt=1 << e, **self.sck)
+            pc = self.host_reads(eng_reg(e, PC))[0]
+            if pc == self.pull_at[e] and self.host_reads(eng_reg(e, STATE))[0] & 2:
+                if not (self.chain and e == 0):
+                    self.pop_all(e)
+                self.drain_rounds += n
+                return
+            b.ctrl(run=1 << e, **self.sck)
+        raise RuntimeError(f"seed {self.seed}: engine {e} did not get empty")
+
+    def settle_all(self) -> None:
+        """Empty both engines and leave them halted. The end is checked against the model, which is not used to wait."""
+        self.drain(0)
+        self.drain(1)
+        if self.chain:          # up to two words were still in engine 0's RX FIFO
+            self.b.ctrl(run=2, **self.sck)
+            self.drain(1)
+        self.drains += 1
+        for e in (0, 1):
+            s, eng = self.st(e), self.b.chip.engines[e]
+            left = {k: s[k] for k in ("rd_pend", "tx_count", "tx_fifo", "rx_count", "rx_fifo", "hostq") if s[k]}
+            if left or not s["waits"]:
+                raise RuntimeError(f"seed {self.seed}: the host procedure left a word in engine {e}: {left} pc {eng.pc}")
 
     # --- host ops -------------------------------------------------------------
     def _abort(self, total: int) -> dict:
@@ -177,16 +215,14 @@ class FamilyB:
 
     def set_chain(self, on: bool) -> None:
         self.settle_all()
-        b = self.b
-        b.ctrl(halt=1)
-        b.write_reg(eng_reg(0, RX_DEST), [1 if on else 0xF])
-        b.ctrl(run=1)
+        self.b.write_reg(eng_reg(0, RX_DEST), [1 if on else 0xF])
+        self.b.ctrl(run=3)
         self.chain = on
 
     def reload_e1(self) -> None:
         self.settle_all()
         b = self.b
-        b.ctrl(halt=2)
+        b.ctrl(run=1)
         words, _ = program(ECHO1, div=self.div[1])
         b.write_imem(1, 0, words)
         b.ctrl(restart=2)
@@ -260,6 +296,7 @@ class FamilyB:
             self.push(1, 1, lead=2)
             b.probe = None
             self.settle_all()
+            b.ctrl(run=3)
         b.idle(20)
         return b
 

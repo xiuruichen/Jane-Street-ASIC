@@ -10,6 +10,12 @@
          running engines, so that pairs of them fall into the same clk. Lockstep only. The program counts how often
          each pair occurred and fails if one never did.
 
+  step   a halted engine is stepped, then restarted and stepped by one command: that step must run address 0.
+  change words are pushed and, 0 to 200 clks later, the host empties the engines with the procedure of docs/host.md
+         ("Emptying an engine before a change") and chains, unchains or reloads. No word may be lost or go elsewhere.
+  early  the same changes without that procedure: a word goes to the new destination, or a restart discards it, as
+         docs/host.md says, and nothing else happens. The program fails if no seed showed either.
+
 usage: directed.py BIN [--seeds N] [--trials N] [--json FILE]
 """
 from __future__ import annotations
@@ -23,9 +29,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from bench import Bench, eng_reg, DIV, PIN_SET, G_IRQ_FLAGS, TX_BASE, TX_SIZE, RX_BASE, RX_SIZE  # noqa: E402
-from campaign1 import Case, report, tally, verdict  # noqa: E402
-from plan import program  # noqa: E402
+from bench import Bench, eng_reg, DIV, PIN_SET, G_IRQ_FLAGS, TX_BASE, TX_SIZE, RX_BASE, RX_SIZE, RX_DEST  # noqa: E402
+from campaign1 import Case, check_b, report, tally, verdict  # noqa: E402
+from plan import FamilyB, program  # noqa: E402
 from run import read_words  # noqa: E402
 
 from lyrebird.isa import Cond, Instr, Op, SetDst, WaitSrc, encode  # noqa: E402
@@ -171,13 +177,28 @@ BUSY = """
 """
 
 
+# the same loop with its state on two pins, so that lockstep sees in which order the slots served RX and TX
+BUSY_PINS = """
+.config {{ div={div} set_base={pin} set_count=2 side_base={pin} }}
+.side_set 2
+    set pindirs, 3 side 0
+.wrap_target
+    pull block side 1
+    mov isr, osr side 0
+    push block side 2
+    push block side 3
+    push block side 2
+.wrap
+"""
+
+
 def case_busy(seed: int, rounds: int = 5) -> Case:
     r = random.Random(seed)
     b = Bench(seed)
     b.idle(seed % 3)
     b.ctrl(halt=3, **FAST)
-    words, cfg = program(BUSY, div=2)
     for e, tx, rx in ((0, 0, 60), (1, 260, 320)):       # engine 1's RX ring ends at 512
+        words, cfg = program(BUSY_PINS, div=2, pin=4 * e)
         b.write_imem(e, 0, words, **FAST)
         for off, val in [*config_words(cfg), (TX_BASE, tx), (TX_SIZE, 60), (RX_BASE, rx), (RX_SIZE, 192)]:
             b.write_reg(eng_reg(e, off), [val], **FAST)
@@ -202,6 +223,35 @@ def case_busy(seed: int, rounds: int = 5) -> Case:
             got[fr.eng] += read_words(out, fr)
         return sum(got[e] != want[e] for e in (0, 1)), dict(busy_words_checked=len(want[0]) + len(want[1]))
     return Case("busy", seed, b, check)
+
+
+# ---------------------------------------------------------------------------------------------------------- step
+def case_step(seed: int, rounds: int = 25) -> Case:
+    """A halted engine is stepped a few times, then restarted and stepped by one CTRL command. docs/host.md: the restart
+    comes first, so that step runs address 0 and not the instruction the engine stood at."""
+    r = random.Random(seed ^ 0x57E9)
+    b = Bench(seed)
+    b.idle(seed % 3)
+    b.ctrl(halt=3, **FAST)
+    vals = r.sample(range(256), 32)
+    ins = [encode(Instr(Op.SET, args=dict(dst=SetDst.PINS, imm=v))) for v in vals]
+    b.write_imem(0, 0, ins, **FAST)
+    b.write_reg(eng_reg(0, PIN_SET), [8 << 8], **FAST)
+    b.exec_(0, encode(Instr(Op.SET, args=dict(dst=SetDst.PINDIRS, imm=255))), **FAST)
+    pc, marks = 0, []
+    for _ in range(rounds):
+        for _ in range(r.randint(1, 8)):
+            if pc == 31:
+                break
+            b.ctrl(step=1, **FAST)
+            b.idle(12)
+            marks.append((b.now - 1, vals[pc]))
+            pc += 1
+        b.ctrl(step=1, restart=1, **FAST)
+        b.idle(12)
+        marks.append((b.now - 1, vals[0]))
+        pc = 1
+    return Case("step", seed, b, lambda out: (sum(out[k][1] != v for k, v in marks), dict(steps_checked=len(marks))))
 
 
 # ---------------------------------------------------------------------------------------------------------- same
@@ -372,10 +422,65 @@ def case_same(seed: int, trials: int) -> Case:
     return Case("same", seed, b, None, {f"{x}+{y}": ev.pairs[f"{x}+{y}"] for x, y in NEEDED})
 
 
+# ------------------------------------------------------------------------------------------------------ change, early
+def case_change(seed: int, rounds: int = 6) -> Case:
+    r = random.Random(seed)
+    # slow engines too, so that words are still inside when the host wants to change something
+    fb = FamilyB(seed ^ 0xC4A, abort_p=0, div={e: r.choice([2, 5, 61, 200]) for e in (0, 1)})
+    fb.setup()
+    for _ in range(rounds):
+        for e in fb.rng.sample((0, 1), 2):
+            space = fb.direct_space() if fb.chain and e == 1 else fb.tx_space(e)
+            if space > 0:
+                fb.push(e, fb.rng.randint(1, min(space, 4)))
+        fb.b.idle(fb.rng.randint(0, 200))
+        if fb.rng.random() < 0.6:
+            fb.set_chain(not fb.chain)
+        else:
+            fb.reload_e1()
+    fb.settle_all()
+    fb.b.idle(20)
+    return Case("change", seed, fb.b, lambda out: check_b(fb, out), dict(drains=fb.drains, drain_retries=fb.drain_rounds))
+
+
+def case_early(seed: int) -> Case:
+    """Even seeds set RX_DEST, odd seeds restart, while the engine still holds some of four words."""
+    e = seed % 2
+    fb = FamilyB(seed ^ 0xEA2, abort_p=0, layout=[(0, 8), (8, 8), (16, 8), (24, 9)], div={0: 200, 1: 200}, fixed_sck=(2, 2))
+    fb.setup()
+    b = fb.b
+    sent = fb.push(e, 4).words_in
+    b.idle(fb.rng.randint(0, 20 * fb.div[e]))
+    b.ctrl(halt=1 << e, **FAST)
+    if e == 0:
+        b.write_reg(eng_reg(0, RX_DEST), [1], **FAST)
+        b.ctrl(run=1, **FAST)
+        later = []
+    else:
+        b.ctrl(restart=2, **FAST)
+        b.ctrl(run=2, **FAST)
+        later = fb.push(1, 2).words_in
+    b.idle(12000)       # more than all words need
+    fb.pop_all(0)
+    fb.pop_all(1)
+    b.idle(20)
+
+    def check(out) -> tuple[int, dict]:
+        got = [[w for f in b.frames if f.kind == "RX_POP" and f.eng == k for w in read_words(out, f)] for k in (0, 1)]
+        if e == 0:      # the first words came back from engine 0, all others went on to engine 1
+            return got[0] + got[1] != sent, dict(early_words_to_new_destination=len(got[1]))
+        kept = len(got[1]) - len(later)     # the first words came back, the others are lost, the new ones are not hurt
+        return kept < 0 or got[1] != sent[:kept] + later or got[0] != [], dict(early_words_lost=4 - kept)
+    return Case("early", seed, b, check)
+
+
 def cases(seeds: int, trials: int, first: int = 0):
     for s in range(first, first + seeds):
         yield case_dmem(s)
         yield case_busy(s)
+        yield case_step(s)
+        yield case_change(s)
+        yield case_early(s)
     for i in range(len(PC_CASES)):
         yield case_pc(i)
     for s in range(first, first + seeds):
@@ -400,6 +505,9 @@ def main() -> int:
     for x, y in NEEDED:
         if not tot[f"{x}+{y}"]:
             fails.append(dict(case="same", never_in_one_clk=f"{x}+{y}"))
+    for x in ("early_words_to_new_destination", "early_words_lost"):
+        if a.seeds > 1 and not tot[x]:
+            fails.append(dict(case="early", never=x))
     return report(tot, fails, a)
 
 

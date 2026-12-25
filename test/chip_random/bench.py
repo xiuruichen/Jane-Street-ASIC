@@ -53,6 +53,8 @@ class Frame:
     aborted: bool = False
     words_in: list[int] = field(default_factory=list)  # data words the host sent (write frames)
     eng: int | None = None
+    unf_mask: int = 0               # RX_POP that may find nothing: its host_unf bit, and the ERR_FLAGS read that follows
+    unf_read: Frame | None = None
 
 
 class Bench:

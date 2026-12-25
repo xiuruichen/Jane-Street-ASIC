@@ -5,9 +5,11 @@ pin except MOSI, the same frames at the same clks and the same engine 1 program,
 contents of the frames for engine 0 differ: its program, configuration, ring sizes, pushed words, EXEC words and its
 run, halt, step and restart bits.
 
-Checked on the RTL outputs, no model involved:
+Isolation is checked on the RTL outputs, no model involved:
   - P4-P7 and P13-P15, the pins of engine 1, are identical on every clk (level and output enable);
   - every word the host pops from engine 1 is identical.
+Besides, run X is compared with the golden model on every output and clk (X against Y does not notice a fault that
+changes both runs in the same way).
 A pair counts only if it shows something: engine 1's pins change at least 20 times, the host pops a nonzero word from
 engine 1, and engine 0's own outputs differ between X and Y. Otherwise it is reported as empty and the campaign fails.
 `pairs_both_engines_active` counts the pairs in which, besides, engine 0 moved its pins or returned a nonzero word in both
@@ -35,7 +37,7 @@ from bench import (Bench, eng_reg, DIV, PIN_IN, PIN_OUT, PIN_SET, PIN_SIDE, SHIF
 from campaign1 import random_word, report  # noqa: E402
 from directed import BUSY  # noqa: E402
 from plan import ECHO0, program  # noqa: E402
-from run import rtl_run, read_words  # noqa: E402
+from run import lockstep, rtl_run, read_words  # noqa: E402
 
 FAST = dict(sck_fixed=(2, 2))
 MIN_TOGGLES = 20
@@ -129,12 +131,12 @@ def word0(r: random.Random) -> int:
             return w
 
 
-def build(seed: int, variant: int, steps: int) -> Bench:
+def build(seed: int, variant: int, steps: int, model: bool = False) -> Bench:
     """The stimulus of run X (variant 0) or Y (variant 1). `shared` draws everything both runs have in common, `own`
     only the contents of frames for engine 0. The clks of a frame depend on its length alone, never on its bits."""
     shared = random.Random(seed ^ 0x15011)
     own = random.Random(f"engine0/{seed}/{variant}")
-    b = Bench(seed, peer_ui=shared.random() < 0.5, peer_uio=True, model=False)
+    b = Bench(seed, peer_ui=shared.random() < 0.5, peer_uio=True, model=model)
     b.idle(seed % 3)
     b.ctrl(halt=3, **FAST)
 
@@ -151,7 +153,9 @@ def build(seed: int, variant: int, steps: int) -> Bench:
         b.write_reg(eng_reg(1, off), [val], **FAST)
 
     # engine 0: random words, or a program that keeps DMEM or its pins busy
-    kind = own.choice([None, ECHO0, BUSY, PINS0])
+    # one of the two runs gets a program that is sure to do something; the other may get random words
+    sure = shared.getrandbits(1) == variant
+    kind = own.choice([ECHO0, BUSY, PINS0] if sure else [None, None, None, ECHO0, BUSY, PINS0])
     fixed, ecfg = program(kind or ECHO0, div=2)
     prog0 = (fixed if kind else []) + [word0(own) for _ in range(256 - len(fixed) if kind else 256)]
     tx0, rx0 = own.choice([0, 3, 64]), own.choice([0, 3, 64, 128])
@@ -165,7 +169,13 @@ def build(seed: int, variant: int, steps: int) -> Bench:
     b.write_imem(0, 0, prog0, **FAST)
     for off, val in regs0.items():
         b.write_reg(eng_reg(0, off), [val], **FAST)
-    b.ctrl(run=2 | own.getrandbits(1), **FAST)
+    # Both engines find words when they start. So engine 1 does not fill its RX ring with zeros before its first data,
+    # and engine 0 has returned a word or moved its pins before any random halt can stop it.
+    b.tx_push(1, [shared.getrandbits(32) | 1 for _ in range(4)], **FAST)
+    b.tx_push(0, [own.getrandbits(32) | 1 for _ in range(2)], **FAST)
+    b.ctrl(run=3 if kind else 2 | own.getrandbits(1), **FAST)
+    b.idle(100)
+    b.rx_pop(0, 2, **FAST)
 
     for _ in range(steps):
         c = shared.random()
@@ -222,10 +232,14 @@ def compare(seed: int, x: Bench, y: Bench, ox, oy) -> dict:
                 e0_active=active and not empty)
 
 
-def run_pair(binary: Path, seed: int, steps: int) -> tuple[dict, int, int]:
-    x, y = build(seed, 0, steps), build(seed, 1, steps)
+def run_pair(binary: Path, seed: int, steps: int, model: bool = True) -> tuple[dict, int, int]:
+    """With model = True run X is also compared with the golden model on every clk: X against Y alone would not notice
+    a fault that changes both runs in the same way."""
+    x, y = build(seed, 0, steps, model), build(seed, 1, steps)
     ox, oy = (rtl_run(binary, seed, b.ui, b.uio, b.ctl) for b in (x, y))
-    return compare(seed, x, y, ox, oy), len(x.ui) + len(y.ui), len(x.frames) + len(y.frames)
+    res = compare(seed, x, y, ox, oy)
+    res["lockstep_clks"] = lockstep(x.exp, ox)[0] if model else None
+    return res, len(x.ui) + len(y.ui), len(x.frames) + len(y.frames)
 
 
 def main() -> int:
@@ -246,6 +260,7 @@ def main() -> int:
             continue
         tot["pairs"] += 1
         tot["clks"] += clks
+        tot["clks_in_lockstep"] += clks // 2
         tot["transactions"] += frames
         tot["engine1_pin_changes"] += res["toggles"]
         tot["engine1_words_compared"] += res["words"]
@@ -253,7 +268,7 @@ def main() -> int:
         tot["pairs_both_engines_active"] += res["e0_active"]
         tot["pairs_empty"] += res["empty"]
         tot[f"pairs_start_slot_{seed % 3}"] += 1
-        if res["leak"] or res["empty"]:
+        if res["leak"] or res["empty"] or res["lockstep_clks"]:
             fails.append(res)
             print("FAIL", res, flush=True)
     return report(tot, fails, a)

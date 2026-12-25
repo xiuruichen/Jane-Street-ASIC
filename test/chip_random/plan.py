@@ -93,6 +93,9 @@ class FamilyB:
         c = [2, 3, 4, 5]
         self.div = div if div is not None else {0: self.rng.choice(c + [23, 61]), 1: self.rng.choice(c)}
         self.fifo = {0: 2, 1: 2}    # FIFO depth of the chip
+        # An engine holds no word only while it stalls on its `pull`, the first instruction of the loop. A stall on
+        # `push` looks the same in `stalled`, and with a slow divider it lasts after a pop has made room.
+        self.pull_at = {0: program(ECHO0, div=2)[1].wrap_bottom, 1: program(ECHO1, div=2)[1].wrap_bottom}
         self.b.idle(seed % 3)       # moves the whole run against the DMEM slot (clk count mod 3)
         if self.rng.random() < 0.5:
             self.b.ena_rng = random.Random(seed)
@@ -108,7 +111,7 @@ class FamilyB:
         pend = s["dmem_rd_pend"]
         return dict(rd_pend=int(pend is not None and pend[0] == e), tx_size=tx[1], tx_count=tx[4], rx_size=rx[1], rx_count=rx[4],
                     tx_fifo=len(eng["tx_fifo"]), rx_fifo=len(eng["rx_fifo"]),
-                    stalled=eng["stalled"], hostq=len(s["hostq"]),
+                    waits=eng["stalled"] and eng["pc"] == self.pull_at[e], hostq=len(s["hostq"]),
                     pops=sum(1 for q in s["hostq"] if q[0] == "pop" and q[1] == e))
 
     def rx_avail(self, e: int) -> int:
@@ -129,12 +132,14 @@ class FamilyB:
         """Words the host may push into engine 1 while engine 0 is chained into it: the words still inside
         engine 0 may arrive first, so each of them (and one the engine may hold in OSR or ISR) keeps its place."""
         s = self.st(0)
-        held = 0 if s["stalled"] and s["tx_fifo"] == 0 and s["rx_fifo"] == 0 else 1
+        held = 0 if s["waits"] and s["tx_fifo"] == 0 and s["rx_fifo"] == 0 else 1
         return self.tx_space(1) - s["tx_count"] - s["rd_pend"] - s["tx_fifo"] - s["rx_fifo"] - held
 
     def quiet(self, e: int) -> bool:
         s = self.st(e)
-        return s["tx_count"] == 0 and s["tx_fifo"] == 0 and s["stalled"] and s["hostq"] == 0
+        # a word may still be on its way: read from the TX ring, or in the RX FIFO waiting for a slot into the RX ring
+        moving = s["rd_pend"] or s["rx_fifo"]
+        return s["tx_count"] == 0 and s["tx_fifo"] == 0 and s["waits"] and s["hostq"] == 0 and not moving
 
     def settle_all(self, limit: int = 300000) -> None:
         """Pop both engines' RX until both TX are empty and both wait on pull. Pops are real host reads."""

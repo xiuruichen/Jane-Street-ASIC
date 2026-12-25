@@ -65,9 +65,9 @@ jobs:
           chmod +x vsim_clean
           D=test/chip_random; J="report-$PART-$K.json"
           case $PART in
-            random)    python3 $D/campaign1.py ./vsim_clean $((K * 100)) $((K * 100 + 100)) --json "$J" ;;
-            isolation) python3 $D/isolation.py ./vsim_clean $((K * 500)) $((K * 500 + 500)) --json "$J" ;;
-            directed)  python3 $D/directed.py ./vsim_clean --first $((K * 25)) --seeds 25 --json "$J" ;;
+            random)    python3 $D/campaign1.py "$PWD/vsim_clean" $((K * 100)) $((K * 100 + 100)) --json "$J" ;;
+            isolation) python3 $D/isolation.py "$PWD/vsim_clean" $((K * 500)) $((K * 500 + 500)) --json "$J" ;;
+            directed)  python3 $D/directed.py "$PWD/vsim_clean" --first $((K * 25)) --seeds 25 --json "$J" ;;
           esac
       - uses: actions/upload-artifact@v4
         if: always()

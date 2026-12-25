@@ -27,12 +27,15 @@ SEEDS = 8           # campaign 1 seeds per fault (0-7, contains two double-write
 PAIRS = 24          # campaign 2 pairs per leak, see --pairs
 # Faults that no traffic through the pins should show. Listed as such, and a catch is reported as an error.
 HIDDEN = {
+    "control": "the unchanged chip on the same seeds: a catch would be a false alarm",
+    "leak_control": "the unchanged chip on the same pairs: a catch would be a false alarm",
     "spi_stale_word": "results of an ended read arrive within a few clks; the header of the next frame takes at least 32",
     "fetch_after_write": "the host can only write to a halted engine, and starting it takes another frame",
 }
 
 # name: (file, old text, new text)
 FAULTS = {
+    "control": ("sync2.sv", "      q  <= s1;", "      q  <= s1;"),
     "ring_full": ("dmem_rings.sv", "rxa_ring = size_r != 0 && rxc_q[e] < size_r;",
                   "rxa_ring = size_r != 0 && rxc_q[e] <= size_r;"),
     "ring_wrap": ("dmem_rings.sv", "inc = ({1'b0, i} + 10'd1 == sz) ?", "inc = ({1'b0, i} + 10'd2 == sz) ?"),
@@ -59,6 +62,7 @@ FAULTS = {
 }
 # engine 0 reaches engine 1
 LEAKS = {
+    "leak_control": ("sync2.sv", "      q  <= s1;", "      q  <= s1;"),
     "leak_slot_blocked": ("dmem_rings.sv", "txa_rd = size_t != 0 && txc_q[e] != 0 && room_e;",
                           "txa_rd = size_t != 0 && txc_q[e] != 0 && room_e && !(e == 2'd1 && rx_ne[0]);"),
     "leak_priority": ("dmem_rings.sv", "prio_a[e] = ~prio_r[e];", "prio_a = ~prio_r;"),
@@ -68,7 +72,7 @@ LEAKS = {
     "leak_restart": ("chip.sv", "assign flush_tx[k] = h_restart[k] | host_restart[k];",
                      "assign flush_tx[k] = |h_restart | (|host_restart);"),
     "leak_pins": ("chip.sv", ".pins_in(pin_in_s | pin_fb)",
-                  ".pins_in(pin_in_s | pin_fb | (e == 1 ? {8'd0, eng_out[3:0], 4'd0} : 16'd0))"),
+                  ".pins_in(pin_in_s | pin_fb | (e == 1 ? {8'd0, eng_cout[3:0], 4'd0} : 16'd0))"),
 }
 
 

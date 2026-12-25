@@ -154,7 +154,7 @@ Details: [`mutations.md`](../verification/mutations.md), [`formal.md`](../verifi
 
 ## 5. The firmware runs on the gates
 
-*This shows that the finished layout's netlist drives the same pins as the model in every firmware test. It does not show gate delays, which static timing analysis covers in section 6.*
+*This shows that the finished layout's netlist drives the same pins as the model in every firmware test. The full replay has no gate delays. Three programs also run with the real delays, and static timing analysis in section 6 covers every path.*
 
 Gate-level simulation usually means one short smoke test, because it is slow and test benches are hard to move. We have that test too: the flow replays 63,366 clocks on every layout. We wanted every firmware test on the gates, not one.
 
@@ -170,7 +170,11 @@ Result on the netlist of `v6-closes`: **1,283 chip runs from 1,145 tests match o
 
 **It found a bug that every other test had missed.** Two programs ended with a jump to a label *after* their last instruction, on the belief that the hardware loop would catch it. It does not: the chip runs whatever word the memory holds there. In the model, unwritten memory was zero, and zero happens to mean "jump to 0", so both programs worked by accident. On the gates that memory is random, and the direction pin of the stepper driver was wrong. We fixed the programs, made the assembler reject such a jump, and now fill the model's memories with random words too.
 
-Two checks show that the comparison can fail. Flipping a single recorded bit is reported at that clock. And one firmware test puts an old clock-recovery rule back into the model to show that it would lose a frame; there the netlist must disagree, and it does. The simulation has no gate delays. Timing is covered by static analysis in the next section.
+Two checks show that the comparison can fail. Flipping a single recorded bit is reported at that clock. And one firmware test puts an old clock-recovery rule back into the model to show that it would lose a frame; there the netlist must disagree, and it does.
+
+**With real delays.** The replay above gives every gate no delay. A second simulation uses the delay of every wire, gate and memory, as extracted from the layout. Three programs run in it at 60 MHz: SPI, I2C, and SPI and UART side by side on the two engines. In the slow, typical and fast corners together that is 392,196 clocks. No pin differs from the model, and no setup or hold check fires ([run 51689586257](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51689586257)).
+
+An ignored delay file would give the same perfect result, so we checked that the delays are really there. The simulator applied every entry, and one slow path agrees with static timing analysis to within 1 ps. Seven planted timing faults, such as a late clock buffer or a clock that is too fast, all show up as wrong pins ([method and limits](../../test/sdf/README.md)).
 
 Method and full table: [`docs/verification/gate-level.md`](../verification/gate-level.md).
 
@@ -272,7 +276,7 @@ The clock-recovery bug in section 4 shows why. AI tools had written the rule, th
 
 - **No silicon and no FPGA run yet.** All results are from simulation, formal proof and layout analysis. A [bitstream](../../fpga/README.md) for a small Artix-7 board builds in CI at 40 MHz, but it has not run on a board.
 - **Bring-up is planned, not done.** The first step on silicon is to read a fixed identification word over SPI, which checks clock, reset and wiring. Then a UART program at 115,200 baud, then the live reload of section 1 with a logic analyser on the sound pins ([steps](../info.md#how-to-test)).
-- **Gate-level simulation has no gate delays**, and it proves equality on the waveforms we ran, not on all of them.
+- **Gate-level simulation shows equality on the waveforms we ran**, not on all of them. Only three programs ran with real gate delays; for every other path, timing rests on static analysis.
 - **Isolation holds under the four rules in section 4.** The step that joins its two halves is an argument on paper, not a third machine proof.
 - **Voltage drop is an average figure.** It does not cover the short dip when many cells switch at once, or the resistance outside our tile.
 - **112 pins exceed the slew limit** in the slow corner, 3 in the typical corner and 3 in the fast corner (`metrics.json` of the layout run). One output of an instruction memory carries 2 % more capacitance than its limit in the fast corner. Setup and hold are met.

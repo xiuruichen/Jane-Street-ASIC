@@ -50,7 +50,8 @@ The first complete run also showed a weakness in a test. The UART test had set t
 
 ## Limits
 
-- **No gate delays.** The netlist runs without back-annotated timing. Setup and hold come from static timing analysis.
+- **No gate delays.** This replay runs without back-annotated timing. Three programs also run with the extracted delays in all
+  three corners ([`test/sdf`](../../test/sdf/README.md)). Setup and hold of every path come from static timing analysis.
 - **Observed waveforms only.** Agreement is shown for these runs. Statements about *all* programs are in [`formal.md`](formal.md).
 - **Pins only.** Internal state is not compared here. The lockstep tests do that on the RTL.
 

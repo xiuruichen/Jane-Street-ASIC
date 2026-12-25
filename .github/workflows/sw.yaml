@@ -1,7 +1,9 @@
 name: sw
 # The whole Python suite (sw/tests), slow tests included, split over shards. Oracles (sigrok-cli with its
-# decoders, tshark, scapy, usb_protocol, crccheck) must be present: a missing one fails the job and
+# decoders, tshark, multimon-ng, scapy, usb_protocol, crccheck) must be present: a missing one fails the job and
 # so does a skipped test (LYREBIRD_REQUIRE_ORACLES=1, see sw/tests/conftest.py).
+# Every shard loads the pin recorder test/gl/gl_shadow.py and gets a replay binary of the RTL (LYREBIRD_BLIND_SIM):
+# the tests of the blind-round programs replay their pins on it.
 # Second mode "div2" (pytest --div-min=2, the divider-2 clock fallback) runs on dispatch and nightly only.
 on:
   push:
@@ -9,6 +11,8 @@ on:
     paths:
       - "sw/**"
       - "rtl/**"
+      - "src/**"
+      - "test/gl/**"
       - "scripts/**"
       - "docs/isa.md"
       - "test/lockstep/*.txt"
@@ -23,6 +27,7 @@ concurrency:
 
 env:
   SHARDS: "6"
+  MULTIMON_COMMIT: 4b396ad966dc4169f584d57db9ff69d8fec9a430
 
 jobs:
   plan:
@@ -65,8 +70,43 @@ jobs:
             ${{ runner.temp }}/ids.txt
             ${{ runner.temp }}/ids-all.txt
 
+  tools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          version: "2026-12-09"
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Replay binary of the RTL
+        run: |
+          JOBS=4 bash scripts/challenge/blind/build_replay.sh "$RUNNER_TEMP/sim"
+          mkdir -p tools && cp "$RUNNER_TEMP/sim/rtlsim" tools/
+      - uses: actions/cache@v4
+        id: multimon
+        with:
+          path: multimon-bin
+          key: multimon-ng-${{ env.MULTIMON_COMMIT }}-ubuntu-24.04
+      - name: Build multimon-ng (pager decoder)
+        if: steps.multimon.outputs.cache-hit != 'true'
+        run: |
+          src="$RUNNER_TEMP/multimon-ng"
+          git init -q "$src"
+          git -C "$src" fetch -q --depth 1 https://github.com/EliasOenal/multimon-ng "$MULTIMON_COMMIT"
+          git -C "$src" checkout -q FETCH_HEAD
+          PATH=/usr/bin:/bin cmake -S "$src" -B "$src/build" -DUSE_PULSEAUDIO=OFF -DUSE_X11=OFF -DUSE_ALSA=OFF -DUSE_LIBSNDFILE=OFF
+          PATH=/usr/bin:/bin make -C "$src/build" -j4
+          mkdir -p multimon-bin && cp "$src/build/multimon-ng" multimon-bin/
+      - run: cp multimon-bin/multimon-ng tools/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tools
+          path: tools
+          if-no-files-found: error
+
   test:
-    needs: plan
+    needs: [plan, tools]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -89,10 +129,19 @@ jobs:
           tshark --version | head -1
       - name: Install python deps (versions pinned like the local runs)
         run: pip install -e "sw[dev]" pytest-xdist scapy==2.8.0 usb-protocol==0.9.1 crccheck==1.3.1
+      - uses: actions/download-artifact@v4
+        with:
+          name: tools
+          path: tools
       - name: "Shard ${{ matrix.shard }}/${{ matrix.of }} (${{ matrix.mode }})"
+        env:
+          PYTHONPATH: ${{ github.workspace }}/test/gl
+          LYREBIRD_BLIND_SIM: ${{ github.workspace }}/tools/rtlsim
+          LYREBIRD_MULTIMON: ${{ github.workspace }}/tools/multimon-ng
         run: |
+          chmod +x "$LYREBIRD_BLIND_SIM" "$LYREBIRD_MULTIMON"
           cd sw
-          python -m pytest -q -n 4 -p no:cacheprovider -rs --durations=15 \
+          python -m pytest -q -n 4 -p gl_shadow -p no:cacheprovider -rs --durations=15 \
             --shard ${{ matrix.shard }}/${{ matrix.of }} ${{ matrix.opt }} \
             --report-json "$RUNNER_TEMP/report.json"
       - name: Keep the report

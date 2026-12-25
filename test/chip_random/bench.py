@@ -84,6 +84,8 @@ class Bench:
         self.n_resets = 0
         self.clear_pipe = [0, 0]     # the chip's 2-flop reset synchronizer
         self.ena_rng = None          # a Random: ena takes a random value on every clk
+        self.stop_model = False      # True: if the model refuses a CRC use that docs/isa.md rules out, go on without it
+        self.model_stopped_at = None     # the clk of that refusal; exp ends before it
         self.probe = None            # called with the model after each model clk (event counting only)
         self.ui_hold = 0            # engine input pins (P8-P12) held at this value
         self.toggle_p = 0.0         # chance per clk that P8 (held in ui_hold) toggles
@@ -111,7 +113,13 @@ class Bench:
             self.chip = self._after_reset(self.chip)
             self.exp.append((self.chip.uo_out, self.chip.uio_out, self.chip.uio_oe))
         else:
-            self.exp.append(self.chip.step(ui, uio))
+            try:
+                self.exp.append(self.chip.step(ui, uio))
+            except ValueError as err:
+                if not self.stop_model or "serial CRC absorption" not in str(err):
+                    raise
+                self.chip, self.model_stopped_at = None, len(self.exp)
+                return
             if self.probe is not None:
                 self.probe(self.chip)
 

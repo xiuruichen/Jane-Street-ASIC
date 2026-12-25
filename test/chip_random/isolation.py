@@ -137,6 +137,7 @@ def build(seed: int, variant: int, steps: int, model: bool = False) -> Bench:
     shared = random.Random(seed ^ 0x15011)
     own = random.Random(f"engine0/{seed}/{variant}")
     b = Bench(seed, peer_ui=shared.random() < 0.5, peer_uio=True, model=model)
+    b.stop_model = True
     b.idle(seed % 3)
     b.ctrl(halt=3, **FAST)
 
@@ -234,11 +235,15 @@ def compare(seed: int, x: Bench, y: Bench, ox, oy) -> dict:
 
 def run_pair(binary: Path, seed: int, steps: int, model: bool = True) -> tuple[dict, int, int]:
     """With model = True run X is also compared with the golden model on every clk: X against Y alone would not notice
-    a fault that changes both runs in the same way."""
+    a fault that changes both runs in the same way.
+    Random words can make engine 0 feed RX bits to its CRC while TX bits are pending. docs/isa.md rules that out and the
+    model refuses it. The lockstep compare then ends at that clk; X and Y are still compared to the end, because engine 1
+    must not notice this either."""
     x, y = build(seed, 0, steps, model), build(seed, 1, steps)
     ox, oy = (rtl_run(binary, seed, b.ui, b.uio, b.ctl) for b in (x, y))
     res = compare(seed, x, y, ox, oy)
     res["lockstep_clks"] = lockstep(x.exp, ox)[0] if model else None
+    res["model_clks"], res["model_stopped_at"] = len(x.exp), x.model_stopped_at
     return res, len(x.ui) + len(y.ui), len(x.frames) + len(y.frames)
 
 
@@ -260,7 +265,8 @@ def main() -> int:
             continue
         tot["pairs"] += 1
         tot["clks"] += clks
-        tot["clks_in_lockstep"] += clks // 2
+        tot["clks_in_lockstep"] += res["model_clks"]
+        tot["pairs_model_stopped"] += res["model_stopped_at"] is not None
         tot["transactions"] += frames
         tot["engine1_pin_changes"] += res["toggles"]
         tot["engine1_words_compared"] += res["words"]

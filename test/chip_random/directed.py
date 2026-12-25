@@ -490,7 +490,7 @@ def cases(seeds: int, trials: int, first: int = 0):
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("bin", type=Path)
-    ap.add_argument("--seeds", type=int, default=6)
+    ap.add_argument("--seeds", type=int, default=10)
     ap.add_argument("--first", type=int, default=0, help="first seed")
     ap.add_argument("--trials", type=int, default=400)
     ap.add_argument("--json", default=None)

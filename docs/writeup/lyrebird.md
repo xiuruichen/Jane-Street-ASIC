@@ -3,11 +3,11 @@
 Entry to the Jane Street protocol-emulator ASIC competition. IHP SG13 CMOS5L through Tiny Tapeout, 8x4 tiles, 60 MHz.
 [One-page summary](../summary.md) · [Repository](https://github.com/xiuruichen/Jane-Street-ASIC) · [Try it in the browser](https://xiuruichen.github.io/Jane-Street-ASIC/playground.html) · [Film (1 min)](https://xiuruichen.github.io/Jane-Street-ASIC/lyrebird.mp4)
 
-Lyrebird is a chip with two small engines that run protocol programs with exact timing, like the PIO blocks of a Raspberry Pi Pico. Line coding, CRC, clock recovery and packet matching are programmable hardware that no protocol owns. 102 programs in 60 protocol families run on it today.
+Lyrebird is a chip with two small engines that run protocol programs with exact timing, like the PIO blocks of a Raspberry Pi Pico. Line coding, CRC, clock recovery and packet matching are programmable hardware that no protocol owns. We have written 102 programs in 60 protocol families for it. They run on a clock-exact model of the chip and on the simulated gates of its finished layout; there is no silicon yet.
 
 ## 1. Change one protocol while another runs
 
-**You can give this chip a new protocol while it is busy with another one, and no edge of the running one moves by even one clock.**
+**You can give this chip a new protocol while it is busy with another one, and no edge that the running one sends moves by even one clock.**
 
 ![Two unbroken sine waves from engine 0 above five reloads of engine 1, with the waveform of each protocol it then sends](img/live-reload.svg)
 
@@ -19,7 +19,7 @@ In this run engine 0 plays 48 kHz stereo sound. Over the chip's SPI port, the ho
 | 10BASE-T Ethernet | 57 instructions | Manchester code on a pair of opposite wires, CRC-32 | 0.72 ms |
 | WS2812 pixels | 4 instructions | a clock divider with a fractional part | 0.49 ms |
 | DMX512 lighting | 20 instructions | plain bits, then a break | 0.56 ms |
-| USB Power Delivery | 139 instructions | biphase mark code; the host supplies the CRC | 1.07 ms |
+| USB Power Delivery | 139 instructions | biphase mark code, made with the NRZI coder at twice the bit rate; the host supplies the CRC | 1.07 ms |
 
 The five reloads take 3.5 ms. The whole run takes 10 ms, because engine 1 also transmits after each reload and the host keeps the sound queue filled.
 
@@ -44,13 +44,25 @@ A public random beacon picked 8 device protocols from sigrok's catalogue. The ot
 | Seven-segment display | 9 | DS2408 port expander, 1-Wire | 33 |
 | ST7735 display | 14 | DS2433 EEPROM, 1-Wire | 33 |
 
-*"26 + 46" means one program on each engine.*
+*"26 + 46" means one program on each engine. The left half is the harder one: on the right, the chip runs the bus and much of the command set is Python code on the host.*
 
 - **15 of 16 passed on the first try**, with no change to the hardware, the assembler or the model. All 16 programs were written in 35 minutes.
 - **EM4305 failed.** The fault was in its test, which also rejects its own correct waveform after a slightly longer pause. The same program, unchanged, passes the corrected test. We found this after seeing the result, so we still count it as a miss.
 - **All 16 runs match on the gates** of the finished layout, on every pin and every clock.
 
 Both agents are the same AI model, so they could share a misreading. sigrok's decoders are the independent check. [Results, tests, programs and the audit of the author](../process/blind-round/results.md) are public, and one CI workflow repeats the round.
+
+### The other programs
+
+| Group | Examples |
+|---|---|
+| Packet networks | low-speed USB, 10BASE-T transmit and receive, CAN, FlexRay, HDLC, LIN |
+| Board buses | UART, SPI and I2C (both sides), 1-Wire, I2S, MDIO, SMBus, LPC |
+| Debug ports | JTAG, SWD, AVR PDI, STM8 SWIM |
+| Lighting, motors, sensors | WS2812, DMX512, DALI, DShot600, SENT, BiSS-C, SSI |
+| Radio and infrared | RC-5, RC-6, NEC, Sony SIRC, EM4100, DCF77, Oregon Scientific |
+
+The [protocol matrix](../protocols.md) lists each program with its size, rates, check and limits. The [playground](https://xiuruichen.github.io/Jane-Street-ASIC/playground.html) runs programs on the model in your browser.
 
 Next, people outside the project will pick protocols for us. We will publish what they asked for and what happened, failures included.
 
@@ -77,7 +89,7 @@ Nothing in the chip belongs to Ethernet. `out line` goes through a line coder th
 
 ![Lyrebird block diagram](img/architecture.svg)
 
-**Engines.** Each engine has its own 256-word program memory, two registers, two shift registers, a 16-bit timer and small input and output queues. An instruction is 32 bits wide and takes one *tick* plus the delay written in it. A tick is one period of the engine's clock divider, 2 chip clocks or more, so an engine runs up to 30 million instructions per second. There are 17 opcodes.
+**Engines.** Each engine has its own 256-word program memory, two registers, two shift registers, a 16-bit timer and small input and output queues. An instruction is 32 bits wide and takes one *tick* plus the delay written in it. A tick is one period of the engine's clock divider, 2 chip clocks or more, so an engine runs up to 30 million instructions per second. There are 17 opcodes. Eight shared flags let the engines signal each other and interrupt the host.
 
 **What PIO does not have:**
 
@@ -110,16 +122,18 @@ PIO has more engines and a faster clock. The [full comparison](comparison.md) in
 
 ## 5. One engine cannot disturb the other
 
-**This is proven on the RTL, not only tested.** Load any program into one engine: the protocol pins of the other, the *running* engine, do not change on any clock. A solver checked this for every possible program, with no limit on run length. The proof puts two copies of the complete chip side by side, each with both engines, the memories and the SPI port. The host sends both copies the same frames, but every data bit meant for the *loaded* engine may differ, and that engine's program memory may return anything. The solver shows that the running engine's state, queues, memory and pins stay equal in the two copies ([theorem and assumptions](../verification/formal.md#isolation-between-the-engines)).
+**This is proven on the RTL, not only tested.** Load any program into one engine: the protocol pins of the other, the *running* engine, do not change on any clock. A solver checked this for every possible program, with no limit on run length. The proof puts two copies of the complete chip side by side, each with both engines, the memories and the SPI port. The host sends both copies the same SPI frames at the same time. Only the data for the other engine, the *loaded* one, may differ between them, in every bit. That engine's program memory may return anything. The solver shows that the running engine's state, queues, memory and pins stay equal in the two copies ([theorem and assumptions](../verification/formal.md#isolation-between-the-engines)).
 
 There are four rules, one for each deliberate way in which engines can talk to each other:
 
-1. The running engine's program does not use the shared interrupt flags.
+1. The running engine's program does not use the shared flags.
 2. Neither engine drives a pin that the other one drives or reads.
 3. Their rings do not overlap in memory, and neither feeds the other.
 4. The host does not pop received data straight from the loaded engine's queue. If it pushes data to that engine, the engine's output ring is on in both copies or off in both.
 
-We removed each rule in turn, and the proof failed each time. A second proof covers timing: for every program, an instruction finishes exactly one tick plus its delay after the one before it. If it has to wait for data or a pin, it changes nothing meanwhile and keeps its delay.
+We removed each rule in turn, and the proof failed each time. The proof also assumes that a program never runs into memory that the host has not loaded.
+
+A second proof covers timing: for every program, an instruction finishes exactly one tick plus its delay after the one before it. If it has to wait for data or a pin, it changes nothing meanwhile and keeps its delay.
 
 To test the proofs, we planted 46 bugs in the RTL, and each one makes a proof fail. One is a memory order that skips a turn nobody needs. That is a tempting optimisation, and it would break the isolation.
 
@@ -134,19 +148,25 @@ AI tools wrote both the Python model and the RTL. If the two agree, both can sti
 | Is the model right? | Outside tools read the waveforms: sigrok, scapy, tshark, CRC libraries | they take part in checking 89 of the 102 programs; 13 have only a reference written here ([list](../protocols.md)) |
 | Does the RTL equal the model? | Random programs and random host traffic run on both, compared on every clock | equal; 179 of 206 state elements are compared directly, the rest through the pins ([run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51195104791)) |
 | Do the gates equal the model? | The firmware tests, replayed on the finished layout | equal for 589 million clocks |
-| Would we notice a bug? | Change the RTL in thousands of small ways; a test must fail each time | 3,229 of 3,474 changes caught; the other 245 are classified as having no effect ([details](../verification/mutations.md#generated-campaigns-in-total)) |
+| Would we notice a bug? | Change the RTL in thousands of small ways; a test must fail each time | 3,229 of 3,474 changes caught; the other 245 are classified as having no effect. In the engine's control logic we planted 22 bugs by hand instead, and all were caught ([details](../verification/mutations.md#generated-campaigns-in-total)) |
 
-**Every firmware test runs on the gates.** Our tests touch the model only through its 24 pins. We record those pins on every clock and play the inputs into the gate-level netlist, which starts with random memory contents. If sigrok accepts a waveform as USB and the gates produce the identical waveform, the gates send valid USB. All 107 program files ran (the 102 counted programs and 5 that repeat or support one). On every pin and every clock, the gates equal the model ([method and results](../verification/gate-level.md)). That replay has no gate delays. SPI, I2C, and SPI beside UART also run with the delays extracted from the layout, in the slow, typical and fast corners, without an error ([delay simulation](../../test/sdf/README.md)).
+**Every firmware test runs on the gates.** Our tests touch the model only through its 24 pins. We record those pins on every clock and play the inputs into the gate-level netlist, which starts with random memory contents. If sigrok accepts a waveform as USB and the gates produce the identical waveform, the gates send valid USB.
+
+All 107 program files ran (the 102 counted programs and 5 that repeat or support one). On every pin and every clock, the gates equal the model ([method and results](../verification/gate-level.md)).
+
+That replay has no gate delays. SPI, I2C, and SPI beside UART also run with the delays extracted from the layout, in the slow, typical and fast corners, without an error ([delay simulation](../../test/sdf/README.md)).
 
 **Real devices.** A test that generates its own input can share a mistake with the program. So we also play 31 public recordings of real devices into the pins: RFID cards, remote controls, a PC keyboard, lighting controllers and the CAN bus of a boat. For all 15 RFID cards, our chip reads the same number as the commercial reader that was recorded with the card ([all results, including lost frames](../verification/real-captures.md)).
 
 **What this found.** Three examples ([more](../verification/findings.md)):
 
-- *A bug in the specification.* The clock-recovery rule sampled one clock off centre at odd divider settings. The specification, the model and the RTL all agreed, and all were wrong. A sweep of the sender's clock error found it: Ethernet reception failed at -100 ppm. It now works from 15 % slow to 15 % fast.
+- *A bug in the specification.* The clock-recovery rule sampled one clock off centre at odd divider settings. The specification, the model and the RTL all agreed, and all were wrong. A sweep of the sender's clock error found it: Ethernet reception failed with a sender clock only 0.01 % off. It now works from 15 % slow to 15 % fast.
 - *Bugs that only real devices showed.* Our RFID reader passed every generated test and read nothing from the recordings, because we had assumed the wrong polarity. Our keyboard receiver lost 10 of 18 bytes, because it took a busy PC for a broken keyboard. Both needed only a change of program.
 - *Programs that worked by accident.* Two programs jumped past their last instruction, to memory that nobody had written. In the model that memory was zero, which means "jump to 0". On the gates it is random, and a motor driver's direction pin was wrong. The assembler now rejects such a jump.
 
 ## 7. Physical design
+
+The build we submit is tagged `v6-closes`.
 
 | `v6-closes`, [run 51655282802](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51655282802) | |
 |---|---|
@@ -160,7 +180,7 @@ AI tools wrote both the Python model and the RTL. If the two agree, both can sti
 
 The units that PIO does not have take 0.070 mm² of the engines' 0.276 mm² after synthesis, a quarter.
 
-**Routing set the size, not area.** Only one metal layer carries horizontal signals. Three engines filled 63 % of the free area and could not be routed, so the chip has two.
+**Routing set the size, not area.** Only one metal layer carries horizontal signals. In an early floorplan, three engines filled 63 % of the free area and could not be routed, so the chip has two.
 
 **The process files leave out about half of the wire load.** The technology file has no coupling between neighbouring wires. The timing repair tool therefore stopped at an estimate of +0.82 ns, and the final extraction of the same netlist gave -3.63 ns. We fitted the wire capacitance to 23,013 extracted nets and put the values into the configuration. The tool then saw the problem and repaired it. Any dense design on this process can use the same few lines ([values](../research/rc-correlation.md)).
 
@@ -173,7 +193,6 @@ The units that PIO does not have take 0.070 mm² of the engines' 0.276 mm² afte
 - **Isolation holds under the four rules in section 5**, and only if a program never jumps to words that the host has not loaded. The proof covers the RTL, not the netlist. The engines share one SPI port, so a long load for one delays the next data for the other.
 - **The gate-level replay covers the waveforms we ran.** Only three programs ran with gate delays; every other path relies on static timing analysis.
 - **Electrical margins.** 112 pins exceed the slew limit in the slow corner, and 3 each in the typical and fast corners. One memory output exceeds its capacitance limit by 2 % in the fast corner. Setup and hold are met. The voltage drop comes from average currents and does not cover short dips.
-- **Mutation testing** generates changes for the coders, CRC, shifter, fetch, divider and memory rings. For the engine's control logic we planted 22 bugs by hand instead, and all were caught. Eight of the 245 changes without effect rest on rules that tests exercise but no proof covers.
 - **Not everything fits.** Full-speed USB (12 Mb/s) is not implemented. CAN reception removes its extra bits in program code. FlexRay is a frame transmitter only, checked against sigrok's decoder and not against the specification text. The [protocol matrix](../protocols.md) lists the limits of every program.
 
 ## 9. How AI was used

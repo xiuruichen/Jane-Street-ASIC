@@ -2,11 +2,6 @@ name: chip-random
 # Random host traffic, directed cases, the engine isolation campaign and planted faults on lyrebird_top
 # (test/chip_random/README.md). Every report holds its seeds, so each run can be repeated.
 on:
-  push:
-    branches: [chip-scoreboard]
-    paths:
-      - "test/chip_random/**"
-      - ".github/workflows/chip-random.yaml"
   workflow_dispatch:
 permissions:
   contents: read

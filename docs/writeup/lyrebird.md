@@ -3,7 +3,7 @@
 Entry to the Jane Street protocol-emulator ASIC competition. IHP SG13 CMOS5L through Tiny Tapeout, 8x4 tiles, 60 MHz.
 [One-page summary](../summary.md) · [Repository](https://github.com/xiuruichen/Jane-Street-ASIC) · [Try it in the browser](https://xiuruichen.github.io/Jane-Street-ASIC/playground.html) · [Film (1 min)](https://xiuruichen.github.io/Jane-Street-ASIC/lyrebird.mp4)
 
-Lyrebird is a chip with two small engines that run protocol programs with exact timing, like the PIO blocks of a Raspberry Pi Pico. Line coding, CRC, clock recovery and packet matching are programmable hardware that no protocol owns. We have written 102 programs in 60 protocol families for it. They run on a clock-exact model of the chip and on the simulated gates of its finished layout; there is no silicon yet.
+Lyrebird is a chip with two small engines that run protocol programs with exact timing, like the PIO blocks of a Raspberry Pi Pico. Line coding, CRC, clock recovery and packet matching are programmable hardware that no protocol owns. We have written 120 programs in 74 protocol families for it. They run on a clock-exact model of the chip and on the simulated gates of its finished layout; there is no silicon yet.
 
 ## 1. Change one protocol while another runs
 
@@ -23,7 +23,7 @@ In this run engine 0 plays 48 kHz stereo sound. Over the chip's SPI port, the ho
 
 The five reloads take 3.5 ms. The whole run takes 10 ms, because engine 1 also transmits after each reload and the host keeps the sound queue filled.
 
-We compared every edge of the sound with a run in which engine 1 is never touched. They are equal, clock for clock. The [test](../../sw/tests/test_fw_live_swap.py) gives this result on the Python model of the chip, on the chip's source code (the RTL) and on the logic gates of the finished layout ([gate run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51680790637)). sigrok, an open-source logic analyser program, decodes FlexRay, WS2812, DMX512 and USB Power Delivery. A frame reader of our own decodes Ethernet.
+We compared every edge of the sound with a run in which engine 1 is never touched. They are equal, clock for clock. The [test](../../sw/tests/test_fw_live_swap.py) gives this result on the Python model of the chip, on the chip's source code (the RTL) and on the logic gates of the finished layout ([gate run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51714147559)). sigrok, an open-source logic analyser program, decodes FlexRay, WS2812, DMX512 and USB Power Delivery. A frame reader of our own decodes Ethernet.
 
 **[Try it in your browser](https://xiuruichen.github.io/Jane-Street-ASIC/live.html)**: load the five in any order, or starve the sound queue and watch the comparison fail.
 
@@ -62,7 +62,7 @@ Both agents are the same AI model, so they could share a misreading. sigrok's de
 | Lighting, motors, sensors | WS2812, DMX512, DALI, DShot600, SENT, BiSS-C, SSI |
 | Radio and infrared | RC-5, RC-6, NEC, Sony SIRC, EM4100, DCF77, Oregon Scientific |
 
-The [protocol matrix](../protocols.md) lists each program with its size, rates, check and limits. The [playground](https://xiuruichen.github.io/Jane-Street-ASIC/playground.html) runs programs on the model in your browser.
+The [protocol matrix](../protocols.md) lists each program with its size, rates, check and limits. To write one yourself, start from the [example](../../examples/new-protocol/README.md): edit one file, run one command. The [playground](https://xiuruichen.github.io/Jane-Street-ASIC/playground.html) runs programs on the model in your browser.
 
 Next, people outside the project will pick protocols for us. We will publish what they asked for and what happened, failures included.
 
@@ -145,14 +145,14 @@ AI tools wrote both the Python model and the RTL. If the two agree, both can sti
 
 | Question | Method | Result |
 |---|---|---|
-| Is the model right? | Outside tools read the waveforms: sigrok, scapy, tshark, CRC libraries | they take part in checking 89 of the 102 programs; 13 have only a reference written here ([list](../protocols.md)) |
+| Is the model right? | Outside tools read the waveforms: sigrok, scapy, tshark, CRC libraries | they take part in checking 97 of the 120 programs; 23 have only a reference written here ([list](../protocols.md)) |
 | Does the RTL equal the model? | Random programs and random host traffic run on both, compared on every clock | equal; 179 of 206 state elements are compared directly, the rest through the pins ([run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51195104791)) |
-| Do the gates equal the model? | The firmware tests, replayed on the finished layout | equal for 589 million clocks |
+| Do the gates equal the model? | The firmware tests, replayed on the finished layout | equal for 671 million clocks |
 | Would we notice a bug? | Change the RTL in thousands of small ways; a test must fail each time | 3,229 of 3,474 changes caught; the other 245 are classified as having no effect. In the engine's control logic we planted 22 bugs by hand instead, and all were caught ([details](../verification/mutations.md#generated-campaigns-in-total)) |
 
 **Every firmware test runs on the gates.** Our tests touch the model only through its 24 pins. We record those pins on every clock and play the inputs into the gate-level netlist, which starts with random memory contents. If sigrok accepts a waveform as USB and the gates produce the identical waveform, the gates send valid USB.
 
-All 107 program files ran (the 102 counted programs and 5 that repeat or support one). On every pin and every clock, the gates equal the model ([method and results](../verification/gate-level.md)).
+All 127 program files ran (the 120 counted programs and 7 that repeat or support one). On every pin and every clock, the gates equal the model ([method and results](../verification/gate-level.md)).
 
 That replay has no gate delays. SPI, I2C, and SPI beside UART also run with the delays extracted from the layout, in the slow, typical and fast corners, without an error ([delay simulation](../../test/sdf/README.md)).
 
@@ -166,7 +166,7 @@ That replay has no gate delays. SPI, I2C, and SPI beside UART also run with the 
 
 ## 7. Physical design
 
-The build we submit is tagged `v6-closes`.
+The build we submit is tagged `v6-closes`. [`flow-changes.md`](../flow-changes.md) lists what we changed in the Tiny Tapeout flow.
 
 | `v6-closes`, [run 51655282802](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51655282802) | |
 |---|---|

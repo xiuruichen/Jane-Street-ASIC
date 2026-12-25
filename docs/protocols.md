@@ -15,15 +15,15 @@ Pin map used by the original firmware (logical pins): UART TX P14, UART RX P11, 
 | SPI controller | `spi_ctrl.pasm` | 1 | 22 | modes 0-3, 8 and 32 bit, MSB and LSB first at clk/4 and clk/8; mode 0 and 3 at clk/16, 1 MHz, 100 kHz | Python SPI target + sigrok `spi` (5 configs) | pass |
 | SPI target | `spi_target.pasm` | 1 | 13 | modes 0 and 3, 8 and 32 bit, MSB/LSB, master at clk/8, clk/12, 1 MHz; CS spacing and CS-abort behaviour pinned | Python SPI master + sigrok `spi` | pass |
 | I2C controller | `i2c_ctrl.pasm` | 1 | 77 | 100 kHz and 400 kHz; write, read, repeated START, NACK address/data, clock stretching (100k, 400k, after the address byte only), stretch timeout; UM10204 timing measured from the pin trace | Python target + sigrok `i2c` (data, ACK/NACK) | pass |
-| I2C target | `i2c_target.pasm` | 1 | 70 | 100 and 400 kHz; 7-bit address match, wrong-address NACK, write, read, repeated START and empty TX | Open-drain bus paired with the controller firmware | pass |
+| I2C target | `i2c_target.pasm` | 1 | 70 | 100 and 400 kHz; 7-bit address match, wrong-address NACK, write, read, repeated START and empty TX | Open-drain bus paired with the controller firmware + sigrok `i2c` | pass |
 | 1-Wire controller | `onewire_ctrl.pasm` | 1 | 89 | standard speed: reset/presence, write/read byte and bit, READ ROM with the on-chip CRC unit (bank A = CRC8_MAXIM, CRC_STATUS via CRC_OK; good and corrupted ROMs), slot timing from the trace | Python slave + sigrok `onewire_link` | pass |
 | WS2812 TX | `ws2812_tx.pasm` | 1 | 4 | 800 kHz, GRB 24 bit; T0H/T0L/T1H/T1L within datasheet +-150 ns; latch gap >= 280 us (WS2812B) | sigrok `rgb_led_ws281x` + timing check | pass |
-| PS/2 receive | `ps2_rx.pasm` | 1 | 25 | 10–16.7 kHz keyboard-to-host framing, odd parity, bad stop bit and incomplete clock recovery | PS/2 pin stimulus | pass |
+| PS/2 receive | `ps2_rx.pasm` | 1 | 25 | 10–16.7 kHz keyboard-to-host framing, odd parity, bad stop bit and incomplete clock recovery | PS/2 pin stimulus + sigrok `ps2` | pass |
 | USB low-speed EP0 | `usb_ls_ep0.pasm` | 1 | 256 | SETUP ACK, DATA0/DATA1 IN, NAK and STALL, status OUT, address filtering, bus reset and rejection of bad CRCs and short SETUP packets; full enumeration plus HID interrupt IN on a second instance (EP1, defines `USB_ADDR`, `ACK_IRQ`, `RESET_IRQ`, `SENT_IRQ`; `FAST_DIV` 2 for the minimum-divider fallback), see `docs/usb.md` | independent host `usb_host.py` (crccheck, usb_protocol), exact waveform/response interval, sigrok `usb_signalling`, `usb_packet` and `usb_request` | pass |
 | 10BASE-T TX | `ethernet_tx.pasm` | 1 | 57 | 10 Mbit/s, minimum frame padding, all tail lengths, 1500-byte MTU, FCS and normal link pulses | Manchester waveform, `binascii.crc32`, Scapy UDP pcap | pass |
-| Classical CAN TX | `can_tx.pasm` | 1 | 46 | 500 kbit/s, 11-bit identifier, zero to eight data bytes, arbitration loss and missing ACK | Transceiver peer, destuff and polynomial division | pass |
-| JTAG controller | `jtag_ctrl.pasm` | 1 | 18 | 1–16 clocks per command, reset, 32-bit IDCODE scan and TDI at 3.75 MHz in the scan loop | TAP model | pass |
-| SWD controller | `swd_ctrl.pasm` | 1 | 79 | line reset and mode select, DP read/write, AP WAIT, one-cycle turnaround, 32-bit data and parity | SWD target stimulus | pass |
+| Classical CAN TX | `can_tx.pasm` | 1 | 46 | 500 kbit/s, 11-bit identifier, zero to eight data bytes, arbitration loss and missing ACK | Transceiver peer, destuff and polynomial division + sigrok `can` | pass |
+| JTAG controller | `jtag_ctrl.pasm` | 1 | 18 | 1–16 clocks per command, reset, 32-bit IDCODE scan and TDI at 3.75 MHz in the scan loop | TAP model + sigrok `jtag` | pass |
+| SWD controller | `swd_ctrl.pasm` | 1 | 79 | line reset and mode select, DP read/write, AP WAIT, one-cycle turnaround, 32-bit data and parity | SWD target stimulus + sigrok `swd` | pass |
 | UART RX to I2C write bridge | `uart_i2c_bridge.pasm` + `i2c_ctrl.pasm` | 2 | 46 + 77 | 115200 baud in, 400 kHz out, two packets | sigrok `uart` and `i2c`, target log | pass |
 | SPI controller + UART TX concurrently | `spi_ctrl.pasm` + `uart_tx_line.pasm` | 2 | 22 + 16 | SPI clk/4 mode 1 32 bit, UART 1 Mbaud | sigrok `spi` and `uart` | pass |
 
@@ -189,13 +189,14 @@ All other firmware runs unchanged at divider 2 (the whole firmware suite passes 
 
 ## P12 breadth batches (rows 54 on)
 
-**102 programs count, out of 107 `.pasm` files in `sw/firmware`.** A program counts if it has its own test and an independent check. "Self-oracle" in the tables means a model written from the data sheet inside the test, separate from the firmware. Five files are not counted:
+**120 programs count, out of 127 `.pasm` files in `sw/firmware`.** A program counts if it has its own test and an independent check. "Self-oracle" in the tables means a model written from the data sheet inside the test, separate from the firmware. Seven files are not counted:
 
 | File | Why it is not counted |
 |---|---|
 | `uart_tx.pasm`, `uart_rx.pasm` | early UARTs without the line coder, replaced by the `_line` versions |
 | `ws2811_tx.pasm` | `ws2812_tx.pasm` at another rate |
 | `spdif_line.pasm` | the second engine of `spdif_tx` |
+| `ac97_capture.pasm`, `aud_feed.pasm` | the second engines of `ac97_link` and `aud_trace` |
 | `spi_sink.pasm` | a receiver that only supports the SPI chain test and a gate-level test |
 
 Rows marked "device variant" use a protocol that another row already covers. The write-up counts them as programs but not as families.
@@ -291,19 +292,44 @@ Ruling (2026-12-15) on the odd-period UART rows: the measure of a tolerance band
 - **CAN ACK drive: not attempted (no architecture limit found).** An ACK node must ACK only frames whose CRC-15 is good. The RX coder cannot destuff CAN (its `stuff_len` removes a stuff bit only after N consecutive 1s, CAN stuffs after 5 equal bits of either value), but the 20 ticks per bit that `can_rx.pasm` spends leave room: a software destuffer (previous bit, run counter) is about 6 instructions, the CRC-15 can be fed through `OUT LINE` to a spare pin as `onewire_ctrl.pasm` does for its CRC-8, and the field counters (IDE, DLC, data length) are another 12 to 15, so roughly 40 instructions and about 10 ticks per bit. That is an estimate, not a measurement.
 - **Not built in batch 3 (no architecture limit found, not attempted yet).** S/PDIF (the sub-frame preambles are Manchester violations, so the line coder alone cannot send them; a firmware-timed encoder at a 9.77 clk half cell needs a fractional divider and one instruction slot per half cell, which looks possible but is unproven), SWIM (bidirectional single-wire protocol with a target model), 1-Wire ROM search and I2C multi-controller arbitration loss (both are host-visible variants of programs that already exist, so they would not count as new programs unless written as autonomous firmware), SMBus alert and clock stretching.
 
+## P13 batch: blind round and later programs
+
+18 counted programs, plus two second-engine files. The eight from the blind round were written by an author who had seen neither the tests nor our firmware ([results](process/blind-round/results.md)). The timing, the limits and the host word format of each program are in the header of its `.pasm` file.
+
+| Firmware | Protocol | Instr. | Engines | Oracle | Class |
+|---|---|---|---|---|---|
+| `ac97_link.pasm` | AC'97 audio controller, locked to the codec's bit clock (engine 1: `ac97_capture.pasm`) | 26 + 46 | 2 | sigrok `ac97` | new family, blind round |
+| `aud_trace.pasm` | Renesas SH AUD branch trace (engine 1: `aud_feed.pasm`) | 13 + 8 | 2 | sigrok `aud` | new family, blind round |
+| `morse_tx.pasm` | Morse code | 9 | 1 | sigrok `morse` | new family, blind round |
+| `sda2506_host.pasm` | SDA 2506 EEPROM: read, write, erase | 36 | 1 | sigrok `sda2506` | new family, blind round |
+| `seg7_drive.pasm` | Seven-segment display, driven directly | 9 | 1 | sigrok `seven_segment` | new family (signal utility), blind round |
+| `dsi_tx.pasm` | DSI (Tridonic) lighting frames, 1200 baud Manchester | 11 | 1 | sigrok `dsi` | variant of DALI, blind round |
+| `em4305_rw.pasm` | EM4305 125 kHz tag: write and read | 34 | 1 | sigrok `em4305` | variant of T55xx, blind round |
+| `st7735_write.pasm` | ST7735 display controller, 4-line serial | 14 | 1 | sigrok `st7735` | variant of SPI, blind round |
+| `pocsag_tx.pasm` | POCSAG 1200 baud pager | 18 | 1 | multimon-ng; own frame decoder | new family |
+| `wh2_tx.pasm` | Fine Offset WH2 weather sensor, 433.92 MHz OOK | 37 | 1 | rtl_433; own encoder | new family |
+| `solight_te44_tx.pasm` | Solight TE44 temperature sensor, 433.92 MHz OOK | 43 | 1 | rtl_433; own encoder | new family |
+| `smpte_ltc.pasm` | SMPTE 12M linear time code | 22 | 1 | self-oracle from SMPTE 12M-1-2008 | new family |
+| `irigb_dc.pasm` | IRIG-B time code, DC level shift | 27 | 1 | self-oracle from IRIG 200-04 | new family |
+| `mil1553b_tx.pasm` | MIL-STD-1553B transmitter | 33 | 1 | self-oracle from the standard | new family |
+| `arinc429_tx.pasm` | ARINC 429 transmitter, 100 kbit/s | 25 | 1 | self-oracle from a published programmer's guide; the standard itself was not read | new family |
+| `iso7816_t0_rx.pasm` | Smart card T=0 receiver with the error signal | 19 | 1 | self-oracle from ETSI TS 102 221; ISO/IEC 7816-3 itself was not read | new family |
+| `joybus_host.pasm` | Joybus (N64 and GameCube controllers), console side | 36 | 1 | self-oracle from published descriptions; no public specification exists | new family |
+| `rdm_controller.pasm` | RDM controller (ANSI E1.20): request, turnaround, response, checksum | 124 | 1 | self-oracle from ANSI E1.20-2010 | variant of DMX512 |
+
 ## Breadth split
 
-Counts from `ls sw/firmware/*.pasm` (107 files) and the counting rule above (102 counted programs). "Distinct protocol" is our classification: a program is a *variant* when it sends device-specific or framing-specific transactions over a wire layer that another counted program already implements (the I2C controller, the SPI controller, UART framing). Recount from the lists if you classify differently.
+Counts from `ls sw/firmware/*.pasm` (127 files) and the counting rule above (120 counted programs). "Distinct protocol" is our classification: a program is a *variant* when it sends device-specific or framing-specific transactions over a wire layer that another counted program already implements (the I2C controller, the SPI controller, UART framing). Recount from the lists if you classify differently.
 
 | Class | Programs | What |
 |---|---|---|
-| Distinct protocols and signal utilities | 79 programs in 60 families | 56 protocols and 4 signal utilities (PWM servo, PWM capture, frequency counter, stepper STEP/DIR). A transmit side and a receive side, or a controller and a target, of one protocol are two programs in one family |
-| Device or framing variants | 23 | I2C devices (9): `ds1307_rtc`, `lm75_ctl`, `nunchuk_poll`, `tca6408a_gpio`, `edid_read`, `pcf8563_rtc`, `eeprom24_rw`, `smbus_host`, `smbus_pec_tx`. SPI devices (8): `spiflash_cmd`, `max7219_display`, `mcp3008_adc`, `tlc5620_dac`, `nrf24l01_xfer`, `sd_spi_init`, `apa102_tx`, `ws2801_tx`. HD44780 (1): `hd44780_busy`. UART-framed (5): `midi_tx`, `modbus_rtu_master`, `uart_rs485_tx`, `j1708_tx`, `nmea_tx` |
-| Total | 102 | |
+| Distinct protocols and signal utilities | 93 programs in 74 families | 69 protocols and 5 signal utilities (PWM servo, PWM capture, frequency counter, stepper STEP/DIR, seven-segment display). A transmit side and a receive side, or a controller and a target, of one protocol are two programs in one family |
+| Device or framing variants | 27 | I2C devices (9): `ds1307_rtc`, `lm75_ctl`, `nunchuk_poll`, `tca6408a_gpio`, `edid_read`, `pcf8563_rtc`, `eeprom24_rw`, `smbus_host`, `smbus_pec_tx`. SPI devices (9): `spiflash_cmd`, `max7219_display`, `mcp3008_adc`, `tlc5620_dac`, `nrf24l01_xfer`, `sd_spi_init`, `apa102_tx`, `ws2801_tx`, `st7735_write`. HD44780 (1): `hd44780_busy`. UART-framed (5): `midi_tx`, `modbus_rtu_master`, `uart_rs485_tx`, `j1708_tx`, `nmea_tx`. DMX512 (1): `rdm_controller`. DALI (1): `dsi_tx`. T55xx (1): `em4305_rw` |
+| Total | 120 | |
 
-Of the 102 programs, 13 have only a self-written oracle (their oracle column is labelled self-oracle, or names no external decoder or library): `ps2_host_tx`, `sk6812_rgbw_tx`, `dshot600_tx`, `sent_tx`, `pdm_tx`, `irda_sir_tx`, `tm1637_display`, `hx711_read`, `dcc_tx`, `ssi_encoder`, `quadrature_dec`, `ds1302_rtc`, `biss_c`. The other programs are checked by sigrok decoders, crcmod, scapy or another third-party tool in addition to any model written here.
+An outside tool or library (a sigrok decoder, crcmod, crccheck, Scapy, rtl_433, multimon-ng) takes part in checking 97 of the 120 programs. The other 23 have only a reference that we wrote ourselves from the specification or another published description: `ps2_host_tx`, `sk6812_rgbw_tx`, `dshot600_tx`, `sent_tx`, `pdm_tx`, `irda_sir_tx`, `tm1637_display`, `hx711_read`, `dcc_tx`, `ssi_encoder`, `quadrature_dec`, `ds1302_rtc`, `biss_c`, `ir_sirc_tx`, `ir_sirc_rx`, `lpc_host`, `smpte_ltc`, `irigb_dc`, `mil1553b_tx`, `arinc429_tx`, `iso7816_t0_rx`, `joybus_host` and `rdm_controller`. A misreading of the specification that is shared by the program and its test would go unnoticed there. `ir_sirc_rx` also decodes recordings of real remote controls.
 
-The 60 families: UART, SPI, I2C, 1-Wire, WS281x (WS2812 and SK6812), low-speed USB, 10BASE-T, CAN, JTAG, SWD, PS/2, IR NEC, RC-5, RC-6, Sony SIRC, DMX512, Wiegand, quadrature, S/PDIF, the UART-I2C bridge, and AM230x, HDMI-CEC, DALI, DCC, DCF77, DShot600, EM4100, HD44780, HDLC, HX711, I2S, IrDA SIR, LIN, Maple, MDIO, Microwire, NES gamepad, PDM, PT2262, Qi, SENT, SSI, BiSS-C, TDM audio, TM1637, T55xx, LPC, Miller/ISO 14443-2 type A, IEC bus, USB PD BMC, SWIM, AVR PDI, DS1302, Oregon Scientific v3 and SD native command line and FlexRay (one program each), plus the four signal utilities.
+The 74 families: UART, SPI, I2C, 1-Wire, WS281x (WS2812 and SK6812), low-speed USB, 10BASE-T, CAN, JTAG, SWD, PS/2, IR NEC, RC-5, RC-6, Sony SIRC, DMX512, Wiegand, quadrature, S/PDIF, the UART-I2C bridge, and AM230x, HDMI-CEC, DALI, DCC, DCF77, DShot600, EM4100, HD44780, HDLC, HX711, I2S, IrDA SIR, LIN, Maple, MDIO, Microwire, NES gamepad, PDM, PT2262, Qi, SENT, SSI, BiSS-C, TDM audio, TM1637, T55xx, LPC, Miller/ISO 14443-2 type A, IEC bus, USB PD BMC, SWIM, AVR PDI, DS1302, Oregon Scientific v3 and SD native command line and FlexRay (one program each), AC'97, AUD, Morse, SDA 2506, POCSAG, Fine Offset WH2, Solight TE44, SMPTE LTC, IRIG-B, MIL-STD-1553B, ARINC 429, ISO 7816 T=0 and Joybus, plus the five signal utilities.
 
 ## Tests that need divider 1, and what divider 2 costs
 

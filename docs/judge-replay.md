@@ -1,5 +1,7 @@
 # Judge replay
 
+To try a protocol of your own instead, see [`examples/new-protocol/`](../examples/new-protocol/README.md).
+
 One command runs the parts of the submission that can be checked from a fresh
 clone without hardening the chip:
 
@@ -39,16 +41,17 @@ timing proof passed, and the lockstep build plus directed test passed.
   [`gate-level.md`](verification/gate-level.md).
 - **No board.** There is no FPGA bench result in this repository.
 
-All known gaps are listed in section 9 of the [write-up](writeup/lyrebird.md).
+All known gaps are listed in section 8 of the [write-up](writeup/lyrebird.md).
 
 ## CI evidence
 
 | What | Run |
 |---|---|
 | Layout, precheck, gate-level test (`v6-closes`) | [51655282802](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51655282802) |
-| Full Python suite | [51248870421](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51248870421) |
+| Full Python suite | [51712634184](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51712634184) |
 | Lint, synthesis, area budget and lockstep | [51195104791](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51195104791) |
-| Formal proofs and 46 planted bugs | [51168559325](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51168559325) |
+| Formal proofs and 46 planted bugs | [51712513766](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51712513766) |
+| Isolation proof on the whole chip | [51712513886](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51712513886) |
 
 ## Check each claim yourself
 
@@ -57,15 +60,15 @@ Commands run from the repository root. Run `pip install -e "sw[dev]"` first. The
 | Claim | Command | Expect |
 |---|---|---|
 | The model, demo, formal timing proof and lockstep build work from a clean checkout | `./scripts/judge_replay.sh` (add `full` for the whole suites) | PASS lines; the GDS step is a labelled SKIP |
-| 2,228 model tests pass, 0 fail, 0 skip, 0 expected failures (91 divider-1 tests deselected, each with a twin or a documented limit) | `cd sw && python -m pytest -q --div-min=2`; in CI: `gh run view 51248870421 --log` and search for `mode=standard` | `collected=2228 ran=2228 passed=2228 failed=0 skipped=0 xfailed=0 deselected=91` |
-| Program count: 102 counted, 107 files | `ls sw/firmware/*.pasm`; the single counting rule, the five excluded files and the "Breadth split" table are in `docs/protocols.md`; `cd sw && python -m pytest -q tests/test_fw_catalog.py` | 107 files, 5 excluded (`uart_tx`, `uart_rx`, `ws2811_tx`, `spdif_line`, `spi_sink`); catalog test passes |
-| Every program meets divider 2 (the minimum of the pipelined fetch) | `cd sw && python -m pytest -q --div-min=2 tests/test_fw_div2.py`; CI run 51248870421 (standard mode runs at `--div-min=2`) | `KNOWN_FAIL` is empty; 0 failed |
+| 2,485 model tests pass, 0 fail, 0 skip, 0 expected failures (91 divider-1 tests deselected, each with a twin or a documented limit) | `cd sw && python -m pytest -q --div-min=2`; in CI: `gh run view 51712634184 --log` and search for `mode=standard` | `collected=2485 ran=2485 passed=2485 failed=0 skipped=0 xfailed=0 deselected=91` |
+| Program count: 120 counted, 127 files | `ls sw/firmware/*.pasm`; the single counting rule, the seven excluded files and the "Breadth split" table are in `docs/protocols.md`; `cd sw && python -m pytest -q tests/test_fw_catalog.py` | 127 files, 7 excluded (`uart_tx`, `uart_rx`, `ws2811_tx`, `spdif_line`, `spi_sink`, `ac97_capture`, `aud_feed`); catalog test passes |
+| Every program meets divider 2 (the minimum of the pipelined fetch) | `cd sw && python -m pytest -q --div-min=2 tests/test_fw_div2.py`; CI run 51712634184 (standard mode runs at `--div-min=2`) | `KNOWN_FAIL` is empty; 0 failed |
 | Centred RESYNC: 10BASE-T receive passes a fast transmitter; the old rule fails it | `cd sw && python -m pytest -q tests/test_fw_ethernet_rx.py -k "real_rate or old_resync"` | pass, including `test_old_resync_rule_would_lose_the_fast_frame` |
 | RESYNC bands before and after | table "RESYNC rule change, measured bands" in `docs/protocols.md`; rule text in `docs/isa.md` ("RESYNC centring ruling") | old and new band per program |
 | 10BASE-T receive locks after a shortened preamble, and on a swapped pair with the invert option | `cd sw && python -m pytest -q tests/test_fw_ethernet_rx.py -k "preamble or reversed"` | all pass (these were expected failures until the Manchester receiver learned to correct its own bit alignment, 6b92c0a) |
 | 10BASE-T transmit decodes in scapy and tshark | `cd sw && python -m pytest -q tests/test_fw_ethernet.py`; open `docs/ethernet/lyrebird-udp.pcap` in Wireshark | pass; FCS and UDP checksums verified |
 | Engine proofs hold for any program | `. scripts/env.sh && bash formal/run.sh` | all sby tasks pass |
-| The proofs catch planted bugs (46 of 46) | `python3 formal/mutate.py`; in CI `gh run view 51217071602 --log` and search for `KILLED` | 46 different bugs `KILLED`, none `SURVIVED` |
+| The proofs catch planted bugs (46 of 46) | `python3 formal/mutate.py`; in CI `gh run view 51712513766 --log` and search for `KILLED` | 46 different bugs `KILLED`, none `SURVIVED` |
 | 22 hand-planted engine mutants are killed by lockstep | `python3 scripts/mutate.py`; in CI `gh run view 51565157969 --log` and search for `/22]` (four parallel jobs) | 22 of 22 killed |
 | Generated mutants on the frozen RTL: 3,229 of 3,474 killed, 245 equivalent, 0 unclassified | `gh run view 51169400944 --log` and search for `Raw kill rate`; then the bench checks in `test/lockstep/coder/spec.py`. To rerun: `python3 scripts/mutgen/mutgen.py plan --out plan.json`, then `run --plan plan.json --shard 0 --shards 40 --out res_0.jsonl` per shard | the run shows 3,193 of 3,474 and failed its gate on 36 survivors that were not equivalent; the added checks kill all 36 (`gh run view 51287898191 --log`: the three modules concerned, 1,520 of 1,594 killed, gate green). Table and history in `docs/verification/mutations.md` |
 | Nightly mutation gate status on main | `gh run list --workflow mutation --branch main --limit 5` | read the newest run; 51565157969 (Dec 24, on b1e3d76) passed. A nightly run covers fewer modules, so its counts are lower than those of the full campaign |
@@ -74,6 +77,6 @@ Commands run from the repository root. Run `pip install -e "sw[dev]"` first. The
 | Why the pipelined fetch was needed | `gh run view 49543666042 --json conclusion,headBranch,headSha`; same for 49557142055 and 49610252207; read the STA reports in each run's `GDS_logs` artifact | branch `v0-real`, all red; setup -3.137, -3.007, -3.79 ns |
 | CI state of main | `gh run list --branch main --limit 10` | read the conclusions; nothing here is claimed green unless it is |
 | Gate-level boot and pin replay on the `v6-closes` netlist (63,366 pin cycles) | `gh release download v6-closes -p gatelevel_test_results.zip`, then read `results.xml`: `spi_boot_pin_replay` passes, `sim_time_ns` 1,014,104 at a 16 ns clock (`test/test.py`: 16 reset clocks, then one compare per clock); the replay is zero-delay (`test/Makefile` has no SDF) | pass; (1,014,104 / 16) - 16 = 63,366 clocks |
-| All 107 program files run on the `v6-closes` netlist | `gh run view 51680790637`; method and per-program table in `docs/verification/gate-level.md` | 1,283 chip runs from 1,145 tests, 589 million clocks, every output pin equal to the model |
+| All 127 program files run on the `v6-closes` netlist | `gh run view 51714147559`; method and per-program table in `docs/verification/gate-level.md` | 1,468 chip runs from 1,330 tests, 671 million clocks, every output pin equal to the model |
 | Three programs run on the netlist with extracted delays, three corners, 60 MHz | `gh run view 51689586257`; method in `test/sdf/README.md`; repeat with `gh workflow run sdf` | 9 clean runs, 392,196 clocks, 0 mismatches, 0 timing violations; 7 planted faults caught |
 | GDS and logs are kept outside CI retention | GitHub Releases `v6-closes` (the build to submit) and `v0-safe` (the first complete chip) | assets: `tt_submission`, `precheck_reports`, `GDS_logs`, `gatelevel_test_results` |

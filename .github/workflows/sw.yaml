@@ -16,6 +16,7 @@ on:
       - "docs/process/blind-round/**.py"
       - "scripts/**"
       - "docs/isa.md"
+      - "examples/**"
       - "test/lockstep/*.txt"
       - "test/lockstep/*.h"
       - ".github/workflows/sw.yaml"

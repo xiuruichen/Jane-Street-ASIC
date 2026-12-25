@@ -185,6 +185,9 @@ module f_join (
   always_comb if (up) f_dmem: assert (!k_word(x) || a.dmem.mem[x] == b.dmem.mem[x]);
   always_ff @(posedge clk) d_bad_q <= up && k_word(a.dmem_addr) && a.dmem.mem[a.dmem_addr] != b.dmem.mem[a.dmem_addr];
   always_comb f_hyp_d: assume (!d_bad_q);
+  // `f_hyp_d` is the only assumption about data read from the DMEM. It says nothing about words of J: those differ freely.
+  // The engine's old read port is tied to 0 in chip.sv; ring data reaches K only as chain_tx_din, on a clk with tx_land[K].
+  always_comb f_dm_port_tied: assert (`EA.dm_rdata == '0 && `EB.dm_rdata == '0 && !`EA.dm_rvalid && !`EB.dm_rvalid);
   always_comb if (kr_q) f_dmem_q: assert (a.dmem_q == b.dmem_q);
 
   // ---- ring pointers (lemma of f_chip_ni: now part of the induction, not assumed) --------------------------------------------
@@ -316,7 +319,11 @@ module f_join (
     `undef KEQ
   end
   // not vacuous: K gets a ring word while J uses the DMEM in one copy only; a host push reaches K's ring while J's pins differ
-  always_comb f_cover_land: cover (live && a.u_chip.tx_land[K] && a.dmem_en != b.dmem_en);
+  logic [1:0] diff_q = 2'b00;       // the memory was used in one copy only, 1 or 2 clks ago (one round of the rota is 3 clks)
+  always_ff @(posedge clk) diff_q <= {diff_q[0], a.dmem_en != b.dmem_en};
+  always_comb f_cover_land: cover (live && a.u_chip.tx_land[K] && (a.dmem_en != b.dmem_en || diff_q != 2'b00));
+  // J's words on the read bus differ between the copies while K runs
+  always_comb f_cover_j_read: cover (live && `EA.running && a.u_chip.tx_land[J] && b.u_chip.tx_land[J] && a.dmem_q != b.dmem_q);
   always_comb f_cover_load: cover (live && a.imem_we[J] && b.imem_we[J] && a.imem_wdata != b.imem_wdata);
   always_comb f_cover_host: cover (live && a.u_chip.host_ack && a.u_chip.u_hostdm.host_kind == 3'd4 && a.u_chip.u_hostdm.host_e == 2'(K) && uio_a != uio_b);
   always_comb f_cover_both: cover (live && `EA.running && `JA.running);

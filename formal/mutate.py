@@ -80,26 +80,35 @@ MUTANTS = [
 
 # The same bugs planted against the proof of the whole chip with both real engines (chip_join.sby): the seven leaks in the shared
 # logic and two in the engine that the chip-level miter with abstract engines cannot see. Run with --join; not counted twice.
-# (The dm_rdata leaks do not belong here: the chip ties that input of the engine to 0, so they change nothing in the real chip.)
+# (The dm_rdata leaks of the engine do not belong here: rtl/chip.sv ties that input to 0, so on their own they change nothing in the
+# real chip. JOIN_ONLY has two leaks that carry the other engine's DMEM words for real.)
 # MUTATE_REPLAY=1 also replays the host session of join_sim from reset on each leaky chip: an assertion that fails there is a
 # violation that really happens, not only a step the induction cannot take. The replay is reported, it does not decide.
 JOIN = {"C-tdm-skips-idle-slot": "k0", "C-host-slot-waits-for-engine": "k0", "C-ring-room-shared": "k1", "C-pin-merge-ignores-oe": "k1",
         "C-write-refused-by-other-engine": "k0", "C-program-load-writes-both": "k0", "C-imem-write-refused-by-other-engine": "k1",
         "N-irq-leaks-into-jmp": "k0", "N-irq-leaks-into-osr": "k1"}
+JOIN_ONLY = [
+    ("J-read-bus-leaks-into-pins", "chip_join:k1", "rtl/chip.sv", ".dm_rdata(32'd0)", ".dm_rdata(dmem_q)",
+     E, "assign wr_val  = is_set ? s_imm : is_out ? out_val[15:0] : mov_val[15:0];",
+     "assign wr_val  = (is_set ? s_imm : is_out ? out_val[15:0] : mov_val[15:0]) ^ dm_rdata[15:0];"),
+    ("J-ring-word-lands-in-both", "chip_join:k0", "rtl/dmem_rings.sv", "tx_land_a[k] = rdp_v_q && (rdp_e_q == 2'(k));", "tx_land_a[k] = rdp_v_q;"),
+]
+
 
 def run(mutant):
     """Returns (caught, one line of report)."""
-    name, task, f, old, new = mutant
+    name, task, *edits = mutant          # edits: file, old, new, and again for a leak that needs two places
     stem, _, sub = task.partition(":")
     with tempfile.TemporaryDirectory(prefix="fm_") as t:
         t = Path(t)
         shutil.copytree(ROOT / "rtl", t / "rtl", ignore=shutil.ignore_patterns("stubs"))
         shutil.copytree(ROOT / "formal", t / "formal", ignore=shutil.ignore_patterns("work"))
-        p = t / f
-        s = p.read_text()
-        if s.count(old) != 1:
-            return False, f"{name}: PATCH DOES NOT APPLY ({s.count(old)} matches)"
-        p.write_text(s.replace(old, new))
+        for f, old, new in zip(edits[0::3], edits[1::3], edits[2::3]):
+            p = t / f
+            s = p.read_text()
+            if s.count(old) != 1:
+                return False, f"{name}: PATCH DOES NOT APPLY ({s.count(old)} matches)"
+            p.write_text(s.replace(old, new))
         t0 = time.time()
         r = subprocess.run(["sby", "-f", "-d", "work/m", f"{stem}.sby", sub or "prove"], cwd=t / "formal",
                            capture_output=True, text=True)
@@ -129,7 +138,7 @@ def main():
         only = set(sys.argv[sys.argv.index("--only") + 1].split(","))
     todo = MUTANTS
     if "--join" in sys.argv:
-        todo = [(m[0], f"chip_join:{JOIN[m[0]]}", *m[2:]) for m in MUTANTS if m[0] in JOIN]
+        todo = [(m[0], f"chip_join:{JOIN[m[0]]}", *m[2:]) for m in MUTANTS if m[0] in JOIN] + JOIN_ONLY
     todo = [m for m in todo if not only or m[0] in only]
     bad = 0
     with ThreadPoolExecutor(int(os.environ.get("JOBS", os.cpu_count() or 1))) as pool:

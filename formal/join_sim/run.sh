@@ -19,6 +19,6 @@ for line in open("work/coverage.dat", encoding="latin-1"):
     if name and count:
         hits[name[0]] = hits.get(name[0], 0) + int(count[1])
 print("cover points hit, last run:", hits)
-sys.exit(len(hits) != 5 or 0 in hits.values())
+sys.exit(len(hits) != 6 or 0 in hits.values())
 EOF
 done

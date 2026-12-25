@@ -37,6 +37,8 @@ jobs:
           - {name: "leak C-imem-write-refused-by-other-engine", kind: leak, arg: "C-imem-write-refused-by-other-engine", id: 10}
           - {name: "leak N-irq-leaks-into-jmp", kind: leak, arg: "N-irq-leaks-into-jmp", id: 11}
           - {name: "leak N-irq-leaks-into-osr", kind: leak, arg: "N-irq-leaks-into-osr", id: 12}
+          - {name: "leak J-read-bus-leaks-into-pins", kind: leak, arg: "J-read-bus-leaks-into-pins", id: 18}
+          - {name: "leak J-ring-word-lands-in-both", kind: leak, arg: "J-ring-word-lands-in-both", id: 19}
           - {name: "without P0", kind: premise, arg: "P0", id: 13}
           - {name: "without P1", kind: premise, arg: "P1", id: 14}
           - {name: "without P2", kind: premise, arg: "P2", id: 15}

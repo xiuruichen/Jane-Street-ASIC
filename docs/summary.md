@@ -15,6 +15,7 @@ Lyrebird is a chip that speaks serial protocols as firmware. Two small engines r
 | Firmware | 120 programs in 74 families; an outside decoder or library takes part in checking 97, and 23 have only a reference written here ([matrix](protocols.md)) |
 | Real signals | 31 public recordings of real devices, played into the pins ([results, including lost frames](verification/real-captures.md)) |
 | Proofs, for every program | an instruction takes one tick plus its written delay unless it stalls; one engine cannot disturb the other, under four stated rules ([proofs](verification/formal.md)) |
+| Synthesis and layout | a solver proves that the logic of the final netlist equals the RTL, for any input and any number of clocks after reset ([proof](../formal/lec/README.md)) |
 | The finished layout | its gates match the model on every pin for 671 million clocks, with all 127 program files ([replay](verification/gate-level.md)). With the extracted delays switched on, three programs run without an error at 60 MHz in all three corners ([delay simulation](../test/sdf/README.md)) |
 | Physical design | 60 MHz with 1.574 ns to spare at the slow corner, no routing, antenna or LVS errors, Tiny Tapeout precheck passes ([run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51655282802)) |
 

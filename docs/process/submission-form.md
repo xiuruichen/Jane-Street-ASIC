@@ -93,13 +93,14 @@ Suggested: **Yes**, if you are available in March.
 ## How did you verify your design? (max 100 words)
 
 <!-- limit 100 -->
-> Outside tools such as sigrok and Scapy help check 97 of 120 programs, and 31 recordings of real devices go into the pins. Random programs compare model and RTL every clock.
+> Outside tools such as sigrok and Scapy help check 97 of 120 programs; 31 recordings of real devices go into the pins. Random programs compare model and RTL every clock.
 >
 > Unusual:
 >
-> - The firmware tests replay on the gate-level netlist, pin for pin.
-> - A solver proves whole-chip engine isolation for any number of clocks, under four published rules.
-> - We test the tests: 3,229 of 3,474 generated RTL changes are caught, 36 only after we added checks; we classified 245 as having no effect. All 46 bugs planted against the proofs were caught.
+> - Two solvers prove the final routed netlist equivalent to the RTL.
+> - Firmware tests replay on that netlist, pin for pin.
+> - Another proof: whole-chip engine isolation for any number of clocks, under four published rules.
+> - We test the tests: 3,229 of 3,474 generated RTL changes are caught, 36 only after we added checks; we classified 245 as having no effect.
 >
 > Rerun (Linux, two minutes): `./scripts/judge_replay.sh`. Setup: https://github.com/xiuruichen/Jane-Street-ASIC/blob/TAG/docs/judge-replay.md
 

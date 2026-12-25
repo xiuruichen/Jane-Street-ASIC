@@ -3,11 +3,10 @@ name: formal-join
 # leak makes an assertion fail; a premise job is green only if the proof fails without that premise. Logs are kept as artifacts.
 on:
   push:
-    branches: [formal-join]
+    branches: [main]
     paths:
-      - "rtl/**"
       - "formal/**"
-      - ".github/workflows/formal-join.yaml"
+      - "src/**"
   workflow_dispatch:
 concurrency:
   group: "${{ github.workflow }}-${{ github.ref }}"

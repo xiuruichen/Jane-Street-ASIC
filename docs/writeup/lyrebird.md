@@ -50,7 +50,7 @@ The result is 102 firmware programs in 60 protocol families on one fixed chip. T
 
 1. **Generic line machinery beats protocol blocks.** One coder, one CRC unit with two banks and one resynchronising divider cover USB, Ethernet, CAN transmit, HDLC, FlexRay and others (section 3).
 2. **You can read the timing off the program.** An instruction takes one tick plus its `delay` field, and a stall never uses up the delay. This is proven for every program, not tested on some (section 4).
-3. **One engine cannot disturb another.** The picture above is one run. Behind it, shared memory runs on a fixed time schedule. Two machine-checked proofs on the RTL, joined by a short written argument, cover the whole chip under four rules that we list (section 4).
+3. **One engine cannot disturb another.** The picture above is one run. Behind it, shared memory runs on a fixed time schedule, and a machine-checked proof covers the complete chip, for every program, under four rules that we list (section 4).
 4. **Protocols picked later needed no new hardware.** Of 16 protocols picked after the design was fixed, 15 passed a hidden test on the first try. The 16th met a fault in its test (section 7).
 5. **The programs run on the gates.** We replay the firmware test suite, pin for pin, on the netlist of the closed layout (section 5).
 
@@ -120,25 +120,24 @@ AI tools wrote both the reference model and the RTL (section 8). Agreement betwe
 
 **The timing contract is a theorem.** For any program, an instruction retires on exactly the (1 + delay)-th divider tick after the one before it, unless it stalls. A stalled instruction changes nothing and keeps its delay. The solver proves this from any power-up state, with no limit on run length.
 
-**Isolation is proven for the whole chip, in two halves.** Under four rules, listed below, load any other program and any other configuration into one engine: the pins of the other engine do not change, on any clock. The proof compares two copies of the machine. The host sends both the same frames on the same clocks, but the words meant for the first engine may differ in every bit. The two halves meet at the engine's ports, where a [short written argument](../verification/formal.md#isolation-between-the-engines) joins them:
+**Isolation is proven for the whole chip.** Load any program into one engine: the pins of the other engine do not change, on any clock. The proof puts two copies of the complete chip side by side, each with both real engines, memories and the SPI host. The host sends both copies the same frames on the same clocks, but every data bit meant for the first engine may differ, and its program memory may return any word at any time. The solver shows that the state, the queues, the memory and the pins of the second engine stay equal, with no limit on run length. It takes 90 seconds per engine ([theorem, premises and checks](../verification/formal.md#isolation-between-the-engines)).
 
-1. *The engine.* Two copies of the real engine get the same inputs. All their state and all their outputs stay equal.
-2. *Everything around it.* Two copies of the real chip, with SPI host, registers, memory rota, rings and pin logic, in which both engines are replaced by a black box that may do anything at all. One black box behaves the same in both copies, the other does not. Every input of the first one, and every pin it owns, stays equal.
+Our first version proved the engine and the rest of the chip separately and joined the two on paper. The join is now part of the proof.
 
-The black box is what makes the second half small enough to solve. It also makes the result stronger, because it covers every program and even engines that we did not design. Both halves run in under a minute and have no limit on run length.
-
-The proof has four rules, and each one names a deliberate way for engines to talk to each other:
+There are four rules. Each names a deliberate way for engines to talk to each other:
 
 - the program does not use the shared interrupt flags;
 - it does not read pins that the other engine drives, and the other engine does not drive its pins;
 - the engines' rings do not overlap in memory and are not chained into each other;
 - the host does not pop the other engine's receive queue, and if it pushes data to that engine, the engine's output ring is on in both cases or off in both.
 
+We removed each of the four in turn, and the proof failed each time (tried for engine 0).
+
 **Isolation makes live reload safe.** The run in section 1 is a test of this. It also showed what a reload has to do. A restart clears the program counter and the queues, but not the registers, the line settings or the pin levels. Without a clean-up, the previous program leaks into the next one, so the host first runs a short clean-up program on the stopped engine.
 
 A test changes every kind of state in an engine on purpose, reloads it, and compares it with an engine that never ran. A new program can see one difference: if the old program used side-set pins, the new program's side-set pins are driven low from its configuration on, not from its first instruction on ([test](../../sw/tests/test_fw_live_swap.py), [how to reload](../host.md#reloading-one-engine-while-the-other-runs)).
 
-**The proofs are tested too.** 46 bugs planted in the RTL must each make a proof fail, and all 46 do ([`formal/mutate.py`](../../formal/mutate.py)). Seven of them open a hidden path between the engines through the shared logic ([list](../verification/formal.md#planted-bug-kills-formalmutatepy-patches-applied-to-a-copy-of-rtl), marked N2), such as a memory rota that skips a slot nobody needs. That one is a tempting optimisation, and it would break the isolation.
+**The proofs are tested too.** 46 bugs planted in the RTL must each make a proof fail, and all 46 do ([`formal/mutate.py`](../../formal/mutate.py)). Seven of them open a hidden path between the engines through the shared logic ([list](../verification/formal.md#planted-bug-kills-formalmutatepy-patches-applied-to-a-copy-of-rtl), marked N2), and the whole-chip proof catches these too. One is a memory rota that skips a slot nobody needs. That is a tempting optimisation, and it would break the isolation.
 
 **Signals we did not make.** A test that generates its own input can share a misunderstanding with the program. So we also replay 31 public logic-analyzer recordings of real devices into the chip's pins: RFID cards, remote controls, a PC keyboard, lighting controllers, a CAN board and the CAN bus of a boat. For the 15 RFID cards, one engine reads the card while the other listens to the serial port of the commercial reader that was reading it at the time, and the two report the same tag number for every card. All results, including the frames we lose, are in [`real-captures.md`](../verification/real-captures.md).
 
@@ -277,7 +276,7 @@ The clock-recovery bug in section 4 shows why. AI tools had written the rule, th
 - **No silicon and no FPGA run yet.** All results are from simulation, formal proof and layout analysis. A [bitstream](../../fpga/README.md) for a small Artix-7 board builds in CI at 40 MHz, but it has not run on a board.
 - **Bring-up is planned, not done.** The first step on silicon is to read a fixed identification word over SPI, which checks clock, reset and wiring. Then a UART program at 115,200 baud, then the live reload of section 1 with a logic analyser on the sound pins ([steps](../info.md#how-to-test)).
 - **Gate-level simulation shows equality on the waveforms we ran**, not on all of them. Only three programs ran with real gate delays; for every other path, timing rests on static analysis.
-- **Isolation holds under the four rules in section 4.** The step that joins its two halves is an argument on paper, not a third machine proof.
+- **Isolation holds under the four rules in section 4.** The proof also assumes that a program never jumps to words that the host has not loaded. It covers the RTL, not the netlist. The two engines share one SPI port, so a longer load for one delays the next frame for the other.
 - **Voltage drop is an average figure.** It does not cover the short dip when many cells switch at once, or the resistance outside our tile.
 - **112 pins exceed the slew limit** in the slow corner, 3 in the typical corner and 3 in the fast corner (`metrics.json` of the layout run). One output of an instruction memory carries 2 % more capacitance than its limit in the fast corner. Setup and hold are met.
 - **Mutation testing** covers the coders, CRC, shifter, fetch, divider and memory rings with every mutant that our tool generates, but the engine control logic only with 22 hand-planted bugs. Eight of the 245 equivalents rest on rules about how the engine uses the line coder; the lockstep tests exercise those rules, but no proof covers them.

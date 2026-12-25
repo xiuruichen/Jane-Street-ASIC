@@ -1,0 +1,63 @@
+# Chip-level isolation with the real engines, one miter (f_join.sv). 1-induction, unbounded, both engines as K.
+[tasks]
+k0 prove
+k1 prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 1
+cover: mode cover
+cover: depth 6
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+plugin -i slang
+k0: read_slang --top f_join isa_pkg.sv fetch.sv divider.sv crc_core.sv crc_reg.sv crc_actmux.sv line_cfg.sv line_tx.sv line_rx.sv fifo.sv fifo_tx2.sv alu_add.sv rot16.sv pin_spread.sv sel_dup.sv shifter.sv engine.sv sync2.sv pinmux.sv host_spi.sv host_eng_regs.sv host_regs.sv host_if.sv host_dmem.sv dmem_rings.sv chip.sv RM_IHPSG13_1P_256x32_c2_bm_bist.sv RM_IHPSG13_1P_512x32_c2_bm_bist.sv lyrebird_chip.sv f_join.sv
+k1: read_slang --top f_join -DF_K1 isa_pkg.sv fetch.sv divider.sv crc_core.sv crc_reg.sv crc_actmux.sv line_cfg.sv line_tx.sv line_rx.sv fifo.sv fifo_tx2.sv alu_add.sv rot16.sv pin_spread.sv sel_dup.sv shifter.sv engine.sv sync2.sv pinmux.sv host_spi.sv host_eng_regs.sv host_regs.sv host_if.sv host_dmem.sv dmem_rings.sv chip.sv RM_IHPSG13_1P_256x32_c2_bm_bist.sv RM_IHPSG13_1P_512x32_c2_bm_bist.sv lyrebird_chip.sv f_join.sv
+cover: read_slang --top f_join -DF_COVER isa_pkg.sv fetch.sv divider.sv crc_core.sv crc_reg.sv crc_actmux.sv line_cfg.sv line_tx.sv line_rx.sv fifo.sv fifo_tx2.sv alu_add.sv rot16.sv pin_spread.sv sel_dup.sv shifter.sv engine.sv sync2.sv pinmux.sv host_spi.sv host_eng_regs.sv host_regs.sv host_if.sv host_dmem.sv dmem_rings.sv chip.sv RM_IHPSG13_1P_256x32_c2_bm_bist.sv RM_IHPSG13_1P_512x32_c2_bm_bist.sv lyrebird_chip.sv f_join.sv
+hierarchy -top f_join
+# engine J's program memory returns anything on every clk, in each copy: its program is arbitrary, even self-changing
+k0: cutpoint w:a.imem1.A_DOUT w:b.imem1.A_DOUT
+cover: cutpoint w:a.imem1.A_DOUT w:b.imem1.A_DOUT
+k1: cutpoint w:a.imem0.A_DOUT w:b.imem0.A_DOUT
+select -assert-count 2 t:$anyseq
+cover: chformal -assert2assume
+prep -top f_join
+# case tables that yosys turned into ROMs go back to logic: a ROM's contents would be free in the induction step
+memory_map -rom-only
+
+[files]
+../rtl/isa_pkg.sv
+../rtl/fetch.sv
+../rtl/divider.sv
+../rtl/crc_core.sv
+../rtl/crc_reg.sv
+../rtl/crc_actmux.sv
+../rtl/line_cfg.sv
+../rtl/line_tx.sv
+../rtl/line_rx.sv
+../rtl/fifo.sv
+../rtl/fifo_tx2.sv
+../rtl/alu_add.sv
+../rtl/rot16.sv
+../rtl/pin_spread.sv
+../rtl/sel_dup.sv
+../rtl/shifter.sv
+../rtl/engine.sv
+../rtl/sync2.sv
+../rtl/pinmux.sv
+../rtl/host_spi.sv
+../rtl/host_eng_regs.sv
+../rtl/host_regs.sv
+../rtl/host_if.sv
+../rtl/host_dmem.sv
+../rtl/dmem_rings.sv
+../rtl/chip.sv
+../rtl/lyrebird_chip.sv
+../rtl/sim/RM_IHPSG13_1P_256x32_c2_bm_bist.sv
+../rtl/sim/RM_IHPSG13_1P_512x32_c2_bm_bist.sv
+f_join.sv
+f_state_eq.svh

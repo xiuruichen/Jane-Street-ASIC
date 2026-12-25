@@ -1,0 +1,87 @@
+name: formal-join
+# The machine proof of the isolation join (formal/chip_join.sby), one job per solver run. A leak job is green only if the planted
+# leak makes an assertion fail; a premise job is green only if the proof fails without that premise. Logs are kept as artifacts.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "formal/**"
+      - "src/**"
+  workflow_dispatch:
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+permissions:
+  contents: read
+
+jobs:
+  join:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: "k0", kind: proof, arg: "k0", id: 0}
+          - {name: "k1", kind: proof, arg: "k1", id: 1}
+          - {name: "cover", kind: proof, arg: "cover", id: 2}
+          - {name: "replay", kind: replay, arg: "", id: 3}
+          - {name: "leak C-tdm-skips-idle-slot", kind: leak, arg: "C-tdm-skips-idle-slot", id: 4}
+          - {name: "leak C-host-slot-waits-for-engine", kind: leak, arg: "C-host-slot-waits-for-engine", id: 5}
+          - {name: "leak C-ring-room-shared", kind: leak, arg: "C-ring-room-shared", id: 6}
+          - {name: "leak C-pin-merge-ignores-oe", kind: leak, arg: "C-pin-merge-ignores-oe", id: 7}
+          - {name: "leak C-write-refused-by-other-engine", kind: leak, arg: "C-write-refused-by-other-engine", id: 8}
+          - {name: "leak C-program-load-writes-both", kind: leak, arg: "C-program-load-writes-both", id: 9}
+          - {name: "leak C-imem-write-refused-by-other-engine", kind: leak, arg: "C-imem-write-refused-by-other-engine", id: 10}
+          - {name: "leak N-irq-leaks-into-jmp", kind: leak, arg: "N-irq-leaks-into-jmp", id: 11}
+          - {name: "leak N-irq-leaks-into-osr", kind: leak, arg: "N-irq-leaks-into-osr", id: 12}
+          - {name: "leak J-read-bus-leaks-into-pins", kind: leak, arg: "J-read-bus-leaks-into-pins", id: 18}
+          - {name: "leak J-ring-word-lands-in-both", kind: leak, arg: "J-ring-word-lands-in-both", id: 19}
+          - {name: "without P0", kind: premise, arg: "P0", id: 13}
+          - {name: "without P1", kind: premise, arg: "P1", id: 14}
+          - {name: "without P2", kind: premise, arg: "P2", id: 15}
+          - {name: "without P3", kind: premise, arg: "P3", id: 16}
+          - {name: "without M", kind: premise, arg: "M", id: 17}
+    env:
+      OSS_CAD_DATE: "2026-12-09"
+      ARG: ${{ matrix.arg }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          version: ${{ env.OSS_CAD_DATE }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: mkdir -p logs
+      - name: Proof or cover
+        if: matrix.kind == 'proof'
+        run: |
+          set -o pipefail
+          cd formal && sby -f -d work/join chip_join.sby "$ARG" 2>&1 | tee ../logs/sby.log
+      - name: Host session replayed through the proof's testbench
+        if: matrix.kind == 'replay'
+        run: |
+          set -o pipefail
+          bash formal/join_sim/run.sh 2>&1 | tee logs/replay.log
+      - name: Planted leak must fail
+        if: matrix.kind == 'leak'
+        run: |
+          set -o pipefail
+          MUTATE_LOGS=$PWD/logs MUTATE_REPLAY=1 python3 formal/mutate.py --join --only "$ARG" 2>&1 | tee logs/result.txt
+          grep -h 'Assert failed\|DONE' logs/*.log
+      - name: Proof without this premise must fail
+        if: matrix.kind == 'premise'
+        run: |
+          cd formal
+          sed "s/^k0: read_slang --top f_join/& -DF_NO_$ARG/" chip_join.sby > no_premise.sby
+          grep -q -- "-DF_NO_$ARG" no_premise.sby
+          sby -f -d work/no_premise no_premise.sby k0 > ../logs/sby.log 2>&1 || true
+          tail -20 ../logs/sby.log
+          grep 'Assert failed' ../logs/sby.log
+          ! grep -q 'DONE (PASS' ../logs/sby.log
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: formal-join-${{ matrix.id }}
+          path: logs/

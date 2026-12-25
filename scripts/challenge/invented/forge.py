@@ -70,7 +70,8 @@ class Work:
         if key in self.state:
             cmd += ["--resume", self.state[key]]
         env = {**os.environ, "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
-        for attempt in range(8):
+        attempt = 0
+        while attempt < 8:
             if STOP.is_set():
                 raise SystemExit
             t = time.time()
@@ -85,7 +86,11 @@ class Work:
                           denied=len(r.get("permission_denials", [])), said=r["result"][:300])
                 return
             self.note(turn=role, error=r.get("result"))
+            if "limit" in str(r.get("result")):          # usage limit of the account: wait, it is no fault of the session
+                time.sleep(600)
+                continue
             time.sleep(60 * 2 ** min(attempt, 4))
+            attempt += 1
         raise RuntimeError("the session keeps failing")
 
     def validate(self, reader=False):
@@ -122,6 +127,8 @@ class Work:
             return
         limits = (DOCS / "limits.md").read_text(encoding="utf-8").split("## Where the numbers come from")[0]
         for folder, brief in ((self.inv, "inventor-brief.md"), (self.rd, "reader-brief.md")):
+            if f"{folder.name}_session" not in self.state:   # a first turn that was cut off leaves nothing behind
+                shutil.rmtree(folder, ignore_errors=True)
             folder.mkdir(parents=True, exist_ok=True)
             shutil.copy(DOCS / brief, folder / "brief.md")
             for n in ("wires.py", "softbench.py"):

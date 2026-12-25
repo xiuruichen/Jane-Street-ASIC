@@ -2,11 +2,14 @@
 
 This folder proves, with solvers and without simulation, that the final routed netlist of the build to submit
 (`v6-closes`) does the same thing as the SystemVerilog it was made from. The proof goes from the RTL directly to the
-netlist after routing. It does not use the netlist after synthesis or any report of the layout flow.
+netlist after routing, and the scripts read only these two designs, the PDK's cell models and `state_map.json`. Some
+entries of that map (the state codes and the copied flops) were found by reading the synthesis log and the netlist after
+synthesis of the same run (SHA-256 `b5a1daafb402a7b8acc9113cc6dee0cac74754090c3eeb7ab99aaa9729e16d24`). They are hints,
+and a wrong hint can only make the proof fail.
 
 | | |
 |---|---|
-| RTL | `src/` at commit f8f9cbb, the file list and order of `info.yaml`, no defines, no parameters (as in the layout run) |
+| RTL | `src/` at commit f8f9cbb, the file list and order of `info.yaml`, no defines, no parameters (the layout run has `VERILOG_DEFINES` and `SYNTH_PARAMETERS` empty; the sources test only `LYREBIRD_SIM`, `FORMAL`, `F_NI`, `F_RESET`, `SIM` and `YOSYS`) |
 | Netlist | `tt_submission/tt_um_lyrebird.v` of gds run 51655282802, SHA-256 `a74e8d4616443ff830475f4fa19f88fa6e8b9849b1279dffc7cae9f998abd719` |
 | Cells | `sg13cmos5l_stdcell.v` and `sg13cmos5l_udp.v` of the PDK version of that run, `e73adb4045731ddec21634146d536380057f6a26` |
 | CI | workflow `lec`: jobs `prove`, `sat` and `controls` |
@@ -65,7 +68,8 @@ missing from it or used twice, and a wrong pair can only make the proof fail.
    - With every undefined value left free, everything is proved under two conditions, so there the RTL allows only one
      behaviour. Condition 1 is on the chip's own state (the ring slot counter is not 3, waiting requests are for engine 0
      or 1). It holds after reset and is kept, which is proved. Condition 2 is for the host: `RX_DEST` names no engine above
-     1, as `docs/host.md` requires. Without the conditions, 426 obligations depend on an undefined value.
+     1, as `docs/host.md` requires. Without the conditions, 426 obligations depend on
+     an undefined value (checked once by hand with ABC and Yices, not in CI).
 2. **Reset.** `rst_n` is low for at least three clocks after power-up. No initial value of any netlist flop is assumed.
    The RTL gives flops without a reset no initial value, so any value is allowed there. The proof compares the netlist
    with the RTL that starts, still in reset, from the state the map gives. For the 10 constant flops that value is 0.
@@ -106,6 +110,9 @@ taken from what the changed cell drives. A fault counts only if exactly those fa
 | one flop on another clock | 1 |
 | the reset synchroniser never sees the reset | 2 |
 | the self-test input of the data memory switched on | 1 |
+
+The faults run against the RTL read by Yosys with undefined values read as 0, the first row of the results. They are not
+repeated for the other rows.
 
 Three more netlists must be refused before the proof starts: a net with two drivers, a cell model defined inside the
 netlist file, and a missing gate.

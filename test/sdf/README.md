@@ -30,14 +30,15 @@ That is 130,732 clocks per corner, 392,196 in total, in 1.5 to 4 minutes per run
 | delays, typical | `e8f1603ff91111b3a37f3a6fb133cb449d52385987ba4e5bdcb664d411fb15d5` |
 | delays, fast | `8016434a09a61cff6c4f517626f0d6785d44dc93724fec6e9e0a7ef2b8f418ef` |
 
-"Mismatches" compares all 24 output bits (`uo_out`, `uio_out`, `uio_oe`) with the golden model in every clock. An
-unknown value (X) counts as a mismatch. The programs are loaded, started and served through the SPI host pins, as on the
+"Mismatches" compares all 24 output bits (`uo_out`, `uio_out`, `uio_oe`) with the golden model in every clock of the
+program. The first 16 clocks of a run, 8 in reset and 8 idle, are simulated but not compared; the timing checks are active
+in them too. An unknown value (X) counts as a mismatch. The programs are loaded, started and served through the SPI host pins, as on the
 real chip:
 
 - `spi`: SPI controller at 10 MHz on one engine.
 - `i2c`: I2C controller at 400 kHz; the target answers on the pins.
 - `both`: SPI controller and UART transmitter at the same time, one on each engine, fed through the shared memory. The
-  first 60,000 clocks of the test.
+  first 60,000 of the 75,002 clocks of the test.
 
 **When inputs change and outputs are read.** Inputs change 3.334 ns after the rising clock edge at the pin, and outputs
 are compared 3.334 ns before the next one. These are the numbers in the timing constraints (20% of the period).
@@ -59,7 +60,9 @@ An SDF file that is silently ignored gives a perfect result, so this was checked
    The only cells without an entry are 2,941 + 235 tie cells and 131 antenna diodes, which have no delay.
 2. **The simulator reports every entry that finds no place**, and `verdict.py` fails the run if there is one. There are
    none. As a cross-check, the simulator's own list of applied entries (`+sdf_verbose`, fast corner) was compared line by
-   line with the SDF file: all 227,341 entries were applied.
+   line with the SDF file that `prep.py` writes: all 225,341 entries were applied. These are 197,949 delays (138,511 for
+   cells and 59,438 for wires; wires of 0 ps are not written) and 27,392 limits. Set-up and hold have 6,588 entries
+   each there, more than in the table, because `prep.py` writes each limit once for rising and once for falling data.
 3. **One path was compared with STA, pin by pin** (`probe.py`, slow corner, the slowest path of flip-flop
    `_55914_`; done on gds run 51632613488, whose netlist is identical and whose delay files differ only in the date).
    STA adds 5% to late paths as a margin; the SDF file does not contain it, so it is divided out here.
@@ -100,7 +103,8 @@ Each of these runs has a fault on purpose. All use the `spi` program.
   A longest-path calculation over the same delay file gives that memory at least 8,016 ps of slack.
 - **The short periods are not the speed limit of the chip.** STA, which looks at every path, needs about 15 ns in the
   slow corner. These programs do not use the slowest paths. The outputs are always read 3.334 ns before the next edge,
-  so at the shortest periods the output delay alone can cause the mismatches.
+  so in the typical and fast corners the output delay alone can cause the mismatches. The slow run at 10 ns is the clear
+  case: a set-up check inside the chip (`_56748_`) fires first, and the X that follows reaches the outputs.
 
 ## Two violations in an earlier attempt
 
@@ -113,6 +117,7 @@ not of the chip.
   63 hold violations, all on data pins of the two instruction memories. The log of the earlier attempt was not kept, so
   it cannot be proved that its two are the first two here. They are on the same memories, and the times fit: 952 and
   962 ps after the clock then, 942 and 951 ps now.
+  Why the earlier attempt reported only two and not 63 is not known.
 - **Where and when.** The first two are on `A_DIN[0]`, at the second clock edge of the simulation, during reset. The pins are
   driven by flip-flop `_55112_`, which holds write data and has no reset (`RESET_B` is tied high). At that edge it goes
   from X to 0.

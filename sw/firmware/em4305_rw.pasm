@@ -1,7 +1,8 @@
 ; Instructions : 34 (of 256)
 ; Engines/pins : 1 engine. Field/MOD output P0 (OUT and SET base), reader input P1 (IN base).
 ; Timing       : one tick = one 125 kHz RF cycle = 480 clocks, never re-phased.
-; Oracle       : published blind-round judge(s) em4305 (docs/process/blind-round/tests, read-only), on the model and RTL
+; Oracle       : corrected blind-round judge em4305 (docs/process/blind-round/tests-corrected), on the model and RTL. The sealed
+;                judge fails this program because of a fault in its sigrok step (results.md, "The EM4305 failure")
 ; Spec         : none cited by the submission
 ; Written blind: by an author that never saw the judge or this repository's firmware; results in docs/process/blind-round/results.md
 ;

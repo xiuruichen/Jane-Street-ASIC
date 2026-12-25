@@ -1,0 +1,15 @@
+# RTL to gates without optimisation: no opt, no opt_merge, no fsm. Reads the same files in the same order as the layout
+# run, with no defines and no parameters, as that run did (its config.json: VERILOG_DEFINES null, SYNTH_PARAMETERS null).
+hierarchy -check -top tt_um_lyrebird
+proc -noopt
+setattr -mod -unset keep_hierarchy *
+flatten
+memory -nordff -nomap
+memory_map
+opt_clean
+techmap
+simplemap
+dffunmap
+opt_clean
+check -assert
+stat

@@ -1,6 +1,6 @@
 name: sw
 # The whole Python suite (sw/tests), slow tests included, split over shards. Oracles (sigrok-cli with its
-# decoders, tshark, multimon-ng, scapy, usb_protocol, crccheck) must be present: a missing one fails the job and
+# decoders, tshark, multimon-ng, rtl_433, scapy, usb_protocol, crccheck) must be present: a missing one fails the job and
 # so does a skipped test (LYREBIRD_REQUIRE_ORACLES=1, see sw/tests/conftest.py).
 # Every shard loads the pin recorder test/gl/gl_shadow.py and gets a replay binary of the RTL (LYREBIRD_BLIND_SIM):
 # the tests of the blind-round programs replay their pins on it.
@@ -13,6 +13,7 @@ on:
       - "rtl/**"
       - "src/**"
       - "test/gl/**"
+      - "docs/process/blind-round/**.py"
       - "scripts/**"
       - "docs/isa.md"
       - "test/lockstep/*.txt"
@@ -28,6 +29,7 @@ concurrency:
 env:
   SHARDS: "6"
   MULTIMON_COMMIT: 4b396ad966dc4169f584d57db9ff69d8fec9a430
+  RTL433_COMMIT: ea7d504877df751a202432d47dbb0c425ab0a93c     # tag 25.12
 
 jobs:
   plan:
@@ -90,6 +92,21 @@ jobs:
           cmake -S "$src" -B "$src/build" -DUSE_PULSEAUDIO=OFF -DUSE_X11=OFF -DUSE_ALSA=OFF -DUSE_LIBSNDFILE=OFF
           make -C "$src/build" -j4
           mkdir -p multimon-bin && cp "$src/build/multimon-ng" multimon-bin/
+      - uses: actions/cache@v4
+        id: rtl433
+        with:
+          path: rtl433-bin
+          key: rtl433-${{ env.RTL433_COMMIT }}-ubuntu-24.04
+      - name: Build rtl_433 (radio sensor decoder, reads pulse files only)
+        if: steps.rtl433.outputs.cache-hit != 'true'
+        run: |
+          src="$RUNNER_TEMP/rtl_433"
+          git init -q "$src"
+          git -C "$src" fetch -q --depth 1 https://github.com/merbanan/rtl_433 "$RTL433_COMMIT"
+          git -C "$src" checkout -q FETCH_HEAD
+          cmake -S "$src" -B "$src/build" -DENABLE_RTLSDR=OFF -DENABLE_SOAPYSDR=OFF -DENABLE_OPENSSL=OFF -DBUILD_DOCUMENTATION=OFF
+          make -C "$src/build" -j4 rtl_433
+          mkdir -p rtl433-bin && cp "$src/build/src/rtl_433" rtl433-bin/
       - uses: YosysHQ/setup-oss-cad-suite@v3
         with:
           version: "2026-12-09"
@@ -98,7 +115,7 @@ jobs:
         run: |
           JOBS=4 bash scripts/challenge/blind/build_replay.sh "$RUNNER_TEMP/sim"
           mkdir -p tools && cp "$RUNNER_TEMP/sim/rtlsim" tools/
-      - run: cp multimon-bin/multimon-ng tools/
+      - run: cp multimon-bin/multimon-ng rtl433-bin/rtl_433 tools/
       - uses: actions/upload-artifact@v4
         with:
           name: tools
@@ -139,8 +156,9 @@ jobs:
           PYTEST_ADDOPTS: "-p gl_shadow"     # also for the pytest runs that test_fw_div2.py starts
           LYREBIRD_BLIND_SIM: ${{ github.workspace }}/tools/rtlsim
           LYREBIRD_MULTIMON: ${{ github.workspace }}/tools/multimon-ng
+          RTL433: ${{ github.workspace }}/tools/rtl_433
         run: |
-          chmod +x "$LYREBIRD_BLIND_SIM" "$LYREBIRD_MULTIMON"
+          chmod +x "$LYREBIRD_BLIND_SIM" "$LYREBIRD_MULTIMON" "$RTL433"
           cd sw
           python -m pytest -q -n 4 -p no:cacheprovider -rs --durations=15 \
             --shard ${{ matrix.shard }}/${{ matrix.of }} ${{ matrix.opt }} \

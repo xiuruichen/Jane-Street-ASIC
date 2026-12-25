@@ -136,12 +136,13 @@ jobs:
       - name: "Shard ${{ matrix.shard }}/${{ matrix.of }} (${{ matrix.mode }})"
         env:
           PYTHONPATH: ${{ github.workspace }}/test/gl
+          PYTEST_ADDOPTS: "-p gl_shadow"     # also for the pytest runs that test_fw_div2.py starts
           LYREBIRD_BLIND_SIM: ${{ github.workspace }}/tools/rtlsim
           LYREBIRD_MULTIMON: ${{ github.workspace }}/tools/multimon-ng
         run: |
           chmod +x "$LYREBIRD_BLIND_SIM" "$LYREBIRD_MULTIMON"
           cd sw
-          python -m pytest -q -n 4 -p gl_shadow -p no:cacheprovider -rs --durations=15 \
+          python -m pytest -q -n 4 -p no:cacheprovider -rs --durations=15 \
             --shard ${{ matrix.shard }}/${{ matrix.of }} ${{ matrix.opt }} \
             --report-json "$RUNNER_TEMP/report.json"
       - name: Keep the report

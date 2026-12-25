@@ -174,4 +174,4 @@ git -C tt checkout 18d837117bb87eb958fb0bd8702b498aed1652f7
 
 Project lead: xiuruichen. Max Sun contributed protocol firmware: USB endpoint zero, 10BASE-T transmit, CAN, I2C target, PS/2, JTAG and SWD. Hardware, software and documentation are under Apache-2.0: [`LICENSE`](LICENSE), [third-party material](docs/third-party.md).
 
-> **Name change:** This project was called *Polyglot* until Dec 11, 2026. Dated records and tags up to `v3-closes` keep the old name.
+> **Name change:** This project was called *Polyglot* until Dec 10, 2026. Dated records and tags up to `v3-closes` keep the old name.

@@ -9,7 +9,7 @@ Everything in this repository, hardware, software and documentation, is under th
 | Flow scripts, changed | `src/pdn_cfg.tcl`, `rsz_postcts_collapse.tcl`, `grt_cong.tcl` | [LibreLane](https://github.com/librelane/librelane) | Apache-2.0 |
 | Timing files of the standard cells, one number changed | [`src/lib/`](../src/lib) | [IHP Open PDK](https://github.com/IHP-GmbH/IHP-Open-PDK) | Apache-2.0 |
 | SRAM simulation models | [`test/sram_model/`](../test/sram_model) | IHP Open PDK | Apache-2.0 |
-| 31 recordings of real devices, stored as edge lists | [`sw/tests/captures/`](../sw/tests/captures) | [sigrok-dumps](verification/real-captures.md), commit `0ad13477` | public domain, as its README states |
+| 31 recordings of real devices, stored as edge lists | [`sw/tests/captures/`](../sw/tests/captures) | [sigrok-dumps](verification/real-captures.md), commit `0ad13477` | public domain: its README says so for all files unless noted otherwise, and the README files beside these recordings note nothing else |
 
 The tests also run outside programs: sigrok, tshark, scapy, multimon-ng, rtl_433, Verilator, Yosys and others. They are installed when needed, are not part of this repository and are not part of the chip. The website loads Pyodide and Mermaid from a public server.
 

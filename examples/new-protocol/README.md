@@ -29,5 +29,5 @@ If you change only one side of the first three rows, the receiver reports `FAIL`
 ## Write your own
 
 - Instructions: [`docs/isa.md`](../../docs/isa.md). Assembler syntax: [`docs/pasm.md`](../../docs/pasm.md). Loading it from a real host: [`docs/host.md`](../../docs/host.md).
-- 127 more programs: [`sw/firmware/`](../../sw/firmware).
+- 127 program files, variants included: [`sw/firmware/`](../../sw/firmware).
 - Without installing anything: the [playground](https://xiuruichen.github.io/Jane-Street-ASIC/playground.html) assembles and runs a program in the browser. It has no field for the CRC polynomial, which the host sets in `run.py` here.

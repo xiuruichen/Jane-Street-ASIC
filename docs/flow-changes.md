@@ -6,7 +6,7 @@ Compared with [`TinyTapeout/ttihp-verilog-template`](https://github.com/TinyTape
 
 The three IHP SRAM macros have their power pins on Metal4, the layer of the tile's power stripes, so the standard step cannot connect them.
 
-- A plugin extends the stripes over the macros: [`librelane_plugin_sram_pdn.py`](../librelane_plugin_sram_pdn.py) and [`odb_stripes.py`](../odb_stripes.py), based on Ken Pettit's work, with our own [`pdn_cfg.tcl`](../src/pdn_cfg.tcl). It feeds both supplies of each macro, `VDD!` and `VDDARRAY!`. Stripe pitch, spacing and offset are set to match (44.96, 3.52 and 6.15 um).
+- A plugin extends the stripes over the macros: [`librelane_plugin_sram_pdn.py`](../librelane_plugin_sram_pdn.py) and [`odb_stripes.py`](../odb_stripes.py), based on Ken Pettit's work, with LibreLane's [`pdn_cfg.tcl`](../src/pdn_cfg.tcl), from which we removed the macro grid. It feeds both supplies of each macro, `VDD!` and `VDDARRAY!`. Stripe pitch, spacing and offset are set to match (44.96, 3.52 and 6.15 um).
 - **`ERROR_ON_PDN_VIOLATIONS` is 0.** The flow reports 318 power-grid violations. All are SRAM power pins that touch a stripe on the same layer without a via, which the checker does not accept as a connection. Our own geometry check finds a stripe of the right net on all three supplies of every macro, and none of a wrong net.
 - **`ERROR_ON_ILLEGAL_OVERLAPS` is 0.** Magic reports 140 overlaps. All lie where a `VPWR` stripe crosses the gap between the `VDD!` and `VDDARRAY!` pins of one macro.
 
@@ -23,10 +23,10 @@ LVS is clean. The evidence and the scripts for both counts are in [`power-grid-c
 ## 3. Timing
 
 - The clock is 60 MHz: `CLOCK_PERIOD` 16.67 ns instead of 20. There is **no custom SDC file**; the flow's default constraints apply.
-- `DEFAULT_CORNER` is the slow corner. Repair margins are larger than in the template: setup 2.5 and 1.5 ns, hold 0.35 ns after global routing. Timing and design repair also run after global routing.
+- `DEFAULT_CORNER` is the slow corner. Repair margins are larger than in the template: setup 2.5 ns after placement and 1.5 ns after global routing, hold 0.35 ns after global routing. Timing and design repair also run after global routing.
 - `LAYERS_RC` gives the repair tool wire capacitances fitted to our own extraction, because the technology file has no coupling between wires ([values](research/rc-correlation.md)). It changes estimates only. Signoff uses the extracted layout.
 - `CELL_LIBS` points to copies of the IHP timing files in which one number differs: `default_max_fanout` is 32 instead of 8. A [test](../sw/tests/test_timing_libs.py) compares them with the originals.
-- Remaining warnings in signoff: 112 slew violations in the slow corner and one capacitance violation of 2 % in the fast corner, on an SRAM output. Setup and hold are met in all corners.
+- Remaining warnings in signoff: 112 slew violations in the slow corner, 3 each in the typical and fast corners, and one capacitance violation of 2 % in the fast corner, on an SRAM output. Setup and hold are met in all corners.
 
 ## 4. Placement and routing
 

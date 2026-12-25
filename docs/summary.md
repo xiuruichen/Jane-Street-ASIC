@@ -18,6 +18,6 @@ Lyrebird is a chip that speaks serial protocols as firmware. Two small engines r
 | The finished layout | its gates match the model on every pin for 589 million clocks, with all 107 program files ([replay](verification/gate-level.md)). With the extracted delays switched on, three programs run without an error at 60 MHz in all three corners ([delay simulation](../test/sdf/README.md)) |
 | Physical design | 60 MHz with 1.574 ns to spare at the slow corner, no routing, antenna or LVS errors, Tiny Tapeout precheck passes ([run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51655282802)) |
 
-**Not shown:** there is no silicon and no FPGA run yet, and the chip has not talked to a live device. Full-speed USB is not implemented. [All limitations](writeup/lyrebird.md#9-known-limitations).
+**Not shown:** there is no silicon and no FPGA run yet, and the chip has not talked to a live device. Full-speed USB is not implemented. [All limitations](writeup/lyrebird.md#8-known-limitations).
 
 **Next:** the [write-up](writeup/lyrebird.md), or [run a program in the browser](https://xiuruichen.github.io/Jane-Street-ASIC/playground.html).

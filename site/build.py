@@ -49,6 +49,8 @@ PAGE_FOR = {
     "docs/verification/voltage-drop.md": "voltage-drop.html",
     "docs/writeup/lyrebird.md": "writeup.html",
     "docs/writeup/timing-history.md": "timing-history.html",
+    "docs/writeup/comparison.md": "comparison.html",
+    "docs/verification/findings.md": "findings.html",
 }
 NAV = [("index.html", "Home"), ("writeup.html", "Write-up"), ("isa.html", "ISA"), ("assembler.html", "Assembler"),
        ("protocols.html", "Protocols"), ("verification.html", "Verification"),
@@ -103,9 +105,14 @@ def badges(h: str) -> str:
     return h
 
 
+def gh_slug(text: str, sep: str) -> str:
+    """Heading anchors as GitHub makes them, so that one link works in both places."""
+    return re.sub(r"[^\w\- ]", "", text).strip().lower().replace(" ", sep)
+
+
 def render(md: str, src_rel: str, toc: bool = False, ren: bool = True) -> tuple[str, str]:
     m = markdown.Markdown(extensions=["tables", "fenced_code", "toc", "sane_lists"],
-                          extension_configs={"toc": {"toc_depth": "2-3"}})
+                          extension_configs={"toc": {"toc_depth": "2-3", "slugify": gh_slug}})
     out = m.convert(rename(md) if ren else md)
     out = fix_links(out, src_rel)
     out = re.sub(r"<table>", '<div class="tablewrap"><table>', out)
@@ -427,6 +434,8 @@ def main() -> None:
     build_doc("voltage-drop.html", "Voltage drop", "docs/verification/voltage-drop.md", "verification.html")
     build_doc("writeup.html", "Write-up", "docs/writeup/lyrebird.md", "writeup.html")
     build_doc("timing-history.html", "How the layout closed", "docs/writeup/timing-history.md", "writeup.html")
+    build_doc("comparison.html", "Compared with PIO and the TI PRU", "docs/writeup/comparison.md", "writeup.html")
+    build_doc("findings.html", "Bugs that verification found", "docs/verification/findings.md", "verification.html")
     for f in (ROOT / "docs/writeup/img").glob("*.svg"):
         shutil.copyfile(f, OUT / f.name)
     pg = (HERE / "playground.html").read_text(encoding="utf-8")

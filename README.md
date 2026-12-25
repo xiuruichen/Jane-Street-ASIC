@@ -14,12 +14,12 @@ What is different from a PIO-style engine:
 
 - **Fewer instructions per bit.** Raspberry Pi's [PIO program](https://github.com/raspberrypi/pico-examples/blob/master/pio/manchester_encoding/manchester_encoding.pio) spends 4 instructions on every Manchester bit. Here, one `out line, 32` sends 32 coded bits and updates the CRC on the way. The same coder does NRZ, NRZI, bit stuffing and differential pairs, and the CRC unit takes any polynomial.
 - **Timing you can read.** An instruction takes one tick (one period of the engine's clock divider) plus the delay written in it, unless it has to wait for data or a pin. A formal proof shows this for every possible program.
-- **Engines that do not disturb each other.** Shared memory runs on a fixed rota. Load any program into one engine, and no edge of the other moves, as long as four rules keep the two from sharing pins, flags or queues. Two machine-checked proofs on the RTL, joined by a short written argument, cover the whole chip ([the rules](docs/verification/formal.md#isolation-between-the-engines)). The run above is one [test](sw/tests/test_fw_live_swap.py) of it.
+- **Engines that do not disturb each other.** Shared memory runs on a fixed rota. Load any program into one engine, and no edge of the other moves, as long as four rules keep the two from sharing pins, flags or queues. One machine-checked proof on the RTL covers the complete chip with both engines ([the rules](docs/verification/formal.md#isolation-between-the-engines)). The run above is one [test](sw/tests/test_fw_live_swap.py) of it.
 - **Decisions at packet speed.** Waits have timeouts, `MATCH` compares the newest 16 bits under a mask, and `JTAB` jumps through a table in the program.
 
 No block in the chip is dedicated to one protocol. USB, Ethernet, CAN, FlexRay, I2C and the rest are programs.
 
-Short of time? Read the [one-page summary](docs/summary.md), then section 1 of the [write-up](docs/writeup/lyrebird.md).
+Short of time? Read the [one-page summary](docs/summary.md), then sections 1 and 2 of the [write-up](docs/writeup/lyrebird.md).
 
 ## Status at a glance
 
@@ -104,11 +104,11 @@ flowchart LR
 - **Host.** SPI mode 0, at most a quarter of the chip clock ([`docs/host.md`](docs/host.md)). The host loads programs, starts both engines on one clock and can single-step them.
 - **Pins.** Eight bidirectional, five inputs, three outputs, with a fixed map.
 
-The write-up [compares the design with PIO and the TI PRU](docs/writeup/lyrebird.md#compared-with-pio-and-the-ti-pru). Both have more engines, and the PRU computes far better. Lyrebird spends its area on needing fewer instructions per bit.
+The write-up [compares the design with PIO and the TI PRU](docs/writeup/comparison.md). Both have more engines, and the PRU computes far better.
 
 ## Verification strategy
 
-AI tools wrote both the model and the RTL, so agreement between the two is not enough. Every layer below either brings in a judge that we did not write or tests the tests.
+AI tools wrote both the model and the RTL, so agreement between the two is not enough.
 
 | Layer | Question | Where |
 |---|---|---|
@@ -126,7 +126,7 @@ AI tools wrote both the model and the RTL, so agreement between the two is not e
 - 112 pins exceed the slew limit in the slow corner, and one memory output exceeds its capacitance limit by 2 % in the fast corner. Setup and hold are met.
 - Full-speed USB is not implemented.
 
-The write-up has the [full list](docs/writeup/lyrebird.md#9-known-limitations).
+The write-up has the [full list](docs/writeup/lyrebird.md#8-known-limitations).
 
 ## How AI was used
 

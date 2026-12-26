@@ -32,3 +32,12 @@ The author needs a shell to run the assembler and the model, so a file rule alon
 - Python could still open other files. For this reason the whole session log is kept, and [`search_log.py`](../../../scripts/challenge/invented/search_log.py) lists every tool call that names a path outside the author's folder. The result is published with the scores.
 
 The author's folder holds no rules file that loads by itself. The start message tells the session to read [`author-brief.md`](author-brief.md), which lies there as `brief.md`.
+
+## After the last protocol, before the seal (Dec 26, 2026)
+
+- **Transcripts:** [`check_sessions.py`](../../../scripts/challenge/invented/check_sessions.py) read all 181 session transcripts of inventors and second readers. Only Read (710), Write (365) and Edit (732) were called, no call named a file outside the session's own folder, and no transcript contains a name from this project. All sessions ran on `claude-opus-5-6`.
+- **Protocols:** 50 were invented, one for each row of the grid. All 50 passed every check of the procedure and are sealed. None was discarded.
+- **Repairs before the seal:** 6 protocols needed none, 35 needed one, 6 two, 2 three and 1 four. The number for each protocol is in [`seal.json`](seal.json).
+- **Test bench of the chip:** each test was also run once against the chip model without firmware. All 50 tests ran without an error of the bench and gave a fail, as they must.
+- **Draw round:** the round named first in the procedure (35139412) passed before the seal, because the sessions stopped several times at a usage limit of the account. The rule in the procedure for this case gives the round in `seal.json`. A usage limit is not a reason to discard, so the seal waited for the last protocol.
+- **What the organiser saw:** the organiser has read sheets and readers' notes before the seal, to compare them with the grid and with published protocols. No sheet or test was edited or discarded by the organiser.

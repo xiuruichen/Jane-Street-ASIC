@@ -47,7 +47,7 @@ The places are labels, with an offset in instructions. The operators are `=`, `>
 
 All numbers are from the `timing` workflow, [run 51894359053](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51894359053) on commit `0aa61ec`.
 
-**Recorded pins against the bounds.** The software test suite (2,484 tests) ran on the Python model with a recorder that notes every pin event and the instruction behind it. Every recorded gap must lie inside the static bounds for its two instructions, and no pin may change without an event that the tool predicts.
+**Recorded pins against the bounds.** The software test suite (2,484 tests) ran on the Python model, not on the RTL, with a recorder that notes every pin event and the instruction behind it. Every recorded gap must lie inside the static bounds for its two instructions, and no pin may change without an event that the tool predicts.
 
 | | |
 |---|---:|
@@ -60,12 +60,12 @@ All numbers are from the `timing` workflow, [run 51894359053](https://github.com
 
 - All 94 programs that have pin events took part, some with few gaps (`hdlc_tx` and `midi_tx` with 4 each). The other 33 have no pin events or only line-coder bits, which are not compared.
 - 14,015 of the gaps come from small programs inside the tests that are not firmware files. Eight of those jump to a computed address; the tool reports them as not handled, and their 8 gaps are not compared.
-- 1,020,545 ticks (1.4 %) are not analysed, for example while the host injects an instruction.
+- Another 1,020,545 ticks (1.3 % of all) are not analysed: the engine is stopped, the host injects an instruction, or the program was not started at address 0.
 - One test is left out because it puts a wrong rule into the model on purpose.
 
 **How tight the bounds are.** The recordings hold 5,544 different pairs of events. The static minimum was reached in 5,159 of them (93 %), and the static maximum in 4,906 of the 5,131 that have one (96 %). With every bound moved inwards by one clock, the same comparison reports 26,738 violations.
 
-**Random programs.** 150 random programs with branches, waits, timeouts and queue traffic run against the bounds, 49 of them a second time after a restart from another program. None is outside.
+**Random programs.** 150 random programs with branches, waits, timeouts and queue traffic run against the bounds, 49 of them a second time after a restart from another program. All 27,302 gaps on any pin were compared, 23,420 of them against a maximum as well, and none is outside.
 
 **Planted errors.** An unbalanced branch, one tick longer or shorter, is reported. A wrong divider is reported in all three examples. In six programs every delay was changed by one tick: 283 of 307 changes alter the report. The other 24 move no pin; the test lists them.
 

@@ -40,13 +40,14 @@ GitHub run 51749510123, commit a11d4c5. All 50 jobs passed. `rtl/` and `sw/lyreb
 | Part | Size | Clocks | Failures |
 |---|---|---|---|
 | `campaign1.py` | 800 seeds (0-799), 1,800 cases | 489,115,704 | 0 |
-| `directed.py` | 200 seeds (0-199), 1,320 cases | 166,027,599 | 0 |
+| `directed.py` | 200 seeds (0-199), 1,215 different cases | 162,314,127 | 0 |
 | `isolation.py` | 4,000 pairs (seeds 0-3999), none empty | 1,625,872,016 | 0 |
 
 - In `campaign1.py` the host sent 112,874 words to the echo programs and read 112,874 back.
 - Case `early` saw 96 words go to the new destination and 268 words discarded, as documented.
 - In `isolation.py`, 8,140,093 pin changes and 669,705 popped words of engine 1 were equal in X and Y. In 3,290 pairs engine 0 also moved a pin or returned a nonzero word in both runs; in the other 710 it did so in one run at most.
-- Compared with the golden model: 1,468,063,587 clocks, all equal. This is all of `campaign1.py` and `directed.py`, and run X of `isolation.py`.
+- The 15 `pc` cases do not depend on the seed. The workflow repeats them in each of its 8 `directed` jobs, so `summary.txt` shows 1,320 cases and 166,027,599 clocks. The table counts each case once.
+- Compared with the golden model: 1,464,350,115 different clocks, all equal. This is all of `campaign1.py` and `directed.py`, and run X of `isolation.py`.
 - No error was found in the chip.
 
 ### Planted faults
@@ -100,8 +101,9 @@ The tests failed several times before this result. Each time the fault was in th
 - Cases B, S, `change` and `early` use the model to plan the traffic: the host does not push into a full ring or pop more than a ring holds. A host that ignores the fill level is covered by case A only, in lockstep.
 - The RTL is simulated, not the gates, and without delays. `gl-firmware` and `test/sdf` cover the netlist.
 - The FIFO depth is 2, as in the submitted chip.
-- `docs/isa.md` rules out feeding received bits to the CRC while transmitted bits are pending. If random instructions do this, the model stops. Case A then ends at that clock. An isolation pair goes on to its end, but without lockstep from that clock on. This happened in 1 of 4,000 pairs (seed 1297) and never in case A.
+- `docs/isa.md` rules out feeding received bits to the CRC while transmitted bits are pending. If random instructions do this, the model stops. Case A then ends at that clock. An isolation pair goes on to its end, but without lockstep from that clock on. This happened in run X of 1 of 4,000 pairs (seed 1297) and never in case A. Run Y has no model, so it is not checked for this.
 - For a program without an idle `pull block`, the chip offers no general way to see that an engine is empty. The procedure in `docs/host.md` does not cover such programs, and this test does not either.
+- No directed test covers the last column of the table "Words in flight" in `docs/host.md` (a `SIZE` or `BASE` write while words are in flight).
 - Isolation is tested only without the shared features listed above. `formal/f_join.sv` holds the proof.
 - Random tests show errors. They cannot show that there are none.
 
@@ -113,7 +115,8 @@ In WSL, from the repository root:
 . scripts/env.sh
 bash test/chip_random/run_all.sh quick                         # fixed seeds, about 80 seconds on an idle machine
 bash test/chip_random/run_all.sh full                          # more seeds
-PYTHONPATH=sw python3 test/chip_random/faults.py ~/scoreboard-build/faults     # planted faults
+PYTHONPATH=sw python3 test/chip_random/faults.py ~/scoreboard-build/faults --seeds 40 --pairs 200    # planted faults, the tables above; hours on one core
+PYTHONPATH=sw python3 test/chip_random/faults.py ~/scoreboard-build/faults leak_priority --pairs 60  # one fault, a few minutes
 ```
 
 Set `PYTHON` if the interpreter that has the project installed is not `python3`. Without `. scripts/env.sh`, `verilator` is not on the PATH and the build stops.

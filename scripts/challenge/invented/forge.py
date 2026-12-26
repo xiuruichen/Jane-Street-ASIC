@@ -206,7 +206,7 @@ def main():
         except Exception as e:
             print(pid, "STOPPED", repr(e), flush=True)
 
-    with ThreadPoolExecutor(2) as ex:
+    with ThreadPoolExecutor(int(os.environ.get("JOBS", 2))) as ex:
         list(ex.map(one, sys.argv[2:]))
 
 

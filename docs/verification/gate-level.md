@@ -68,21 +68,26 @@ cd sw && PYTHONPATH=../test/gl:$PWD python -m pytest -p gl_shadow --div-min=2 --
 
 ## Result
 
-Layout: tag `v6-closes`. Replay: [run 51680790637](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51680790637).
+Layout: tag `v6-closes`. Replay: [run 51714147559](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51714147559).
 
-The netlist comes from layout run 51655282802 (`f8f9cbb`). The tests and the model are from `87cf9ef`, which has the same RTL. All 31 [recordings of real devices](real-captures.md) are among the replayed tests.
+The netlist comes from layout run 51655282802 (`f8f9cbb`). The tests and the model are from `143c4e1`, which has the same RTL. All 31 [recordings of real devices](real-captures.md) are among the replayed tests.
 
 - Netlist: sha256 `a74e8d4616443ff830475f4fa19f88fa6e8b9849b1279dffc7cae9f998abd719`, built from commit `f8f9cbbf9b0c4502e026b660c8c5ae2a8971e818`.
-- 1283 chip runs from 1145 tests match the golden model on every output pin at every clock: 589,318,152 clocks (9.82 s of chip time at 60 MHz).
-- 107 of 107 firmware files ran.
+- 1468 chip runs from 1330 tests match the golden model on every output pin at every clock: 671,042,858 clocks (11.18 s of chip time at 60 MHz).
+- 127 of 127 firmware files ran.
 - 0 runs differ. 3 runs could not be replayed (the test changes the model behind its pins, or uses another engine count).
 - 1 control run with a fault planted in the model: the netlist differs, as it must.
-- Every clock is accounted for: the tests ran 589,402,890 clocks on model chips. 589,318,152 match, 48,194 are in the runs that could not be replayed, 36,544 are in the control run and 0 are missing.
+- Every clock is accounted for: the tests ran 671,127,596 clocks on model chips. 671,042,858 match, 48,194 are in the runs that could not be replayed, 36,544 are in the control run and 0 are missing.
 
 | Firmware | Tests | Chip runs | Clocks |
 |---|---:|---:|---:|
+| `ac97_capture.pasm` | 1 | 1 | 65,540 |
+| `ac97_link.pasm` | 1 | 1 | 65,540 |
 | `am230x_read.pasm` | 10 | 10 | 3,081,642 |
 | `apa102_tx.pasm` | 2 | 2 | 55,752 |
+| `arinc429_tx.pasm` | 10 | 10 | 1,298,328 |
+| `aud_feed.pasm` | 1 | 1 | 36,644 |
+| `aud_trace.pasm` | 1 | 1 | 36,644 |
 | `biss_c.pasm` | 12 | 14 | 1,942,136 |
 | `can_ack_node.pasm` | 43 | 44 | 4,644,065 |
 | `can_rx.pasm` | 21 | 21 | 2,044,967 |
@@ -96,11 +101,13 @@ The netlist comes from layout run 51655282802 (`f8f9cbb`). The tests and the mod
 | `ds1302_rtc.pasm` | 13 | 13 | 3,203,528 |
 | `ds1307_rtc.pasm` | 12 | 12 | 3,103,760 |
 | `dshot600_tx.pasm` | 1 | 1 | 97,732 |
+| `dsi_tx.pasm` | 1 | 1 | 4,971,970 |
 | `edid_read.pasm` | 14 | 14 | 15,307,656 |
 | `eeprom24_rw.pasm` | 2 | 2 | 403,232 |
 | `em4100_rx.pasm` | 60 | 61 | 20,405,745 |
+| `em4305_rw.pasm` | 1 | 1 | 4,522,586 |
 | `ethernet_rx.pasm` | 64 | 75 | 4,320,522 |
-| `ethernet_tx.pasm` | 15 | 15 | 9,026,982 |
+| `ethernet_tx.pasm` | 16 | 16 | 9,062,014 |
 | `flexray_tx.pasm` | 15 | 15 | 4,453,558 |
 | `freq_counter.pasm` | 4 | 5 | 864,856 |
 | `hd44780_4bit.pasm` | 3 | 3 | 4,651,440 |
@@ -120,7 +127,10 @@ The netlist comes from layout run 51655282802 (`f8f9cbb`). The tests and the mod
 | `ir_sirc_rx.pasm` | 18 | 18 | 5,124,110 |
 | `ir_sirc_tx.pasm` | 7 | 7 | 6,137,516 |
 | `irda_sir_tx.pasm` | 3 | 3 | 786,230 |
+| `irigb_dc.pasm` | 12 | 12 | 925,918 |
+| `iso7816_t0_rx.pasm` | 18 | 18 | 19,198,140 |
 | `j1708_tx.pasm` | 6 | 6 | 3,363,892 |
+| `joybus_host.pasm` | 17 | 17 | 1,359,572 |
 | `jtag_ctrl.pasm` | 1 | 1 | 21,802 |
 | `jtag_idcode_scan.pasm` | 13 | 13 | 495,036 |
 | `lin_master.pasm` | 6 | 7 | 14,673,974 |
@@ -132,8 +142,10 @@ The netlist comes from layout run 51655282802 (`f8f9cbb`). The tests and the mod
 | `mdio_mgmt_write.pasm` | 2 | 2 | 51,784 |
 | `microwire_93xx.pasm` | 6 | 6 | 1,635,732 |
 | `midi_tx.pasm` | 2 | 2 | 2,791,384 |
+| `mil1553b_tx.pasm` | 15 | 15 | 846,988 |
 | `miller_pcd_tx.pasm` | 21 | 21 | 8,920,307 |
 | `modbus_rtu_master.pasm` | 6 | 6 | 14,041,470 |
+| `morse_tx.pasm` | 1 | 1 | 934,918 |
 | `nes_gamepad_read.pasm` | 15 | 15 | 383,328 |
 | `nmea_tx.pasm` | 4 | 4 | 9,326,157 |
 | `nrf24l01_xfer.pasm` | 3 | 3 | 219,060 |
@@ -144,6 +156,7 @@ The netlist comes from layout run 51655282802 (`f8f9cbb`). The tests and the mod
 | `pcf8563_rtc.pasm` | 12 | 12 | 3,737,744 |
 | `pdi_host.pasm` | 19 | 19 | 1,863,094 |
 | `pdm_tx.pasm` | 7 | 7 | 494,968 |
+| `pocsag_tx.pasm` | 11 | 11 | 1,819,154 |
 | `ps2_device_tx.pasm` | 2 | 2 | 1,106,744 |
 | `ps2_host_rx.pasm` | 6 | 6 | 1,229,081 |
 | `ps2_host_tx.pasm` | 4 | 4 | 2,014,160 |
@@ -154,12 +167,17 @@ The netlist comes from layout run 51655282802 (`f8f9cbb`). The tests and the mod
 | `qi_tx.pasm` | 12 | 12 | 478,984 |
 | `quadrature_dec.pasm` | 14 | 15 | 1,576,290 |
 | `quadrature_gen.pasm` | 3 | 3 | 243,268 |
+| `rdm_controller.pasm` | 46 | 46 | 18,844,158 |
 | `sd_native_cmd.pasm` | 11 | 11 | 3,313,568 |
 | `sd_spi_init.pasm` | 4 | 5 | 1,498,828 |
+| `sda2506_host.pasm` | 1 | 1 | 1,949,388 |
+| `seg7_drive.pasm` | 1 | 1 | 39,340 |
 | `sent_tx.pasm` | 2 | 2 | 163,256 |
 | `sk6812_rgbw_tx.pasm` | 1 | 1 | 57,692 |
 | `smbus_host.pasm` | 17 | 22 | 15,598,836 |
 | `smbus_pec_tx.pasm` | 5 | 5 | 629,366 |
+| `smpte_ltc.pasm` | 13 | 13 | 2,948,589 |
+| `solight_te44_tx.pasm` | 19 | 19 | 12,223,972 |
 | `spdif_line.pasm` | 13 | 13 | 1,158,272 |
 | `spdif_tx.pasm` | 13 | 13 | 1,158,272 |
 | `spi_ctrl.pasm` | 47 | 47 | 1,222,328 |
@@ -167,9 +185,10 @@ The netlist comes from layout run 51655282802 (`f8f9cbb`). The tests and the mod
 | `spi_target.pasm` | 40 | 44 | 1,063,956 |
 | `spiflash_cmd.pasm` | 2 | 2 | 54,968 |
 | `ssi_encoder.pasm` | 9 | 9 | 827,252 |
+| `st7735_write.pasm` | 1 | 1 | 7,226,940 |
 | `stepper_stepdir.pasm` | 3 | 3 | 1,257,572 |
 | `swd_ctrl.pasm` | 1 | 1 | 48,580 |
-| `swim_host.pasm` | 18 | 19 | 4,336,366 |
+| `swim_host.pasm` | 17 | 18 | 3,870,054 |
 | `t55xx_write.pasm` | 13 | 13 | 19,666,602 |
 | `tca6408a_gpio.pasm` | 12 | 12 | 7,555,924 |
 | `tdm_audio_tx.pasm` | 9 | 9 | 244,926 |
@@ -181,8 +200,9 @@ The netlist comes from layout run 51655282802 (`f8f9cbb`). The tests and the mod
 | `uart_rx_line.pasm` | 48 | 127 | 39,354,004 |
 | `uart_tx.pasm` | 3 | 3 | 48,194 |
 | `uart_tx_line.pasm` | 21 | 23 | 19,994,358 |
-| `usb_ls_ep0.pasm` | 30 | 40 | 22,134,422 |
+| `usb_ls_ep0.pasm` | 29 | 39 | 21,146,299 |
 | `usbpd_bmc_tx.pasm` | 22 | 22 | 7,173,900 |
+| `wh2_tx.pasm` | 17 | 17 | 3,931,964 |
 | `wiegand_rx.pasm` | 4 | 4 | 15,496,840 |
 | `wiegand_tx.pasm` | 3 | 3 | 2,262,596 |
 | `ws2801_tx.pasm` | 11 | 11 | 844,254 |

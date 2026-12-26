@@ -1,9 +1,9 @@
-"""LPC host (``lpc_host.pasm``): I/O read and write cycles against a peripheral model, read cycles decoded by sigrok-cli ``lpc``.
+"""LPC host (``lpc_host.pasm``): I/O read and write cycles against a peripheral model.
 
 The peripheral is a cycle-accurate Python model in this file written from the LPC specification: it samples LAD on each rising LCLK
 edge, follows START / cycle type / address / data / TAR, answers with SYNC (0101 wait states, then 0000), returns read data
-low nibble first and releases the bus. It logs every write and returns the byte stored for the address on a read. The LAD net seen by
-the sigrok decoder is the bus (chip drive where the chip drives, the peripheral or the pull-up elsewhere)."""
+low nibble first and releases the bus. It logs every write and returns the byte stored for the address on a read. No outside
+decoder takes part: sigrok's ``lpc`` cannot decode a cycle that follows the specification (see the clock-by-clock test below)."""
 import pytest
 
 from fw_helpers import Bench, build, fw_source, ticks_clks

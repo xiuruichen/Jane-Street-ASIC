@@ -8,7 +8,7 @@ Entry to the [Jane Street protocol-emulator ASIC competition](https://blog.janes
 
 ![Two unbroken sine waves from one engine above five reloads of the other](docs/writeup/img/live-reload.svg)
 
-One engine plays 48 kHz sound while the host loads five protocols into the other, one after the next. No edge of the sound moves by even one clock, on the model, the RTL and the gates of the finished layout ([gate run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51680790637)). [Repeat it in your browser](https://xiuruichen.github.io/Jane-Street-ASIC/live.html).
+One engine plays 48 kHz sound while the host loads five protocols into the other, one after the next. No edge of the sound moves by even one clock, on the model, the RTL and the gates of the finished layout ([gate run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51714147559)). [Repeat it in your browser](https://xiuruichen.github.io/Jane-Street-ASIC/live.html).
 
 What is different from a PIO-style engine:
 
@@ -19,6 +19,8 @@ What is different from a PIO-style engine:
 
 No block in the chip is dedicated to one protocol. USB, Ethernet, CAN, FlexRay, I2C and the rest are programs.
 
+**Try your own.** Edit [`example.pasm`](examples/new-protocol/example.pasm), run one command, and a separate receiver checks the wire: [`examples/new-protocol/`](examples/new-protocol).
+
 Short of time? Read the [one-page summary](docs/summary.md), then sections 1 and 2 of the [write-up](docs/writeup/lyrebird.md).
 
 ## Status at a glance
@@ -26,12 +28,13 @@ Short of time? Read the [one-page summary](docs/summary.md), then sections 1 and
 | Deliverable | State | Evidence |
 |---|---|---|
 | Chip layout | ✅ | Tag `v6-closes`: slow-corner setup slack +1.574 ns at 60 MHz, no routing, antenna or LVS errors, Tiny Tapeout precheck (with the main KLayout DRC rule table) and gate-level test pass ([run 51655282802](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51655282802)) |
-| Protocol firmware | ✅ | 102 programs in 60 families (56 protocols and 4 signal utilities); an outside tool or library takes part in checking 89 programs, and 13 have only a reference written here ([matrix](docs/protocols.md)) |
+| Protocol firmware | ✅ | 120 programs in 74 families (69 protocols and 5 signal utilities); an outside tool or library takes part in checking 97 programs, and 23 have only a reference written here ([matrix](docs/protocols.md)) |
 | Protocols picked after the design was fixed | ✅ | Blind round: 16 protocols, hidden tests, an author who saw neither the tests nor our firmware. 15 passed on the first try; the 16th was failed by a fault in its test and passes the corrected one unchanged ([results](docs/process/blind-round/results.md)) |
-| Firmware on the gate-level netlist | ✅ | 1,145 firmware tests, including 31 recordings of real devices, replayed on the netlist of `v6-closes`: every output pin equals the model on every one of 589 million clocks. All 107 program files ran. ([Method and results](docs/verification/gate-level.md)) |
+| Firmware on the gate-level netlist | ✅ | 1,330 firmware tests, including 31 recordings of real devices, replayed on the netlist of `v6-closes`: every output pin equals the model on every one of 671 million clocks. All 127 program files ran. ([Method and results](docs/verification/gate-level.md)) |
+| Netlist equals RTL | ✅ | Solver proof, without simulation: the final routed netlist of `v6-closes` gives the same outputs, next state and memory inputs as the RTL, for any input and any number of clocks after reset. 9,037 of 9,037 obligations proved, by two solvers; 11 of 11 planted netlist faults caught ([method and assumptions](formal/lec/README.md), [run 51752125025](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51752125025)) |
 | Netlist with real delays | ✅ | SPI, I2C, and SPI with UART run at 60 MHz with the wire, gate and memory delays extracted from the layout, in the slow, typical and fast corner: 392,196 clocks, no pin differs, no setup or hold violation. Seven planted timing faults are all caught ([method](test/sdf/README.md), [run 51689586257](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51689586257)) |
 | Real devices | ✅ | 31 public logic-analyzer recordings replayed into the chip model and the netlist: 15 RFID cards, 9 remote-control recordings, 3 CAN, 2 of a keyboard and 2 of lighting controllers. Every card number matches what a commercial reader reported ([results and losses](docs/verification/real-captures.md)) |
-| Model and assembler | ✅ | `sw/lyrebird/`: 2,228 tests pass at commit 06d91f4, none skipped. 91 more test the model at one clock per tick, which the chip does not support, and are left out ([run 51248870421](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51248870421)) |
+| Model and assembler | ✅ | `sw/lyrebird/`: 2,485 tests pass, none skipped. 91 more test the model at one clock per tick, which the chip does not support, and are left out ([run 51712634184](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51712634184)) |
 | RTL equals model | ✅ | Lockstep on random programs: 534 tests pass; one expected failure marks the 27 state elements that are checked only through the pins ([run 51195104791](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51195104791)) |
 | Formal proofs | ✅ | Timing contract, instruction fetch, reset, FIFOs, isolation of the engines on the whole chip with both real engines, ring bounds; 46 of 46 planted bugs caught ([formal](docs/verification/formal.md)) |
 | Mutation testing | ✅ | Coders, CRC, shifter, fetch, divider and memory rings: 3,229 of 3,474 generated mutants killed, all 245 survivors classified as equivalent, 8 of them under a rule that no proof enforces yet (CI runs [51169400944](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51169400944) and, for the three modules whose checks were then extended, [51287898191](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51287898191)). Engine control logic: 22 of 22 hand-planted bugs caught ([mutations](docs/verification/mutations.md)) |
@@ -116,6 +119,7 @@ AI tools wrote both the model and the RTL, so agreement between the two is not e
 | Recordings of real devices | Does it read signals that we did not generate? | [`real-captures.md`](docs/verification/real-captures.md) |
 | Lockstep with random programs | Does the RTL equal the model, clock by clock? | [`test/lockstep/`](test/lockstep) |
 | Unbounded formal proofs | Does it hold for all programs? | [`formal/`](formal) |
+| Netlist proof | Did synthesis and layout keep the logic of the RTL? | [`formal/lec/`](formal/lec) |
 | Firmware on the netlist | Do the gates equal the model? | [`test/gl/`](test/gl) |
 | Mutation testing, planted bugs | Would the tests notice a bug? | [`mutations.md`](docs/verification/mutations.md) |
 
@@ -123,7 +127,7 @@ AI tools wrote both the model and the RTL, so agreement between the two is not e
 
 - There is no silicon and no FPGA run. USB and Ethernet are checked as digital signals, without electrical levels or live peers.
 - Voltage drop is computed as an average (15 mV at the default activity, 66 mV if every signal toggles on every clock), not as a dynamic dip ([method](docs/verification/voltage-drop.md)).
-- 112 pins exceed the slew limit in the slow corner, and one memory output exceeds its capacitance limit by 2 % in the fast corner. Setup and hold are met.
+- 112 pins exceed the slew limit in the slow corner, 3 each in the typical and fast corners, and one memory output exceeds its capacitance limit by 2 % in the fast corner. Setup and hold are met.
 - Full-speed USB is not implemented.
 
 The write-up has the [full list](docs/writeup/lyrebird.md#8-known-limitations).
@@ -156,7 +160,7 @@ git -C tt checkout 18d837117bb87eb958fb0bd8702b498aed1652f7
 ./tt/tt_tool.py --pdk $PDK --harden
 ```
 
-`v6-closes` was built with LibreLane 3.1.0, the version that Tiny Tapeout requires for this process, PDK `e73adb40` and tt-support-tools `18d8371` ([all versions](docs/env.md)).
+`v6-closes` was built with LibreLane 3.1.0, the version that Tiny Tapeout requires for this process, PDK `e73adb40` and tt-support-tools `18d8371` ([all versions](docs/env.md)). Everything that differs from the Tiny Tapeout template is listed in [`docs/flow-changes.md`](docs/flow-changes.md).
 
 ## Roadmap and key dates
 
@@ -170,6 +174,6 @@ git -C tt checkout 18d837117bb87eb958fb0bd8702b498aed1652f7
 
 ## Credits and licence
 
-Project lead: xiuruichen. Max Sun contributed protocol firmware: USB endpoint zero, 10BASE-T transmit, CAN, I2C target, PS/2, JTAG and SWD. Licence: Apache-2.0, see [`LICENSE`](LICENSE).
+Project lead: xiuruichen. Max Sun contributed protocol firmware: USB endpoint zero, 10BASE-T transmit, CAN, I2C target, PS/2, JTAG and SWD. Hardware, software and documentation are under Apache-2.0: [`LICENSE`](LICENSE), [third-party material](docs/third-party.md).
 
-> **Name change:** This project was called *Polyglot* until Dec 11, 2026. Dated records and tags up to `v3-closes` keep the old name.
+> **Name change:** This project was called *Polyglot* until Dec 10, 2026. Dated records and tags up to `v3-closes` keep the old name.

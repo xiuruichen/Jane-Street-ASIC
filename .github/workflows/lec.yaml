@@ -1,0 +1,72 @@
+name: lec
+# Formal equivalence of the RTL and the final routed netlist of the build to submit (formal/lec/README.md).
+# The netlist is the one inside the tt_submission artifact of the gds run, checked by its SHA-256 before anything else.
+on:
+  push:
+    branches: [main, netlist-equiv]
+    paths:
+      - "formal/lec/**"
+      - ".github/workflows/lec.yaml"
+  workflow_dispatch:
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  GDS_RUN: 51655282802   # tag v6-closes
+  RTL_COMMIT: f8f9cbb
+  NETLIST_SHA256: a74e8d4616443ff830475f4fa19f88fa6e8b9849b1279dffc7cae9f998abd719
+  PDK_ROOT: ${{ github.workspace }}/pdk
+  PDK_HASH: e73adb4045731ddec21634146d536380057f6a26
+
+jobs:
+  lec:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        step: [prove, sat, controls]
+    name: ${{ matrix.step }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          version: "2026-12-09"
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: tt_submission
+          run-id: ${{ env.GDS_RUN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: gds
+      - name: The netlist and the commit it was made from
+        run: |
+          echo "$NETLIST_SHA256  gds/tt_submission/tt_um_lyrebird.v" | sha256sum -c -
+          cat gds/tt_submission/commit_id.json
+          grep -q "$(git rev-parse "$RTL_COMMIT^{commit}")" gds/tt_submission/commit_id.json
+          git worktree add --detach "$RUNNER_TEMP/rtl" "$RTL_COMMIT"
+      - run: pip install ciel && ciel enable --pdk-family ihp-sg13 --pdk-root "$PDK_ROOT" "$PDK_HASH"
+      - name: ${{ matrix.step }}
+        run: |
+          set -o pipefail
+          cells=$(find -L "$PDK_ROOT/ciel/ihp-sg13/versions/$PDK_HASH" -type d -path '*ihp-sg13cmos5l/libs.ref/sg13cmos5l_stdcell' | head -1)
+          bash formal/lec/run.sh gds/tt_submission/tt_um_lyrebird.v "$RUNNER_TEMP/rtl" "$cells" lec-out ${{ matrix.step }} | tee ${{ matrix.step }}.log
+      - name: Summary
+        if: always()
+        run: |
+          { echo '```'; grep -hE 'PROVED|^ok |^BAD|^controls:|^CELLS|^netlist check' ${{ matrix.step }}.log || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lec-${{ matrix.step }}
+          path: ${{ matrix.step }}.log

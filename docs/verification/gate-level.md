@@ -68,16 +68,16 @@ cd sw && PYTHONPATH=../test/gl:$PWD python -m pytest -p gl_shadow --div-min=2 --
 
 ## Result
 
-Layout: tag `v6-closes`. Replay: [run 51714147559](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51714147559).
+Layout: tag `v6-closes`. Replay: [run 51749356591](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51749356591).
 
 The netlist comes from layout run 51655282802 (`f8f9cbb`). The tests and the model are from `143c4e1`, which has the same RTL. All 31 [recordings of real devices](real-captures.md) are among the replayed tests.
 
 - Netlist: sha256 `a74e8d4616443ff830475f4fa19f88fa6e8b9849b1279dffc7cae9f998abd719`, built from commit `f8f9cbbf9b0c4502e026b660c8c5ae2a8971e818`.
-- 1468 chip runs from 1330 tests match the golden model on every output pin at every clock: 671,042,858 clocks (11.18 s of chip time at 60 MHz).
+- 1476 chip runs from 1338 tests match the golden model on every output pin at every clock: 672,805,359 clocks (11.21 s of chip time at 60 MHz).
 - 127 of 127 firmware files ran.
 - 0 runs differ. 3 runs could not be replayed (the test changes the model behind its pins, or uses another engine count).
 - 1 control run with a fault planted in the model: the netlist differs, as it must.
-- Every clock is accounted for: the tests ran 671,127,596 clocks on model chips. 671,042,858 match, 48,194 are in the runs that could not be replayed, 36,544 are in the control run and 0 are missing.
+- Every clock is accounted for: the tests ran 672,890,097 clocks on model chips. 672,805,359 match, 48,194 are in the runs that could not be replayed, 36,544 are in the control run and 0 are missing.
 
 | Firmware | Tests | Chip runs | Clocks |
 |---|---:|---:|---:|
@@ -91,7 +91,7 @@ The netlist comes from layout run 51655282802 (`f8f9cbb`). The tests and the mod
 | `biss_c.pasm` | 12 | 14 | 1,942,136 |
 | `can_ack_node.pasm` | 43 | 44 | 4,644,065 |
 | `can_rx.pasm` | 21 | 21 | 2,044,967 |
-| `can_tx.pasm` | 4 | 4 | 241,928 |
+| `can_tx.pasm` | 7 | 7 | 429,086 |
 | `cec_initiator.pasm` | 12 | 12 | 4,672,012 |
 | `dali_tx.pasm` | 2 | 2 | 3,799,528 |
 | `dcc_tx.pasm` | 18 | 18 | 24,433,944 |
@@ -107,16 +107,16 @@ The netlist comes from layout run 51655282802 (`f8f9cbb`). The tests and the mod
 | `em4100_rx.pasm` | 60 | 61 | 20,405,745 |
 | `em4305_rw.pasm` | 1 | 1 | 4,522,586 |
 | `ethernet_rx.pasm` | 64 | 75 | 4,320,522 |
-| `ethernet_tx.pasm` | 16 | 16 | 9,062,014 |
+| `ethernet_tx.pasm` | 15 | 15 | 9,026,982 |
 | `flexray_tx.pasm` | 15 | 15 | 4,453,558 |
 | `freq_counter.pasm` | 4 | 5 | 864,856 |
 | `hd44780_4bit.pasm` | 3 | 3 | 4,651,440 |
 | `hd44780_busy.pasm` | 9 | 9 | 15,723,846 |
 | `hdlc_tx.pasm` | 2 | 2 | 1,482,884 |
 | `hx711_read.pasm` | 4 | 4 | 317,992 |
-| `i2c_ctrl.pasm` | 108 | 111 | 47,674,212 |
+| `i2c_ctrl.pasm` | 110 | 113 | 47,903,904 |
 | `i2c_multimaster.pasm` | 28 | 36 | 7,577,272 |
-| `i2c_target.pasm` | 2 | 2 | 283,086 |
+| `i2c_target.pasm` | 4 | 4 | 512,778 |
 | `i2s_tx.pasm` | 9 | 11 | 5,064,168 |
 | `iec_talker.pasm` | 13 | 14 | 7,597,826 |
 | `ir_nec_rx.pasm` | 12 | 12 | 32,049,007 |
@@ -131,7 +131,7 @@ The netlist comes from layout run 51655282802 (`f8f9cbb`). The tests and the mod
 | `iso7816_t0_rx.pasm` | 18 | 18 | 19,198,140 |
 | `j1708_tx.pasm` | 6 | 6 | 3,363,892 |
 | `joybus_host.pasm` | 17 | 17 | 1,359,572 |
-| `jtag_ctrl.pasm` | 1 | 1 | 21,802 |
+| `jtag_ctrl.pasm` | 2 | 2 | 43,804 |
 | `jtag_idcode_scan.pasm` | 13 | 13 | 495,036 |
 | `lin_master.pasm` | 6 | 7 | 14,673,974 |
 | `lm75_ctl.pasm` | 20 | 22 | 6,319,492 |
@@ -160,7 +160,7 @@ The netlist comes from layout run 51655282802 (`f8f9cbb`). The tests and the mod
 | `ps2_device_tx.pasm` | 2 | 2 | 1,106,744 |
 | `ps2_host_rx.pasm` | 6 | 6 | 1,229,081 |
 | `ps2_host_tx.pasm` | 4 | 4 | 2,014,160 |
-| `ps2_rx.pasm` | 2 | 2 | 590,644 |
+| `ps2_rx.pasm` | 3 | 3 | 912,622 |
 | `pt2262_tx.pasm` | 11 | 11 | 423,188 |
 | `pwm_capture.pasm` | 6 | 6 | 717,764 |
 | `pwm_servo.pasm` | 3 | 3 | 4,616,420 |
@@ -187,7 +187,7 @@ The netlist comes from layout run 51655282802 (`f8f9cbb`). The tests and the mod
 | `ssi_encoder.pasm` | 9 | 9 | 827,252 |
 | `st7735_write.pasm` | 1 | 1 | 7,226,940 |
 | `stepper_stepdir.pasm` | 3 | 3 | 1,257,572 |
-| `swd_ctrl.pasm` | 1 | 1 | 48,580 |
+| `swd_ctrl.pasm` | 2 | 2 | 97,160 |
 | `swim_host.pasm` | 17 | 18 | 3,870,054 |
 | `t55xx_write.pasm` | 13 | 13 | 19,666,602 |
 | `tca6408a_gpio.pasm` | 12 | 12 | 7,555,924 |
@@ -200,7 +200,7 @@ The netlist comes from layout run 51655282802 (`f8f9cbb`). The tests and the mod
 | `uart_rx_line.pasm` | 48 | 127 | 39,354,004 |
 | `uart_tx.pasm` | 3 | 3 | 48,194 |
 | `uart_tx_line.pasm` | 21 | 23 | 19,994,358 |
-| `usb_ls_ep0.pasm` | 29 | 39 | 21,146,299 |
+| `usb_ls_ep0.pasm` | 30 | 40 | 22,134,422 |
 | `usbpd_bmc_tx.pasm` | 22 | 22 | 7,173,900 |
 | `wh2_tx.pasm` | 17 | 17 | 3,931,964 |
 | `wiegand_rx.pasm` | 4 | 4 | 15,496,840 |

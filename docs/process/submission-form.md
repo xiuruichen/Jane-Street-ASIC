@@ -86,7 +86,7 @@ Suggested: **Yes**, if you are available in March.
 >
 > 2. Live reload. Five protocols swapped beside 48 kHz audio; no audio edge moved, on model, RTL or gates. https://github.com/xiuruichen/Jane-Street-ASIC/blob/TAG/sw/tests/test_fw_live_swap.py
 >
-> 3. Firmware on the finished layout. All 127 program files run on its gates; 671 million clocks match the model on every output pin. https://github.com/xiuruichen/Jane-Street-ASIC/blob/TAG/docs/verification/gate-level.md
+> 3. Firmware on the finished layout. All 127 program files run on its gates; 672 million clocks match the model on every output pin. https://github.com/xiuruichen/Jane-Street-ASIC/blob/TAG/docs/verification/gate-level.md
 >
 > Conditions: simulation at 60 MHz; the replay has no gate delays, but three programs also ran with extracted delays. Untested: silicon, FPGA, live devices.
 

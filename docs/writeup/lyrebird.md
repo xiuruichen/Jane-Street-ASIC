@@ -23,7 +23,7 @@ In this run engine 0 plays 48 kHz stereo sound. Over the chip's SPI port, the ho
 
 The five reloads take 3.5 ms. The whole run takes 10 ms, because engine 1 also transmits after each reload and the host keeps the sound queue filled.
 
-We compared every edge of the sound with a run in which engine 1 is never touched. They are equal, clock for clock. The [test](../../sw/tests/test_fw_live_swap.py) gives this result on the Python model of the chip, on the chip's source code (the RTL) and on the logic gates of the finished layout ([gate run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51714147559)). sigrok, an open-source logic analyser program, decodes FlexRay, WS2812, DMX512 and USB Power Delivery. A frame reader of our own decodes Ethernet.
+We compared every edge of the sound with a run in which engine 1 is never touched. They are equal, clock for clock. The [test](../../sw/tests/test_fw_live_swap.py) gives this result on the Python model of the chip, on the chip's source code (the RTL) and on the logic gates of the finished layout ([gate run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51749356591)). sigrok, an open-source logic analyser program, decodes FlexRay, WS2812, DMX512 and USB Power Delivery. A frame reader of our own decodes Ethernet.
 
 **[Try it in your browser](https://xiuruichen.github.io/Jane-Street-ASIC/live.html)**: load the five in any order, or starve the sound queue and watch the comparison fail.
 
@@ -148,8 +148,10 @@ AI tools wrote both the Python model and the RTL. If the two agree, both can sti
 | Is the model right? | Outside tools read the waveforms: sigrok, scapy, tshark, CRC libraries | they take part in checking 97 of the 120 programs; 23 have only a reference written here ([list](../protocols.md)) |
 | Does the RTL equal the model? | Random programs and random host traffic run on both, compared on every clock | equal; 179 of 206 state elements are compared directly, the rest through the pins ([run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51195104791)) |
 | Do the gates equal the RTL? | A solver compares the final netlist with the RTL | proven: 9,037 of 9,037 checks, by two solvers ([run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51752125025)) |
-| Do the gates equal the model? | The firmware tests, replayed on the finished layout | equal for 671 million clocks |
+| Do the gates equal the model? | The firmware tests, replayed on the finished layout | equal for 672 million clocks |
 | Would we notice a bug? | Change the RTL in thousands of small ways; a test must fail each time | 3,229 of 3,474 changes caught; the other 245 are classified as having no effect. In the engine's control logic we planted 22 bugs by hand instead, and all were caught ([details](../verification/mutations.md#generated-campaigns-in-total)) |
+
+**Random traffic on the whole chip.** The programs above are orderly. So we also sent random programs, random commands and broken-off SPI frames to the chip's pins, for 2.28 billion clocks. In 1.46 billion of them we compared every output pin with the model, and none differed. All 112,874 words sent to programs that echo them came back once, in order. In 4,000 pairs of runs, only the data for engine 0 differed, and engine 1 never showed it. Of 22 planted faults, 20 were caught. We expect the other two to be invisible at the pins, but have not proved that ([method and limits](../../test/chip_random/README.md), [run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51749510123)).
 
 **The final netlist is proven equal to the RTL.** Synthesis and layout turn the RTL into about 93,000 cells, and any of those steps could go wrong. A solver compares the two ends directly, without simulation. After three clocks of reset, every output, every register that the chip uses and every memory input is the same on every clock, for any input and any length of time. We then planted 11 faults in the netlist, such as one wrong gate or two swapped wires. Each one broke the proof at the place we changed, with a concrete example of the difference.
 

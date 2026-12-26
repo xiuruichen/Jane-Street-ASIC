@@ -28,10 +28,11 @@ timing proof passed, and the lockstep build plus directed test passed.
 | Generated files | `python -m lyrebird.gen_hw --check` finds no drift between `sw/lyrebird` and `rtl/isa_pkg.sv`, `docs/isa.md`, the debug map | exit status |
 | Model demo | Assembles `uart_tx_line.pasm`, runs it on the two-engine chip model over the simulated SPI host pins, decodes the TX pin with the reference UART decoder, writes a VCD | decoded bytes and `demo.vcd` |
 | Model tests | Assembler round trip, CRC, coder, divider and engine tests | pytest summary |
+| Model tests (full) | The whole Python suite at divider 2 and above | pytest summary |
 | Formal (quick) | `check_leaves.sh` plus the unbounded any-program timing proof on the real engine RTL | sby PASS |
 | Formal (full) | Every proof and cover task: timing, FIFO, reset, non-interference | six sby PASS lines |
-| Lockstep (quick) | Builds both Verilator processes (FIFO depth 2 and 4) and runs one directed engine test | pytest PASS |
-| Lockstep (full) | `HYPOTHESIS_PROFILE=ci` over `test/lockstep` (random, long-run, host, coder, CRC, DMEM) | pytest summary and the lockstep coverage line |
+| Lockstep (quick) | Builds the Verilator process (FIFO depth 2, as in the chip) and runs one directed engine test | pytest PASS |
+| Lockstep (full) | Builds a second process with FIFO depth 4, then `HYPOTHESIS_PROFILE=ci` over `test/lockstep` (random, long-run, host, coder, CRC, DMEM) | pytest summary and the lockstep coverage line |
 
 ## What it does not prove
 
@@ -49,7 +50,7 @@ All known gaps are listed in section 8 of the [write-up](writeup/lyrebird.md).
 |---|---|
 | Layout, precheck, gate-level test (`v6-closes`) | [51655282802](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51655282802) |
 | Full Python suite | [51749356625](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51749356625) |
-| Lint, synthesis, area budget and lockstep | [51195104791](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51195104791) |
+| Lint, synthesis, area budget and lockstep | [51894636271](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51894636271) |
 | Formal proofs and 46 planted bugs | [51712513766](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51712513766) |
 | Isolation proof on the whole chip | [51712513886](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51712513886) |
 
@@ -71,6 +72,7 @@ Commands run from the repository root. Run `pip install -e "sw[dev]"` first. The
 | The proofs catch planted bugs (46 of 46) | `python3 formal/mutate.py`; in CI `gh run view 51712513766 --log` and search for `KILLED` | 46 different bugs `KILLED`, none `SURVIVED` |
 | The final netlist equals the RTL (9,037 of 9,037 obligations, two solvers), and 11 planted netlist faults are caught | `gh run view 51752125025 --log` and search for `PROVED` and `controls:`; to rerun, see `formal/lec/README.md` (about two minutes for the first solver) | `PROVED, 9037 of 9037`; `controls: 14 of 14 as expected` (11 faults, and 3 broken netlists refused) |
 | Random traffic on the whole chip: no difference from the model, no lost word, no leak between engines in 4,000 pairs | `test/chip_random/run_all.sh quick`; in CI `gh run view 51749510123 --log` and search for `reports,` | `0 failures` for random, directed and isolation; 20 of 22 faults `caught` |
+| The time between pin events lies inside bounds computed from the program | `python scripts/timing/pintiming.py sw/firmware/uart_tx.pasm` for one program; in CI `gh run view 51894359053` | 1,228,809 recorded gaps, 0 outside; table in `docs/verification/pin-timing.md` |
 | 22 hand-planted engine mutants are killed by lockstep | `python3 scripts/mutate.py`; in CI `gh run view 51565157969 --log` and search for `/22]` (four parallel jobs) | 22 of 22 killed |
 | Generated mutants on the frozen RTL: 3,229 of 3,474 killed, 245 equivalent, 0 unclassified | `gh run view 51169400944 --log` and search for `Raw kill rate`; then the bench checks in `test/lockstep/coder/spec.py`. To rerun: `python3 scripts/mutgen/mutgen.py plan --out plan.json`, then `run --plan plan.json --shard 0 --shards 40 --out res_0.jsonl` per shard | the run shows 3,193 of 3,474 and failed its gate on 36 survivors that were not equivalent; the added checks kill all 36 (`gh run view 51287898191 --log`: the three modules concerned, 1,520 of 1,594 killed, gate green). Table and history in `docs/verification/mutations.md` |
 | Nightly mutation gate status on main | `gh run list --workflow mutation --branch main --limit 5` | read the newest run; 51565157969 (Dec 24, on b1e3d76) passed. A nightly run covers fewer modules, so its counts are lower than those of the full campaign |

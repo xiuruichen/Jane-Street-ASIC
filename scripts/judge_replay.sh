@@ -119,6 +119,14 @@ else
   tail -n 25 "$LOGDIR/model-tests.log" | sed 's/^/    /'
 fi
 
+if [ "$MODE" = full ]; then
+  # pytest-xdist (in the dev extras) runs the long suites on several processes: JOBS=N, default 4.
+  par=""
+  "$PY" -c "import xdist" 2>/dev/null && par="-n ${JOBS:-4}"
+  step "Full model suite"
+  run_log model-full bash -c 'cd sw && "$0" -m pytest -q --div-min=2 $1' "$PY" "$par"
+fi
+
 step "Formal proofs on the real engine RTL"
 if command -v sby >/dev/null 2>&1; then
   if [ "$MODE" = full ]; then
@@ -132,9 +140,12 @@ fi
 
 step "Lockstep RTL vs. golden model (Verilator)"
 if command -v verilator >/dev/null 2>&1; then
-  if run_log lockstep-build make -C test/lockstep -j2; then
+  # The full suite also has tests on a second build with FIFO depth 4.
+  target=build/vproc
+  [ "$MODE" = full ] && target=all4
+  if run_log lockstep-build make -C test/lockstep "$target"; then
     if [ "$MODE" = full ]; then
-      run_log lockstep-full env HYPOTHESIS_PROFILE=ci "$PY" -m pytest -q test/lockstep
+      run_log lockstep-full env HYPOTHESIS_PROFILE=ci "$PY" -m pytest -q $par test/lockstep
     else
       # One directed test keeps this replay short. The full random and
       # long-run suites are the 'full' mode and the CI lockstep job.

@@ -146,7 +146,7 @@ AI tools wrote both the Python model and the RTL. If the two agree, both can sti
 | Question | Method | Result |
 |---|---|---|
 | Is the model right? | Outside tools read the waveforms: sigrok, scapy, tshark, CRC libraries | they take part in checking 97 of the 120 programs; 23 have only a reference written here ([list](../protocols.md)) |
-| Does the RTL equal the model? | Random programs and random host traffic run on both, compared on every clock | equal; 179 of 206 state elements are compared directly, the rest through the pins ([run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51195104791)) |
+| Does the RTL equal the model? | Random programs and random host traffic run on both, compared on every clock | equal; 179 of 206 state elements are compared directly, the rest through the pins ([run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51894636271)) |
 | Do the gates equal the RTL? | A solver compares the final netlist with the RTL | proven: 9,037 of 9,037 checks, by two solvers ([run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51752125025)) |
 | Do the gates equal the model? | The firmware tests, replayed on the finished layout | equal for 672 million clocks |
 | Would we notice a bug? | Change the RTL in thousands of small ways; a test must fail each time | 3,229 of 3,474 changes caught; the other 245 are classified as having no effect. In the engine's control logic we planted 22 bugs by hand instead, and all were caught ([details](../verification/mutations.md#generated-campaigns-in-total)) |
@@ -162,6 +162,8 @@ Our RTL leaves a few values undefined, and synthesis may choose any value there.
 All 127 program files ran (the 120 counted programs and 7 that repeat or support one). On every pin and every clock, the gates equal the model ([method and results](../verification/gate-level.md)).
 
 That replay has no gate delays. SPI, I2C, and SPI beside UART also run with the delays extracted from the layout, in the slow, typical and fast corners, without an error ([delay simulation](../../test/sdf/README.md)).
+
+**Timing is known before a program runs.** A tool reads the assembled program, follows every path and prints the shortest and longest time between any two pin events. A program can state its requirement in one line, for example `pin 14 from bit to bit = 1 us`, and the tool answers `PASS` or `FAIL`. We checked the tool against our own test suite: 1.2 million recorded gaps, none outside its bounds. If the host always delivers in time, 44 of our programs have one fixed length for every gap, and 27 more have a known maximum. The tool is tested, not proved ([method and table](../verification/pin-timing.md), [run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51894359053)).
 
 **Real devices.** A test that generates its own input can share a mistake with the program. So we also play 31 public recordings of real devices into the pins: RFID cards, remote controls, a PC keyboard, lighting controllers and the CAN bus of a boat. For all 15 RFID cards, our chip reads the same number as the commercial reader that was recorded with the card ([all results, including lost frames](../verification/real-captures.md)).
 

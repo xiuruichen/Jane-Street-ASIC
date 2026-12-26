@@ -47,6 +47,7 @@ PAGE_FOR = {
     "docs/verification/formal.md": "verification-formal.html",
     "docs/verification/gate-level.md": "verification-gates.html",
     "docs/verification/voltage-drop.md": "voltage-drop.html",
+    "docs/verification/pin-timing.md": "pin-timing.html",
     "docs/writeup/lyrebird.md": "writeup.html",
     "docs/writeup/timing-history.md": "timing-history.html",
     "docs/writeup/comparison.md": "comparison.html",
@@ -432,6 +433,7 @@ def main() -> None:
               "verification.html")
     build_doc("verification-gates.html", "Firmware on the gates", "docs/verification/gate-level.md", "verification.html")
     build_doc("voltage-drop.html", "Voltage drop", "docs/verification/voltage-drop.md", "verification.html")
+    build_doc("pin-timing.html", "When can the pins change?", "docs/verification/pin-timing.md", "verification.html")
     build_doc("writeup.html", "Write-up", "docs/writeup/lyrebird.md", "writeup.html")
     build_doc("timing-history.html", "How the layout closed", "docs/writeup/timing-history.md", "writeup.html")
     build_doc("comparison.html", "Compared with PIO and the TI PRU", "docs/writeup/comparison.md", "writeup.html")

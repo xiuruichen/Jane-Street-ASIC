@@ -4,15 +4,18 @@
     python search_log.py ALLOWED_FOLDER LOG [LOG ...]       exit code 1 if anything is found
 
 Every tool call is examined, scripts written by the session included: any absolute path outside ALLOWED_FOLDER, any
-step to a parent folder, and any forbidden word is listed. A person or another session then reads the list.
+step to a parent folder, any use of the home folder or the environment, and any forbidden word is listed. A person or
+another session then reads the list.
 """
 import json
 import re
 import sys
 
 WORDS = re.compile(r"proto-lab|blind|sealed|\.claude\b|jane.?street|polyglot|onedrive|\bwsl|\bgit\b|\bgh\b|https?://|urllib|requests|"
-                   r"socket|inspect\.|_getframe|f_back|gc\.get", re.I)
-PATHS = re.compile(r"(?<![\w/.])(?:[A-Za-z]:[\\/]+|/[a-z]/|//wsl|\\\\\\\\|~/)[^\s\"'`,;)]*|\.\.[\\/][^\s\"'`,;)]*")
+                   r"socket|inspect\.|_getframe|f_back|gc\.get|expanduser|\.home\(|environ|getenv|userprofile|homepath|\$\{?home|"
+                   r"inv-judge|inv-records|b64decode|fromhex|\.parents?\b|chdir", re.I)
+PATHS = re.compile(r"(?<![\w/.])(?:[A-Za-z]:[\\/]+|/[a-z]/|//wsl|\\\\\\\\|~/|/(?:home|mnt|users|tmp|etc)/)[^\s\"'`,;)]*|\.\.[\\/][^\s\"'`,;)]*"
+                   r"|(?<![\w.])\.\.(?![\w.])")
 
 
 def calls(path):

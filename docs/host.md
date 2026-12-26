@@ -70,6 +70,35 @@ One engine can get a new program while the other keeps running, clock for clock 
 
 Step 2 is needed because a restart keeps the registers, the OSR and ISR bit counts, the runtime coder, CRC and line-force settings, and the pin levels. Without it the old program shows through: a line force left on by `ethernet_tx.pasm` removes the first break of `dmx512_tx.pasm`, and a half-used OSR makes `ws2812_tx.pasm` send one extra pixel. After the clean-up program the engine equals one that never ran, with one exception: if the old engine used side-set, the new program's side-set pins are driven low from the configuration write on, not from the first instruction on.
 
+**Words in flight.** Halt and restart do not wait for words that the engine still holds. If the host changes something too early, this is where they end up:
+
+| Where the word is | `restart` | new `RX_DEST` | `SIZE` or `BASE` write to a ring |
+|---|---|---|---|
+| TX ring, TX FIFO, or on its way between them | lost | processed later, result goes to the new destination | TX ring: lost |
+| OSR, ISR | stays there; the new program or the clean-up program overwrites it | goes to the new destination with the next push | no effect |
+| RX FIFO (at most 2 words, waiting for a slot or for room in the RX ring) | lost | goes to the new destination | goes into the new RX ring, or stays in the FIFO if there is none |
+| RX ring | kept | kept | lost |
+
+If these words matter, empty the engine first.
+
+### Emptying an engine before a change
+
+The fill level of the two FIFOs cannot be read. The host can still be sure that an engine is empty if its program has one idle instruction: a `pull block` at a known address `A`, reached only when the word before has been pushed. The host stops pushing to engine `e` and then uses only these steps:
+
+1. Pop all RX words. With an RX ring, pop until `RX_RING_COUNT` reads 0. Without one, clear `host_unf[e]`, pop one word and read `ERR_FLAGS`; if `host_unf[e]` is set, that pop found nothing and its word is not data.
+2. Read `TX_RING_COUNT`. If it is not 0, go to step 1.
+3. Wait two divider periods and 8 clocks, so that `pull` runs once more after the last word has reached the FIFO.
+4. Halt `e`. Read `PC` and `STATE`. If `PC` is `A` and `stalled` is 1, the last `pull` found the TX FIFO empty, and the engine holds no word before its RX FIFO. Otherwise run `e` again and go to step 1. (`stalled` alone is not enough: an engine that stalls on `push` still holds a word.)
+5. Pop all RX words again, as in step 1. The slots of a halted engine are still served, so words in the RX FIFO reach the RX ring, or the engine that `RX_DEST` names, within a few clocks.
+
+If `e` is chained into engine `j`, pop the RX words of `j` in steps 1 and 5, then do steps 1 to 5 for `j`, run `j` again, and do them once more: the first pass makes room for the last two words from `e`.
+
+**Limit.** For a program without such an idle instruction (for example one that uses `pull noblock`, or a receiver that pushes at any time) the chip offers no general way to see that it is empty. The host then has to know it from the data, for example by counting the replies it expects.
+
+`test/chip_random` follows this procedure with SPI commands and reads only, before every change of `RX_DEST` and every reload, and checks that no word is lost (cases B, S and `change`). Its case `early` leaves the procedure out and checks the first two columns of the table.
+
+### Time for a reload
+
 The host must keep the other engine's TX queue filled during the reload. At `sck_div` 8 a full 256-word program takes about 65,000 clocks (1.1 ms).
 
 ## SPI target (P7c)

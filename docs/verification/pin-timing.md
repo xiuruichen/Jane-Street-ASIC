@@ -74,14 +74,15 @@ Traffic between the host and the other engine takes time on the same SPI bus, so
 
 | Class | Programs, any host | Programs, host never late | Gaps, any host | Gaps, host never late |
 |---|---:|---:|---:|---:|
-| fixed | 11 | 43 | 956 | 1146 |
+| fixed | 11 | 44 | 957 | 1147 |
 | bounded | 0 | 27 | 126 | 184 |
 | anchored | 2 | 11 | 21 | 234 |
 | data | 1 | 12 | 9 | 78 |
-| host | 79 | 0 | 554 | 0 |
-| unknown | 1 | 1 | 1 | 1 |
+| host | 80 | 0 | 554 | 0 |
 | line coder only | 8 | 8 | 0 | 0 |
 | no pin events | 25 | 25 | 0 | 0 |
+
+*No pin events* is not a gap in the analysis: these 25 programs never write a pin. 15 of them only receive or measure. The other 10 prepare words for a second program on the other engine, and the pins are analysed in the row of that program: `i2c_ctrl` (`ds1307_rtc`, `edid_read`, `eeprom24_rw`, `lm75_ctl`, `nunchuk_poll`, `pcf8563_rtc`, `tca6408a_gpio`, `uart_i2c_bridge`), `spdif_line` (`spdif_tx`), `aud_trace` (`aud_feed`). In such a pair the first program takes the place of the host in the classes above.
 
 ## All programs
 
@@ -178,7 +179,7 @@ Gaps are between consecutive events on any pin, in clocks. *Gaps* counts them pe
 | `rdm_controller` | 30 | host | anchored | 6F 5H | 120 | 11580 | 90 |
 | `sd_native_cmd` | 15 | host | data | 6F 31B 10H | 6 | 150 | 120 |
 | `sd_spi_init` | 15 | host | data | 7F 29B 8H | 3 | 345 | 75 |
-| `sda2506_host` | 60 | unknown | unknown | 21F 3H 1U | 60 | 1260 | 660 |
+| `sda2506_host` | 60 | host | fixed | 22F 3H | 60 | 612120 | 660 |
 | `seg7_drive` | 30 | host | bounded | 2H | 60 |  | 30 |
 | `sent_tx` (line coder) | 180 | host | bounded | 7F 3B 2H | 180 | 20520 | 20520 |
 | `sk6812_rgbw_tx` | 9 | host | fixed | 4F 2H | 18 | 36 | 36 |

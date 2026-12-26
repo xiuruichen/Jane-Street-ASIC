@@ -337,7 +337,7 @@ class Explorer:
 
     @staticmethod
     def _too_many(seen: list[tuple], wide) -> bool:
-        return len(seen) >= TMR_CAP or TMR in wide or len({s[TMR] for s in seen}) < 0.9 * len(seen)
+        return len(seen) >= TMR_CAP or TMR in wide or len({s[TMR] for s in seen}) < 0.4 * len(seen)
 
     @staticmethod
     def _widen(st: tuple, wide: set[int]) -> tuple:

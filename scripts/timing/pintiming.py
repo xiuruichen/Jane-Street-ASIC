@@ -198,6 +198,23 @@ def row(path: str) -> dict:
                 line=bool(p.line), unhandled=p.unhandled, widened=sorted(p.ex.widened))
 
 
+# Programs without pins that prepare the words of a program on the other engine.
+FEEDS = {"i2c_ctrl": ("ds1307_rtc", "edid_read", "eeprom24_rw", "lm75_ctl", "nunchuk_poll", "pcf8563_rtc", "tca6408a_gpio",
+                      "uart_i2c_bridge"),
+         "spdif_line": ("spdif_tx",), "aud_trace": ("aud_feed",)}
+
+
+def no_pins(rows: list[dict]) -> str:
+    none = {r["name"] for r in rows if r["cls"] == "no pin events"}
+    fed = [n for v in FEEDS.values() for n in v]
+    assert none.issuperset(fed), "FEEDS names a program that has pin events"
+    to = ", ".join(f"`{k}` ({', '.join(f'`{n}`' for n in v)})" for k, v in FEEDS.items())
+    return (f"*No pin events* is not a gap in the analysis: these {len(none)} programs never write a pin. {len(none) - len(fed)} "
+            f"of them only receive or measure. The other {len(fed)} prepare words for a second program on the other engine, and "
+            f"the pins are analysed in the row of that program: {to}. In such a pair the first program takes the place of the "
+            "host in the classes above.")
+
+
 def table(jobs: int) -> str:
     files = [str(f) for f in sorted(FW.glob("*.pasm"))]
     if jobs > 1:
@@ -217,6 +234,7 @@ def table(jobs: int) -> str:
          "| Class | Programs, any host | Programs, host never late | Gaps, any host | Gaps, host never late |",
          "|---|---:|---:|---:|---:|"]
     o += [f"| {n} | {a[n]} | {b[n]} | {ga[n]} | {gb[n]} |" for n in names if a[n] or b[n]]
+    o += ["", no_pins(rows)]
     o += ["", "## All programs", "",
           "Gaps are between consecutive events on any pin, in clocks. *Gaps* counts them per class: "
           "F fixed, B bounded, A anchored, D data, H host, U unknown. "

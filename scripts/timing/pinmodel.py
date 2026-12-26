@@ -41,6 +41,9 @@ MIN_P = 512
 PC, X, Y, TMR, OSR, OSRC, ISR, ISRC, OUTK, OUTV, OEK, OEV, SIDE, DIVI, DIVF, MODES = range(16)
 # fields of MODES
 TXEN, TXIMM, RXEN, RESYNC, CRCEN, FORCE, PEND = range(7)
+# Value of SIDE after a restart with another side_base or side_count: the last side-set of the old program still holds pins
+# high that are no side pins any more (PinCfg.stray), until the first side-set of the new one.
+STRAY = -1
 
 EARLY = 256             # label offset: side-set event of an instruction that then stalls
 
@@ -59,7 +62,9 @@ def decode_word(raw: int) -> Instr:
     try:
         i = decode(raw)
         check_reserved(i)
-        return i
+        # the address fields have 9 bits, the program memory has 256 words
+        return Instr(i.op, delay=i.delay, side=i.side,
+                     args={k: v & 255 if k in ("alt", "target", "base") else v for k, v in i.args.items()})
     except ValueError:
         return Instr(Op.MOV, delay=raw >> 22 & 31, side=raw >> 18 & 15, args=dict(dst=MovReg.Y, op=0, src=MovReg.Y))
 
@@ -71,6 +76,7 @@ class PinCfg:
         self.cfg = cfg
         self.smask = spread(M16, cfg.side_base, cfg.side_count)
         self.side = [spread(v & ((1 << min(cfg.side_count, 16)) - 1), cfg.side_base, cfg.side_count) for v in range(16)]
+        self.stray = 0          # see STRAY
         self._lm: dict[int, int] = {}
 
     def line_mask(self, txen: int, tximm: int) -> int:
@@ -105,6 +111,13 @@ class PinCfg:
         ok0, ov0, ek0, ev0, s0 = pre
         ok1, ov1, ek1, ev1, s1 = post
         touched = written | (sm if s0 != s1 else 0)
+        if self.stray and STRAY in (s0, s1):
+            if s0 != s1:
+                touched |= self.stray
+            if s0 == STRAY:
+                ok0, ov0, s0 = ok0 | self.stray, ov0 | self.stray, None
+            if s1 == STRAY:
+                ok1, ov1, s1 = ok1 | self.stray, ov1 | self.stray, None
         # effective latches: side pins override
         ok0, ov0 = ok0 | sm, (ov0 & ~sm) | (s0 or 0)
         ok1, ov1 = ok1 | sm, (ov1 & ~sm) | (s1 or 0)
@@ -172,6 +185,7 @@ class Explorer:
     def __init__(self, words, cfg, start=None):
         self.cfg = cfg
         self.pins = PinCfg(cfg)
+        self.pins.stray = start[3] if start and len(start) > 3 else 0
         self.ins = [decode_word(w) for w in (list(words) + [0] * 256)[:256]]
         self.winfo = [self.pins.write_info(i) for i in self.ins]
         self.unhandled: list[str] = []
@@ -284,8 +298,9 @@ class Explorer:
         if self.start is None:      # after reset and a program load: everything is zero
             modes = (0, c.coder_tx.to_cfg() & 0x7FF, 0, c.resync, 0, 0, 0)
             return (0, (0, 0), (0, 0), (0, 0), 0, 32, 0, 0, M16, 0, M16, 0, None, c.div_int, c.div_frac, modes)
-        _, div, modes = self.start  # restarted: registers and latches hold anything, the modes are known
-        return (0, TOP, TOP, TMR_TOP, None, None, None, None, 0, 0, 0, 0, None, div[0], div[1], tuple(modes) + (33 * 256,))
+        div, modes = self.start[1:3]    # restarted: registers and latches hold anything, the modes are known
+        side = STRAY if self.pins.stray else None
+        return (0, TOP, TOP, TMR_TOP, None, None, None, None, 0, 0, 0, 0, side, div[0], div[1], tuple(modes) + (33 * 256,))
 
     def node(self, st: tuple) -> int:
         k = self.index.get(st)

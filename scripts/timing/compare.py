@@ -60,7 +60,11 @@ def merge(recs: list[dict]) -> dict:
     out: dict = {}
     for rec in recs:
         for ep in rec["epochs"]:
-            words = reachable(ep["words"], config(ep["cfg"]))
+            # Some tests fill the memory behind a program with random words. A word there that never ran counts as 0, as in
+            # the table; a word that did run stays.
+            ran = set(ep["pcs"])
+            words = [w if k < ep["end"] or k in ran else 0 for k, w in enumerate(ep["words"])]
+            words = reachable(words, config(ep["cfg"]))
             key = json.dumps([words, ep["cfg"], ep["start"]])
             t = out.setdefault(key, dict(name=ep["name"], words=words, cfg=ep["cfg"], start=ep["start"], gaps={}, tails={},
                                          sites={}, stats=Counter(), problems=set()))
@@ -82,7 +86,7 @@ def check(job) -> dict:
         pinmodel.PC_CAP, pinmodel.TMR_CAP, pinmodel.TOTAL_CAP = caps
     res = dict(name=ep["name"], n=Counter(), bad=[], unhandled=[], pairs=Counter())
     st = ep["start"]
-    start = None if st is None else (st[0], tuple(st[1]), tuple(st[2]))
+    start = None if st is None else (st[0], tuple(st[1]), tuple(st[2]), *st[3:])
     ex = Explorer(ep["words"], config(ep["cfg"]), start).run()
     n, bad, pairs = res["n"], res["bad"], res["pairs"]
     bad += sorted(ep["problems"])

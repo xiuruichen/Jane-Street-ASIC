@@ -38,6 +38,7 @@ class Epoch:
         self.sites: dict = {}       # label -> mask
         self.pcs: set = set()
         self.name = None
+        self.end = 256          # first word behind the program, if the program is known
         self.stats = Counter()
         self.problems: list = []
 
@@ -81,7 +82,8 @@ def _start_modes(e):
     if fresh:
         return None
     return ("restart", (e.divider.int_part, e.divider.frac),
-            (int(ln.tx_en), ln.tx_imm, int(ln.rx_en), e.resync_imm, int(e.crc_en), int(ln.force_en)))
+            (int(ln.tx_en), ln.tx_imm, int(ln.rx_en), e.resync_imm, int(e.crc_en), int(ln.force_en)),
+            e._side_pins & ~e._smask if e._side_on else 0)
 
 
 def _open_epoch(e):
@@ -96,7 +98,7 @@ def _open_epoch(e):
         best = 0
         for (org, words), name in PROGS.items():
             if len(words) > best and imem[org:org + len(words)] == words:
-                ep.name, best = name, len(words)
+                ep.name, ep.end, best = name, org + len(words), len(words)
     return ep
 
 
@@ -286,7 +288,7 @@ def config_json(cfg):
 def dump(path):
     out = []
     for ep in EPOCHS.values():
-        out.append(dict(name=ep.name, words=list(ep.words), cfg=config_json(ep.cfg), start=ep.start,
+        out.append(dict(name=ep.name, end=ep.end, words=list(ep.words), cfg=config_json(ep.cfg), start=ep.start,
                         gaps=[[*k, *v] for k, v in ep.gaps.items()], tails=[[*k, *v] for k, v in ep.tails.items()],
                         sites=list(ep.sites.items()), stats=dict(ep.stats), pcs=sorted(ep.pcs),
                         problems=sorted(set(ep.problems))))

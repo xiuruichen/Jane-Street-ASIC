@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import random
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -148,6 +149,56 @@ def test_unknown_jump_is_reported():
 
 
 # -- the static bounds against the model, on random programs -----------------------------------------------------------------
+def test_addresses_wrap_at_256_words():
+    """The address fields have 9 bits. A target of 256 + 2 is word 2, as in the engine, also in words that never run."""
+    from lyrebird.engine import EngineConfig
+    from lyrebird.isa import Instr, Op, decode, encode
+    from lyrebird.asm import assemble
+    cfg = replace(EngineConfig(), set_count=1, div_int=2)
+    words = assemble("set pindirs, 1\nset pins, 1\nset pins, 0\njmp x-- 2\njmp 1\n").words
+    lsb = encode(Instr(Op.JMP, args={"target": 1})) ^ encode(Instr(Op.JMP, args={"target": 0}))
+    far = [w | lsb << 8 if decode(w).op == Op.JMP else w for w in words]
+    assert [decode(w).args["target"] for w in far if decode(w).op == Op.JMP] == [258, 257]
+    rnd = random.Random(5)
+    junk = far + [rnd.getrandbits(32) for _ in range(256 - len(far))]
+    want = Explorer(words, cfg).run()
+    got = Explorer(junk, cfg).run()
+    assert len(want.edges) == len(got.edges) and not got.unhandled
+
+
+def test_restart_with_other_side_set_pins(tmp_path):
+    """The old program leaves P4 high as a side-set pin. The first side-set of the new one, on P8, lets go of P4."""
+    import json
+    import subprocess
+    code = f"""
+import sys
+sys.path[:0] = [{str(HERE)!r}, {str(ROOT / 'sw')!r}]
+import pin_record
+import test_pintiming
+test_pintiming.two_programs()
+pin_record.dump({str(tmp_path / 'r.json')!r})
+"""
+    subprocess.run([sys.executable, "-c", code], check=True)
+    rec = json.loads((tmp_path / "r.json").read_text())
+    second = [e for e in rec["epochs"] if e["start"]]
+    assert len(second) == 1 and second[0]["start"][3] == 1 << 4 and [0, 1 << 4] in second[0]["sites"]
+    for stray, want in ((1 << 4, 0), (0, 1)):
+        second[0]["start"][3] = stray
+        (tmp_path / "s.json").write_text(json.dumps(rec))
+        r = subprocess.run([sys.executable, str(HERE / "compare.py"), str(tmp_path / "s.json")], capture_output=True, text=True)
+        assert r.returncode == want, r.stdout[-3000:] + r.stderr[-3000:]
+
+
+def two_programs() -> None:
+    from lyrebird.asm import assemble
+    from lyrebird.chip import Chip
+    old = assemble(".side_set 1\n.config { side_base=4 set_base=4 set_count=1 div=2 }\nset pindirs, 1 side 1\n"
+                   "l: jmp l side 1\n")
+    new = assemble(".side_set 1\n.config { side_base=8 set_base=0 set_count=1 div=2 }\nl: set pins, 1 side 0\n"
+                   "set pins, 0 side 1\njmp l side 0\n")
+    run_random(Chip, old, random.Random(1), None, new)
+
+
 def test_random_programs_against_the_model(tmp_path):
     import json
     import subprocess
@@ -175,10 +226,11 @@ def random_programs(rec, count: int) -> None:
     from lyrebird.chip import Chip
     from lyrebird.asm import assemble
     rnd = random.Random(20261224)
-    for _ in range(count):
+    before = None
+    for k in range(count):
         n = rnd.randint(8, 22)
         body = []
-        for k in range(n):
+        for m in range(n):
             t = f"l{rnd.randrange(n)}"
             op = rnd.choice(["set pins, %d" % rnd.randrange(4), "set pindirs, %d" % rnd.randrange(4), "out pins, 1",
                              "out x, 2", "mov pins, x", "mov pins, null", "set y, %d" % rnd.randrange(6),
@@ -187,20 +239,43 @@ def random_programs(rec, count: int) -> None:
                              "wait 0 gpio 5 timeout " + t, "wait 1 gpio 6", "pull block", "pull noblock", "nop",
                              "in pins, 3", "push noblock", "push block", "jmp osre " + t, "add x, 3", "sub y, 1"])
             side = f" side {rnd.randrange(2)}" if rnd.random() < 0.3 else ""
-            body.append(f"l{k}: {op}{side}" + (f" [{rnd.randrange(4)}]" if rnd.random() < 0.4 else ""))
+            body.append(f"l{m}: {op}{side}" + (f" [{rnd.randrange(4)}]" if rnd.random() < 0.4 else ""))
         div = rnd.choice([2, 2, 3, 5, "2.5", "3.25", "7.5"])
         prog = assemble(".side_set 1\n.config { side_base=3 set_base=0 set_count=2 out_base=0 out_count=2 in_base=5 "
                         f"jmp_pin=5 div={div} autopull={rnd.randrange(2)} pull_thresh={rnd.choice([8, 24, 32])} }}\n"
                         "set pindirs, 3 side 0\n" + "\n".join(body) + "\n")
         run_random(Chip, prog, rnd)
+        if before and k % 3 == 0:
+            # the same program after another one, with other side-set pins: a restart keeps the old pins and registers
+            old = replace(before.config, side_base=rnd.randrange(3), side_count=rnd.randrange(1, 3))
+            run_random(Chip, before, rnd, old, prog)
+        before = prog
 
 
-def run_random(Chip, prog, rnd) -> None:
-    chip = Chip([prog.config])
-    for a, w in enumerate(prog.words):
+def run_random(Chip, prog, rnd, cfg=None, then=None) -> None:
+    chip = Chip([cfg or prog.config])
+    load(chip, prog)
+    chip.ctrl(run=1)
+    drive(chip, rnd)
+    if then:
+        chip.ctrl(halt=1)
+        for _ in range(8):
+            chip.step()
+        load(chip, then)
+        chip.engines[0].reconfigure(then.config)
+        chip.ctrl(restart=1)
+        chip.step()
+        chip.ctrl(run=1)
+        drive(chip, rnd)
+
+
+def load(chip, prog) -> None:
+    for a, w in enumerate(prog.words + [0] * (256 - len(prog.words))):
         chip.write_imem(0, a, w)
     chip.step()
-    chip.ctrl(run=1)
+
+
+def drive(chip, rnd) -> None:
     pins = 0
     for _ in range(3000):
         if rnd.random() < 0.05:

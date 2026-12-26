@@ -1,0 +1,32 @@
+name: film
+# Renders the film (docs/writeup/video/) and a few stills. The site takes the film from a GitHub release.
+on:
+  push:
+    branches: [main]
+    paths: ["docs/writeup/video/**", "site/live_reload.json", ".github/workflows/film.yaml"]
+  workflow_dispatch:
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install -e "sw[dev]" playwright
+      - run: google-chrome --version
+      - name: Stills
+        run: mkdir out && python docs/writeup/video/build_video.py out/still.png --at 3 15 38 46 60 74 84
+      - name: Film
+        run: time python docs/writeup/video/build_video.py out/lyrebird.mp4 && ffprobe -hide_banner out/lyrebird.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: film
+          path: out
+          if-no-files-found: error

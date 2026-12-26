@@ -43,6 +43,7 @@ run_log() {
   shift
   local log="$LOGDIR/$name.log"
   if "$@" >"$log" 2>&1; then
+    grep -E '^[= ]*[0-9]+ passed' "$log" | tail -n 1 | sed 's/^/    /'      # pytest: tests passed and skipped
     ok "$name"
     return 0
   fi

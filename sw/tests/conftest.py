@@ -5,6 +5,7 @@ clamped: scaled-clock tests (``f_clk`` below 60 MHz) deliberately run firmware t
 divider of 60 or more at a divider of 1, which the fallback does not affect. The clamp is applied to the
 firmware tests only (test_fw_*, test_usb_*, test_eth_*), see _FW_TESTS."""
 import re
+import shutil
 
 import pytest
 
@@ -25,6 +26,18 @@ def pytest_addoption(parser):
                           "balanced by the durations in shard_weights.json")
     parser.addoption("--report-json", default=None, metavar="PATH",
                      help="write {nodeid: {outcome, seconds, reason}} of every test that ran")
+
+
+# Without sigrok-cli, a test that reaches it is skipped, never failed and never passed. A planted-fault test asserts
+# that a decode goes wrong, so a missing tool would otherwise look like a caught fault. pytest.skip is not an
+# Exception, so an "except Exception" in a test cannot hide it. Done here, before any test module imports the name.
+if not shutil.which("sigrok-cli"):
+    import lyrebird.trace
+
+    def _no_sigrok(*args, **kwargs):
+        pytest.skip("sigrok-cli missing")
+
+    lyrebird.trace.sigrok = _no_sigrok
 
 
 @pytest.fixture(autouse=True)
@@ -60,7 +73,6 @@ def _div_min(request, monkeypatch):
 # ---------------------------------------------------------------------------------------------
 import json
 import os
-import shutil
 import subprocess
 from pathlib import Path
 

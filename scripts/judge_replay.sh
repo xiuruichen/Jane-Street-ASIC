@@ -124,7 +124,8 @@ if [ "$MODE" = full ]; then
   par=""
   "$PY" -c "import xdist" 2>/dev/null && par="-n ${JOBS:-4}"
   step "Full model suite"
-  run_log model-full bash -c 'cd sw && "$0" -m pytest -q --div-min=2 $1' "$PY" "$par"
+  # test_whole_suite_under_div_min_2 only starts this same suite in this same mode again.
+  run_log model-full bash -c 'cd sw && "$0" -m pytest -q --div-min=2 --deselect tests/test_fw_div2.py::test_whole_suite_under_div_min_2 $1' "$PY" "$par"
 fi
 
 step "Formal proofs on the real engine RTL"

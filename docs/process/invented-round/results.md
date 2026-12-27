@@ -4,7 +4,7 @@ Scored on 2026-12-27 (UTC). The [procedure](procedure.md) was pushed before the 
 
 **First score: 23 of 32.** It stays, as the procedure demands.
 
-**All nine fails come from one fault in the comparison of the bench. With the fault corrected, the same 32 submissions, unchanged, all pass: on the RTL and on the netlist of `v6-closes`, with three different memory contents.** No firmware was repaired, and nothing in the chip, the assembler or the model was changed.
+**All nine fails come from one fault in the comparison of the bench. With the fault corrected, the same 32 submissions, unchanged, all pass: on the RTL and on the netlist of `v6-closes`, with three different contents of the data memory.** No firmware was repaired, and nothing in the chip, the assembler or the model was changed.
 
 In each of the nine, the sealed test had accepted what the chip model did on the wires. The step after it failed, in which the RTL must repeat all 24 pins of the model on every clock.
 
@@ -87,7 +87,7 @@ The author was one session with 431 tool calls. [`search_log.py`](../../../scrip
 
 ## Files
 
-[Sheets](sheets), [all 50 protocols with tests and reference devices](sealed), drawn or not, and [all submissions](submissions). The workflow [`invented-round`](../../../.github/workflows/invented-round.yaml) checks all published hashes and repeats the 32 corrected runs on the RTL and on the netlist. To repeat one run, from the top of the repository, with Verilator 5 and the Python package `pytest` installed:
+[Sheets](sheets), [all 50 protocols with tests and reference devices](sealed), drawn or not, and [all submissions](submissions). The workflow [`invented-round`](../../../.github/workflows/invented-round.yaml) checks all published hashes and repeats the 32 corrected runs, with one of the three memory contents, on the RTL and on the netlist ([run 52055563843](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/52055563843)). To repeat one run, from the top of the repository, with Verilator 5 and the Python package `pytest` installed:
 
 ```
 scripts/challenge/blind/build_replay.sh /tmp/replay

@@ -52,6 +52,16 @@ A public random beacon picked 8 device protocols from sigrok's catalogue. The ot
 
 Both agents are the same AI model, so they could share a misreading. sigrok's decoders are the independent check. [Results, tests, programs and the audit of the author](../process/blind-round/results.md) are public, and one CI workflow repeats the round.
 
+### 32 protocols that did not exist
+
+A model may know real protocols from its training. So we asked other AI sessions, which did not know the chip, to invent 50 new ones, each with a description, a hidden test and a reference device. Public randomness drew 32 of them. In 22 of the 32 the two sides answer each other, and in 13 of these the peer starts and the chip must reply in time.
+
+- **First score: 23 of 32.** The author had only the descriptions.
+- **All nine fails had one cause, a fault in our bench.** It gave the memory of the model and the memory of the RTL different random contents at power-up, and then required equal pins when a word was read that nobody had written.
+- **With equal contents, all 32 submissions pass unchanged**, on the RTL and on the gates of the finished layout. We made this correction after seeing the scores, so we report both numbers.
+
+Inventor, tester and author are the same AI model, and we ran the round ourselves. [Results, limits and all files](../process/invented-round/results.md).
+
 ### The other programs
 
 | Group | Examples |

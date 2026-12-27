@@ -10,6 +10,8 @@ Lyrebird is a chip that speaks serial protocols as firmware. Two small engines r
 
 **Protocols it was not designed for.** After the design was fixed, we tried 16 more protocols. A public random draw picked 8. The other 8 are every remaining protocol in the same catalogue whose signalling was new to us and fits the pins. One AI agent wrote hidden tests, and another wrote the programs without seeing them. 15 of 16 passed on the first try, with no hardware change. The 16th failed because of a fault in its test; we count it as a miss. [Results](process/blind-round/results.md).
 
+**Protocols that did not exist.** Other AI sessions then invented 50 protocols, and a public random draw picked 32. The author, again without the tests, scored 23 of 32. One fault in our test bench caused all nine fails; with it corrected, all 32 pass unchanged, also on the gates of the layout. [Results and limits](process/invented-round/results.md).
+
 | | |
 |---|---|
 | Firmware | 120 programs in 74 families; an outside decoder or library takes part in checking 97, and 23 have only a reference written here ([matrix](protocols.md)) |

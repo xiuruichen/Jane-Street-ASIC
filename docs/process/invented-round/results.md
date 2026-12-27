@@ -86,7 +86,7 @@ The author was one session with 431 tool calls. [`search_log.py`](../../../scrip
 
 ## Files
 
-[Sheets](sheets), [all 50 protocols with tests and reference devices](sealed), drawn or not, and [all submissions](submissions). To repeat one run, from the top of the repository:
+[Sheets](sheets), [all 50 protocols with tests and reference devices](sealed), drawn or not, and [all submissions](submissions). The workflow [`invented-round`](../../../.github/workflows/invented-round.yaml) checks all published hashes and repeats the 32 corrected runs on the RTL and on the netlist. To repeat one run, from the top of the repository, with Verilator 5 and the Python package `pytest` installed:
 
 ```
 scripts/challenge/blind/build_replay.sh /tmp/replay

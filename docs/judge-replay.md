@@ -8,7 +8,7 @@ clone without hardening the chip:
 ```sh
 pip install -e "sw[dev]"
 ./scripts/judge_replay.sh          # quick, one to two minutes
-./scripts/judge_replay.sh full     # adds the full model, formal and lockstep suites: about 90 minutes on 4 cores
+./scripts/judge_replay.sh full     # adds the full model, formal and lockstep suites: 90 to 100 minutes on 4 cores
 ```
 
 `scripts/env.sh` is sourced when present, so the WSL tool setup (oss-cad-suite,
@@ -16,16 +16,16 @@ PDK paths) is picked up automatically. Missing `verilator` or `sby` produces a
 labelled SKIP, not a failure; the Python model still runs.
 
 The workflow `judge-replay` runs both modes on a clean GitHub machine with only the
-setup named on this page. Run [52003302698](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/52003302698), commit `f8a12bb`, 2026-12-26:
+setup named on this page. Run [52020361157](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/52020361157), commit `c26ebfd`, 2026-12-26:
 
 | Mode | Steps | Time |
 |---|---|---|
-| `quick` | **7 passed, 0 failed, 1 skipped** | 29 seconds |
-| `full` | **8 passed, 0 failed, 1 skipped** | 88 minutes: model 24, formal 19, lockstep 44 |
+| `quick` | **7 passed, 0 failed, 1 skipped** | 33 seconds |
+| `full` | **8 passed, 0 failed, 1 skipped** | 102 minutes: model 29 (2,295 passed, 203 skipped), formal 19, lockstep 54 (538 passed, 4 skipped, 1 expected failure) |
 
 The skipped step is the labelled GDS/GL step. The long suites use four processes; `JOBS=N` changes that.
 
-**Expected skips inside the full model suite: about 200 tests.** They compare the firmware with
+**Expected skips inside the full model suite: 203 tests.** They compare the firmware with
 outside programs (`sigrok-cli`, `multimon-ng`, `rtl_433`, `tshark`) and skip when the program is
 not installed. The CI workflow `sw` installs these programs and treats a missing one as an error.
 
@@ -58,7 +58,7 @@ All known gaps are listed in section 8 of the [write-up](writeup/lyrebird.md).
 | What | Run |
 |---|---|
 | Layout, precheck, gate-level test (`v6-closes`) | [51655282802](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51655282802) |
-| This replay, both modes, on a clean machine | [52003302698](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/52003302698) |
+| This replay, both modes, on a clean machine | [52020361157](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/52020361157) |
 | Full Python suite | [51749356625](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51749356625) |
 | Lint, synthesis, area budget and lockstep | [51894636271](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51894636271) |
 | Formal proofs and 46 planted bugs | [51712513766](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51712513766) |
@@ -71,7 +71,7 @@ Commands run from the repository root. Run `pip install -e "sw[dev]"` first. The
 | Claim | Command | Expect |
 |---|---|---|
 | The model, demo, formal timing proof and lockstep build work from a clean checkout | `./scripts/judge_replay.sh` (add `full` for the whole suites) | PASS lines; the GDS step is a labelled SKIP |
-| 2,504 model tests pass, 0 fail, 0 skip, 0 expected failures (91 divider-1 tests deselected, each with a twin or a documented limit) | `cd sw && python -m pytest -q --div-min=2`; in CI: `gh run view 51749356625 --log` and search for `mode=standard`. Without the outside programs named above, about 200 of these tests skip | `collected=2504 ran=2504 passed=2504 failed=0 skipped=0 xfailed=0 deselected=91` |
+| 2,504 model tests pass, 0 fail, 0 skip, 0 expected failures (91 divider-1 tests deselected, each with a twin or a documented limit) | `cd sw && python -m pytest -q --div-min=2`; in CI: `gh run view 51749356625 --log` and search for `mode=standard`. Without the outside programs named above, 203 of these tests skip | `collected=2504 ran=2504 passed=2504 failed=0 skipped=0 xfailed=0 deselected=91` |
 | Program count: 120 counted, 127 files | `ls sw/firmware/*.pasm`; the single counting rule, the seven excluded files and the "Breadth split" table are in `docs/protocols.md`; `cd sw && python -m pytest -q tests/test_fw_catalog.py` | 127 files, 7 excluded (`uart_tx`, `uart_rx`, `ws2811_tx`, `spdif_line`, `spi_sink`, `ac97_capture`, `aud_feed`); catalog test passes |
 | Every program meets divider 2 (the minimum of the pipelined fetch) | `cd sw && python -m pytest -q --div-min=2 tests/test_fw_div2.py`; CI run 51749356625 (standard mode runs at `--div-min=2`) | `KNOWN_FAIL` is empty; 0 failed |
 | Centred RESYNC: 10BASE-T receive passes a fast transmitter; the old rule fails it | `cd sw && python -m pytest -q tests/test_fw_ethernet_rx.py -k "real_rate or old_resync"` | pass, including `test_old_resync_rule_would_lose_the_fast_frame` |

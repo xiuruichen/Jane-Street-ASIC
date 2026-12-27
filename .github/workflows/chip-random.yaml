@@ -1,0 +1,114 @@
+name: chip-random
+# Random host traffic, directed cases, the engine isolation campaign and planted faults on lyrebird_top
+# (test/chip_random/README.md). Every report holds its seeds, so each run can be repeated.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+env:
+  OSS_CAD_DATE: "2026-12-09"
+  PYTHONPATH: ${{ github.workspace }}/sw
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      faults: ${{ steps.list.outputs.faults }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          version: ${{ env.OSS_CAD_DATE }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: pip install -e "sw[dev]"
+      - run: bash test/chip_random/build_rtl.sh "$PWD" "$PWD/vsim_clean" "$RUNNER_TEMP/obj"
+      - id: list
+        run: echo "faults=$(python3 test/chip_random/faults.py . --list)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vsim_clean
+          path: vsim_clean
+  campaign:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [random, isolation, directed]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e "sw[dev]"
+      - uses: actions/download-artifact@v4
+        with:
+          name: vsim_clean
+      - name: ${{ matrix.part }}, shard ${{ matrix.shard }}
+        env:
+          PART: ${{ matrix.part }}
+          K: ${{ matrix.shard }}
+        run: |
+          chmod +x vsim_clean
+          D=test/chip_random; J="report-$PART-$K.json"
+          case $PART in
+            random)    python3 $D/campaign1.py "$PWD/vsim_clean" $((K * 100)) $((K * 100 + 100)) --json "$J" ;;
+            isolation) python3 $D/isolation.py "$PWD/vsim_clean" $((K * 500)) $((K * 500 + 500)) --json "$J" ;;
+            directed)  python3 $D/directed.py "$PWD/vsim_clean" --first $((K * 25)) --seeds 25 --json "$J" ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report-${{ matrix.part }}-${{ matrix.shard }}
+          path: report-*.json
+  fault:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        name: ${{ fromJSON(needs.build.outputs.faults) }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          version: ${{ env.OSS_CAD_DATE }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: pip install -e "sw[dev]"
+      - run: python3 test/chip_random/faults.py "$RUNNER_TEMP/faults" ${{ matrix.name }} --seeds 40 --pairs 200 --json "report-fault-${{ matrix.name }}.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report-fault-${{ matrix.name }}
+          path: report-*.json
+  summary:
+    needs: [campaign, fault]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: report-*
+          path: reports
+          merge-multiple: true
+      - run: python3 test/chip_random/summary.py reports | tee summary.txt
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: summary
+          path: summary.txt

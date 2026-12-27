@@ -1,0 +1,98 @@
+{
+  "gold_constant_0": [
+    "core.u_chip.u_host.u_regs.off_q[0]",
+    "core.u_chip.u_host.u_regs.off_q[1]",
+    "core.u_chip.u_sync_pins.s1[13]",
+    "core.u_chip.u_sync_pins.s1[14]",
+    "core.u_chip.u_sync_pins.s1[15]",
+    "core.u_chip.u_sync_pins.q[13]",
+    "core.u_chip.u_sync_pins.q[14]",
+    "core.u_chip.u_sync_pins.q[15]",
+    "core.u_chip.u_hostdm.hq_mem[0][41]",
+    "core.u_chip.u_hostdm.hq_mem[1][41]"
+  ],
+  "one_hot": {
+    "gold": [
+      "core.u_chip.u_host.u_spi.cur_q[0]",
+      "core.u_chip.u_host.u_spi.cur_q[1]"
+    ],
+    "gate": [
+      "core.u_chip.u_host.u_spi.cur_q[0]",
+      "core.u_chip.u_host.u_spi.cur_q[1]",
+      "core.u_chip.u_host.u_spi.cur_q[2]"
+    ],
+    "codes": [
+      0,
+      2,
+      1
+    ]
+  },
+  "duplicates": {
+    "_00002_": "core.u_chip.g_eng[0].u_engine.u_rxf.rd_q",
+    "_00003_": "core.u_chip.g_eng[0].u_engine.u_txf.rd_q",
+    "_00004_": "core.u_chip.g_eng[1].u_engine.u_rxf.rd_q",
+    "_00005_": "core.u_chip.g_eng[1].u_engine.u_txf.rd_q",
+    "_00006_": "core.u_chip.u_hostdm.hq_rd_q",
+    "_00007_": "core.u_chip.u_hostdm.rq_rd_q"
+  },
+  "reset_sync": [
+    "core.u_rst_sync.s1",
+    "core.u_rst_sync.q"
+  ],
+  "renamed": {
+    "core.u_chip.g_eng[0].u_engine.pins_in[0]": "core.u_chip.u_sync_pins.q[0]",
+    "core.u_chip.g_eng[0].u_engine.pins_in[1]": "core.u_chip.u_sync_pins.q[1]",
+    "core.u_chip.g_eng[0].u_engine.pins_in[2]": "core.u_chip.u_sync_pins.q[2]",
+    "core.u_chip.g_eng[0].u_engine.pins_in[3]": "core.u_chip.u_sync_pins.q[3]",
+    "core.u_chip.g_eng[0].u_engine.pins_in[4]": "core.u_chip.u_sync_pins.q[4]",
+    "core.u_chip.g_eng[0].u_engine.pins_in[5]": "core.u_chip.u_sync_pins.q[5]",
+    "core.u_chip.g_eng[0].u_engine.pins_in[6]": "core.u_chip.u_sync_pins.q[6]",
+    "core.u_chip.g_eng[0].u_engine.pins_in[7]": "core.u_chip.u_sync_pins.q[7]",
+    "core.u_chip.g_eng[0].u_engine.pins_in[8]": "core.u_chip.u_sync_pins.q[8]",
+    "core.u_chip.g_eng[0].u_engine.pins_in[9]": "core.u_chip.u_sync_pins.q[9]",
+    "core.u_chip.g_eng[0].u_engine.pins_in[10]": "core.u_chip.u_sync_pins.q[10]",
+    "core.u_chip.g_eng[0].u_engine.pins_in[11]": "core.u_chip.u_sync_pins.q[11]",
+    "core.u_chip.g_eng[0].u_engine.pins_in[12]": "core.u_chip.u_sync_pins.q[12]",
+    "core.u_chip.g_eng[0].u_engine.line_changed": "core.u_chip.u_host.coder_tx_changed[0]",
+    "core.u_chip.g_eng[1].u_engine.line_changed": "core.u_chip.u_host.coder_tx_changed[1]",
+    "core.u_chip.g_eng[0].u_engine.cfg_we": "core.u_chip.u_host.u_regs.g_e[0].u_regs.fwd_we",
+    "core.u_chip.g_eng[1].u_engine.cfg_we": "core.u_chip.u_host.u_regs.g_e[1].u_regs.fwd_we"
+  },
+  "derived": [
+    "core.u_chip.u_host.u_spi.hlen_q[0]",
+    "core.u_chip.u_host.u_spi.hlen_q[1]",
+    "core.u_chip.u_host.u_spi.hlen_q[2]"
+  ],
+  "unobserved": [
+    "core.u_chip.g_eng[0].u_engine.out_q[8]",
+    "core.u_chip.g_eng[0].u_engine.out_q[9]",
+    "core.u_chip.g_eng[0].u_engine.out_q[10]",
+    "core.u_chip.g_eng[0].u_engine.out_q[11]",
+    "core.u_chip.g_eng[0].u_engine.out_q[12]",
+    "core.u_chip.g_eng[0].u_engine.side_pins_q[8]",
+    "core.u_chip.g_eng[0].u_engine.side_pins_q[9]",
+    "core.u_chip.g_eng[0].u_engine.side_pins_q[10]",
+    "core.u_chip.g_eng[0].u_engine.side_pins_q[11]",
+    "core.u_chip.g_eng[0].u_engine.side_pins_q[12]",
+    "core.u_chip.g_eng[0].u_engine.smask_sh_q[8]",
+    "core.u_chip.g_eng[0].u_engine.smask_sh_q[9]",
+    "core.u_chip.g_eng[0].u_engine.smask_sh_q[10]",
+    "core.u_chip.g_eng[0].u_engine.smask_sh_q[11]",
+    "core.u_chip.g_eng[0].u_engine.smask_sh_q[12]",
+    "core.u_chip.g_eng[1].u_engine.out_q[8]",
+    "core.u_chip.g_eng[1].u_engine.out_q[9]",
+    "core.u_chip.g_eng[1].u_engine.out_q[10]",
+    "core.u_chip.g_eng[1].u_engine.out_q[11]",
+    "core.u_chip.g_eng[1].u_engine.out_q[12]",
+    "core.u_chip.g_eng[1].u_engine.side_pins_q[8]",
+    "core.u_chip.g_eng[1].u_engine.side_pins_q[9]",
+    "core.u_chip.g_eng[1].u_engine.side_pins_q[10]",
+    "core.u_chip.g_eng[1].u_engine.side_pins_q[11]",
+    "core.u_chip.g_eng[1].u_engine.side_pins_q[12]",
+    "core.u_chip.g_eng[1].u_engine.smask_sh_q[8]",
+    "core.u_chip.g_eng[1].u_engine.smask_sh_q[9]",
+    "core.u_chip.g_eng[1].u_engine.smask_sh_q[10]",
+    "core.u_chip.g_eng[1].u_engine.smask_sh_q[11]",
+    "core.u_chip.g_eng[1].u_engine.smask_sh_q[12]"
+  ]
+}

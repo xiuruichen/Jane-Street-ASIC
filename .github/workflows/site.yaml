@@ -79,7 +79,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release download v5-closes -p lyrebird.mp4 -D site/dist
+        run: gh release download v6-closes -p lyrebird.mp4 -D site/dist
 
       - name: Nest the GDS viewer under /gds/
         if: github.event_name != 'pull_request'

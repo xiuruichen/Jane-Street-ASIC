@@ -1,4 +1,4 @@
-<!doctype html><meta charset="utf-8"><title>Lyrebird in 90 seconds</title>
+<!doctype html><meta charset="utf-8"><title>Lyrebird in one minute</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400&display=block">
 <style>body{margin:0;background:#000}canvas{display:block;width:100vw}</style>
 <canvas id="c" width="1920" height="1080"></canvas>
@@ -91,8 +91,8 @@ function gates(t) {
   const im = window.D.img, z = 1.35 - 0.35 * ease(t / 7), W = 1640, H = W * im.height / im.width;
   x.save(); x.beginPath(); x.rect(L, 110, W, H); x.clip(); x.filter = "grayscale(1) contrast(1.35) brightness(.8)";
   x.drawImage(im, 960 - W * z / 2, 110 + H / 2 - H * z / 2, W * z, H * z); x.restore();
-  text("589 million clocks on the final gates. 0 differences.", L - 2, 890, 58);
-  if (t > 2) text("107 program files   IHP 130 nm   8x4 tiles   60 MHz   precheck pass", L, 965, 30, { font: MONO, color: DIM });
+  text("672 million clocks on the final gates. 0 differences.", L - 2, 890, 58);
+  if (t > 2) text("127 program files   IHP 130 nm   8x4 tiles   60 MHz   precheck pass", L, 965, 30, { font: MONO, color: DIM });
 }
 
 function end(t) {

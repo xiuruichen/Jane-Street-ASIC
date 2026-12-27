@@ -1,0 +1,32 @@
+name: judge-replay
+# Runs scripts/judge_replay.sh on a clean machine with only the setup that docs/judge-replay.md asks for.
+# sigrok, tshark and the other outside decoders are not installed on purpose: their tests must skip, not fail.
+on:
+  push:
+    branches: [main]
+    paths: ["scripts/judge_replay.sh", ".github/workflows/judge-replay.yaml"]
+  workflow_dispatch:
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [quick, full]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          version: "2026-12-09"
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: pip install -e "sw[dev]"
+      - run: time ./scripts/judge_replay.sh ${{ matrix.mode }}
+        shell: bash

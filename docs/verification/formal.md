@@ -88,7 +88,7 @@ The step that joins engine and chip is now machine-checked. Two small steps rema
 - The memory claims are proven at one arbitrary address. The proof uses them at every address, for the previous clock. This is an induction over time (see the assumptions above).
 - The ring bound is proven on its own in `ring_bound.sby` and assumed here.
 
-Nothing rests on simulation. The proof covers the RTL with the SRAM simulation models, not the netlist.
+Nothing rests on simulation. The proof covers the RTL with the SRAM simulation models. A separate proof shows that the final netlist equals the RTL for any SRAM contents, once reset has lasted three clocks and while `RX_DEST` names no missing engine ([`formal/lec`](../../formal/lec/README.md)). P1 and the reset premise already require both, so the result carries over to the logic of the netlist.
 
 **Older proof in two halves.** It stays in CI as a second, separate check. *Engine* (N1, `ni.sby`): two copies of the real engine with equal inputs have equal state and outputs, while `irq_in` may differ. *Chip* (N2, `chip_ni.sby`): the same two copies of the chip, but both engines are replaced by a module that has the ports of the real one and no logic (`engine_abs.sv`, generated from `rtl/engine.sv`; CI fails if the two differ). The solver chooses its outputs freely. K's outputs are assumed equal and J's are not. The proof shows that K's inputs, the writes to K's instruction memory and the pins that J does not drive are equal. The step from these halves to the claim was a paper argument. N3 replaces it.
 

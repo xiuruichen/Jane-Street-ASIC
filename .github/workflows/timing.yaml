@@ -1,0 +1,159 @@
+name: timing
+# Static pin-timing checker (scripts/timing, docs/verification/pin-timing.md).
+# check: unit tests with planted errors, random programs, and the table for all programs is current.
+# record: the whole Python suite under the pin recorder. compare: every recorded gap lies inside the static bounds.
+on:
+  push:
+    branches: [pin-timing]
+    paths: ["scripts/timing/**", "sw/**", "docs/verification/pin-timing.md", ".github/workflows/timing.yaml"]
+  workflow_dispatch:
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+env:
+  MULTIMON_COMMIT: 4b396ad966dc4169f584d57db9ff69d8fec9a430
+  RTL433_COMMIT: ea7d504877df751a202432d47dbb0c425ab0a93c     # tag 25.12
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e "sw[dev]"
+      - name: Known answers, planted errors and random programs
+        run: python -m pytest -q -rA -p no:cacheprovider scripts/timing/test_pintiming.py
+      - name: The table is current
+        run: python scripts/timing/pintiming.py --table docs/verification/pin-timing.md --check -j 4
+
+  tools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/cache@v4
+        id: multimon
+        with:
+          path: multimon-bin
+          key: multimon-ng-${{ env.MULTIMON_COMMIT }}-ubuntu-24.04
+      - name: Build multimon-ng (pager decoder)
+        if: steps.multimon.outputs.cache-hit != 'true'
+        run: |
+          src="$RUNNER_TEMP/multimon-ng"
+          git init -q "$src"
+          git -C "$src" fetch -q --depth 1 https://github.com/EliasOenal/multimon-ng "$MULTIMON_COMMIT"
+          git -C "$src" checkout -q FETCH_HEAD
+          cmake -S "$src" -B "$src/build" -DUSE_PULSEAUDIO=OFF -DUSE_X11=OFF -DUSE_ALSA=OFF -DUSE_LIBSNDFILE=OFF
+          make -C "$src/build" -j4
+          mkdir -p multimon-bin && cp "$src/build/multimon-ng" multimon-bin/
+      - uses: actions/cache@v4
+        id: rtl433
+        with:
+          path: rtl433-bin
+          key: rtl433-${{ env.RTL433_COMMIT }}-ubuntu-24.04
+      - name: Build rtl_433 (radio sensor decoder, reads pulse files only)
+        if: steps.rtl433.outputs.cache-hit != 'true'
+        run: |
+          src="$RUNNER_TEMP/rtl_433"
+          git init -q "$src"
+          git -C "$src" fetch -q --depth 1 https://github.com/merbanan/rtl_433 "$RTL433_COMMIT"
+          git -C "$src" checkout -q FETCH_HEAD
+          cmake -S "$src" -B "$src/build" -DENABLE_RTLSDR=OFF -DENABLE_SOAPYSDR=OFF -DENABLE_OPENSSL=OFF -DBUILD_DOCUMENTATION=OFF
+          make -C "$src/build" -j4 rtl_433
+          mkdir -p rtl433-bin && cp "$src/build/src/rtl_433" rtl433-bin/
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          version: "2026-12-09"
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Replay binary of the RTL
+        run: |
+          JOBS=4 bash scripts/challenge/blind/build_replay.sh "$RUNNER_TEMP/sim"
+          mkdir -p tools && cp "$RUNNER_TEMP/sim/rtlsim" tools/
+      - run: cp multimon-bin/multimon-ng rtl433-bin/rtl_433 tools/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tools
+          path: tools
+          if-no-files-found: error
+
+  record:
+    needs: tools
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    env:
+      LYREBIRD_REQUIRE_ORACLES: "1"
+      USB_ARTIFACT_DIR: ${{ github.workspace }}/usb-artifacts
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install oracles (sigrok-cli with decoders, tshark)
+        run: |
+          echo "wireshark-common wireshark-common/install-setuid boolean false" | sudo debconf-set-selections
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y sigrok-cli tshark
+      - run: pip install -e "sw[dev]" pytest-xdist scapy==2.8.0 usb-protocol==0.9.1 crccheck==1.3.1
+      - uses: actions/download-artifact@v4
+        with:
+          name: tools
+          path: tools
+      - name: "Shard ${{ matrix.shard }}/10 under the recorder"
+        env:
+          PYTHONPATH: ${{ github.workspace }}/test/gl:${{ github.workspace }}/scripts/timing
+          PYTEST_ADDOPTS: "-p gl_shadow -p pin_record"
+          PIN_RECORD: ${{ github.workspace }}/rec/${{ matrix.shard }}-PID.json
+          LYREBIRD_BLIND_SIM: ${{ github.workspace }}/tools/rtlsim
+          LYREBIRD_MULTIMON: ${{ github.workspace }}/tools/multimon-ng
+          RTL433: ${{ github.workspace }}/tools/rtl_433
+        # Left out: a test that puts an old, wrong RESYNC rule into the model.
+        run: |
+          mkdir -p rec
+          chmod +x "$LYREBIRD_BLIND_SIM" "$LYREBIRD_MULTIMON" "$RTL433"
+          cd sw
+          python -m pytest -q -n 4 -p no:cacheprovider --durations=10 --shard ${{ matrix.shard }}/10 --div-min=2 \
+            --deselect tests/test_fw_ethernet_rx.py::test_old_resync_rule_would_lose_the_fast_frame
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rec-${{ matrix.shard }}
+          path: rec
+          if-no-files-found: error
+
+  compare:
+    needs: record
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e "sw[dev]"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: rec-*
+          path: rec
+          merge-multiple: true
+      - name: Every recorded gap lies inside the static bounds
+        run: python scripts/timing/compare.py rec/*.json --json pin-timing-validation.json -j 4
+      - name: Bounds moved by one clock must be reported (check of the check)
+        run: |
+          rc=0
+          python scripts/timing/compare.py rec/*.json --shift 1 -j 4 > shifted.txt || rc=$?
+          tail -45 shifted.txt | head -8
+          test "$rc" = 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pin-timing-validation
+          path: pin-timing-validation.json

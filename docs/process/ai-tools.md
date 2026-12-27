@@ -47,9 +47,10 @@ independent evidence. The project therefore uses:
 4. **Mutation testing.** Planted bugs in the RTL and in the formal harnesses
    check that the proofs and tests can fail. The counted campaign reports the
    kill rate and names the survivors.
-5. **Independent oracles.** sigrok decoders for UART, SPI and WS2812, `crcmod`
-   for CRCs, Scapy for Ethernet, and an independent USB host model. These do
-   not share code with the model or the RTL.
+5. **Independent oracles.** sigrok, Scapy, tshark, rtl_433, multimon-ng and CRC
+   libraries take part in checking 97 of the 120 programs. They do not share
+   code with the model or the RTL. The other 23 have only our own reading of
+   the specification (`docs/protocols.md`).
 6. **Gate-level simulation** of the hardened netlist: the firmware tests are
    replayed on it pin for pin, without gate delays (`docs/verification/gate-level.md`).
 7. **Fresh-context reviews.** The judge reviews in `docs/process/judge-log.md`

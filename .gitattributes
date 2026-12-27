@@ -2,3 +2,5 @@
 # hashes of these files were published before scoring: never touch their line endings
 docs/process/blind-round/tests/** -text
 docs/process/blind-round/submissions/** -text
+docs/process/invented-round/sealed/** -text
+docs/process/invented-round/submissions/** -text

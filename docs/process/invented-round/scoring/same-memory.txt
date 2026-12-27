@@ -1,0 +1,192 @@
+p01 noise 130 rtlsim: PASS, 11 exchanges, 250454 clocks; inverted words: no difference
+p01 noise 130 glsim: PASS, 11 exchanges, 250454 clocks; inverted words: no difference
+p02 noise 130 rtlsim: PASS, 12 exchanges, 356612 clocks; inverted words: differs at clock 121552
+p02 noise 130 glsim: PASS, 12 exchanges, 356612 clocks; inverted words: differs at clock 121552
+p04 noise 130 rtlsim: PASS, 8 exchanges, 239584 clocks; inverted words: differs at clock 151532
+p04 noise 130 glsim: PASS, 8 exchanges, 239584 clocks; inverted words: differs at clock 151532
+p05 noise 130 rtlsim: PASS, 12 exchanges, 284358 clocks; inverted words: differs at clock 119386
+p05 noise 130 glsim: PASS, 12 exchanges, 284358 clocks; inverted words: differs at clock 119386
+p07 noise 130 rtlsim: PASS, 11 exchanges, 209042 clocks; inverted words: no difference
+p07 noise 130 glsim: PASS, 11 exchanges, 209042 clocks; inverted words: no difference
+p08 noise 130 rtlsim: PASS, 9 exchanges, 190144 clocks; inverted words: no difference
+p08 noise 130 glsim: PASS, 9 exchanges, 190144 clocks; inverted words: no difference
+p09 noise 130 rtlsim: PASS, 12 exchanges, 272600 clocks; inverted words: differs at clock 105008
+p09 noise 130 glsim: PASS, 12 exchanges, 272600 clocks; inverted words: differs at clock 105008
+p11 noise 130 rtlsim: PASS, 10 exchanges, 217316 clocks; inverted words: differs at clock 88780
+p11 noise 130 glsim: PASS, 10 exchanges, 217316 clocks; inverted words: differs at clock 88780
+p13 noise 130 rtlsim: PASS, 9 exchanges, 418122 clocks; inverted words: differs at clock 95420
+p13 noise 130 glsim: PASS, 9 exchanges, 418122 clocks; inverted words: differs at clock 95420
+p15 noise 130 rtlsim: PASS, 12 exchanges, 297880 clocks; inverted words: no difference
+p15 noise 130 glsim: PASS, 12 exchanges, 297880 clocks; inverted words: no difference
+p17 noise 130 rtlsim: PASS, 12 exchanges, 287724 clocks; inverted words: no difference
+p17 noise 130 glsim: PASS, 12 exchanges, 287724 clocks; inverted words: no difference
+p18 noise 130 rtlsim: PASS, 10 exchanges, 235336 clocks; inverted words: no difference
+p18 noise 130 glsim: PASS, 10 exchanges, 235336 clocks; inverted words: no difference
+p20 noise 130 rtlsim: PASS, 12 exchanges, 440044 clocks; inverted words: differs at clock 151124
+p20 noise 130 glsim: PASS, 12 exchanges, 440044 clocks; inverted words: differs at clock 151124
+p23 noise 130 rtlsim: PASS, 8 exchanges, 305928 clocks; inverted words: differs at clock 108988
+p23 noise 130 glsim: PASS, 8 exchanges, 305928 clocks; inverted words: differs at clock 108988
+p27 noise 130 rtlsim: PASS, 10 exchanges, 105558 clocks; inverted words: no difference
+p27 noise 130 glsim: PASS, 10 exchanges, 105558 clocks; inverted words: no difference
+p29 noise 130 rtlsim: PASS, 12 exchanges, 308866 clocks; inverted words: no difference
+p29 noise 130 glsim: PASS, 12 exchanges, 308866 clocks; inverted words: no difference
+p31 noise 130 rtlsim: PASS, 12 exchanges, 380418 clocks; inverted words: differs at clock 70492
+p31 noise 130 glsim: PASS, 12 exchanges, 380418 clocks; inverted words: differs at clock 70492
+p32 noise 130 rtlsim: PASS, 12 exchanges, 256614 clocks; inverted words: no difference
+p32 noise 130 glsim: PASS, 12 exchanges, 256614 clocks; inverted words: no difference
+p33 noise 130 rtlsim: PASS, 12 exchanges, 465432 clocks; inverted words: differs at clock 117152
+p33 noise 130 glsim: PASS, 12 exchanges, 465432 clocks; inverted words: differs at clock 117152
+p34 noise 130 rtlsim: PASS, 10 exchanges, 49560 clocks; inverted words: no difference
+p34 noise 130 glsim: PASS, 10 exchanges, 49560 clocks; inverted words: no difference
+p35 noise 130 rtlsim: PASS, 12 exchanges, 539006 clocks; inverted words: differs at clock 158118
+p35 noise 130 glsim: PASS, 12 exchanges, 539006 clocks; inverted words: differs at clock 158118
+p36 noise 130 rtlsim: PASS, 12 exchanges, 206406 clocks; inverted words: no difference
+p36 noise 130 glsim: PASS, 12 exchanges, 206406 clocks; inverted words: no difference
+p37 noise 130 rtlsim: PASS, 12 exchanges, 223200 clocks; inverted words: no difference
+p37 noise 130 glsim: PASS, 12 exchanges, 223200 clocks; inverted words: no difference
+p38 noise 130 rtlsim: PASS, 12 exchanges, 268666 clocks; inverted words: no difference
+p38 noise 130 glsim: PASS, 12 exchanges, 268666 clocks; inverted words: no difference
+p40 noise 130 rtlsim: PASS, 12 exchanges, 387936 clocks; inverted words: differs at clock 170976
+p40 noise 130 glsim: PASS, 12 exchanges, 387936 clocks; inverted words: differs at clock 170976
+p41 noise 130 rtlsim: PASS, 9 exchanges, 267220 clocks; inverted words: differs at clock 100522
+p41 noise 130 glsim: PASS, 9 exchanges, 267220 clocks; inverted words: differs at clock 100522
+p43 noise 130 rtlsim: PASS, 12 exchanges, 302460 clocks; inverted words: no difference
+p43 noise 130 glsim: PASS, 12 exchanges, 302460 clocks; inverted words: no difference
+p45 noise 130 rtlsim: PASS, 10 exchanges, 63614 clocks; inverted words: no difference
+p45 noise 130 glsim: PASS, 10 exchanges, 63614 clocks; inverted words: no difference
+p46 noise 130 rtlsim: PASS, 8 exchanges, 456758 clocks; inverted words: no difference
+p46 noise 130 glsim: PASS, 8 exchanges, 456758 clocks; inverted words: no difference
+p48 noise 130 rtlsim: PASS, 12 exchanges, 311616 clocks; inverted words: differs at clock 127502
+p48 noise 130 glsim: PASS, 12 exchanges, 311616 clocks; inverted words: differs at clock 127502
+p49 noise 130 rtlsim: PASS, 10 exchanges, 265862 clocks; inverted words: no difference
+p49 noise 130 glsim: PASS, 10 exchanges, 265862 clocks; inverted words: no difference
+p50 noise 130 rtlsim: PASS, 10 exchanges, 296104 clocks; inverted words: differs at clock 97488
+p50 noise 130 glsim: PASS, 10 exchanges, 296104 clocks; inverted words: differs at clock 97488
+p01 noise 131 rtlsim: PASS, 11 exchanges, 250454 clocks; inverted words: no difference
+p01 noise 131 glsim: PASS, 11 exchanges, 250454 clocks; inverted words: no difference
+p02 noise 131 rtlsim: PASS, 12 exchanges, 356612 clocks; inverted words: differs at clock 121552
+p02 noise 131 glsim: PASS, 12 exchanges, 356612 clocks; inverted words: differs at clock 121552
+p04 noise 131 rtlsim: PASS, 8 exchanges, 239584 clocks; inverted words: differs at clock 151532
+p04 noise 131 glsim: PASS, 8 exchanges, 239584 clocks; inverted words: differs at clock 151532
+p05 noise 131 rtlsim: PASS, 12 exchanges, 284358 clocks; inverted words: differs at clock 119386
+p05 noise 131 glsim: PASS, 12 exchanges, 284358 clocks; inverted words: differs at clock 119386
+p07 noise 131 rtlsim: PASS, 11 exchanges, 209042 clocks; inverted words: no difference
+p07 noise 131 glsim: PASS, 11 exchanges, 209042 clocks; inverted words: no difference
+p08 noise 131 rtlsim: PASS, 9 exchanges, 190144 clocks; inverted words: no difference
+p08 noise 131 glsim: PASS, 9 exchanges, 190144 clocks; inverted words: no difference
+p09 noise 131 rtlsim: PASS, 12 exchanges, 272600 clocks; inverted words: differs at clock 105008
+p09 noise 131 glsim: PASS, 12 exchanges, 272600 clocks; inverted words: differs at clock 105008
+p11 noise 131 rtlsim: PASS, 10 exchanges, 217316 clocks; inverted words: differs at clock 88780
+p11 noise 131 glsim: PASS, 10 exchanges, 217316 clocks; inverted words: differs at clock 88780
+p13 noise 131 rtlsim: PASS, 9 exchanges, 418122 clocks; inverted words: differs at clock 95420
+p13 noise 131 glsim: PASS, 9 exchanges, 418122 clocks; inverted words: differs at clock 95420
+p15 noise 131 rtlsim: PASS, 12 exchanges, 297880 clocks; inverted words: no difference
+p15 noise 131 glsim: PASS, 12 exchanges, 297880 clocks; inverted words: no difference
+p17 noise 131 rtlsim: PASS, 12 exchanges, 287724 clocks; inverted words: no difference
+p17 noise 131 glsim: PASS, 12 exchanges, 287724 clocks; inverted words: no difference
+p18 noise 131 rtlsim: PASS, 10 exchanges, 235336 clocks; inverted words: no difference
+p18 noise 131 glsim: PASS, 10 exchanges, 235336 clocks; inverted words: no difference
+p20 noise 131 rtlsim: PASS, 12 exchanges, 440044 clocks; inverted words: differs at clock 151124
+p20 noise 131 glsim: PASS, 12 exchanges, 440044 clocks; inverted words: differs at clock 151124
+p23 noise 131 rtlsim: PASS, 8 exchanges, 305928 clocks; inverted words: differs at clock 108988
+p23 noise 131 glsim: PASS, 8 exchanges, 305928 clocks; inverted words: differs at clock 108988
+p27 noise 131 rtlsim: PASS, 10 exchanges, 105558 clocks; inverted words: no difference
+p27 noise 131 glsim: PASS, 10 exchanges, 105558 clocks; inverted words: no difference
+p29 noise 131 rtlsim: PASS, 12 exchanges, 308866 clocks; inverted words: no difference
+p29 noise 131 glsim: PASS, 12 exchanges, 308866 clocks; inverted words: no difference
+p31 noise 131 rtlsim: PASS, 12 exchanges, 380418 clocks; inverted words: differs at clock 70492
+p31 noise 131 glsim: PASS, 12 exchanges, 380418 clocks; inverted words: differs at clock 70492
+p32 noise 131 rtlsim: PASS, 12 exchanges, 256614 clocks; inverted words: no difference
+p32 noise 131 glsim: PASS, 12 exchanges, 256614 clocks; inverted words: no difference
+p33 noise 131 rtlsim: PASS, 12 exchanges, 465432 clocks; inverted words: differs at clock 117152
+p33 noise 131 glsim: PASS, 12 exchanges, 465432 clocks; inverted words: differs at clock 117152
+p34 noise 131 rtlsim: PASS, 10 exchanges, 49560 clocks; inverted words: no difference
+p34 noise 131 glsim: PASS, 10 exchanges, 49560 clocks; inverted words: no difference
+p35 noise 131 rtlsim: PASS, 12 exchanges, 539006 clocks; inverted words: differs at clock 158118
+p35 noise 131 glsim: PASS, 12 exchanges, 539006 clocks; inverted words: differs at clock 158118
+p36 noise 131 rtlsim: PASS, 12 exchanges, 206406 clocks; inverted words: no difference
+p36 noise 131 glsim: PASS, 12 exchanges, 206406 clocks; inverted words: no difference
+p37 noise 131 rtlsim: PASS, 12 exchanges, 223200 clocks; inverted words: no difference
+p37 noise 131 glsim: PASS, 12 exchanges, 223200 clocks; inverted words: no difference
+p38 noise 131 rtlsim: PASS, 12 exchanges, 268666 clocks; inverted words: no difference
+p38 noise 131 glsim: PASS, 12 exchanges, 268666 clocks; inverted words: no difference
+p40 noise 131 rtlsim: PASS, 12 exchanges, 387936 clocks; inverted words: differs at clock 170976
+p40 noise 131 glsim: PASS, 12 exchanges, 387936 clocks; inverted words: differs at clock 170976
+p41 noise 131 rtlsim: PASS, 9 exchanges, 267220 clocks; inverted words: differs at clock 100522
+p41 noise 131 glsim: PASS, 9 exchanges, 267220 clocks; inverted words: differs at clock 100522
+p43 noise 131 rtlsim: PASS, 12 exchanges, 302460 clocks; inverted words: no difference
+p43 noise 131 glsim: PASS, 12 exchanges, 302460 clocks; inverted words: no difference
+p45 noise 131 rtlsim: PASS, 10 exchanges, 63614 clocks; inverted words: no difference
+p45 noise 131 glsim: PASS, 10 exchanges, 63614 clocks; inverted words: no difference
+p46 noise 131 rtlsim: PASS, 8 exchanges, 456758 clocks; inverted words: no difference
+p46 noise 131 glsim: PASS, 8 exchanges, 456758 clocks; inverted words: no difference
+p48 noise 131 rtlsim: PASS, 12 exchanges, 311616 clocks; inverted words: differs at clock 127502
+p48 noise 131 glsim: PASS, 12 exchanges, 311616 clocks; inverted words: differs at clock 127502
+p49 noise 131 rtlsim: PASS, 10 exchanges, 265862 clocks; inverted words: no difference
+p49 noise 131 glsim: PASS, 10 exchanges, 265862 clocks; inverted words: no difference
+p50 noise 131 rtlsim: PASS, 10 exchanges, 296104 clocks; inverted words: differs at clock 97488
+p50 noise 131 glsim: PASS, 10 exchanges, 296104 clocks; inverted words: differs at clock 97488
+p01 noise 132 rtlsim: PASS, 11 exchanges, 250454 clocks; inverted words: no difference
+p01 noise 132 glsim: PASS, 11 exchanges, 250454 clocks; inverted words: no difference
+p02 noise 132 rtlsim: PASS, 12 exchanges, 356612 clocks; inverted words: differs at clock 121552
+p02 noise 132 glsim: PASS, 12 exchanges, 356612 clocks; inverted words: differs at clock 121552
+p04 noise 132 rtlsim: PASS, 8 exchanges, 239584 clocks; inverted words: differs at clock 151532
+p04 noise 132 glsim: PASS, 8 exchanges, 239584 clocks; inverted words: differs at clock 151532
+p05 noise 132 rtlsim: PASS, 12 exchanges, 284358 clocks; inverted words: differs at clock 119386
+p05 noise 132 glsim: PASS, 12 exchanges, 284358 clocks; inverted words: differs at clock 119386
+p07 noise 132 rtlsim: PASS, 11 exchanges, 209042 clocks; inverted words: no difference
+p07 noise 132 glsim: PASS, 11 exchanges, 209042 clocks; inverted words: no difference
+p08 noise 132 rtlsim: PASS, 9 exchanges, 190144 clocks; inverted words: no difference
+p08 noise 132 glsim: PASS, 9 exchanges, 190144 clocks; inverted words: no difference
+p09 noise 132 rtlsim: PASS, 12 exchanges, 272600 clocks; inverted words: differs at clock 105008
+p09 noise 132 glsim: PASS, 12 exchanges, 272600 clocks; inverted words: differs at clock 105008
+p11 noise 132 rtlsim: PASS, 10 exchanges, 217316 clocks; inverted words: differs at clock 88780
+p11 noise 132 glsim: PASS, 10 exchanges, 217316 clocks; inverted words: differs at clock 88780
+p13 noise 132 rtlsim: PASS, 9 exchanges, 418122 clocks; inverted words: differs at clock 95420
+p13 noise 132 glsim: PASS, 9 exchanges, 418122 clocks; inverted words: differs at clock 95420
+p15 noise 132 rtlsim: PASS, 12 exchanges, 297880 clocks; inverted words: no difference
+p15 noise 132 glsim: PASS, 12 exchanges, 297880 clocks; inverted words: no difference
+p17 noise 132 rtlsim: PASS, 12 exchanges, 287724 clocks; inverted words: no difference
+p17 noise 132 glsim: PASS, 12 exchanges, 287724 clocks; inverted words: no difference
+p18 noise 132 rtlsim: PASS, 10 exchanges, 235336 clocks; inverted words: no difference
+p18 noise 132 glsim: PASS, 10 exchanges, 235336 clocks; inverted words: no difference
+p20 noise 132 rtlsim: PASS, 12 exchanges, 440044 clocks; inverted words: differs at clock 151124
+p20 noise 132 glsim: PASS, 12 exchanges, 440044 clocks; inverted words: differs at clock 151124
+p23 noise 132 rtlsim: PASS, 8 exchanges, 305928 clocks; inverted words: differs at clock 108988
+p23 noise 132 glsim: PASS, 8 exchanges, 305928 clocks; inverted words: differs at clock 108988
+p27 noise 132 rtlsim: PASS, 10 exchanges, 105558 clocks; inverted words: no difference
+p27 noise 132 glsim: PASS, 10 exchanges, 105558 clocks; inverted words: no difference
+p29 noise 132 rtlsim: PASS, 12 exchanges, 308866 clocks; inverted words: no difference
+p29 noise 132 glsim: PASS, 12 exchanges, 308866 clocks; inverted words: no difference
+p31 noise 132 rtlsim: PASS, 12 exchanges, 380418 clocks; inverted words: differs at clock 70492
+p31 noise 132 glsim: PASS, 12 exchanges, 380418 clocks; inverted words: differs at clock 70492
+p32 noise 132 rtlsim: PASS, 12 exchanges, 256614 clocks; inverted words: no difference
+p32 noise 132 glsim: PASS, 12 exchanges, 256614 clocks; inverted words: no difference
+p33 noise 132 rtlsim: PASS, 12 exchanges, 465432 clocks; inverted words: differs at clock 117152
+p33 noise 132 glsim: PASS, 12 exchanges, 465432 clocks; inverted words: differs at clock 117152
+p34 noise 132 rtlsim: PASS, 10 exchanges, 49560 clocks; inverted words: no difference
+p34 noise 132 glsim: PASS, 10 exchanges, 49560 clocks; inverted words: no difference
+p35 noise 132 rtlsim: PASS, 12 exchanges, 539006 clocks; inverted words: differs at clock 158118
+p35 noise 132 glsim: PASS, 12 exchanges, 539006 clocks; inverted words: differs at clock 158118
+p36 noise 132 rtlsim: PASS, 12 exchanges, 206406 clocks; inverted words: no difference
+p36 noise 132 glsim: PASS, 12 exchanges, 206406 clocks; inverted words: no difference
+p37 noise 132 rtlsim: PASS, 12 exchanges, 223200 clocks; inverted words: no difference
+p37 noise 132 glsim: PASS, 12 exchanges, 223200 clocks; inverted words: no difference
+p38 noise 132 rtlsim: PASS, 12 exchanges, 268666 clocks; inverted words: no difference
+p38 noise 132 glsim: PASS, 12 exchanges, 268666 clocks; inverted words: no difference
+p40 noise 132 rtlsim: PASS, 12 exchanges, 387936 clocks; inverted words: differs at clock 170976
+p40 noise 132 glsim: PASS, 12 exchanges, 387936 clocks; inverted words: differs at clock 170976
+p41 noise 132 rtlsim: PASS, 9 exchanges, 267220 clocks; inverted words: differs at clock 100522
+p41 noise 132 glsim: PASS, 9 exchanges, 267220 clocks; inverted words: differs at clock 100522
+p43 noise 132 rtlsim: PASS, 12 exchanges, 302460 clocks; inverted words: no difference
+p43 noise 132 glsim: PASS, 12 exchanges, 302460 clocks; inverted words: no difference
+p45 noise 132 rtlsim: PASS, 10 exchanges, 63614 clocks; inverted words: no difference
+p45 noise 132 glsim: PASS, 10 exchanges, 63614 clocks; inverted words: no difference
+p46 noise 132 rtlsim: PASS, 8 exchanges, 456758 clocks; inverted words: no difference
+p46 noise 132 glsim: PASS, 8 exchanges, 456758 clocks; inverted words: no difference
+p48 noise 132 rtlsim: PASS, 12 exchanges, 311616 clocks; inverted words: differs at clock 127502
+p48 noise 132 glsim: PASS, 12 exchanges, 311616 clocks; inverted words: differs at clock 127502
+p49 noise 132 rtlsim: PASS, 10 exchanges, 265862 clocks; inverted words: no difference
+p49 noise 132 glsim: PASS, 10 exchanges, 265862 clocks; inverted words: no difference
+p50 noise 132 rtlsim: PASS, 10 exchanges, 296104 clocks; inverted words: differs at clock 97488
+p50 noise 132 glsim: PASS, 10 exchanges, 296104 clocks; inverted words: differs at clock 97488

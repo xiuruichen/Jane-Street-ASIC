@@ -1,0 +1,32 @@
+p01-try1 PASS: 11 exchanges, 250454 clocks, pins of the replay equal to the model on every clock
+p02-try1 FAIL: the replay differs from the model: MISMATCH clk 121552: uo_out 00 want 80, uio_out 00 want 00, uio_oe 00 want 00
+p04-try1 PASS: 8 exchanges, 239584 clocks, pins of the replay equal to the model on every clock
+p05-try1 FAIL: the replay differs from the model: MISMATCH clk 119386: uo_out 00 want 80, uio_out 00 want 00, uio_oe 00 want 00
+p07-try1 PASS: 11 exchanges, 209042 clocks, pins of the replay equal to the model on every clock
+p08-try1 PASS: 9 exchanges, 190144 clocks, pins of the replay equal to the model on every clock
+p09-try1 FAIL: the replay differs from the model: MISMATCH clk 105008: uo_out 00 want 80, uio_out 00 want 00, uio_oe 1f want 1f
+p11-try1 PASS: 10 exchanges, 217316 clocks, pins of the replay equal to the model on every clock
+p13-try1 FAIL: the replay differs from the model: MISMATCH clk 159874: uo_out 00 want 80, uio_out 00 want 00, uio_oe 80 want 80
+p15-try1 PASS: 12 exchanges, 297880 clocks, pins of the replay equal to the model on every clock
+p17-try1 PASS: 12 exchanges, 287724 clocks, pins of the replay equal to the model on every clock
+p18-try1 PASS: 10 exchanges, 235336 clocks, pins of the replay equal to the model on every clock
+p20-try1 FAIL: the replay differs from the model: MISMATCH clk 151124: uo_out 00 want 80, uio_out 00 want 00, uio_oe 0f want 0f
+p23-try1 FAIL: the replay differs from the model: MISMATCH clk 167332: uo_out 00 want 80, uio_out 00 want 00, uio_oe 7b want 7b
+p27-try1 PASS: 10 exchanges, 105558 clocks, pins of the replay equal to the model on every clock
+p29-try1 PASS: 12 exchanges, 308866 clocks, pins of the replay equal to the model on every clock
+p31-try1 FAIL: the replay differs from the model: MISMATCH clk 70492: uo_out 00 want 80, uio_out 00 want 00, uio_oe 00 want 00
+p32-try1 PASS: 12 exchanges, 256614 clocks, pins of the replay equal to the model on every clock
+p33-try1 PASS: 12 exchanges, 465432 clocks, pins of the replay equal to the model on every clock
+p34-try1 PASS: 10 exchanges, 49560 clocks, pins of the replay equal to the model on every clock
+p35-try1 FAIL: the replay differs from the model: MISMATCH clk 158118: uo_out 00 want 80, uio_out 00 want 00, uio_oe b9 want b9
+p36-try1 PASS: 12 exchanges, 206406 clocks, pins of the replay equal to the model on every clock
+p37-try1 PASS: 12 exchanges, 223200 clocks, pins of the replay equal to the model on every clock
+p38-try1 PASS: 12 exchanges, 268666 clocks, pins of the replay equal to the model on every clock
+p40-try1 PASS: 12 exchanges, 387936 clocks, pins of the replay equal to the model on every clock
+p41-try1 PASS: 9 exchanges, 267220 clocks, pins of the replay equal to the model on every clock
+p43-try1 PASS: 12 exchanges, 302460 clocks, pins of the replay equal to the model on every clock
+p45-try1 PASS: 10 exchanges, 63614 clocks, pins of the replay equal to the model on every clock
+p46-try1 PASS: 8 exchanges, 456758 clocks, pins of the replay equal to the model on every clock
+p48-try1 PASS: 12 exchanges, 311616 clocks, pins of the replay equal to the model on every clock
+p49-try1 PASS: 10 exchanges, 265862 clocks, pins of the replay equal to the model on every clock
+p50-try1 FAIL: the replay differs from the model: MISMATCH clk 97504: uo_out 80 want 00, uio_out 00 want 00, uio_oe 00 want 00

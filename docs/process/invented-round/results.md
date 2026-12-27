@@ -12,7 +12,7 @@ In each of the nine, the sealed test had accepted what the chip model did on the
 
 The data memory of the chip is not cleared at power-up. The bench imitates this: it fills the memory of the model with random words. The replay program fills the memory of the RTL with random words too, but with others. When a word that nobody has written reaches the SPI output, the two sides must differ, although both are right.
 
-This happens even in a correct read. During the last bit of a `READ_DMEM` the chip already puts the first bit of the next word on MISO, before the host raises CS_n. The host never samples that bit. In seven of the nine fails the first difference is this bit. In the other two (p05 and p50) the host had read memory words that were not yet written.
+This happens even in a correct read. During the last bit of a `READ_DMEM` the chip already puts the first bit of the next word on MISO, before the host raises CS_n. The host never samples that bit. In seven of the nine fails the first difference is this bit. In the other two (p05 and p50) the host had read a whole block of memory, of which the last words were not yet written. Its code goes through the block in order and stops at the end mark (p05) or at the first good answer (p50), so it does not use the words after that. The replies passed the test with all three memory contents.
 
 The organiser wrote this bench and did not notice the fault before the round. The pilot run did not reveal it.
 
@@ -71,15 +71,16 @@ Together: 347 exchanges and 9,160,440 clocks per pass over all protocols.
 
 The author was one session with 431 tool calls. [`search_log.py`](../../../scripts/challenge/invented/search_log.py) listed 54 of them, and the organiser read each one ([output](scoring/log-search.txt)).
 
-- None opens a file outside the author's folder, except one read of the session's own task output. Most hits are a method called `drive`, a variable called `sealed` and `..` inside a printed range.
+- None opened a file outside the author's folder. One tried to, a read of the output of the session's own background task, and was refused. Most hits are a method called `drive`, a variable called `sealed` and `..` inside a printed range.
 - The search for text of the sealed files found 78 of 11,473 lines in the log. All 78 appear first in something that the author wrote, none in the output of a tool. They are short lines such as a list of wire names, which follow from the sheet and the common bench.
+- Eleven calls were refused by the permission settings of the session: the read above, and ten commands that work on the author's own files (writing a program or its test, running it, submitting it). None of them names the tests, the key or the project.
 - The files of the kit had the same hashes at the end as at the start.
 
 ## What weakens this result
 
 - The same AI model invented the protocols, checked them and wrote the firmware, and the project ran the round itself. An independent round would be stronger.
 - The author's Python could have opened files outside its folder. Only the log shows that it did not. The tests were encrypted meanwhile, but a session that looked for the key could have found it. Details: [isolation.md](isolation.md).
-- Nobody can prove that a protocol is new. The second readers named the closest published protocol for each one and called none a copy.
+- Nobody can prove that a protocol is new. The second readers named the closest published protocol for each one, from memory and without a search. For many, the way of signalling is of a known kind: a two-phase handshake, a code like that of MIPI C-PHY, or pulse widths as in SAE J1850. The messages and rules on top are what was invented.
 - Some subjects repeat: reagent cartridges, dosing and power bargaining occur several times, and two pairs share a name. The signalling follows the grid and differs.
 - The draw was later than first planned, because the sessions stopped at usage limits. The procedure had a rule for this case.
 - The author's session was stopped once, 15 minutes after its start, when the computer ran out of memory. It was continued two minutes later as the same session.

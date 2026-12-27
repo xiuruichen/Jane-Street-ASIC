@@ -82,7 +82,7 @@ Suggested: **Yes**, if you are available in March.
 ## Which 2-3 capabilities are you most proud of? (max 100 words)
 
 <!-- limit 100 -->
-> 1. Unplanned protocols. AI sessions invented 50; another wrote firmware for 32, drawn randomly, without seeing tests. First score 23; one bench fault caused all nine fails. Corrected, all pass unchanged. https://github.com/xiuruichen/Jane-Street-ASIC/blob/TAG/docs/process/invented-round/results.md
+> 1. Unplanned protocols. AI authors wrote firmware without seeing tests. Sixteen real protocols: fifteen passed first try. Thirty-two invented: first score 23; one bench fault caused all fails; corrected, all pass. https://github.com/xiuruichen/Jane-Street-ASIC/blob/TAG/docs/writeup/lyrebird.md#2-protocols-it-was-not-designed-for
 >
 > 2. Live reload. Five protocols swapped beside 48 kHz audio; no audio edge moved, on model, RTL or gates. https://github.com/xiuruichen/Jane-Street-ASIC/blob/TAG/sw/tests/test_fw_live_swap.py
 >

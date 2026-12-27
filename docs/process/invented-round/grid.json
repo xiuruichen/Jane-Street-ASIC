@@ -1,0 +1,496 @@
+{
+ "legend": {
+  "flow": {
+   "send": "one way: the device sends, the peer listens",
+   "receive": "one way: the peer sends, the device listens and hands over what it received",
+   "ask": "two way: the device starts each exchange, the peer answers, and what the device does next depends on the answer",
+   "serve": "two way: the peer starts each exchange, the device receives, decides and replies in time"
+  },
+  "clock": {
+   "device-clock": "a separate clock wire driven by the device",
+   "peer-clock": "a separate clock wire driven by the peer",
+   "async": "no clock wire: agreed bit times, with a start mark",
+   "self-clocked": "no clock wire: the timing is recovered from the coding itself (pulse widths, gaps or transitions)",
+   "multi-wire": "no separate clock: symbols are changes of state on three or more wires at once",
+   "handshake": "no fixed rate: each step is requested on one wire and acknowledged on another"
+  },
+  "wiring": {
+   "separate": "every wire has one driver",
+   "turnaround": "at least one wire is driven by both sides in turn, with a defined handover",
+   "open-drain": "at least one shared wire with a pull-up, which both sides only pull low"
+  },
+  "check": {
+   "none": "no check field",
+   "parity": "parity bits of your own arrangement",
+   "sum": "an arithmetic check of your own (sums, weights, complements)",
+   "crc": "a cyclic code with a polynomial, start value and bit order of your own choice",
+   "mixed": "a check of your own that is neither a plain sum nor a cyclic code"
+  },
+  "deadline": {
+   "none": "no reply deadline",
+   "fast": "the device must react to the message it just received within a deadline that you choose between 1 and 2.5 microseconds",
+   "medium": "the device must react to the message it just received within a deadline that you choose between 4 and 10 microseconds"
+  },
+  "errors": {
+   "none": "no error handling",
+   "flag": "the device must recognise damaged messages and report them as damaged",
+   "silent": "the device must stay silent on a damaged or foreign request and answer the next good one",
+   "error-reply": "the device must answer a damaged or impossible request with a defined error reply",
+   "resend": "the peer sometimes refuses or damages a message, and the device must repeat it a defined number of times",
+   "timeout": "the peer sometimes does not answer, and the device must notice within a time window and carry on",
+   "abort": "the peer sometimes stops in the middle of a message, and the device must recover for the next one"
+  }
+ },
+ "rows": [
+  {
+   "id": "p01",
+   "flow": "send",
+   "clock": "handshake",
+   "wiring": "separate",
+   "check": "none",
+   "deadline": "none",
+   "errors": "none"
+  },
+  {
+   "id": "p02",
+   "flow": "serve",
+   "clock": "async",
+   "wiring": "open-drain",
+   "check": "sum",
+   "deadline": "fast",
+   "errors": "error-reply"
+  },
+  {
+   "id": "p03",
+   "flow": "ask",
+   "clock": "multi-wire",
+   "wiring": "turnaround",
+   "check": "crc",
+   "deadline": "fast",
+   "errors": "timeout"
+  },
+  {
+   "id": "p04",
+   "flow": "ask",
+   "clock": "self-clocked",
+   "wiring": "open-drain",
+   "check": "mixed",
+   "deadline": "medium",
+   "errors": "none"
+  },
+  {
+   "id": "p05",
+   "flow": "serve",
+   "clock": "peer-clock",
+   "wiring": "open-drain",
+   "check": "parity",
+   "deadline": "fast",
+   "errors": "silent"
+  },
+  {
+   "id": "p06",
+   "flow": "receive",
+   "clock": "peer-clock",
+   "wiring": "separate",
+   "check": "none",
+   "deadline": "none",
+   "errors": "abort"
+  },
+  {
+   "id": "p07",
+   "flow": "serve",
+   "clock": "handshake",
+   "wiring": "open-drain",
+   "check": "sum",
+   "deadline": "medium",
+   "errors": "none"
+  },
+  {
+   "id": "p08",
+   "flow": "ask",
+   "clock": "self-clocked",
+   "wiring": "turnaround",
+   "check": "crc",
+   "deadline": "medium",
+   "errors": "none"
+  },
+  {
+   "id": "p09",
+   "flow": "serve",
+   "clock": "handshake",
+   "wiring": "separate",
+   "check": "none",
+   "deadline": "medium",
+   "errors": "abort"
+  },
+  {
+   "id": "p10",
+   "flow": "ask",
+   "clock": "multi-wire",
+   "wiring": "separate",
+   "check": "sum",
+   "deadline": "fast",
+   "errors": "timeout"
+  },
+  {
+   "id": "p11",
+   "flow": "serve",
+   "clock": "device-clock",
+   "wiring": "open-drain",
+   "check": "crc",
+   "deadline": "fast",
+   "errors": "none"
+  },
+  {
+   "id": "p12",
+   "flow": "serve",
+   "clock": "peer-clock",
+   "wiring": "turnaround",
+   "check": "crc",
+   "deadline": "medium",
+   "errors": "error-reply"
+  },
+  {
+   "id": "p13",
+   "flow": "ask",
+   "clock": "handshake",
+   "wiring": "turnaround",
+   "check": "crc",
+   "deadline": "medium",
+   "errors": "resend"
+  },
+  {
+   "id": "p14",
+   "flow": "serve",
+   "clock": "self-clocked",
+   "wiring": "open-drain",
+   "check": "mixed",
+   "deadline": "medium",
+   "errors": "none"
+  },
+  {
+   "id": "p15",
+   "flow": "serve",
+   "clock": "multi-wire",
+   "wiring": "separate",
+   "check": "mixed",
+   "deadline": "fast",
+   "errors": "silent"
+  },
+  {
+   "id": "p16",
+   "flow": "serve",
+   "clock": "self-clocked",
+   "wiring": "separate",
+   "check": "parity",
+   "deadline": "fast",
+   "errors": "error-reply"
+  },
+  {
+   "id": "p17",
+   "flow": "serve",
+   "clock": "device-clock",
+   "wiring": "separate",
+   "check": "parity",
+   "deadline": "fast",
+   "errors": "error-reply"
+  },
+  {
+   "id": "p18",
+   "flow": "send",
+   "clock": "self-clocked",
+   "wiring": "separate",
+   "check": "crc",
+   "deadline": "none",
+   "errors": "none"
+  },
+  {
+   "id": "p19",
+   "flow": "ask",
+   "clock": "handshake",
+   "wiring": "turnaround",
+   "check": "none",
+   "deadline": "fast",
+   "errors": "timeout"
+  },
+  {
+   "id": "p20",
+   "flow": "ask",
+   "clock": "async",
+   "wiring": "open-drain",
+   "check": "parity",
+   "deadline": "fast",
+   "errors": "flag"
+  },
+  {
+   "id": "p21",
+   "flow": "serve",
+   "clock": "multi-wire",
+   "wiring": "turnaround",
+   "check": "crc",
+   "deadline": "medium",
+   "errors": "none"
+  },
+  {
+   "id": "p22",
+   "flow": "send",
+   "clock": "handshake",
+   "wiring": "separate",
+   "check": "mixed",
+   "deadline": "none",
+   "errors": "none"
+  },
+  {
+   "id": "p23",
+   "flow": "ask",
+   "clock": "self-clocked",
+   "wiring": "separate",
+   "check": "mixed",
+   "deadline": "fast",
+   "errors": "none"
+  },
+  {
+   "id": "p24",
+   "flow": "ask",
+   "clock": "device-clock",
+   "wiring": "separate",
+   "check": "sum",
+   "deadline": "fast",
+   "errors": "flag"
+  },
+  {
+   "id": "p25",
+   "flow": "serve",
+   "clock": "device-clock",
+   "wiring": "turnaround",
+   "check": "mixed",
+   "deadline": "fast",
+   "errors": "silent"
+  },
+  {
+   "id": "p26",
+   "flow": "ask",
+   "clock": "async",
+   "wiring": "open-drain",
+   "check": "crc",
+   "deadline": "medium",
+   "errors": "flag"
+  },
+  {
+   "id": "p27",
+   "flow": "send",
+   "clock": "async",
+   "wiring": "separate",
+   "check": "sum",
+   "deadline": "none",
+   "errors": "none"
+  },
+  {
+   "id": "p28",
+   "flow": "ask",
+   "clock": "async",
+   "wiring": "separate",
+   "check": "sum",
+   "deadline": "medium",
+   "errors": "resend"
+  },
+  {
+   "id": "p29",
+   "flow": "serve",
+   "clock": "self-clocked",
+   "wiring": "turnaround",
+   "check": "sum",
+   "deadline": "medium",
+   "errors": "abort"
+  },
+  {
+   "id": "p30",
+   "flow": "ask",
+   "clock": "peer-clock",
+   "wiring": "turnaround",
+   "check": "parity",
+   "deadline": "medium",
+   "errors": "flag"
+  },
+  {
+   "id": "p31",
+   "flow": "receive",
+   "clock": "async",
+   "wiring": "separate",
+   "check": "mixed",
+   "deadline": "none",
+   "errors": "flag"
+  },
+  {
+   "id": "p32",
+   "flow": "receive",
+   "clock": "handshake",
+   "wiring": "separate",
+   "check": "sum",
+   "deadline": "none",
+   "errors": "abort"
+  },
+  {
+   "id": "p33",
+   "flow": "serve",
+   "clock": "handshake",
+   "wiring": "open-drain",
+   "check": "crc",
+   "deadline": "fast",
+   "errors": "silent"
+  },
+  {
+   "id": "p34",
+   "flow": "send",
+   "clock": "multi-wire",
+   "wiring": "separate",
+   "check": "crc",
+   "deadline": "none",
+   "errors": "none"
+  },
+  {
+   "id": "p35",
+   "flow": "ask",
+   "clock": "device-clock",
+   "wiring": "turnaround",
+   "check": "crc",
+   "deadline": "medium",
+   "errors": "timeout"
+  },
+  {
+   "id": "p36",
+   "flow": "receive",
+   "clock": "peer-clock",
+   "wiring": "separate",
+   "check": "mixed",
+   "deadline": "none",
+   "errors": "flag"
+  },
+  {
+   "id": "p37",
+   "flow": "receive",
+   "clock": "self-clocked",
+   "wiring": "separate",
+   "check": "crc",
+   "deadline": "none",
+   "errors": "abort"
+  },
+  {
+   "id": "p38",
+   "flow": "serve",
+   "clock": "device-clock",
+   "wiring": "separate",
+   "check": "none",
+   "deadline": "medium",
+   "errors": "none"
+  },
+  {
+   "id": "p39",
+   "flow": "receive",
+   "clock": "multi-wire",
+   "wiring": "separate",
+   "check": "parity",
+   "deadline": "none",
+   "errors": "none"
+  },
+  {
+   "id": "p40",
+   "flow": "serve",
+   "clock": "multi-wire",
+   "wiring": "separate",
+   "check": "parity",
+   "deadline": "fast",
+   "errors": "error-reply"
+  },
+  {
+   "id": "p41",
+   "flow": "ask",
+   "clock": "handshake",
+   "wiring": "open-drain",
+   "check": "parity",
+   "deadline": "fast",
+   "errors": "none"
+  },
+  {
+   "id": "p42",
+   "flow": "send",
+   "clock": "device-clock",
+   "wiring": "separate",
+   "check": "mixed",
+   "deadline": "none",
+   "errors": "none"
+  },
+  {
+   "id": "p43",
+   "flow": "serve",
+   "clock": "peer-clock",
+   "wiring": "turnaround",
+   "check": "mixed",
+   "deadline": "medium",
+   "errors": "abort"
+  },
+  {
+   "id": "p44",
+   "flow": "ask",
+   "clock": "multi-wire",
+   "wiring": "open-drain",
+   "check": "mixed",
+   "deadline": "medium",
+   "errors": "flag"
+  },
+  {
+   "id": "p45",
+   "flow": "send",
+   "clock": "self-clocked",
+   "wiring": "separate",
+   "check": "parity",
+   "deadline": "none",
+   "errors": "none"
+  },
+  {
+   "id": "p46",
+   "flow": "ask",
+   "clock": "peer-clock",
+   "wiring": "separate",
+   "check": "parity",
+   "deadline": "medium",
+   "errors": "resend"
+  },
+  {
+   "id": "p47",
+   "flow": "serve",
+   "clock": "async",
+   "wiring": "turnaround",
+   "check": "parity",
+   "deadline": "medium",
+   "errors": "silent"
+  },
+  {
+   "id": "p48",
+   "flow": "serve",
+   "clock": "async",
+   "wiring": "open-drain",
+   "check": "sum",
+   "deadline": "fast",
+   "errors": "abort"
+  },
+  {
+   "id": "p49",
+   "flow": "receive",
+   "clock": "handshake",
+   "wiring": "separate",
+   "check": "crc",
+   "deadline": "none",
+   "errors": "none"
+  },
+  {
+   "id": "p50",
+   "flow": "ask",
+   "clock": "device-clock",
+   "wiring": "open-drain",
+   "check": "sum",
+   "deadline": "fast",
+   "errors": "resend"
+  }
+ ]
+}

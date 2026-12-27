@@ -1,0 +1,31 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python:*)"
+    ],
+    "deny": [
+      "Read(~/**)",
+      "Agent",
+      "Task",
+      "PowerShell",
+      "WebFetch",
+      "WebSearch",
+      "Read(//c/proto-lab/**)",
+      "Bash(wsl:*)",
+      "Bash(wsl.exe:*)",
+      "Bash(gh:*)",
+      "Bash(git:*)",
+      "Bash(curl:*)",
+      "Bash(claude:*)",
+      "Edit(docs/**)",
+      "Edit(lyrebird/**)",
+      "Edit(sheets/**)",
+      "Edit(harness.py)",
+      "Edit(chipbench.py)",
+      "Edit(wires.py)",
+      "Edit(order.txt)",
+      "Read(**/.env)",
+      "Read(**/.env.*)"
+    ]
+  }
+}

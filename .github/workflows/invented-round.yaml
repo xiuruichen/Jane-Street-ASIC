@@ -1,0 +1,50 @@
+name: invented-round
+# Repeats the published invented round: the sealed tests on the unchanged submissions, with the same power-up contents
+# of the data memory in the model and in the chip. On the RTL and on the netlist of v6-closes. Every run must pass.
+on:
+  push:
+    paths: ['docs/process/invented-round/sealed/**', 'docs/process/invented-round/submissions/**', 'scripts/challenge/invented/**', '.github/workflows/invented-round.yaml']
+  workflow_dispatch:
+jobs:
+  rerun:
+    strategy:
+      fail-fast: false
+      matrix:
+        on: [rtl, gates]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e "sw[dev]"
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        if: matrix.on == 'rtl'
+        with:
+          version: "2026-12-09"
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build the RTL replay
+        if: matrix.on == 'rtl'
+        run: JOBS=4 bash scripts/challenge/blind/build_replay.sh sim && mv sim/rtlsim sim/replay
+      - name: Fetch the compiled v6-closes netlist (gl-firmware run 51680790637)
+        if: matrix.on == 'gates'
+        uses: actions/download-artifact@v4
+        with:
+          name: gl-sim
+          run-id: 51680790637
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: sim
+      - if: matrix.on == 'gates'
+        run: |
+          mv sim/glsim sim/replay && chmod +x sim/replay
+          echo "a74e8d4616443ff830475f4fa19f88fa6e8b9849b1279dffc7cae9f998abd719  sim/netlist.v" | sha256sum -c
+      - name: Repeat the round
+        run: bash scripts/challenge/invented/rerun.sh sim/replay out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: invented-round-${{ matrix.on }}
+          path: out

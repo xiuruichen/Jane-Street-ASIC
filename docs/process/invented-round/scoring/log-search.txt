@@ -1,0 +1,134 @@
+author.jsonl:205 Bash: ['.parent']
+author.jsonl:210 Write: ['.parent']
+author.jsonl:212 Write: ['.parent']
+author.jsonl:214 Write: ['.parent']
+author.jsonl:256 Write: ['.drive']
+author.jsonl:650 Bash: ['sealed']
+author.jsonl:667 Bash: ['.drive', 'environ', 'sealed']
+author.jsonl:685 Write: ['.drive', 'environ']
+author.jsonl:688 Edit: ['sealed']
+author.jsonl:756 Write: ['sealed']
+author.jsonl:758 Edit: ['environ']
+author.jsonl:834 Write: ['.drive']
+author.jsonl:840 Write: ['.drive']
+author.jsonl:848 Write: ['.parent']
+author.jsonl:1111 Write: ['.drive']
+author.jsonl:1262 Write: ['..', '.drive']
+author.jsonl:1282 Read: ['<home>\\AppData\\Local\\Temp\\claude\\<id>\\<id>\\tasks\\b996dw5ps.output']
+author.jsonl:1291 Write: ['.parent']
+author.jsonl:1441 Write: ['.drive', 'fromhex']
+author.jsonl:1447 Write: ['.drive']
+author.jsonl:1705 Write: ['..', '.drive']
+author.jsonl:2198 Write: ['sealed']
+author.jsonl:2200 Write: ['.drive', 'sealed']
+author.jsonl:2394 Write: ['.drive']
+author.jsonl:3415 Write: ['.drive']
+author.jsonl:3524 Bash: ['l:\\n']
+author.jsonl:3747 Bash: ['.drive']
+author.jsonl:3750 Bash: ['requests']
+author.jsonl:3783 Write: ['.drive']
+author.jsonl:3916 Write: ['.drive']
+author.jsonl:3920 Write: ['.drive']
+author.jsonl:4013 Write: ['..', '.drive']
+author.jsonl:4242 Write: ['.drive']
+author.jsonl:4513 Write: ['..', '.drive']
+author.jsonl:4871 Write: ['sealed']
+author.jsonl:4873 Write: ['.drive', 'sealed']
+author.jsonl:4884 Bash: ['.drive']
+author.jsonl:5036 Bash: ['..', '.drive']
+author.jsonl:5099 Bash: ['..']
+author.jsonl:5144 Write: ['..']
+author.jsonl:5148 Write: ['..']
+author.jsonl:5290 Bash: ['.drive']
+author.jsonl:5309 Write: ['..', '.drive']
+author.jsonl:5388 Write: ['..', '.drive']
+author.jsonl:5919 Write: ['..', '.drive']
+author.jsonl:6198 Bash: ['requests']
+author.jsonl:6252 Bash: ['sealed']
+author.jsonl:6254 Write: ['sealed']
+author.jsonl:6264 Write: ['..', '.drive', 'sealed']
+author.jsonl:6436 Write: ['..', '.drive']
+author.jsonl:6576 Write: ['sealed']
+author.jsonl:6587 Write: ['..', '.drive', 'sealed']
+author.jsonl:6702 Write: ['..', '.drive']
+author.jsonl:6800 Write: ['..', '.drive']
+431 tool calls, 54 to look at
+sealed text of p01/judge.py: WIRES = {"L0": "out", "L1": "out", "L2": "out", "STEP": "out", "TOOK": "in"}
+sealed text of p02/judge.py: WIRES = {"LINE": "od", "RDY": "out"}
+sealed text of p02/judge.py: yield from w.sleep(w.span(380, 400, 420))
+sealed text of p04/reader_ref.py: want, least = txn["want"], txn["least"]
+sealed text of p05/judge.py: WIRES = {"CLK": "in", "P": "od", "Q": "od", "RDY": "out"}
+sealed text of p05/judge.py: return {"status": status, "kind": kind, "value": value, "replied": replied}
+sealed text of p05/judge.py: yield from w.sleep(w.span(100, 400, 2000))
+sealed text of p05/judge.py: yield from w.sleep(w.span(24, 40, 80))
+sealed text of p05/judge.py: yield from w.sleep(w.span(44, 50, 80))
+sealed text of p05/judge.py: yield from w.sleep(w.span(8, 12, 20))
+sealed text of p05/judge.py: yield from w.sleep(w.span(44, 50, 80) - 1)
+sealed text of p07/judge.py: WIRES = {"STEP": "in", "ECHO": "out", "READY": "out", "A": "od", "B": "od"}
+sealed text of p07/judge.py: yield from w.sleep(w.span(30, 50, 120))
+sealed text of p08/judge.py: return sum(b << i for i, b in enumerate(bits))
+sealed text of p11/judge.py: WIRES = {"BEAT": "out", "LINE": "od", "RDY": "out"}
+sealed text of p11/judge.py: amount = body[0] | body[1] << 8
+sealed text of p11/judge.py: yield from w.sleep(w.span(60, 80, 120))
+sealed text of p11/judge.py: yield from w.edge("RDY", "rise")
+sealed text of p15/judge.py: WIRES = {"ASK0": "in", "ASK1": "in", "ASK2": "in",
+sealed text of p15/judge.py: "SAY0": "out", "SAY1": "out", "SAY2": "out", "RDY": "out"}
+sealed text of p17/judge.py: WIRES = {"RDY": "out", "CALL": "in", "ASK": "in", "TICK": "out", "BACK": "out", "SAY": "out"}
+sealed text of p17/judge.py: for i in range(len(bits) + 1):
+sealed text of p17/reader_ref.py: locks, flow = txn["locks"], txn["flow"]
+sealed text of p18/judge.py: WIRES = {"P": "out", "Q": "out"}
+sealed text of p20/reader_ref.py: tag, load = txn["tag"], txn["load"]
+sealed text of p23/reader_ref.py: pulls.append(8 * offset + count)
+sealed text of p29/judge.py: WIRES = {"LINE": "bidir1", "READY": "out"}
+sealed text of p29/judge.py: yield from w.sleep(w.span(20, 40, 60))
+sealed text of p29/judge.py: yield from w.sleep(w.span(300, 400, 600))
+sealed text of p29/judge.py: yield from w.sleep(w.span(200, 600, 1500))
+sealed text of p29/judge.py: yield from w.edge("READY", "rise")
+sealed text of p29/reader_ref.py: def result(status, kind=None, tag=None, data=(), answer=None):
+sealed text of p29/reader_ref.py: return {"status": status, "kind": kind, "tag": tag, "data": list(data), "answer": answer}
+sealed text of p31/judge.py: WIRES = {"LINE": "in", "READY": "out"}
+sealed text of p31/judge.py: yield from w.sleep(w.span(40, 100, 180))
+sealed text of p31/judge.py: yield from w.sleep(w.span(600, 900, 2000))
+sealed text of p32/judge.py: WIRES = {"ASK": "in", "L0": "in", "L1": "in", "L2": "in", "GOT": "out", "SLIP": "out", "RDY": "out"}
+sealed text of p32/judge.py: value = "".join(map(chr, load))
+sealed text of p32/judge.py: yield from w.sleep(w.span(10, 60, 200))
+sealed text of p32/judge.py: yield from w.sleep(w.span(200, 500, 1000))
+sealed text of p32/judge.py: yield from w.sleep(w.span(20, 50, 100))
+sealed text of p33/judge.py: yield from w.sleep(w.span(20, 30, 60))
+sealed text of p35/judge.py: WIRES = {"CK": "out", "DQ": "bidir0"}
+sealed text of p36/judge.py: WIRES = {"CK": "in", "SA": "in", "SB": "in", "RDY": "out"}
+sealed text of p36/reader_ref.py: "low": body[0] | body[1] << 8, "high": body[2] | body[3] << 8}
+sealed text of p36/reference.py: head = {"to": to, "serial": serial}
+sealed text of p36/reference.py: return {"result": "alive", **head}
+sealed text of p36/reference.py: return {"result": "unknown", **head, "kind": kind}
+sealed text of p37/judge.py: WIRES = {"RIM": "in", "RDY": "out"}
+sealed text of p37/judge.py: NAMES = {1: "BEAT", 2: "STRAIN", 3: "HEAT", 4: "LAST"}
+sealed text of p37/judge.py: KEYS = ("status", "restarts", "bytes", "kind", "seq", "values")
+sealed text of p37/judge.py: return v - 65536 if v & 0x8000 else v
+sealed text of p37/reader_ref.py: "kind": kind, "seq": seq, "values": values}
+sealed text of p38/judge.py: elif mode in (1, 3) and v > 0:
+sealed text of p38/judge.py: elif mode == 2 and 0 < amount // 2 <= v:
+sealed text of p41/judge.py: WIRES = {"OPEN": "out", "STEP": "out", "GOT": "in", "DEAL": "out", "LA": "od", "LB": "od", "LC": "od
+sealed text of p41/judge.py: return [p[0] + 2 * p[1], p[2] + 2 * p[3]]
+sealed text of p43/judge.py: WIRES = {"CK": "in", "L0": "bidir1", "L1": "bidir1", "RDY": "out", "ERR": "out"}
+sealed text of p43/judge.py: yield from w.sleep(w.span(40, 80, 150))
+sealed text of p43/judge.py: yield from w.sleep(w.span(50, 60, 80))
+sealed text of p43/judge.py: yield from w.sleep(w.span(60, 90, 120))
+sealed text of p43/reader_ref.py: return {"event": "garbled", "tag": None, "data": []}
+sealed text of p45/reference.py: return [p[0], q[0], p[1], q[1], p[2], q[2], p[3], q[3], p[4], q[4], p[5], p[6]]
+sealed text of p45/reference.py: for x, y in zip(bits[::2], bits[1::2]):
+sealed text of p48/judge.py: free, room = stock - txn["reserve"], txn["cap"] - stock
+sealed text of p48/judge.py: yield from w.sleep(w.span(468, 480, 492))
+sealed text of p48/reader_ref.py: return {"event": "other", "to": to}
+sealed text of p48/reader_ref.py: return {"event": "served", "kind": kind, "turn": turn, "verdict": verdict,
+sealed text of p49/judge.py: WIRES = {"ASK": "in", "L0": "in", "L1": "in", "L2": "in", "GOT": "out", "RDY": "out"}
+sealed text of p49/judge.py: yield from w.sleep(w.span(24, 30, 60))
+sealed text of p49/reader_ref.py: bay, kind = head >> 4, head & 15
+sealed text of p49/reader_ref.py: if bay not in (0, txn["bay"]):
+sealed text of p49/reader_ref.py: out["text"] = "".join(map(chr, body))
+sealed text of p49/reference.py: for i in range(1, len(body), 2)]
+sealed text of p49/reference.py: out["seconds"] = int.from_bytes(bytes(body[:4]), "big")
+sealed text of p50/judge.py: WIRES = {"BEAT": "out", "LEFT": "od", "RIGHT": "od"}
+sealed text of p50/judge.py: out += [(d + 1) // 3, (d + 1) % 3]
+sealed text of p50/reference.py: if v[0] != -1 or min(v[1:]) < 0:
+11473 sealed lines, 78 of them in the log

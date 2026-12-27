@@ -1,0 +1,359 @@
+{
+ "drand_round": 35175412,
+ "due": "2026-12-27T00:00:00Z",
+ "sealed": {
+  "p01": {
+   "judge.py": "3c09e859c54163ed4b4f7856c8840ee8f34d943a31ced2c4b351c44a68f3f6b7",
+   "reader_ref.py": "1a86e7de0d9fd5abb42e23bdb43be7cfa26ad2c08bb637db45be91968531112c",
+   "reference.py": "a800a756bd4f9218401ecb4e9b28b95f1b3f338e918fe5904ffffa522960aaf6",
+   "sheet.md": "c93a2bafcec456edd0f82b18809649b479e36adf510e78ab1f48d9f72336deda"
+  },
+  "p02": {
+   "judge.py": "3ef009ac29918dffe66852e94de97a8f7839d865d2c1399b789012e40326f11f",
+   "reader_ref.py": "ef871248c762cb730a2d24067d6505a097276668cf72a2438bf0392fafc92b7e",
+   "reference.py": "23e8412ac7e2bed389cab1d44382884fcb9c082a016c1b317cf913c6a84c7c85",
+   "sheet.md": "b9bb90c312dea57f0ea0a0b18b380ed85b5f3a39b0327653a81a9efe63074426"
+  },
+  "p03": {
+   "judge.py": "c8540936e07e3317b20fd34d80ea52aae764a48d54c3617977195f2157f51cba",
+   "reader_ref.py": "1408739f32ad17bc7df7eee971db8cf28191e8c6afcb4252b6952a2c1e1bf4e3",
+   "reference.py": "18386d8f9004df48faef60fbf5590028a0ce198b45e1ca5fef204a7a1400fd8a",
+   "sheet.md": "865a648da65a3af6b177ddefad811ff4de0c5cc1556f97a060a042df50b9e517"
+  },
+  "p04": {
+   "judge.py": "eee8c811143ea1fe3b06451d401e66aa70d189f9d25a5f8ecaca7ac62e47b797",
+   "reader_ref.py": "8a0dec67f58b5456793eec5b901939f00748f87b36c82448a17f7cd4c3256c0d",
+   "reference.py": "cfa6b211ef8c742d93113b1c7b00e07de4e1fd8404398131d428d71aa2a00b09",
+   "sheet.md": "1aa2cfb077d7e63024cad447221838a0b78c7d2901b2bc69f0d3eb06f33910d6"
+  },
+  "p05": {
+   "judge.py": "b02b8deff0ed6300d69893126cde069114443f4851fa1aa4cb4edc093e664ba2",
+   "reader_ref.py": "e3bc44a2322d13cbe1e6735017039f97714bb263bdb7465ff0eb83c787ad6236",
+   "reference.py": "7efd1ad292ec0c24bb4b4d04e3646b0c63a838c1a49c2dbaec86b0b6eac502fe",
+   "sheet.md": "4fec69b7a91473cbf427ce5e2aea037848c881908690f86601ea6d8721c0fb0b"
+  },
+  "p06": {
+   "judge.py": "7f645d6c88046768cc87937641eaad99ba61e09bc64d1f206d0b25542a1c7994",
+   "reader_ref.py": "220ff36527e09b518cff5453cad2abb082e56ba89cf723c03162d392e401325d",
+   "reference.py": "03d805b531292de7ac7769afc7676eca71c61db4933c9062ee932c06cf3f7a08",
+   "sheet.md": "1145aa43c08233fc3c8b135734828972c9af42b97d769b535f5434167c7f8cf7"
+  },
+  "p07": {
+   "judge.py": "727053011857fcc638677695dad65829c55421c1e8aac4a2d8933146f50533f0",
+   "reader_ref.py": "1d415bfa1120042b0480816365e3691826f1189349fa9ff3bd45be62c3d97ec5",
+   "reference.py": "b643273b750eab147440b8f04ab6295f32228372dbfd446dbb5d34f54bfd5252",
+   "sheet.md": "afe652f43c09f7b7c7b0f29c21e7707191e8f00246c22dd9808663ea2ae87e1e"
+  },
+  "p08": {
+   "judge.py": "02992d13504a0a9d9ddf3a0774d360eacb66503a5dbcb231a2ee0ec163bbeb3d",
+   "reader_ref.py": "06f14f329128220f26d4c43489736a8548eadea47b209e67e85589d356e45476",
+   "reference.py": "3f1fde3af932f90379e8d0f342ceee6d5221587cdd3adb97850966da0ddea774",
+   "sheet.md": "83630817035547edb72a4b6a50dca89b0fedbf95ca35a447aa0fad619fb46416"
+  },
+  "p09": {
+   "judge.py": "bbd1c2d36b913fb5ae541677799c3def9ec0d478c338d402a2f50ecc343823b3",
+   "reader_ref.py": "0dc10507a5d8ed296f3efa21dd6389611f5f4da665e7c4c378edbd25c8773709",
+   "reference.py": "26ce85f4e7de04b9170ac092d18bca20d5009abe67eea700a5dab9c13d0551c0",
+   "sheet.md": "cf9ca359b8df44cce84af67e5513363814125ef395c0107fbd881bb635e39e11"
+  },
+  "p10": {
+   "judge.py": "b35e803e5098b0904ff5bd0ebdfdd5cf23506f1b3961158744c70dd59d4d0d4c",
+   "reader_ref.py": "5e0cebd8a4d63434eaca40f5b1ad4c47faf8d3069247633b2b724a9417be856d",
+   "reference.py": "eab3b5fc1fbd176a5fc96f429d0fdb0f240b1da27c2acb8eeea923b48c0f29b6",
+   "sheet.md": "be496852f45314be4871daa5cf09a58dd3e090d03e2e0d59b14850020450835a"
+  },
+  "p11": {
+   "judge.py": "7635894f0539237455d390a5f865a883cdf74a94ab818fee534d508aea2eeb7e",
+   "reader_ref.py": "dac967246628003796f053b6df151e281f710fc2f029c5ea7c903af4264d3f94",
+   "reference.py": "a2e8baefac359733c557f213fac2127d10ca0ac0a67ae8e949a8a97b18a16429",
+   "sheet.md": "d1724518f90eca937e202ca1004cc357c2f7d0c888dca723110274c25e09da2f"
+  },
+  "p12": {
+   "judge.py": "e545672ccda23742b83605a5acb52e59dbffa04e2f664b87348daf48568f394e",
+   "reader_ref.py": "6391446336aef4be549b52b2b7dc1ee126e8d959c725d5e49d0bc8a6bb36ccc8",
+   "reference.py": "85444cf8f3ed00fde8115eb98be6c666f3e6f826a7e684314db892629e55e2e4",
+   "sheet.md": "631dc742206908c7886e022b480df1a14fff783a065c73ffb75a42356a6b1091"
+  },
+  "p13": {
+   "judge.py": "f5753af4b39bf956db8610f833244cbe4e71e23bb69e59b2e818cbdb17769c37",
+   "reader_ref.py": "5eabe5f64d0d87e9e34679d4d4cee440fbdd384905fc73b951eb2fe10b8eb922",
+   "reference.py": "1790e8fba4b1dd4acfe65d9667cf7a8f06e5916bb58f6cbe37331d64f05f01b2",
+   "sheet.md": "1044598c5f8b29a1e2bacc738b9ffc45f0abb7363adb9c1bc867e304cf730343"
+  },
+  "p14": {
+   "judge.py": "47cd680c00982bafb13e3f38f92a238f220c82d1bc5a799b57e9bb8b34d9847a",
+   "reader_ref.py": "0dec8fb538d50fb8ca47e00eb286c933658eaeb97c1bcac6b777a025c6d1a2a8",
+   "reference.py": "db7e33998b102bea997ad4ade9a8aceb721ce4891112433677e4016beaebe618",
+   "sheet.md": "2728c3c1a65f24736d4b6e5081b6ae56e3852ad10ed66ab394cc8b1d459ade73"
+  },
+  "p15": {
+   "judge.py": "1ce2fc6dba6791666c8bc20292ae9fb901a53ca4f19aaf7d21837fdb1ff778f4",
+   "reader_ref.py": "a3c2ddc2f99ec8c2b0cf799559e5c456aaf0b72cb06775c235fd97cfa183825c",
+   "reference.py": "27b664f11845420e6294a4acf64a046955d9fbb48676a9c61d10ab887a048b6d",
+   "sheet.md": "39de7a3529c8cd9b7e8c1f8a2e40ef34619894d1ca3d0417eea7f4af4619936b"
+  },
+  "p16": {
+   "judge.py": "708d47eb4569f417f662ef90c1e09f6c993b32bbe18b756f5e12c2437cabdece",
+   "reader_ref.py": "4594e782c552022f5a1299e64124a643765b6d4ec6e695f3387e72bb8429c14e",
+   "reference.py": "74082a7a410dd70b7d3cc0a25690fd7446becedaddb97496a8281dd13e9f41e0",
+   "sheet.md": "b27ada52961fd2f17ad419e6f7d3e79f5afe09225be5a80c4101986c528206f8"
+  },
+  "p17": {
+   "judge.py": "20a7ba2833a6b0c78a5460ddd6c4d3a0aad45c38f3a0f440545a27399e4651a8",
+   "reader_ref.py": "541f679676206ed9c365455ae70c41bcec7b5a8f506bdc622c790a554cbf124b",
+   "reference.py": "630eee36973a00b64affb2db7fdba02a404dcf135334b1e8fc06c2fc453c12f1",
+   "sheet.md": "28148c398fc6951b25fd5e6ed03dd65185eee138b6117ac0aea6d3885e0abdf4"
+  },
+  "p18": {
+   "judge.py": "a835b27b6dc0a3753472579d0153b4e67d4ed4df6bcc5c8d0a521aa96c1aa27c",
+   "reader_ref.py": "632d9189183754a06b852317aa19b7ae2883b86ad7445e545f2442de1a536f3d",
+   "reference.py": "9f7cf4334aeba67048f1a5bdb90f28adcfefab7d982f3a7b10c8da9bebc8c4d9",
+   "sheet.md": "d0aad4a7a1b9647bcd1c41cbf921e46441c80423cc4cabab7b0daeb747999c33"
+  },
+  "p19": {
+   "judge.py": "1e43bcafa6ea5bf387491c63907862a85ac01172a2c97d1aea0bd28bd566c59e",
+   "reader_ref.py": "1cb576e5c0649f62c7d5c186893b4612a073035ee07ad121cdb58e1bd521b6bd",
+   "reference.py": "f32764ec8b1af067e9f3797f8ea26b6527fdc6bfe99346228fe5714a55b7544f",
+   "sheet.md": "a7672c6b9d312306cc718b83693aa9d8ee4cdd6ec915edc8df7d6d821dfce3ae"
+  },
+  "p20": {
+   "judge.py": "e439cfc2c58bc3375553d7a8261d47c966834a5723a8cd1aefd474395288455d",
+   "reader_ref.py": "0b6281d96a4c580a639224add1f2648bfd79794566997a182f95da8e7397b87d",
+   "reference.py": "3b7f05e9338ee04a82aca9e879873ee971b64beddc4528faf4bb5fddf7da1542",
+   "sheet.md": "997eefdc5b112c185df11e6bbcd142af009ad25f3d7837e4cd8b546b758c3d56"
+  },
+  "p21": {
+   "judge.py": "a5cf13d2bb2b91c1e53d76de6155f32d3632a219511b3ea6bdc8ee2a658518f5",
+   "reader_ref.py": "50653631cda457632856e9fd14ccdad9dc85957b076489c0d40f24c3b8c46bcf",
+   "reference.py": "d64ff6283cfb18c130d4ae151c0f2d31cdb187be1ad29e77e36133e2c2d7db29",
+   "sheet.md": "15905fadac3cc263ed8318025c84882d1b3607d0353ba29b6fbfcd00c5889b9b"
+  },
+  "p22": {
+   "judge.py": "8d146d29be3c10616a5911cc27fbfd9615a08a7b55db3bc2814aaf6c396c3919",
+   "reader_ref.py": "30e26a2f68ab7c352b55f74801e3807aac88926c12efd1317b066bf0241647dc",
+   "reference.py": "a075f1bbba6407bd6c77f3dc3ca881caa6d5ee4be2399a3595c1044d7879cd92",
+   "sheet.md": "b649edcb2dbee662b2f51576a69571ff1c8d81cb5e3137ba15a48f1134008c23"
+  },
+  "p23": {
+   "judge.py": "ff771b5b8779256222588b827eaea27fcc5fdb5f6e9b8ce0f21f8082af746a96",
+   "reader_ref.py": "fc952687e938bb7a2cbab89a1cc33249cd7bb86b96e3e135ffe6fcacbf7a4ef3",
+   "reference.py": "556b308c705aa486c91db550f1646f44faf3a494261d5966fa055d5bf3381899",
+   "sheet.md": "4528dff7bcd356905114ec215750e5a628e19a93ca7357b8a4ee9705b8de5eea"
+  },
+  "p24": {
+   "judge.py": "ba650ed14bfb045caedd034ba57f62df4d49a5486bfa62534e1da7b5d3786250",
+   "reader_ref.py": "00ca6cf2504f693972e3534cfbac9df38504ddb09209ca69f039bf1a55debb4a",
+   "reference.py": "d6e04f5a4e3f9ed79ff1b92399c47f9d7d22c210de943662258b9b7f525dc94a",
+   "sheet.md": "7fdcbc5fa6fef2213e05a3d1cd3fcb829bdd9dcf0c65166fac92413b4bf424d3"
+  },
+  "p25": {
+   "judge.py": "2d732901cdc9340e42eba11ab2440e55adc8a9ca5c6627885d491df8d80f411d",
+   "reader_ref.py": "cace324d633546895d5e57918fccf0d58537a99ec2ce7eb58b8de3a6d89f8768",
+   "reference.py": "52cc8d142dae3bc72a0fb880df8d2584393d1177dd5bd011fcd01adda71ba22b",
+   "sheet.md": "585d6dbd6cc1e9630dca31dce8fb457c1582c1d27e0953227b77c725fd29ffc5"
+  },
+  "p26": {
+   "judge.py": "eb295dc348018d0bfed08db209fc116f1f641cdf0ec02dfb82724579666e0fbd",
+   "reader_ref.py": "020f94f63038e233b2e4656bf2a04affd24e7185737228f081f1f951ec5dee21",
+   "reference.py": "55df4be0f80b2dfa06747ade4ad31facaf9a1612e76f70a5731af21dce44fcc9",
+   "sheet.md": "164836242184c1b143d6fb12bb1316a9d9856ba1a867f3e1cc0ba8d840f1d354"
+  },
+  "p27": {
+   "judge.py": "048b8600b3fb95ce2df83c1e4b527f272777459434aa66362cb77e4beba06809",
+   "reader_ref.py": "61d49a2488d69c6d8341801ed27713f862e10d503f392e3533c93ec881e0f669",
+   "reference.py": "d2bbf2b12f91245e9514cf87266b52c3d859d824e81241d915edda81cccd1422",
+   "sheet.md": "4461b96090837c72fad697dc25e11e8c69b346d7db182dfdba7d2afd2ad30282"
+  },
+  "p28": {
+   "judge.py": "fa0160cc1ecccf86e40820f18a4c2f4b5d3e5c2810ab8d45d3f1782b659ac5e9",
+   "reader_ref.py": "64d94e93eaa25120a3264ce80eb7c4da009109f4c55cd2cd3e894ad791fda430",
+   "reference.py": "61d89578853326934b0f547ade56f08e86114dfddad7d116b44ac245d9487b86",
+   "sheet.md": "8e72886d36ec8b9aa8e5a12eae67df917921fbcedfa89c9762acb1887324a608"
+  },
+  "p29": {
+   "judge.py": "a4aee0fdadf996e39fb22e3af156603e7f135ed5a2631f22d35a4d6d35cc3cf7",
+   "reader_ref.py": "5377378b59ca697f19875a4ebdd77e8b047fa4cb2d3a1bb6d45a0f0652ec88b8",
+   "reference.py": "b566ceae49614edb5338306d164fcabd23a0ad18a3c5fbd239433568ed118feb",
+   "sheet.md": "09b744bce0879f9aae18c612208b6343d4d8cfc904122f4c9751a2e3f2bfbd22"
+  },
+  "p30": {
+   "judge.py": "66e4764d62e8740a0f81b18d861f062e2e0dc7c69c55b60b5d4873b6d5de3360",
+   "reader_ref.py": "cb935a35d1af801b26090b7ffc53c06c819f454df1721820cdbf9349aafc99ce",
+   "reference.py": "c300e1c27a16885633ea6a4ebcd586124a4e05ffef15e99aed4d3d8725dd3e7d",
+   "sheet.md": "4a5ccbc57860816ab401af3b3b0edfacc9575b8c2770fdd57e7432f87c266fe5"
+  },
+  "p31": {
+   "judge.py": "77ab60a25d9cb845e9791d0872ae5dea6958a7717e478a33be4f5b60d95a97f0",
+   "reader_ref.py": "13b53299415e17e3a61f40d68490f39d0fedf31f266b289053a91af9a71ba988",
+   "reference.py": "de39e0fb065269421a683ae9aa3f7859b9045ca14c3f056576f026e847f4cb9a",
+   "sheet.md": "b412201f9c3578e7295405823b6b179dd317cd298d616180d30707600ef2ae02"
+  },
+  "p32": {
+   "judge.py": "90201b086cb2bce983ba82f0e17291243d43b22823796e9b18c37bc4c1fa6254",
+   "reader_ref.py": "1a3c3948aa0a86fed1241c3e5db8c55585bbc3e0131c9aacc008fb9f04a06216",
+   "reference.py": "701eb5637f225794f02abf31a64dfaa910971e39bea17f931b634bba1641315f",
+   "sheet.md": "fec5b223bd4342d4e90f87d82e1d8601cf8505b84b10f19e8360152113b5c6d7"
+  },
+  "p33": {
+   "judge.py": "dc08fe2a6884efde72f8af6a8d09a27bd70e943082cdc5f43ac36f5f1cb4baee",
+   "reader_ref.py": "1281aab162d16155c0ab6dc786b5cfa85e9cc01ab4298fd62b53d89e3adf134f",
+   "reference.py": "00596ebfd0bcf6534d89ab5ffe1bfa07815ee9718dfad2d3c1a349e8e50d341e",
+   "sheet.md": "491ea2b36c157a149740466cfc7620413f112d68d690d85aabde743858c39789"
+  },
+  "p34": {
+   "judge.py": "4bb8055cd4f0e54f6a9b2968cdfb647eb8b404276d75c0a55d7df70633498724",
+   "reader_ref.py": "f12dfd933c67dcdd8cccd4ce6f8b80ca61ff5eb988400e16163dc32574d0b288",
+   "reference.py": "ea5933d005c2264c7fedadc5dfcbd409211be966e3046d61f39b7fb9f30621c4",
+   "sheet.md": "5c5a2d1b51619cf954665a72ec91d772907300074780453c9df9185221e9afae"
+  },
+  "p35": {
+   "judge.py": "7f1b5981086efb8aa12941a991b1e3a670378f6f9783ac4b85b88e1100426c6c",
+   "reader_ref.py": "23e25d4084fa60617b5a1969b969c72cac265d4807b137670bcf87b78586a5f0",
+   "reference.py": "0a2e528efa2a76bc16bf32c95395bd1c902ccf8925ea4b0d4fe5d2ee3fc6cbda",
+   "sheet.md": "056d7d690ff1e7777b138978794378d97ca992077d11c2403fcb0a86cd6e7b19"
+  },
+  "p36": {
+   "judge.py": "c159f7c285a193cc2c160f94f10d3475a67a7fc3ad04501907fcfb18ffc602e7",
+   "reader_ref.py": "17e4812c28856f35978bb05102651c6500081a8e4f4278cece936270606232b8",
+   "reference.py": "3c8efae7f03b99ef2a2f93b4d0fc97b534c2d6e78f260300a6e1ee4c62690d1d",
+   "sheet.md": "2c8a48f8c5aa10c21caa75b6a109ed4081290809bc7424153a234eaa6e7b6feb"
+  },
+  "p37": {
+   "judge.py": "3d34c9f2773f3904e9f7509933d02c5ac801f7ae79eba53c72dbcc0923cdfdf4",
+   "reader_ref.py": "9701ad48f7c5aec2e0020c6e8e67f06c5983c39594badc539b4696e306fdce35",
+   "reference.py": "eb6f3631832f1e8c122bebb3eb2b2eed88097ff5c7905c0aeae45e2de23f4f14",
+   "sheet.md": "7628208960d7a6708b1cfc6b46d40a8751cdbf6891de863ac3aee857c24a71c0"
+  },
+  "p38": {
+   "judge.py": "dd46d431f1c903fe06ea241195df702a4a7edd95fdf2a9f23d91d7f9aba81f63",
+   "reader_ref.py": "81475b0ae40ac47052ac23ce1c028062f3a1c04b48da20ae28bb79d73cdbd6cb",
+   "reference.py": "aa5c88ad9f77405047da8ec251f556adc73eb20ebe864a096aed83a312e099e7",
+   "sheet.md": "1f0782445957ea0818b308b74a5354ebaedc1a30efe00832bd14750023adfd47"
+  },
+  "p39": {
+   "judge.py": "057917d88084154dca450fc86489b10a0d57acbcdab9ee4e356a95f94b19cd9b",
+   "reader_ref.py": "b7ea355b98d2fc7872450053a40ad9ecf4e7f76f6f411d6cdeededb329378df6",
+   "reference.py": "f987ba920be3deb685e20cc3bef983be9f0df02db231f96b99522e9175cb3608",
+   "sheet.md": "db80cdf6563064819a96e23b9fe672e712e7d7722ead07efc725c8a96ef4c528"
+  },
+  "p40": {
+   "judge.py": "fa80d2e98f72a1490b2ca58f6897a15fb6ff1e783a3a39ee3d6a218f0ad389ef",
+   "reader_ref.py": "fc1c20cc42921cdc205c9732932aee0de596bd80e7091f4b0739c224ced980e6",
+   "reference.py": "fc0fd50b10d4eabf152d65d0b6b3c17d7c65cf6df491ea86e44edb0e43f70552",
+   "sheet.md": "faf98be98ac54eac886589c1141919c2a3c85f36f3224790978ac57494d1482d"
+  },
+  "p41": {
+   "judge.py": "1e23a69d2927ab8083f8fe1d6f95354e71a55ca538cac47b8ea81bfa72189523",
+   "reader_ref.py": "123c8e036d845c52ff434c81df2d033ed209291bd5e6939230d8235a7df289c5",
+   "reference.py": "989d06415fb43f67142c3637477fea5bcd2ad0a4fd2903c9b06d40caa2251abb",
+   "sheet.md": "d9594be4b08265dcb08e642835dd5033c0049246e4618e7575afb9188c0a4429"
+  },
+  "p42": {
+   "judge.py": "9a7781febcd1eeecd97ca724e30893ddf6f452d9ebbe471a09d6775bb650631f",
+   "reader_ref.py": "37775f37f2b6101072d13cab114fe1c9f5621fcb26fc1828379e0c94e42911df",
+   "reference.py": "b7845aafd426df60bdeee516c9f0f2515ef41819084ae05bfebb38fb24785fa2",
+   "sheet.md": "68f855a69fb788d89ff8b5aba10a4bfb5a602e5d7012d09fc4dcf329e74483ab"
+  },
+  "p43": {
+   "judge.py": "31bebc765e7b7ee60238e73e9b1cda434357b97d84f79952a0371e4bf67a5264",
+   "reader_ref.py": "f42ac0840b424607904daf4c3439c43e8e02dc2c1edce7940d45248ebe3f5d23",
+   "reference.py": "c409ed5c0a86795363475e096c6e3ea93b3b8a75f9feb84b26c00804fe340512",
+   "sheet.md": "21e11261ee967869853a618e6426d1b35fc933bef8aa2cbdc0ce8ac2140dc7ea"
+  },
+  "p44": {
+   "judge.py": "8902e38bcba0ab58bda1e2c014bf7b15b30b8b8d30b5f15cb348207c6fa8c0df",
+   "reader_ref.py": "79f7f0f39fb5514b7b776e28fdf2d203684b213eb2ad6e33bca75c22c693ade1",
+   "reference.py": "db5e48c56c786d2b3e95313554fb1eb63b10d464e2e377eeb4f37629279cf9cf",
+   "sheet.md": "6bf088b7138c11e365da2ad5efd044ab83cc38c1cad4583ebd3004dc73382388"
+  },
+  "p45": {
+   "judge.py": "8a22dacf0303e83bc9ac118ba6bed0dbc9f6f8124bfdd3816312d0e5ff5ec6b0",
+   "reader_ref.py": "1bd60c3a8d3a90249517c687a590c323538550faf02b838405cf72d0890d91e4",
+   "reference.py": "5140ac8d0b9bb11693c75c466df3caf6713d8559b0f2cf91933008e37f52e6ac",
+   "sheet.md": "3c6d6991727013ddb81f5d67dd82a1ab5c76fa351e015e6a0442c2be17c0a2b4"
+  },
+  "p46": {
+   "judge.py": "4a841770724d8935cb2397c3ede919198831e2a832733836759965c974503764",
+   "reader_ref.py": "e66b0547711dc0be62153631383b50a87f92770ee2d886b195a741d8e16162a9",
+   "reference.py": "c8d5bd1a1c41457239f2441c15535018d01c3769d402d5a2f01972053ca08c5d",
+   "sheet.md": "3801255abe91ea318847a296ce1a86540ea5838c0eeb823562a46420c5a85797"
+  },
+  "p47": {
+   "judge.py": "b2cc88dfbb331bae2b14b0b2d6855bf26019f716becd790c66f3c3d47790ec7d",
+   "reader_ref.py": "7fae741b03e2fabd0b84f14b3418d680af7365e96b671c61f49fdbcf524e7074",
+   "reference.py": "69b7040ce37f5734e5172b1eb7baf5ba6913a1d4c4f52c72233f52a3c09c5401",
+   "sheet.md": "41fb3938eef8bda27e24bf4295501bdd9cc87aefe003f47b14ea12e4d31f56c8"
+  },
+  "p48": {
+   "judge.py": "51ff7c966548e648c21fe0dfdd219b3f3e6e3def8648ff0b13a7197a186c8743",
+   "reader_ref.py": "3ab1cab52ffc67035f039b5b14132c8565555326a47e852ba3903e1d25f26824",
+   "reference.py": "0a7ac31910ce666ce6030bedbba91427c8851dc96cb26db36def9d8b0762e419",
+   "sheet.md": "5271f2800e9551b0ec33ddb8e2a99bee2ad397dcef81c0e27b72c5d19374771a"
+  },
+  "p49": {
+   "judge.py": "ce37898e5bed60ad83fe8606c79126a4d5db20a865d7bca0b26024d4d57197bd",
+   "reader_ref.py": "ae83e9d5a66dc01da2d5d12c4ba0de6b531c16cda8b0f34bb4f866e2cd727e71",
+   "reference.py": "66a84882c64cb65bd2a6a96175ff6ea6e4d50cf0a1829b2a868d96a8d71197d4",
+   "sheet.md": "d58993153a690eed009bcda6c95ef0af2b36e8fa30589ac4d3482aaac5a81c66"
+  },
+  "p50": {
+   "judge.py": "a62e50336e1dd6d23b82fd3d6170fa01301e06518d8766a828a10b398a7788df",
+   "reader_ref.py": "ac2f3e7321afdf92b037cf984674aa853019b9d500c80d7631c9b9e390a62a8a",
+   "reference.py": "b2853733a60f6c641300493dd801227b8b052fd740e50d5c2b5a1627792406f3",
+   "sheet.md": "198a1e68973713e10bceb40756cd8b7b31cd23d295803a1d1a0bfd92d59405e0"
+  }
+ },
+ "repairs_before_seal": {
+  "p01": 1,
+  "p02": 1,
+  "p03": 1,
+  "p04": 1,
+  "p05": 1,
+  "p06": 1,
+  "p07": 1,
+  "p08": 1,
+  "p09": 2,
+  "p10": 1,
+  "p11": 1,
+  "p12": 1,
+  "p13": 3,
+  "p14": 1,
+  "p15": 1,
+  "p16": 2,
+  "p17": 0,
+  "p18": 1,
+  "p19": 2,
+  "p20": 1,
+  "p21": 1,
+  "p22": 1,
+  "p23": 1,
+  "p24": 1,
+  "p25": 2,
+  "p26": 1,
+  "p27": 0,
+  "p28": 1,
+  "p29": 1,
+  "p30": 3,
+  "p31": 4,
+  "p32": 1,
+  "p33": 1,
+  "p34": 0,
+  "p35": 1,
+  "p36": 2,
+  "p37": 1,
+  "p38": 1,
+  "p39": 1,
+  "p40": 0,
+  "p41": 1,
+  "p42": 0,
+  "p43": 1,
+  "p44": 1,
+  "p45": 0,
+  "p46": 2,
+  "p47": 1,
+  "p48": 1,
+  "p49": 1,
+  "p50": 1
+ },
+ "discarded": {}
+}

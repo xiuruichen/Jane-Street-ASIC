@@ -23,6 +23,8 @@ def content_hash(path: str) -> tuple[str, int]:
             digest.update(data[pos:pos + length])
         pos, count = pos + length, count + 1
         if kind == ENDLIB:
+            if data[pos:].strip(b"\0"):
+                raise SystemExit(f"{path}: data after the end of the library")
             return digest.hexdigest(), count
 
 

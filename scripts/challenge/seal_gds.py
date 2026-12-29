@@ -5,7 +5,8 @@
         --tag rtl-freeze --out seal.json
     python scripts/challenge/seal_gds.py verify seal.json --gds tt_um_lyrebird.gds --info info.yaml
 
-The manifest records SHA-256 of both files, the git commit and tag, and the git tree
+The manifest records SHA-256 of both files, a hash of the GDS content without its date
+stamps (a rebuild of the same design changes only those), the git commit and tag, and the git tree
 hashes of rtl/ and src/ at that commit, so `verify_no_rtl_change.sh` can later prove
 that the solution commits changed neither. Publish the manifest (and its SHA-256) in a
 public GitHub release; GitHub's release timestamp is the public timestamp. An optional
@@ -21,7 +22,10 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-SCHEMA = "lyrebird-seal-v1"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from gds_same import content_hash  # noqa: E402
+
+SCHEMA = "lyrebird-seal-v2"
 
 
 def sha256_file(path: Path) -> str:
@@ -47,7 +51,8 @@ def make_manifest(gds: Path, info: Path, tag: str | None, repo: Path = Path(".")
         "git_tag": tag,
         "git_trees": trees,
         "files": {
-            "gds": {"name": gds.name, "sha256": sha256_file(gds), "bytes": gds.stat().st_size},
+            "gds": {"name": gds.name, "sha256": sha256_file(gds),
+                    "content_sha256": content_hash(str(gds))[0], "bytes": gds.stat().st_size},
             "info_yaml": {"name": info.name, "sha256": sha256_file(info), "bytes": info.stat().st_size},
         },
     }
@@ -58,11 +63,11 @@ def verify_manifest(manifest: dict, gds: Path, info: Path) -> list[str]:
     problems = []
     if manifest.get("schema") != SCHEMA:
         problems.append(f"unknown schema {manifest.get('schema')!r}")
-    for key, path in (("gds", gds), ("info_yaml", info)):
-        want = manifest["files"][key]["sha256"]
-        got = sha256_file(path)
+    for key, field, got in (("gds", "content_sha256", content_hash(str(gds))[0]),
+                            ("info_yaml", "sha256", sha256_file(info))):
+        want = manifest["files"][key][field]
         if want != got:
-            problems.append(f"{key}: sha256 {got} != sealed {want}")
+            problems.append(f"{key}: {field} {got} != sealed {want}")
     return problems
 
 
@@ -90,6 +95,8 @@ def main(argv=None) -> int:
     problems = verify_manifest(json.loads(a.manifest.read_text(encoding="utf-8")), a.gds, a.info)
     for p in problems:
         print("MISMATCH:", p, file=sys.stderr)
+    if not problems and sha256_file(a.gds) != json.loads(a.manifest.read_text(encoding="utf-8"))["files"]["gds"]["sha256"]:
+        print("note: same layout, different date stamps (a rebuild of the sealed design)")
     print("seal OK" if not problems else "seal BROKEN")
     return 1 if problems else 0
 

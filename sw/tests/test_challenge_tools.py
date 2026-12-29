@@ -1,6 +1,7 @@
 """Unit tests for scripts/challenge/ (the outsider held-out challenge kit)."""
 import hashlib
 import json
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -84,15 +85,26 @@ def repo(tmp_path):
     return r
 
 
+def tiny_gds(year=2026, layer=1):
+    """HEADER, BGNLIB with two dates, one LAYER record, ENDLIB."""
+    return (struct.pack(">HBBh", 6, 0, 2, 600) + struct.pack(">HBB12h", 28, 1, 2, *[year, 12, 29, 1, 2, 3] * 2)
+            + struct.pack(">HBBh", 6, 13, 2, layer) + struct.pack(">HBB", 4, 4, 0))
+
+
 def test_seal_and_verify(repo, tmp_path):
     gds = tmp_path / "design.gds"
-    gds.write_bytes(b"\x00\x06\x00\x02\x00\x07" * 1000)
+    gds.write_bytes(tiny_gds())
     m = seal_gds.make_manifest(gds, repo / "info.yaml", "rtl-freeze", repo=repo)
     assert m["files"]["gds"]["sha256"] == hashlib.sha256(gds.read_bytes()).hexdigest()
     assert m["git_commit"] == git(repo, "rev-parse", "HEAD")
     assert m["git_trees"]["rtl"] == git(repo, "rev-parse", "HEAD:rtl")
     assert seal_gds.verify_manifest(m, gds, repo / "info.yaml") == []
-    gds.write_bytes(gds.read_bytes() + b"\x00")                       # one byte appended
+    gds.write_bytes(tiny_gds(year=2027))                              # only the date stamps differ
+    assert seal_gds.verify_manifest(m, gds, repo / "info.yaml") == []
+    gds.write_bytes(tiny_gds() + b"x")                                # data after the end of the library
+    with pytest.raises(SystemExit):
+        seal_gds.verify_manifest(m, gds, repo / "info.yaml")
+    gds.write_bytes(tiny_gds(layer=2))                                # one shape on another layer
     problems = seal_gds.verify_manifest(m, gds, repo / "info.yaml")
     assert len(problems) == 1 and "gds" in problems[0]
     (repo / "info.yaml").write_text("project: {title: other}\n")
@@ -101,7 +113,7 @@ def test_seal_and_verify(repo, tmp_path):
 
 def test_seal_cli_roundtrip(repo, tmp_path):
     gds = tmp_path / "d.gds"
-    gds.write_bytes(b"abc")
+    gds.write_bytes(tiny_gds())
     out = tmp_path / "seal.json"
     subprocess.run([sys.executable, str(TOOLS / "seal_gds.py"), "seal", "--gds", str(gds), "--info",
                     str(repo / "info.yaml"), "--tag", "rtl-freeze", "--out", str(out)],

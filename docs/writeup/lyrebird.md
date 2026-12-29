@@ -74,9 +74,20 @@ Inventor, tester and author are the same AI model, and we ran the round ourselve
 
 The [protocol matrix](../protocols.md) lists each program with its size, rates, check and limits. To write one yourself, start from the [example](../../examples/new-protocol/README.md): edit the program, and for some changes the matching constants of its receiver, then run one command. The [playground](https://xiuruichen.github.io/Jane-Street-ASIC/playground.html) runs programs on the model in your browser.
 
-Next, people outside the project will pick protocols for us. We will publish what they asked for and what happened, failures included.
-
 ## 3. Why the programs are short
+
+A protocol on Lyrebird is a short program plus a few settings. This is the whole program for [WS2812 LED strips](../../sw/firmware/ws2812_tx.pasm), four instructions:
+
+```
+bitloop:
+    out x, 1        side 0 [3]      ; pin low for 4 ticks, take the next bit
+    jmp !x do_zero  side 1 [2]      ; pin high for 3 ticks, branch on the bit
+    jmp bitloop     side 1 [2]      ; a 1: stay high for 3 more ticks
+do_zero:
+    nop             side 0 [2]      ; a 0: go low for 3 ticks
+```
+
+`side` sets the pin in the same clock as the instruction, and `[n]` adds n ticks. With a tick of 125 ns, a 0 is 375 ns high and 875 ns low, and a 1 is 750 ns high and 500 ns low. The LED tells them apart by that difference alone. This style comes from the PIO blocks of Raspberry Pi's chips. Faster protocols need more than PIO offers, and that is where Lyrebird differs.
 
 Raspberry Pi publishes a [PIO program](https://github.com/raspberrypi/pico-examples/blob/master/pio/manchester_encoding/manchester_encoding.pio) that sends 10 Mb/s Manchester code, in which every bit is two opposite half-bits. It handles each bit in software: fetch it, branch on it, drive one half, drive the other half. That is **4 instructions per bit, or 128 for a 32-bit word**.
 
@@ -194,7 +205,7 @@ The build we submit is tagged `v6-closes`. [`flow-changes.md`](../flow-changes.m
 | Routing violations, antenna violations, LVS errors | 0, 0, 0 |
 | Tiny Tapeout precheck and gate-level test | pass |
 | Voltage drop at the worst cell: default activity / every signal toggling | 15 / 66 mV; the slow corner allows for 120 mV |
-| Logic cells / SRAM / core area | 0.605 / 0.179 / 1.208 mm² |
+| Logic cells / SRAM / core area | 0.605 / 0.179 / 1.208 mm²; logic and SRAM fill 65 % of the core |
 | Power at 60 MHz, typical corner | 16 mW |
 
 The units that PIO does not have take 0.070 mm² of the engines' 0.276 mm² after synthesis, a quarter.

@@ -168,6 +168,8 @@ git -C tt checkout 18d837117bb87eb958fb0bd8702b498aed1652f7
 
 `v6-closes` was built with LibreLane 3.1.0, the version that Tiny Tapeout requires for this process, PDK `e73adb40` and tt-support-tools `18d8371` ([all versions](docs/env.md)). Everything that differs from the Tiny Tapeout template is listed in [`docs/flow-changes.md`](docs/flow-changes.md).
 
+Tags named `submission-*` hold the same chip with newer documents. The flow gave the same netlist again, byte for byte, and a GDS that differs only in its date stamps ([run 52431464102](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/52431464102)), so the results for `v6-closes` apply to them. To check, run `python scripts/gds_same.py` on the two GDS files.
+
 ## Roadmap and key dates
 
 | Date | Milestone |

@@ -2,6 +2,8 @@
 
 Compared with [`TinyTapeout/ttihp-verilog-template`](https://github.com/TinyTapeout/ttihp-verilog-template), branch `cmos5l`. It applies to tag `v6-closes` ([run 51655282802](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51655282802)). Every setting is in [`src/config.json`](../src/config.json).
 
+Tags named `submission-*` hold the same chip with newer documents. The flow gave the same netlist again, byte for byte, and a GDS that differs only in its date stamps ([run 52431464102](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/52431464102)), so the results for `v6-closes` apply to them. To check, run `python scripts/gds_same.py` on the two GDS files.
+
 ## 1. SRAM power
 
 The three IHP SRAM macros have their power pins on Metal4, the layer of the tile's power stripes, so the standard step cannot connect them.

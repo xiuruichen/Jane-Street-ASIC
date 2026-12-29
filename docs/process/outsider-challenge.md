@@ -10,7 +10,7 @@ The page to send to a challenger is [`outsider-request.md`](outsider-request.md)
 
 **1. Seal at freeze (before any pick).**
 - Tag the frozen commit (`rtl-freeze`).
-- `python scripts/challenge/seal_gds.py seal --gds <submitted .gds> --info info.yaml --tag rtl-freeze --out seal.json` writes a manifest with the SHA-256 of the exact GDS and `info.yaml`, the git commit and tag, and the git tree hashes of `rtl/` and `src/`.
+- `python scripts/challenge/seal_gds.py seal --gds <submitted .gds> --info info.yaml --tag rtl-freeze --out seal.json` writes a manifest with the SHA-256 of the exact GDS and `info.yaml`, a hash of the GDS content without its date stamps (so that a rebuild of the same design still matches), the git commit and tag, and the git tree hashes of `rtl/` and `src/`.
 - Publish `seal.json`, its SHA-256 and the GDS SHA-256 in a **public GitHub release** on the tag. GitHub's release timestamp is the public time. Anyone can check a downloaded GDS with `seal_gds.py verify seal.json --gds <file> --info info.yaml`.
 - Optional extra timestamp: `ots stamp seal.json` (the `opentimestamps-client` pip package; no account needed) makes `seal.json.ots`, anchored in Bitcoin after a few hours (`ots upgrade`, then `ots verify`). We tried it in the dry run: stamping worked against the public calendars with no account. The proof stays pending until the Bitcoin block confirms, so do it early.
 

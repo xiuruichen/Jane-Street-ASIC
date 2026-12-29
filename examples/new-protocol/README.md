@@ -10,11 +10,11 @@ python examples/new-protocol/run.py                          # the clock-exact m
 python examples/new-protocol/run.py --rtl /tmp/lyrebird-rtl  # the RTL as well; needs Linux and Verilator
 ```
 
-`run.py` assembles [`example.pasm`](example.pasm), loads it through the chip's SPI pins, queues the data and starts the engine. A receiver written separately then decodes the wire. The waveform is saved as `new-protocol.vcd`.
+`run.py` assembles [`example.pasm`](example.pasm), loads it through the chip's SPI pins, queues the data and starts the engine. A receiver in the same file, written from the protocol and not from the program, then decodes the wire. The waveform is saved as `new-protocol.vcd`.
 
 ## Change it
 
-Edit, then run the same command again. The RTL does not change.
+Make the change in every column of its row, then run the same command again. The RTL does not change.
 
 | Change | In `example.pasm` | In `run.py` |
 |---|---|---|

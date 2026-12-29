@@ -66,7 +66,7 @@ Suggested: **Yes**, if you are available in March.
 >
 > Its signature: load a new protocol into one engine while the other keeps running, and no edge of the other moves. We proved this on the RTL of the whole chip, for every program that follows four published rules. Watch it: https://xiuruichen.github.io/Jane-Street-ASIC/live.html
 >
-> 120 programs, 74 protocol families, 60 MHz.
+> 120 programs in 74 families, 60 MHz.
 
 ## Which protocols have you demonstrated? (max 100 words)
 

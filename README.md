@@ -19,7 +19,7 @@ What is different from a PIO-style engine:
 
 No block in the chip is dedicated to one protocol. USB, Ethernet, CAN, FlexRay, I2C and the rest are programs.
 
-**Try your own.** Edit [`example.pasm`](examples/new-protocol/example.pasm), run one command, and a separate receiver checks the wire: [`examples/new-protocol/`](examples/new-protocol).
+**Try your own.** Edit [`example.pasm`](examples/new-protocol/example.pasm), run one command, and a receiver written from the protocol, not from the program, checks the wire: [`examples/new-protocol/`](examples/new-protocol).
 
 Short of time? Read the [one-page summary](docs/summary.md), then sections 1 and 2 of the [write-up](docs/writeup/lyrebird.md).
 
@@ -27,20 +27,20 @@ Short of time? Read the [one-page summary](docs/summary.md), then sections 1 and
 
 | Deliverable | State | Evidence |
 |---|---|---|
-| Chip layout | ✅ | Tag `v6-closes`: slow-corner setup slack +1.574 ns at 60 MHz, no routing, antenna or LVS errors, Tiny Tapeout precheck (with the main KLayout DRC rule table) and gate-level test pass ([run 51655282802](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51655282802)) |
-| Protocol firmware | ✅ | 120 programs in 74 families (69 protocols and 5 signal utilities); an outside tool or library takes part in checking 97 programs, and 23 have only a reference written here ([matrix](docs/protocols.md)) |
-| Protocols picked after the design was fixed | ✅ | Blind round: 16 protocols, hidden tests, an author who saw neither the tests nor our firmware. 15 passed on the first try; the 16th was failed by a fault in its test and passes the corrected one unchanged ([results](docs/process/blind-round/results.md)) |
-| Protocols invented for the test | ✅ | Invented round: AI sessions that did not know the chip made up 50 protocols, 32 were drawn at random, and another session of the same AI model wrote firmware from the descriptions and the chip's manual, without the tests. First score 23 of 32. All 9 fails trace to one fault in our comparison of model and RTL. We corrected it after the scores were known; then all 32 unchanged submissions pass, on the RTL and on the netlist ([results and limits](docs/process/invented-round/results.md)) |
-| Firmware on the gate-level netlist | ✅ | 1,338 firmware tests, including 31 recordings of real devices, replayed on the netlist of `v6-closes`: every output pin equals the model on every one of 672 million clocks. All 127 program files ran. ([Method and results](docs/verification/gate-level.md)) |
-| Netlist equals RTL | ✅ | Solver proof, without simulation: the final routed netlist of `v6-closes` gives the same outputs, next state and memory inputs as the RTL, for any input and any number of clocks after reset. 9,037 of 9,037 obligations proved, by two solvers; 11 of 11 planted netlist faults caught ([method and assumptions](formal/lec/README.md), [run 51752125025](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51752125025)) |
-| Netlist with real delays | ✅ | SPI, I2C, and SPI with UART run at 60 MHz with the wire, gate and memory delays extracted from the layout, in the slow, typical and fast corner: 392,196 clocks, no pin differs, no setup or hold violation. Seven planted timing faults are all caught ([method](test/sdf/README.md), [run 51689586257](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51689586257)) |
-| Real devices | ✅ | 31 public logic-analyzer recordings replayed into the chip model and the netlist: 15 RFID cards, 9 remote-control recordings, 3 CAN, 2 of a keyboard and 2 of lighting controllers. Every card number matches what a commercial reader reported ([results and losses](docs/verification/real-captures.md)) |
-| Model and assembler | ✅ | `sw/lyrebird/`: 2,504 tests pass, none skipped. 91 more test the model at one clock per tick, which the chip does not support, and are left out ([run 51749356625](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51749356625)) |
-| RTL equals model | ✅ | Lockstep on random programs: 542 tests pass; one expected failure marks the 27 state elements that are checked only through the pins ([run 51894636271](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51894636271)) |
-| Whole chip under random host traffic | ✅ | 2.28 billion clocks of random and directed traffic at the pins. The RTL equals the model on every output pin wherever the two are compared (1.46 billion clocks). In 4,000 pairs of runs that differ only in what the host sends to engine 0, engine 1's pins and received words never differ. 20 of 22 planted faults caught; the other two should not be visible at the pins ([method and limits](test/chip_random/README.md), [run 51749510123](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51749510123)) |
-| Timing known before a program runs | ✅ | A tool reads a program and gives the smallest and largest number of clocks between any two pin events, for all 127 program files. 1.2 million gaps recorded on the model lie inside these bounds, and 96% of the maximums were really reached ([method and limits](docs/verification/pin-timing.md), [run 51894359053](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51894359053)) |
-| Formal proofs | ✅ | Timing contract, instruction fetch, reset, FIFOs, isolation of the engines on the whole chip with both real engines, ring bounds; 46 of 46 planted bugs caught ([formal](docs/verification/formal.md)) |
-| Mutation testing | ✅ | Coders, CRC, shifter, fetch, divider and memory rings: 3,229 of 3,474 generated mutants killed, all 245 survivors classified as equivalent, 8 of them under a rule that no proof enforces yet (CI runs [51169400944](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51169400944) and, for the three modules whose checks were then extended, [51287898191](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51287898191)). Engine control logic: 22 of 22 hand-planted bugs caught ([mutations](docs/verification/mutations.md)) |
+| Chip layout | ✅ | Tag `v6-closes`: 60 MHz with 1.574 ns to spare in the slow corner; routing, antenna and LVS clean; Tiny Tapeout precheck passes. [Two flow checks are waived](docs/flow-changes.md) at the SRAM power pins ([run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51655282802)) |
+| Protocol firmware | ✅ | 120 programs for 69 protocols and 5 signal utilities. An outside tool helps check 97; 23 have only our own reference ([matrix](docs/protocols.md)) |
+| Protocols picked after the design was fixed | ✅ | 16 real protocols, hidden tests: 15 passed on the first try; a fault in its test failed the 16th ([blind round](docs/process/blind-round/results.md)) |
+| Protocols invented for the test | ✅ | 32 made-up protocols, hidden tests: first score 23. One fault in our bench caused all 9 fails. We corrected the bench after seeing the scores; then all 32 pass with the same firmware ([invented round](docs/process/invented-round/results.md)) |
+| Real devices | ✅ | 31 public recordings of RFID cards, remote controls, CAN, keyboards and lighting, played into the pins ([results and losses](docs/verification/real-captures.md)) |
+| Model and assembler | ✅ | 2,504 tests pass, none skipped ([run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51749356625)) |
+| RTL equals model | ✅ | 542 lockstep tests on random programs pass; 1 expected failure marks 27 state elements checked only through the pins ([run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51894636271)) |
+| Whole chip under random host traffic | ✅ | 1.46 billion clocks compared with the model, no pin differs; 20 of 22 planted faults caught, and we expect the other two to be invisible at the pins ([method](test/chip_random/README.md), [run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51749510123)) |
+| Formal proofs | ✅ | Instruction timing, FIFOs, reset, and isolation of the two engines on the whole chip; 46 of 46 planted bugs caught ([formal](docs/verification/formal.md)) |
+| Netlist equals RTL | ✅ | Proved by two solvers, 9,037 of 9,037 obligations ([method and assumptions](formal/lec/README.md), [run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51752125025)) |
+| Firmware on the final gates | ✅ | 1,338 firmware tests replayed on the netlist without gate delays: 672 million clocks, no pin differs ([method](docs/verification/gate-level.md)) |
+| Gates with extracted delays | ✅ | 3 programs at 60 MHz in 3 corners: no pin differs, no timing violation ([method](test/sdf/README.md), [run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51689586257)) |
+| Pin timing known before a program runs | ✅ | A tool gives the shortest time between any two pin events, and the longest where one exists ([method and limits](docs/verification/pin-timing.md), [run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51894359053)) |
+| Mutation testing | ✅ | 3,229 of 3,474 generated RTL changes caught; the other 245 classified as equivalent, 8 of them under a rule that no proof enforces yet ([mutations](docs/verification/mutations.md)) |
 | FPGA or silicon | ⏳ | None yet. A bitstream for a Cmod A7-35T builds in CI at 40 MHz ([fpga](fpga/README.md)). It has not run on a board |
 
 The RTL has not changed since `v5-closes` (Dec 22). Only firmware, tests and documents change now.
@@ -133,6 +133,7 @@ AI tools wrote both the model and the RTL, so agreement between the two is not e
 - There is no silicon and no FPGA run. USB and Ethernet are checked as digital signals, without electrical levels or live peers.
 - Voltage drop is computed as an average (15 mV at the default activity, 66 mV if every signal toggles on every clock), not as a dynamic dip ([method](docs/verification/voltage-drop.md)).
 - 112 pins exceed the slew limit in the slow corner, 3 each in the typical and fast corners, and one memory output exceeds its capacitance limit by 2 % in the fast corner. Setup and hold are met.
+- Two flow checks are waived: 318 power-grid and 140 overlap reports, all at the SRAM power pins. Our own geometry check covers them, and LVS is clean. Magic DRC is off; the KLayout rule check of the precheck runs instead ([details](docs/flow-changes.md)).
 - Full-speed USB is not implemented.
 
 The write-up has the [full list](docs/writeup/lyrebird.md#8-known-limitations).

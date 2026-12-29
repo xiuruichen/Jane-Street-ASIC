@@ -3,7 +3,7 @@
 Entry to the Jane Street protocol-emulator ASIC competition. IHP SG13 CMOS5L through Tiny Tapeout, 8x4 tiles, 60 MHz.
 [One-page summary](../summary.md) · [Repository](https://github.com/xiuruichen/Jane-Street-ASIC) · [Try it in the browser](https://xiuruichen.github.io/Jane-Street-ASIC/playground.html) · [Film (1 min)](https://xiuruichen.github.io/Jane-Street-ASIC/lyrebird.mp4)
 
-Lyrebird is a chip with two small engines that run protocol programs with exact timing, like the PIO blocks of a Raspberry Pi Pico. Line coding, CRC, clock recovery and packet matching are programmable hardware that no protocol owns. We have written 120 programs in 74 protocol families for it. They run on a clock-exact model of the chip and on the simulated gates of its finished layout; there is no silicon yet.
+Lyrebird is a chip with two small engines that run protocol programs with exact timing, like the PIO blocks of a Raspberry Pi Pico. Line coding, CRC, clock recovery and packet matching are programmable hardware that no protocol owns. We have written 120 programs for it, covering 69 protocols and 5 signal utilities. They run on a clock-exact model of the chip and on the simulated gates of its finished layout; there is no silicon yet.
 
 ## 1. Change one protocol while another runs
 
@@ -58,7 +58,7 @@ A model may know real protocols from its training. So we asked other AI sessions
 
 - **First score: 23 of 32.** The author had the descriptions, the chip's manual, the assembler and the model, but not the tests.
 - **All nine fails had one cause, a fault in our bench.** It gave the memory of the model and the memory of the RTL different random contents at power-up, and then required equal pins when a word was read that nobody had written.
-- **With equal contents, all 32 submissions pass unchanged**, on the RTL and on the gates of the finished layout. We made this correction after seeing the scores, so we report both numbers.
+- **With equal contents, all 32 submissions pass, with the same firmware**, on the RTL and on the gates of the finished layout. We made this correction after seeing the scores, so we report both numbers.
 
 Inventor, tester and author are the same AI model, and we ran the round ourselves. [Results, limits and all files](../process/invented-round/results.md).
 
@@ -72,7 +72,7 @@ Inventor, tester and author are the same AI model, and we ran the round ourselve
 | Lighting, motors, sensors | WS2812, DMX512, DALI, DShot600, SENT, BiSS-C, SSI |
 | Radio and infrared | RC-5, RC-6, NEC, Sony SIRC, EM4100, DCF77, Oregon Scientific |
 
-The [protocol matrix](../protocols.md) lists each program with its size, rates, check and limits. To write one yourself, start from the [example](../../examples/new-protocol/README.md): edit one file, run one command. The [playground](https://xiuruichen.github.io/Jane-Street-ASIC/playground.html) runs programs on the model in your browser.
+The [protocol matrix](../protocols.md) lists each program with its size, rates, check and limits. To write one yourself, start from the [example](../../examples/new-protocol/README.md): edit the program, and for some changes the matching constants of its receiver, then run one command. The [playground](https://xiuruichen.github.io/Jane-Street-ASIC/playground.html) runs programs on the model in your browser.
 
 Next, people outside the project will pick protocols for us. We will publish what they asked for and what happened, failures included.
 
@@ -91,7 +91,7 @@ word_loop:
     jmp word_loop
 ```
 
-That is **5 instructions for the same 32 bits**, with the frame's CRC computed on the way. At 60 MHz a 10 Mb/s bit lasts 6 clocks, so the word takes 192 clocks on the wire. The engine is busy for 15 of them. The rest of the 57 instructions send the preamble, the CRC, the end-of-frame pulse, the gap between frames and the idle pulses that an Ethernet port expects.
+That is **5 instructions for the same 32 bits**, with the frame's CRC computed on the way. At 60 MHz a 10 Mb/s bit lasts 6 clocks, so the word takes 192 clocks on the wire. The engine is busy for 15 of them, 5 instructions of 3 clocks each. The rest of the 57 instructions send the preamble, the CRC, the end-of-frame pulse, the gap between frames and the idle pulses that an Ethernet port expects.
 
 Nothing in the chip belongs to Ethernet. `out line` goes through a line coder that the program has set to "Manchester, two wires", and past a CRC unit that the host has loaded with the Ethernet polynomial. Set the same two units to USB's line code (NRZI: a 0 toggles the line, a 1 keeps it), to an extra bit after six ones, and to USB's CRC-5 and CRC-16. The engine then sends and receives low-speed USB packets.
 
@@ -159,7 +159,7 @@ AI tools wrote both the Python model and the RTL. If the two agree, both can sti
 | Does the RTL equal the model? | Random programs and random host traffic run on both, compared on every clock | equal; 179 of 206 state elements are compared directly, the rest through the pins ([run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51894636271)) |
 | Do the gates equal the RTL? | A solver compares the final netlist with the RTL | proven: 9,037 of 9,037 checks, by two solvers ([run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51752125025)) |
 | Do the gates equal the model? | The firmware tests, replayed on the finished layout | equal for 672 million clocks |
-| Would we notice a bug? | Change the RTL in thousands of small ways; a test must fail each time | 3,229 of 3,474 changes caught; the other 245 are classified as having no effect. In the engine's control logic we planted 22 bugs by hand instead, and all were caught ([details](../verification/mutations.md#generated-campaigns-in-total)) |
+| Would we notice a bug? | Change the RTL in thousands of small ways; a test must fail each time | 3,229 of 3,474 changes caught; the other 245 are classified as having no effect, 8 of them under a rule that no proof enforces yet. In the engine's control logic we planted 22 bugs by hand instead, and all were caught ([details](../verification/mutations.md#generated-campaigns-in-total)) |
 
 **Random traffic on the whole chip.** The programs above are orderly. So we also sent random programs, random commands and broken-off SPI frames to the chip's pins, for 2.28 billion clocks. In 1.46 billion of them we compared every output pin with the model, and none differed. All 112,874 words sent to programs that echo them came back once, in order. In 4,000 pairs of runs, only the data for engine 0 differed, and engine 1 never showed it. Of 22 planted faults, 20 were caught. We expect the other two to be invisible at the pins, but have not proved that ([method and limits](../../test/chip_random/README.md), [run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51749510123)).
 
@@ -167,13 +167,13 @@ AI tools wrote both the Python model and the RTL. If the two agree, both can sti
 
 Our RTL leaves a few values undefined, and synthesis may choose any value there. A second version of the proof shows that the choice never matters if the host follows the register rules. The proof is about logic only: timing, the inside of the memories and the step from netlist to layout have their own checks ([method and assumptions](../../formal/lec/README.md)).
 
-**Every firmware test runs on the gates.** Our tests touch the model only through its 24 pins. We record those pins on every clock and play the inputs into the gate-level netlist, which starts with random memory contents. If sigrok accepts a waveform as USB and the gates produce the identical waveform, the gates send valid USB.
+**The firmware tests also run on the gates.** They touch the model only through its 24 pins. We record those pins on every clock and play the inputs into the gate-level netlist, which starts with random memory contents. If sigrok accepts a waveform as USB and the gates produce the identical waveform, the gates send valid USB. The first complete replay also found a weak test: it had set the model to 4-word FIFOs, while the chip has 2-word FIFOs, so the model accepted a byte that the chip drops. The test now uses the chip's depth.
 
 All 127 program files ran (the 120 counted programs and 7 that repeat or support one). On every pin and every clock, the gates equal the model ([method and results](../verification/gate-level.md)).
 
 That replay has no gate delays. SPI, I2C, and SPI beside UART also run with the delays extracted from the layout, in the slow, typical and fast corners, without an error ([delay simulation](../../test/sdf/README.md)).
 
-**Timing is known before a program runs.** A tool reads the assembled program, follows every path and prints the shortest and longest time between any two pin events. A program can state its requirement in one line, for example `pin 14 from bit to bit = 1 us`, and the tool answers `PASS` or `FAIL`. We checked the tool against our own test suite: 1.2 million recorded gaps, none outside its bounds. If the host always delivers in time, 44 of our programs have one fixed length for every gap, and 27 more have a known maximum. The tool is tested, not proved ([method and table](../verification/pin-timing.md), [run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51894359053)).
+**Timing is known before a program runs.** A tool reads the assembled program, follows every path and prints the shortest time between any two pin events, and the longest where one exists. A program can state its requirement in one line, for example `pin 14 from bit to bit = 1 us`, and the tool answers `PASS` or `FAIL`. We checked the tool against our own test suite: 1.2 million recorded gaps, none outside its bounds. If the host always delivers in time, 44 of our programs have one fixed length for every gap, and 27 more have a known maximum. The tool is tested, not proved ([method and table](../verification/pin-timing.md), [run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51894359053)).
 
 **Real devices.** A test that generates its own input can share a mistake with the program. So we also play 31 public recordings of real devices into the pins: RFID cards, remote controls, a PC keyboard, lighting controllers and the CAN bus of a boat. For all 15 RFID cards, our chip reads the same number as the commercial reader that was recorded with the card ([all results, including lost frames](../verification/real-captures.md)).
 
@@ -212,6 +212,7 @@ The units that PIO does not have take 0.070 mm² of the engines' 0.276 mm² afte
 - **Isolation holds under the four rules in section 5**, and only if a program never jumps to words that the host has not loaded. The isolation proof reads the RTL; the proof that the netlist equals the RTL carries it over to the gates, but neither covers analogue effects. The engines share one SPI port, so a long load for one delays the next data for the other.
 - **The gate-level replay covers the waveforms we ran.** Only three programs ran with gate delays; every other path relies on static timing analysis.
 - **Electrical margins.** 112 pins exceed the slew limit in the slow corner, and 3 each in the typical and fast corners. One memory output exceeds its capacitance limit by 2 % in the fast corner. Setup and hold are met. The voltage drop comes from average currents and does not cover short dips.
+- **Waived flow checks.** The flow reports 318 power-grid violations and 140 overlaps, all at the power pins of the SRAM macros, and we set both checks not to stop the build. Our own geometry check covers these places, and LVS is clean. Magic DRC is off; the KLayout rule check in the Tiny Tapeout precheck runs instead ([details](../flow-changes.md)).
 - **Not everything fits.** Full-speed USB (12 Mb/s) is not implemented. CAN reception removes its extra bits in program code. FlexRay is a frame transmitter only, checked against sigrok's decoder and not against the specification text. The [protocol matrix](../protocols.md) lists the limits of every program.
 
 ## 9. How AI was used

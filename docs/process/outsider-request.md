@@ -1,6 +1,6 @@
 # Would you pick a protocol for our chip?
 
-We designed a small chip that learns wire protocols (the rules two chips use to talk over a few pins) as programs. The design is now frozen. To show that it can learn a protocol that we did not plan for, we need someone outside the team to choose one. **It takes about 15 minutes of your time, spread over two short sittings.** You need no chip knowledge, only a GitHub account and Python 3.
+We designed a small chip that learns wire protocols (the rules two chips use to talk over a few pins) as programs. The design is now frozen and [sealed](https://github.com/xiuruichen/Jane-Street-ASIC/releases/tag/rtl-freeze). To show that it can learn a protocol that we did not plan for, we need someone outside the team to choose one. **It takes about 15 minutes of your time, spread over two short sittings.** You need no chip knowledge, only a GitHub account and Python 3.
 
 ## What makes a good pick
 
@@ -19,12 +19,12 @@ Obscure is good. So is hard. Please do not tell us or anyone on the team what yo
    python commit_pick.py --pick "Name of the protocol, https://link-to-its-description"
    ```
 
-3. It prints a line of 64 characters. Post that line as a comment on the GitHub issue that we send you. It proves later that you did not change your mind, and it tells us nothing about the pick.
+3. It prints a line of 64 characters. Post that line as a comment on [this GitHub issue](https://github.com/xiuruichen/Jane-Street-ASIC/issues/6), by January 7, 2027. It proves later that you did not change your mind, and it tells us nothing about the pick.
 4. Keep the file `reveal.json` that it wrote. Do not send it yet.
 
 ## Second sitting: reveal it (5 minutes)
 
-At the agreed time, post the contents of `reveal.json` on the same issue. Our clock starts at that moment.
+When we reply to your comment, post the contents of `reveal.json` on the same issue. Our clock starts at that moment.
 
 ## What happens then
 

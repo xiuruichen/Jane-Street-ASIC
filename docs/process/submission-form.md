@@ -64,7 +64,7 @@ Suggested: **Yes**, if you are available in March.
 <!-- limit 100 -->
 > Lyrebird runs serial protocols as firmware on two small, clock-exact engines. Work that PIO does in program code is programmable hardware here, and no protocol owns it: line coding, CRC with any polynomial, clock recovery and packet matching. One instruction can send 32 Manchester bits and update the CRC.
 >
-> Its signature: load a new protocol into one engine while the other keeps running, and no edge of the other moves. We proved this on the RTL of the whole chip, for every program that follows four published rules. Watch it: https://xiuruichen.github.io/Jane-Street-ASIC/live.html
+> Its signature: load a new protocol into one engine while the other keeps running, and no edge of the other moves. We proved this on the RTL of the whole chip, for every program that follows our published rules. Watch it: https://xiuruichen.github.io/Jane-Street-ASIC/live.html
 >
 > 120 programs in 74 families, 60 MHz.
 
@@ -99,7 +99,7 @@ Suggested: **Yes**, if you are available in March.
 >
 > - Two solvers prove the final routed netlist equivalent to the RTL.
 > - Firmware tests replay on that netlist, pin for pin.
-> - Another proof: whole-chip engine isolation for any number of clocks, under four published rules.
+> - Another proof: whole-chip engine isolation for any number of clocks, under our published rules.
 > - We test the tests: 3,229 of 3,474 generated RTL changes are caught, 36 only after we added checks; we classified 245 as having no effect.
 >
 > Rerun (Linux, two minutes): `./scripts/judge_replay.sh`. Setup: https://github.com/xiuruichen/Jane-Street-ASIC/blob/TAG/docs/judge-replay.md
@@ -111,7 +111,7 @@ Suggested: **Yes**, if you are available in March.
 >
 > - sigrok, Scapy and other tools decode the waveforms.
 > - Recordings of real devices exposed receiver bugs that our generated signals had missed.
-> - Solvers prove instruction timing and, under four published rules, engine isolation.
+> - Solvers prove instruction timing and, under our published rules, engine isolation.
 > - Thousands of deliberate RTL changes test the tests.
 >
 > One bug sat in specification, model and RTL alike; a sweep of clock error found it. For 23 programs only our own reading of the specification exists. No hardware test yet. Details: https://github.com/xiuruichen/Jane-Street-ASIC/blob/TAG/docs/verification/findings.md

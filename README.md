@@ -14,7 +14,7 @@ What is different from a PIO-style engine:
 
 - **Fewer instructions per bit.** Raspberry Pi's [PIO program](https://github.com/raspberrypi/pico-examples/blob/master/pio/manchester_encoding/manchester_encoding.pio) spends 4 instructions on every Manchester bit. Here, one `out line, 32` sends 32 coded bits and updates the CRC on the way. The same coder does NRZ, NRZI, bit stuffing and differential pairs, and the CRC unit takes any polynomial.
 - **Timing you can read.** An instruction takes one tick (one period of the engine's clock divider) plus the delay written in it, unless it has to wait for data or a pin. A formal proof shows this for every possible program.
-- **Engines that do not disturb each other.** Shared memory runs on a fixed rota. Load any program into one engine, and no edge of the other moves, as long as four rules keep the two from sharing pins, flags or queues. One machine-checked proof on the RTL covers the complete chip with both engines ([the rules](docs/verification/formal.md#isolation-between-the-engines)). The run above is one [test](sw/tests/test_fw_live_swap.py) of it.
+- **Engines that do not disturb each other.** Shared memory runs on a fixed rota. Load any program into one engine, and no edge of the other moves, as long as four rules keep the two from sharing pins, flags or queues and no program runs into memory that was never loaded. One machine-checked proof on the RTL covers the complete chip with both engines ([the rules](docs/verification/formal.md#isolation-between-the-engines)). The run above is one [test](sw/tests/test_fw_live_swap.py) of it.
 - **Decisions at packet speed.** Waits have timeouts, `MATCH` compares the newest 16 bits under a mask, and `JTAB` jumps through a table in the program.
 
 No block in the chip is dedicated to one protocol. USB, Ethernet, CAN, FlexRay, I2C and the rest are programs.
@@ -28,9 +28,9 @@ Short of time? Read the [one-page summary](docs/summary.md), then sections 1 and
 | Deliverable | State | Evidence |
 |---|---|---|
 | Chip layout | ✅ | Tag `v6-closes`: 60 MHz with 1.574 ns to spare in the slow corner; routing, antenna and LVS clean; Tiny Tapeout precheck passes. [Two flow checks are waived](docs/flow-changes.md) at the SRAM power pins ([run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51655282802)) |
-| Protocol firmware | ✅ | 120 programs for 69 protocols and 5 signal utilities. An outside tool helps check 97; 23 have only our own reference ([matrix](docs/protocols.md)) |
+| Protocol firmware | ✅ | 120 programs in 74 families (69 protocols, 5 signal utilities). An outside tool helps check 97; 23 have only our own reference ([matrix](docs/protocols.md)) |
 | Protocols picked after the design was fixed | ✅ | 16 real protocols, hidden tests: 15 passed on the first try; a fault in its test failed the 16th ([blind round](docs/process/blind-round/results.md)) |
-| Protocols invented for the test | ✅ | 32 made-up protocols, hidden tests: first score 23. One fault in our bench caused all 9 fails. We corrected the bench after seeing the scores; then all 32 pass with the same firmware ([invented round](docs/process/invented-round/results.md)) |
+| Protocols invented for the test | ✅ | 32 protocols, drawn at random from 50 that AI sessions made up without knowing the chip; hidden tests: first score 23. One fault in our bench caused all 9 fails. We corrected the bench after seeing the scores; then all 32 pass with the same firmware ([invented round](docs/process/invented-round/results.md)) |
 | Real devices | ✅ | 31 public recordings of RFID cards, remote controls, CAN, keyboards and lighting, played into the pins ([results and losses](docs/verification/real-captures.md)) |
 | Model and assembler | ✅ | 2,504 tests pass, none skipped ([run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51749356625)) |
 | RTL equals model | ✅ | 542 lockstep tests on random programs pass; 1 expected failure marks 27 state elements checked only through the pins ([run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51894636271)) |

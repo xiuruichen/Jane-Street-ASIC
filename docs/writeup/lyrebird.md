@@ -3,7 +3,7 @@
 Entry to the Jane Street protocol-emulator ASIC competition. IHP SG13 CMOS5L through Tiny Tapeout, 8x4 tiles, 60 MHz.
 [One-page summary](../summary.md) · [Repository](https://github.com/xiuruichen/Jane-Street-ASIC) · [Try it in the browser](https://xiuruichen.github.io/Jane-Street-ASIC/playground.html) · [Film (1 min)](https://xiuruichen.github.io/Jane-Street-ASIC/lyrebird.mp4)
 
-Lyrebird is a chip with two small engines that run protocol programs with exact timing, like the PIO blocks of a Raspberry Pi Pico. Line coding, CRC, clock recovery and packet matching are programmable hardware that no protocol owns. We have written 120 programs for it, covering 69 protocols and 5 signal utilities. They run on a clock-exact model of the chip and on the simulated gates of its finished layout; there is no silicon yet.
+Lyrebird is a chip with two small engines that run protocol programs with exact timing, like the PIO blocks of a Raspberry Pi Pico. Line coding, CRC, clock recovery and packet matching are programmable hardware that no protocol owns. We have written 120 programs for it, in 74 families: 69 protocols and 5 signal utilities. They run on a clock-exact model of the chip and on the simulated gates of its finished layout; there is no silicon yet.
 
 ## 1. Change one protocol while another runs
 

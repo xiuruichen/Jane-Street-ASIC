@@ -46,7 +46,7 @@ GitHub run 51749510123, commit a11d4c5. All 50 jobs passed. `rtl/` and `sw/lyreb
 - All parts together ran 2.28 billion clocks. In 1.46 billion of them every output pin was compared with the model: all of `campaign1.py` and `directed.py`, and run X of each pair in `isolation.py`.
 - In `campaign1.py` the host sent 112,874 words to the echo programs and read 112,874 back.
 - Case `early` saw 96 words go to the new destination and 268 words discarded, as documented.
-- In `isolation.py`, 8,140,093 pin changes and 669,705 popped words of engine 1 were equal in X and Y. In 3,290 pairs engine 0 also moved a pin or returned a nonzero word in both runs; in the other 710 it did so in one run at most.
+- In `isolation.py`, 8,140,093 pin changes and 669,705 popped words of engine 1 were equal in X and Y. In 3,290 pairs engine 0 was also clearly active in both runs: its pins took at least six different states, or it returned a nonzero word. In the other 710 that holds for one run at most.
 - The 15 `pc` cases do not depend on the seed. The workflow repeats them in each of its 8 `directed` jobs, so `summary.txt` shows 1,320 cases and 166,027,599 clocks. The table counts each case once.
 - Compared with the golden model: 1,464,350,115 different clocks, all equal. This is all of `campaign1.py` and `directed.py`, and run X of `isolation.py`.
 - No error was found in the chip.

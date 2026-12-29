@@ -16,6 +16,8 @@ def content_hash(path: str) -> tuple[str, int]:
     data = open(path, "rb").read()
     digest, pos, count = hashlib.sha256(), 0, 0
     while True:
+        if len(data) < pos + 4:
+            raise SystemExit(f"{path}: the file ends before the end of the library")
         length, kind = struct.unpack(">HB", data[pos:pos + 3])
         if length < 4 or pos + length > len(data):
             raise SystemExit(f"{path}: broken record at byte {pos}")
@@ -29,6 +31,8 @@ def content_hash(path: str) -> tuple[str, int]:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) < 3:
+        sys.exit("give two or more GDS files")
     results = [content_hash(p) for p in sys.argv[1:]]
     for path, (digest, count) in zip(sys.argv[1:], results):
         print(digest, count, path)

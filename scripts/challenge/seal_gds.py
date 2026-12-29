@@ -43,6 +43,10 @@ def git(*args: str, cwd: Path | None = None) -> str:
 def make_manifest(gds: Path, info: Path, tag: str | None, repo: Path = Path("."),
                   now: datetime | None = None) -> dict:
     commit = git("rev-parse", "HEAD", cwd=repo)
+    if git("status", "--porcelain", "--", "rtl", "src", "info.yaml", cwd=repo):
+        raise SystemExit("rtl/, src/ or info.yaml has changes that are not committed")
+    if tag and git("rev-parse", f"{tag}^{{commit}}", cwd=repo) != commit:
+        raise SystemExit(f"tag {tag} is not the commit that is checked out")
     trees = {p: git("rev-parse", f"HEAD:{p}", cwd=repo) for p in ("rtl", "src")}
     return {
         "schema": SCHEMA,
@@ -59,10 +63,12 @@ def make_manifest(gds: Path, info: Path, tag: str | None, repo: Path = Path(".")
 
 
 def verify_manifest(manifest: dict, gds: Path, info: Path) -> list[str]:
-    """-> list of problems (empty means the files match the seal)."""
+    """-> list of problems (empty means the files match the seal).
+
+    It compares files only. verify_no_rtl_change.sh compares the commits."""
     problems = []
     if manifest.get("schema") != SCHEMA:
-        problems.append(f"unknown schema {manifest.get('schema')!r}")
+        return [f"this version reads {SCHEMA}, the seal is {manifest.get('schema')!r}"]
     for key, field, got in (("gds", "content_sha256", content_hash(str(gds))[0]),
                             ("info_yaml", "sha256", sha256_file(info))):
         want = manifest["files"][key][field]

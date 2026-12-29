@@ -71,7 +71,7 @@ Suggested: **Yes**, if you are available in March.
 ## Which protocols have you demonstrated? (max 100 words)
 
 <!-- limit 100 -->
-> 120 programs in 74 families, in simulation: UART, SPI controller (modes 0-3) and target, I2C controller and target (100/400 kHz), 1-Wire, low-speed USB device, 10BASE-T, CAN, JTAG, SWD, FlexRay transmit, SD commands, MIL-STD-1553 transmit and more. Limits of each: https://github.com/xiuruichen/Jane-Street-ASIC/blob/TAG/docs/protocols.md
+> 120 programs in 74 families, in simulation: UART, SPI controller (modes 0-3) and target (0, 3), I2C controller and target (100/400 kHz), 1-Wire, low-speed USB device, 10BASE-T, CAN, JTAG, SWD, FlexRay transmit, SD commands, MIL-STD-1553 transmit and more. Limits of each: https://github.com/xiuruichen/Jane-Street-ASIC/blob/TAG/docs/protocols.md
 >
 > Chip: bit timing, line coding, sampling, handshakes, usually CRC. Host: loads programs over SPI, supplies data, runs higher layers such as USB descriptors.
 >

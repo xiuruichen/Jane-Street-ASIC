@@ -111,6 +111,23 @@ def test_seal_and_verify(repo, tmp_path):
     assert len(seal_gds.verify_manifest(m, gds, repo / "info.yaml")) == 2
 
 
+def test_seal_refuses_wrong_state(repo, tmp_path):
+    gds = tmp_path / "design.gds"
+    gds.write_bytes(tiny_gds())
+    m = seal_gds.make_manifest(gds, repo / "info.yaml", "rtl-freeze", repo=repo)
+    assert len(seal_gds.verify_manifest({**m, "schema": "lyrebird-seal-v1"}, gds, repo / "info.yaml")) == 1
+    gds.write_bytes(tiny_gds()[:-4])                                  # cut off before ENDLIB
+    with pytest.raises(SystemExit):
+        seal_gds.verify_manifest(m, gds, repo / "info.yaml")
+    gds.write_bytes(tiny_gds())
+    (repo / "rtl" / "engine.sv").write_text("module other; endmodule\n")
+    with pytest.raises(SystemExit, match="not committed"):
+        seal_gds.make_manifest(gds, repo / "info.yaml", "rtl-freeze", repo=repo)
+    git(repo, "commit", "-q", "-a", "-m", "later")
+    with pytest.raises(SystemExit, match="not the commit"):
+        seal_gds.make_manifest(gds, repo / "info.yaml", "rtl-freeze", repo=repo)
+
+
 def test_seal_cli_roundtrip(repo, tmp_path):
     gds = tmp_path / "d.gds"
     gds.write_bytes(tiny_gds())

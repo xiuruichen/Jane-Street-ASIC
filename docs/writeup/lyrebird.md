@@ -76,7 +76,7 @@ The [protocol matrix](../protocols.md) lists each program with its size, rates, 
 
 ## 3. Why the programs are short
 
-A protocol on Lyrebird is a short program plus a few settings. This is the whole program for [WS2812 LED strips](../../sw/firmware/ws2812_tx.pasm), four instructions:
+A protocol on Lyrebird is a short program plus a few settings. The program for [WS2812 LED strips](../../sw/firmware/ws2812_tx.pasm) has four instructions. Its settings choose the pin, the length of a tick and 24 bits per LED:
 
 ```
 bitloop:

@@ -60,6 +60,7 @@ def self_test(h: BoardHost, rng=random) -> None:
         h.configure(e, prog.config)
         h.set_ring(e, "tx", 64 * e, 32)
         h.set_ring(e, "rx", 64 * e + 32, 32)
+    h.restart(0b11)                             # an earlier program may have left its pc and words in the queues
     h.start(0b11)
     for e in (0, 1):
         words = [rng.getrandbits(32) for _ in range(20)]

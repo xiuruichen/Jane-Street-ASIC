@@ -3,7 +3,7 @@
 Entry to the Jane Street protocol-emulator ASIC competition. IHP SG13 CMOS5L through Tiny Tapeout, 8x4 tiles, 60 MHz.
 [One-page summary](../summary.md) · [Repository](https://github.com/xiuruichen/Jane-Street-ASIC) · [Try it in the browser](https://xiuruichen.github.io/Jane-Street-ASIC/playground.html) · [Film (1 min)](https://xiuruichen.github.io/Jane-Street-ASIC/lyrebird.mp4)
 
-Lyrebird is a chip with two small engines that run protocol programs with exact timing, like the PIO blocks of a Raspberry Pi Pico. Line coding, CRC, clock recovery and packet matching are programmable hardware that no protocol owns. We have written 120 programs for it, in 74 families: 69 protocols and 5 signal utilities. They run on a clock-exact model of the chip and on the simulated gates of its finished layout; there is no silicon yet.
+Lyrebird is a chip with two small engines that run protocol programs with exact timing, like the PIO blocks of a Raspberry Pi Pico. Line coding, CRC, clock recovery and packet matching are programmable hardware that no protocol owns. We have written 120 programs for it, in 74 families: 69 protocols and 5 signal utilities. They run on a clock-exact model of the chip and on the gates of its finished layout, in simulation and on an FPGA; there is no silicon yet.
 
 ## 1. Change one protocol while another runs
 
@@ -170,6 +170,7 @@ AI tools wrote both the Python model and the RTL. If the two agree, both can sti
 | Does the RTL equal the model? | Random programs and random host traffic run on both, compared on every clock | equal; 179 of 206 state elements are compared directly, the rest through the pins ([run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51894636271)) |
 | Do the gates equal the RTL? | A solver compares the final netlist with the RTL | proven: 9,037 of 9,037 checks, by two solvers ([run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51752125025)) |
 | Do the gates equal the model? | The firmware tests, replayed on the finished layout | equal for 672 million clocks |
+| Does it run in real hardware? | The same netlist on an Artix-7 FPGA at 40 MHz: the 672 million clocks again, then a real flash memory chip on the pins | no pin differs; 4.3 MB read from the flash, no byte wrong ([FPGA](../verification/fpga-replay.md)) |
 | Would we notice a bug? | Change the RTL in thousands of small ways; a test must fail each time | 3,229 of 3,474 changes caught; the other 245 are classified as having no effect, 8 of them under a rule that no proof enforces yet. In the engine's control logic we planted 22 bugs by hand instead, and all were caught ([details](../verification/mutations.md#generated-campaigns-in-total)) |
 
 **Random traffic on the whole chip.** The programs above are orderly. So we also sent random programs, random commands and broken-off SPI frames to the chip's pins, for 2.28 billion clocks. In 1.46 billion of them we compared every output pin with the model, and none differed. All 112,874 words sent to programs that echo them came back once, in order. In 4,000 pairs of runs, only the data for engine 0 differed, and engine 1 never showed it. Of 22 planted faults, 20 were caught. We expect the other two to be invisible at the pins, but have not proved that ([method and limits](../../test/chip_random/README.md), [run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51749510123)).
@@ -218,8 +219,8 @@ The units that PIO does not have take 0.070 mm² of the engines' 0.276 mm² afte
 
 ## 8. Known limitations
 
-- **No silicon and no FPGA run yet.** All results come from simulation, formal proof and layout analysis. An [FPGA bitstream](../../fpga/README.md) builds in CI, but it has not run on a board. The [bring-up steps](../info.md#how-to-test) are written.
-- **No live device.** Ethernet and USB are checked as digital signals, without voltage levels or pulse shapes, and need an external transceiver. The recordings cover listening only.
+- **No silicon yet.** The final netlist ran on an [FPGA](../verification/fpga-replay.md), which shows its logic in real hardware but not its timing: the FPGA runs at 40 MHz and uses its own memory blocks. The 60 MHz come from static timing analysis. The [bring-up steps](../info.md#how-to-test) are written.
+- **One live device.** The chip on the FPGA has talked to one real part, an SPI flash memory. All other protocols are tested in simulation and with recordings. Ethernet and USB are checked as digital signals, without voltage levels or pulse shapes, and need an external transceiver. The recordings cover listening only.
 - **Isolation holds under the four rules in section 5**, and only if a program never jumps to words that the host has not loaded. The isolation proof reads the RTL; the proof that the netlist equals the RTL carries it over to the gates, but neither covers analogue effects. The engines share one SPI port, so a long load for one delays the next data for the other.
 - **The gate-level replay covers the waveforms we ran.** Only three programs ran with gate delays; every other path relies on static timing analysis.
 - **Electrical margins.** 112 pins exceed the slew limit in the slow corner, and 3 each in the typical and fast corners. One memory output exceeds its capacitance limit by 2 % in the fast corner. Setup and hold are met. The voltage drop comes from average currents and does not cover short dips.

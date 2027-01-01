@@ -81,5 +81,7 @@ flash_read.start(h)
 assert flash_read.command(h, 0x9F, bytes(6)) == RDID
 got = b"".join(flash_read.read(h, 300, 300))
 assert got == data[300:600], (got.hex(), data[300:600].hex())
+flash_read.start(h)                             # again, on a chip that is not fresh from reset
+assert b"".join(flash_read.read(h, 0, 10)) == data[:10]
 assert set(flash.seen) == {0x9F, 0x03}, "only read commands"
 print("flash_read: identification and 300 bytes right, only commands 9F and 03 on the bus")

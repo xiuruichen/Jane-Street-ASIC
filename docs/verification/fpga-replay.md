@@ -1,7 +1,9 @@
 # The final netlist on a real FPGA
 
-On January 1, 2027, the gate-level netlist of the submitted layout ran on an Artix-7 200T and repeated every accepted
-chip run of the firmware test suite.
+On January 1, 2027, the gate-level netlist of the submitted layout ran on an Artix-7 200T. It repeated every accepted
+chip run of the firmware test suite, and then it read a real flash memory chip.
+
+## The firmware tests again
 
 - **1,476 chip runs, 672,805,359 clocks, 127 program files: no difference.** All 24 output signals (`uo_out`, `uio_out`,
   `uio_oe`) are compared with the golden model on every clock, through a CRC-64.
@@ -18,12 +20,36 @@ chip run of the firmware test suite.
 | Recorded runs | workflow `gl-firmware`, run 53104085755 |
 | Time on the board | 341 s, loading over a 2.5 Mbaud serial port |
 
+## A real device: SPI flash memory
+
+The board has an Infineon S25FL256S flash memory. A second bitstream connects the chip's pins P0, P1, P2 and P8 to it and
+a serial bridge to the chip's SPI host port. Nothing is recorded here: the flash answers, and the chip samples the answer.
+
+The firmware is [`nrf24l01_xfer.pasm`](../../sw/firmware/nrf24l01_xfer.pasm), written earlier for a radio chip and not
+changed. It clocks the flash at 3.3 MHz.
+
+| Check | Result |
+|---|---|
+| Self-test through the host port: data memory, both program memories, both engines | pass |
+| Identification (command `9F`) | `0102194d0180`, as the board's own tool reads it |
+| First image in the flash, 2,051,024 bytes from address 0 (command `03`) | no byte differs from the image file |
+| Second image, 2,281,320 bytes from address 0x400000 | no byte differs from the image file |
+| Control: 4,096 bytes read from address 1, compared with the file from byte 0 | differs, as it must |
+
+The bitstream comes from workflow `fpga-replay`, run 53108754255, SHA-256 `82506baa...`. It is in
+the release `v6-closes` with the output of the board (`fpga-flash.tar.xz`). The flash was only read.
+
+The board found one mistake, in our host script. The self-test passed after loading the bitstream and failed when an
+earlier program had used the chip, because the script did not restart the engines. That is what
+[the manual](../host.md#reloading-one-engine-while-the-other-runs) says will happen, and the golden model fails in the
+same way. The script is fixed, and its test now runs on a used chip too.
+
 ## What this does not show
 
 - It is the logic of the netlist, not its timing. The gates became lookup tables, and 40 MHz is the speed of this FPGA
   build, not of the chip. The chip's 60 MHz rests on the sign-off ([pin timing](pin-timing.md)).
 - The three SRAM macros are block RAM.
-- The inputs are recorded traces, so no outside device answered the chip in this test.
+- The first test plays recorded inputs. The flash memory is the only live device the chip has talked to.
 
 ## Repeat it
 

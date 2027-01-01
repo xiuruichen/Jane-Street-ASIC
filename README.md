@@ -41,7 +41,8 @@ Short of time? Read the [one-page summary](docs/summary.md), then sections 1 and
 | Gates with extracted delays | ✅ | 3 programs at 60 MHz in 3 corners: no pin differs, no timing violation ([method](test/sdf/README.md), [run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51689586257)) |
 | Pin timing known before a program runs | ✅ | A tool gives the shortest time between any two pin events, and the longest where one exists ([method and limits](docs/verification/pin-timing.md), [run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51894359053)) |
 | Mutation testing | ✅ | 3,229 of 3,474 generated RTL changes caught; the other 245 classified as equivalent, 8 of them under a rule that no proof enforces yet ([mutations](docs/verification/mutations.md)) |
-| FPGA or silicon | ⏳ | None yet. A bitstream for a Cmod A7-35T builds in CI at 40 MHz ([fpga](fpga/README.md)). It has not run on a board |
+| Final netlist on an FPGA | ✅ | Artix-7 200T at 40 MHz: all 672 million clocks of the firmware tests again, no pin differs. Then the chip read 4.3 MB from a real SPI flash memory, no byte wrong ([results and limits](docs/verification/fpga-replay.md)) |
+| Silicon | ⏳ | None yet |
 
 The RTL has not changed since `v5-closes` (Dec 22). Only firmware, tests and documents change now.
 
@@ -130,7 +131,7 @@ AI tools wrote both the model and the RTL, so agreement between the two is not e
 
 ## Known limitations
 
-- There is no silicon and no FPGA run. USB and Ethernet are checked as digital signals, without electrical levels or live peers.
+- There is no silicon. The FPGA run shows the logic of the netlist at 40 MHz, not the chip's timing, and an SPI flash memory is the only live device so far. USB and Ethernet are checked as digital signals, without electrical levels or live peers.
 - Voltage drop is computed as an average (15 mV at the default activity, 66 mV if every signal toggles on every clock), not as a dynamic dip ([method](docs/verification/voltage-drop.md)).
 - 112 pins exceed the slew limit in the slow corner, 3 each in the typical and fast corners, and one memory output exceeds its capacitance limit by 2 % in the fast corner. Setup and hold are met.
 - Two flow checks are waived: 318 power-grid and 140 overlap reports, all at the SRAM power pins. Our own geometry check covers them, and LVS is clean. Magic DRC is off; the KLayout rule check of the precheck runs instead ([details](docs/flow-changes.md)).

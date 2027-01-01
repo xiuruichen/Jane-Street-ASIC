@@ -49,7 +49,7 @@ not installed. The CI workflow `sw` installs these programs and treats a missing
   [51655282802](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51655282802) (tag `v6-closes`).
 - **No gate-level run.** The firmware replay on the netlist runs in CI; see
   [`gate-level.md`](verification/gate-level.md).
-- **No board.** There is no FPGA bench result in this repository.
+- **No board.** The FPGA results are in [`fpga-replay.md`](verification/fpga-replay.md).
 
 All known gaps are listed in section 8 of the [write-up](writeup/lyrebird.md).
 

@@ -1,6 +1,8 @@
 # Lyrebird on an FPGA board
 
-**Status: built and simulated, not yet run on a board.**
+The netlist of the final layout has run on an SQRL Acorn board: [results](../docs/verification/fpga-replay.md), [how it works](replay/README.md).
+
+The rest of this page is a second, smaller build for a board you can buy. **Status: built and simulated, not yet run on a board.**
 
 This folder puts the tape-out top module `tt_um_lyrebird`, unchanged, on a Digilent Cmod A7-35T (Xilinx Artix-7). Only the SRAM macros are replaced, by block RAM with the same ports ([`sram_bram.sv`](sram_bram.sv)). A small bridge turns the board's USB serial port into the chip's SPI host interface, so one USB cable is enough to load and run firmware.
 

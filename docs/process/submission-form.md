@@ -82,13 +82,13 @@ Suggested: **Yes**, if you are available in March.
 ## Which 2-3 capabilities are you most proud of? (max 100 words)
 
 <!-- limit 100 -->
-> 1. Unplanned protocols. AI authors wrote firmware without seeing tests. Sixteen real: fifteen passed first try. Thirty-two invented: first score 23; one bench fault caused all fails; corrected afterwards, all pass. https://github.com/xiuruichen/Jane-Street-ASIC/blob/TAG/docs/writeup/lyrebird.md#2-protocols-it-was-not-designed-for
+> 1. Unplanned protocols. AI authors wrote firmware without seeing tests. Sixteen real: fifteen passed first try. Thirty-two invented: 23 first; one bench fault caused all fails; corrected, all pass. https://github.com/xiuruichen/Jane-Street-ASIC/blob/TAG/docs/writeup/lyrebird.md#2-protocols-it-was-not-designed-for
 >
 > 2. Live reload. Five protocols swapped beside 48 kHz audio; no audio edge moved, on model, RTL or gates. https://github.com/xiuruichen/Jane-Street-ASIC/blob/TAG/sw/tests/test_fw_live_swap.py
 >
-> 3. Firmware on the finished layout. All 127 program files run on its gates; 672 million clocks match the model on every pin. https://github.com/xiuruichen/Jane-Street-ASIC/blob/TAG/docs/verification/gate-level.md
+> 3. Firmware on the finished layout. All 127 program files run on its gates, simulated and on an FPGA: 672 million clocks match the model. The FPGA also read a real flash chip. https://github.com/xiuruichen/Jane-Street-ASIC/blob/TAG/docs/verification/fpga-replay.md
 >
-> Conditions: simulation at 60 MHz; the replay has no gate delays, but three programs also ran with extracted ones. Untested: silicon, FPGA, live devices.
+> Conditions: simulation at 60 MHz, gate delays for three programs; FPGA at 40 MHz. No silicon.
 
 ## How did you verify your design? (max 100 words)
 
@@ -98,7 +98,7 @@ Suggested: **Yes**, if you are available in March.
 > Unusual:
 >
 > - Two solvers prove the final routed netlist equivalent to the RTL.
-> - Firmware tests replay on that netlist, pin for pin.
+> - Firmware tests replay on that netlist, also on an FPGA.
 > - Another proof: whole-chip engine isolation for any number of clocks, under our published rules.
 > - We test the tests: 3,229 of 3,474 generated RTL changes are caught, 36 only after we added checks; we classified 245 as having no effect.
 >
@@ -114,7 +114,7 @@ Suggested: **Yes**, if you are available in March.
 > - Solvers prove instruction timing and, under our published rules, engine isolation.
 > - Thousands of deliberate RTL changes test the tests.
 >
-> One bug sat in specification, model and RTL alike; a sweep of clock error found it. For 23 programs only our own reading of the specification exists. No hardware test yet. Details: https://github.com/xiuruichen/Jane-Street-ASIC/blob/TAG/docs/verification/findings.md
+> One bug sat in specification, model and RTL alike; a sweep of clock error found it. For 23 programs only our own reading of the specification exists. Details: https://github.com/xiuruichen/Jane-Street-ASIC/blob/TAG/docs/verification/findings.md
 
 ## Where can we read about your design?
 

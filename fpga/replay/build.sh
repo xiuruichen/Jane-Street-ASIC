@@ -7,9 +7,9 @@ cd "$(dirname "$0")/../.."
 PREFIX=${PREFIX:-$HOME/openxc7}
 . "$PREFIX/export.sh"
 set -u
-PART=xc7a200tfbg484-3; FREQ=${FREQ:-40}; OUT=fpga/replay/out; mkdir -p "$OUT"   # 720 / FREQ: a multiple of 1/8
+PART=xc7a200tfbg484-3; FREQ=${FREQ:-40}; OUT=fpga/replay/out; mkdir -p "$OUT"   # FREQ must divide 720
 CPB=$(python3 -c "f=$FREQ*1e6/2.5e6; assert f == int(f); print(int(f))")        # 2.5 Mbaud
-DIV=$(python3 -c "print(720/$FREQ)")
+DIV=$((720 / FREQ)); [ $((DIV * FREQ)) = 720 ]
 # The standard cells take their function from the PDK's liberty file; the three memory macros become block RAM.
 yosys -q -l "$OUT/yosys.log" -p "read_liberty -ignore_miss_func src/lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib; read_verilog $NETLIST;
   read_verilog -sv fpga/sram_bram.sv fpga/replay/replay_core.sv fpga/replay/acorn_top.sv;

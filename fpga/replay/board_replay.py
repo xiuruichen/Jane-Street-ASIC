@@ -19,6 +19,7 @@ import tty
 from pathlib import Path
 
 WORDS, CREDIT = 1 << 17, 1 << 13              # FIFO size of the harness; words per credit byte
+TIOCSBRK, TIOCCBRK = 0x5427, 0x5428           # Linux; the termios module of Python 3.11 lacks them
 
 
 def open_port(dev, baud):
@@ -29,9 +30,9 @@ def open_port(dev, baud):
         a[2] = a[2] & ~(termios.CRTSCTS | termios.PARENB | termios.CSTOPB) | termios.CLOCAL | termios.CREAD
         a[4] = a[5] = getattr(termios, f"B{baud}")
         termios.tcsetattr(fd, termios.TCSANOW, a)
-        fcntl.ioctl(fd, termios.TIOCSBRK)       # a break resets the harness
+        fcntl.ioctl(fd, TIOCSBRK)       # a break resets the harness
         time.sleep(0.01)
-        fcntl.ioctl(fd, termios.TIOCCBRK)
+        fcntl.ioctl(fd, TIOCCBRK)
         time.sleep(0.01)
         termios.tcflush(fd, termios.TCIOFLUSH)
     return fd

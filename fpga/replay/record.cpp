@@ -2,7 +2,7 @@
 // FPGA (format: replay_core.sv). stdin: 5 bytes per clock, ui_in, uio_in, uo_out, uio_out, uio_oe.
 // The real simulator, $GLSIM, gets the same bytes and its verdict is passed on, so a recorded run is always one that the
 // netlist has passed in simulation. Output: $REPLAY_DIR/<crc64>-<crc32>-<clocks>.rp, and one line in index.txt with the
-// seed, by which join.py finds the test. Equal runs are stored once. Runs that the simulator rejects (the planted
+// seed, by which report.py finds the test. Equal runs are stored once. Runs that the simulator rejects (the planted
 // faults of the test suite) go to $REPLAY_DIR/wrong: the FPGA must reject them too.
 #include <csignal>
 #include <cstdint>

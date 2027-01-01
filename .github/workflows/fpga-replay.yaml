@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mhz: [40, 60]
+        top: [acorn_top, acorn_live]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v4
@@ -56,9 +56,26 @@ jobs:
           path: chipdb
           key: chipdb-xc7a200t-${{ env.INSTALLER_REV }}
       - name: Build the bitstream
-        run: FREQ=${{ matrix.mhz }} CHIPDB=$PWD/chipdb bash fpga/replay/build.sh netlist.v
+        run: TOP=${{ matrix.top }} CHIPDB=$PWD/chipdb bash fpga/replay/build.sh netlist.v
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: acorn-${{ matrix.mhz }}mhz
+          name: ${{ matrix.top }}
           path: fpga/replay/out/*.*
+  simulation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - run: sudo apt-get update -q && sudo apt-get install -yq verilator
+      - name: The recorded runs and the board's results
+        run: |
+          curl -sSfL -o r.tar.xz https://github.com/${{ github.repository }}/releases/download/v6-closes/fpga-replay.tar.xz
+          echo "745e950a1a4996e2bdcba32e2ae9462efac275b145a7817cf10754b36004219c  r.tar.xz" | sha256sum -c
+          tar -xJf r.tar.xz
+      - name: Simulate the replay harness and the flash reader
+        run: VECTORS=$PWD/fpga-replay/recorded bash fpga/replay/sim.sh
+      - name: Every accepted chip run must have a matching result from the board
+        run: |
+          cd fpga-replay/recorded
+          python3 ../../fpga/replay/report.py --reports gl-report-*/gl-*.jsonl --vectors vectors-? --results ../board-results.jsonl --md table.md

@@ -10,7 +10,7 @@
 //                   run (4), pauses (2), flags (1, bit 0 = underrun), xor of the 20 bytes before (1)
 //
 // The chip and the player share the clock `cclk`. It stops while the FIFO is nearly empty, so a slow link can never
-// change what the chip sees. A run that fits in the FIFO is played without a pause, at full speed.
+// change what the chip sees. A run that fits in three quarters of the FIFO never pauses.
 module replay_core #(
     parameter int CLKS_PER_BIT = 16,
     parameter int AW = 17,                  // FIFO of 2**AW words

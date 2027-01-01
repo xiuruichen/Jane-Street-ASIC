@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "fpga/**"
+      - "!fpga/replay/**"
       - ".github/workflows/fpga-cmod.yaml"
   workflow_dispatch:
 permissions:

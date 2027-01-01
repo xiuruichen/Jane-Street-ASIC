@@ -1,0 +1,64 @@
+name: fpga-replay
+# The gate-level netlist of the final layout, as an FPGA design that replays recorded pin traces (fpga/replay/README.md).
+on:
+  push:
+    paths:
+      - "fpga/replay/**"
+      - ".github/workflows/fpga-replay.yaml"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: fpga-replay-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  GDS_RUN: "51655282802"       # tag v6-closes
+  NETLIST_SHA256: a74e8d4616443ff830475f4fa19f88fa6e8b9849b1279dffc7cae9f998abd719
+  INSTALLER_REV: "b33bbfd9191a2812c4a0203d00c641c9c10d06c5"
+jobs:
+  bitstream:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        mhz: [40, 60]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: tt_submission
+          run-id: ${{ env.GDS_RUN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: gds
+      - run: |
+          cp gds/tt_submission/tt_um_*.v netlist.v
+          echo "$NETLIST_SHA256  netlist.v" | sha256sum -c
+      - name: Toolchain cache (filled by fpga-cmod)
+        id: tools
+        uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/openxc7
+          key: openxc7-${{ env.INSTALLER_REV }}
+      - name: Build the openXC7 tools
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: |
+          git clone -q https://github.com/openXC7/toolchain-installer /tmp/inst
+          cd /tmp/inst && git checkout -q "$INSTALLER_REV"
+          INSTALL_PREFIX=/home/runner/openxc7 JOBS=4 ./toolchain-sources-builder.sh all
+      - name: Runtime libraries of the cached tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq libboost-program-options1.83.0 libboost-filesystem1.83.0 libboost-thread1.83.0 libboost-iostreams1.83.0 libpython3.12t64
+      - uses: actions/cache@v4
+        with:
+          path: chipdb
+          key: chipdb-xc7a200t-${{ env.INSTALLER_REV }}
+      - name: Build the bitstream
+        run: FREQ=${{ matrix.mhz }} CHIPDB=$PWD/chipdb bash fpga/replay/build.sh netlist.v
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: acorn-${{ matrix.mhz }}mhz
+          path: fpga/replay/out/*.*

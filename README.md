@@ -179,6 +179,7 @@ Tags named `submission-*` hold the same chip sources with newer documents. For `
 | Dec 22, 2026 | `v5-closes`: coders, CRC and memory rings in the chip, timing closed with 1.585 ns to spare |
 | Dec 24, 2026 | `v6-closes`: the same RTL rebuilt with LibreLane 3.1.0, the build to submit |
 | Dec 29, 2026 | `rtl-freeze`: the design is [sealed](https://github.com/xiuruichen/Jane-Street-ASIC/releases/tag/rtl-freeze), and people outside the project are [invited to pick protocols](https://github.com/xiuruichen/Jane-Street-ASIC/issues/6) |
+| Jan 1, 2027 | The final netlist runs on a real FPGA: the recorded firmware runs match, and it reads a real flash memory ([results](docs/verification/fpga-replay.md)) |
 | Jan 17, 2027 | Submission, one day before the deadline |
 
 ## Credits and licence

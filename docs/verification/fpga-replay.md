@@ -7,18 +7,24 @@ chip run of the firmware test suite, and then it read a real flash memory chip.
 
 - **1,476 chip runs, 672,805,359 clocks, 127 program files: no difference.** All 24 output signals (`uo_out`, `uio_out`,
   `uio_oe`) are compared with the golden model on every clock, through a CRC-64.
-- Equal runs were played once: 1,345 pin traces, 595,360,712 clocks. 1,316 of them ran without a pause of the clock.
-  In the others the serial link was too slow, and the clock of the chip and the player waited together.
-- Nine traces with a planted fault were played too. All nine differ, as they must.
+- Many of these runs are equal on the pins. They come down to 1,345 different traces with 595,360,712 clocks. 1,316 of
+  the traces ran without a pause of the clock. In the other 29 the serial link was too slow, and the clock of the chip
+  and the player waited together.
+- Nine traces with a planted fault were played too. All nine differ, as they must. Three further runs use a model with
+  three engines, which the chip does not have, so neither the gates nor the board can play them.
+- The board's log lists 1,471 plays with 679,655,624 clocks: the traces, 117 repeats of them and the nine planted faults.
 
 | | |
 |---|---|
 | Board | SQRL Acorn CLE-215+ (XC7A200T), a shared remote board of [fpgas.online](https://fpgas.online) |
 | Clock | 40 MHz |
 | Netlist | layout `v6-closes`, SHA-256 `a74e8d46...`, checked by the workflow before the build |
-| Bitstream | workflow `fpga-replay`, run 53104234688, SHA-256 `2522195d...` |
+| Bitstream | workflow `fpga-replay`, 40 MHz job of run 53104234688, SHA-256 `2522195d...` |
 | Recorded runs | workflow `gl-firmware`, run 53104085755 |
 | Time on the board | 341 s, loading over a 2.5 Mbaud serial port |
+
+That workflow run is marked as failed because it also tried a 60 MHz build. It reached 46 MHz and was dropped. Later runs
+of the workflow give a bitstream with another hash, which has not been on the board. The one that ran is in the release.
 
 ## A real device: SPI flash memory
 

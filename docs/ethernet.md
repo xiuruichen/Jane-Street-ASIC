@@ -55,8 +55,8 @@ Clause 14 of IEEE 802.3 (10BASE-T twisted-pair MAU) is the reference. Citations 
 - The model drives digital +/-/0 logic levels. Clause 14 also specifies analog levels, templates, return loss and pre-emphasis; those need a line driver and a transformer and are not modelled.
 - TP_IDL is checked against a duration, not the Clause 14 voltage-time template, which needs analog levels.
 - The 16 ms link pulse period is accurate to the clock; the standard's tolerance is much wider.
-- No receive path. 10BASE-T receive is planned and not done.
-- Not tested against a real NIC. The FPGA bench in the plan would do that.
+- This page covers transmission. The receiver is `sw/firmware/ethernet_rx.pasm`, tested by `sw/tests/test_fw_ethernet_rx.py`.
+- Not tested against a real NIC.
 
 ## Run
 

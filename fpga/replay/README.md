@@ -18,7 +18,7 @@ FPGA. So this tests the logic, not the timing of the chip. Timing is covered by 
 3. **Play.** `board_replay.py` sends the words over a 2.5 Mbaud UART into a 512 KB FIFO. `replay_core.sv` begins a run
    when all of it has arrived, or when the FIFO is three quarters full. If the link falls behind, the clock of the chip
    and the player stops together, so the chip cannot notice. Each reply says whether that happened.
-4. **Join.** `report.py` matches the board's results with the test reports. It fails if one chip run is missing.
+4. **Join.** `report.py` matches the board's results with the test reports. It fails if one chip run is missing, if a repeat of a trace disagrees, or if a rejected trace is not a known planted fault.
 
 ## Why a match means something
 

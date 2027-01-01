@@ -97,6 +97,8 @@ def main():
     ap.add_argument("--baud", type=int, default=2_500_000)
     a = ap.parse_args()
     want = Path(a.expect).read_bytes()[:a.bytes]
+    if not want:
+        ap.error("nothing to compare")
     h = BoardHost(Port(a.device, a.baud))
     start(h)
     print("self-test passed: data memory, both program memories, both engines")

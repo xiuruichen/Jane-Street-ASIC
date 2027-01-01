@@ -41,7 +41,7 @@ Short of time? Read the [one-page summary](docs/summary.md), then sections 1 and
 | Gates with extracted delays | ✅ | 3 programs at 60 MHz in 3 corners: no pin differs, no timing violation ([method](test/sdf/README.md), [run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51689586257)) |
 | Pin timing known before a program runs | ✅ | A tool gives the shortest time between any two pin events, and the longest where one exists ([method and limits](docs/verification/pin-timing.md), [run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51894359053)) |
 | Mutation testing | ✅ | 3,229 of 3,474 generated RTL changes caught; the other 245 classified as equivalent, 8 of them under a rule that no proof enforces yet ([mutations](docs/verification/mutations.md)) |
-| Final netlist on an FPGA | ✅ | Artix-7 200T at 40 MHz: all 672 million clocks of the firmware tests again, no pin differs. Then the chip read 4.3 MB from a real SPI flash memory, no byte wrong ([results and limits](docs/verification/fpga-replay.md)) |
+| Final netlist on an FPGA | ✅ | Artix-7 200T at 40 MHz: the recorded firmware runs, which cover the same 672 million clocks, match on every pin. Then the chip read 4.3 MB from a real SPI flash memory, no byte wrong ([results and limits](docs/verification/fpga-replay.md)) |
 | Silicon | ⏳ | None yet |
 
 The RTL has not changed since `v5-closes` (Dec 22). Only firmware, tests and documents change now.

@@ -19,7 +19,7 @@ Lyrebird is a chip that speaks serial protocols as firmware. Two small engines r
 | Proofs, for every program | an instruction takes one tick plus its written delay unless it stalls; one engine cannot disturb the other, under four stated rules and if no program runs into memory that was never loaded ([proofs](verification/formal.md)) |
 | Synthesis and layout | a solver proves that the logic of the final netlist equals the RTL, for any input and any number of clocks after reset ([proof](../formal/lec/README.md)) |
 | The finished layout | its gates match the model on every pin for 672 million clocks, with all 127 program files ([replay](verification/gate-level.md)). With the extracted delays switched on, three programs run without an error at 60 MHz in all three corners ([delay simulation](../test/sdf/README.md)) |
-| Real hardware | the final netlist ran on an FPGA at 40 MHz: the same 672 million clocks without a difference, then 4.3 MB read from a real SPI flash memory without a wrong byte ([FPGA results](verification/fpga-replay.md)) |
+| Real hardware | the final netlist ran on an FPGA at 40 MHz: the recorded firmware runs, which cover the same 672 million clocks, match on every pin, then 4.3 MB read from a real SPI flash memory without a wrong byte ([FPGA results](verification/fpga-replay.md)) |
 | Physical design | 60 MHz with 1.574 ns to spare at the slow corner, no routing, antenna or LVS errors, Tiny Tapeout precheck passes ([run](https://github.com/xiuruichen/Jane-Street-ASIC/actions/runs/51655282802)) |
 
 **Not shown:** there is no silicon yet. The FPGA run shows the logic, not the 60 MHz timing, and the SPI flash is the only live device so far. Full-speed USB is not implemented. [All limitations](writeup/lyrebird.md#8-known-limitations).

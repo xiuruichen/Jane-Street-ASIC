@@ -136,17 +136,25 @@ jobs:
         run: |
           chmod +x gl/glsim tools/*
           export PATH="$PWD/tools:$PATH" RTL433="$PWD/tools/rtl_433"
+          # record.cpp runs the gate-level simulator and keeps what it accepted as a replay file for the FPGA
+          export GLSIM="$PWD/gl/glsim" REPLAY_DIR="$PWD/vectors"
+          mkdir -p vectors/wrong && g++ -O2 -o gl/record fpga/replay/record.cpp
           cd sw
           # test_whole_suite_under_div_min_2 only starts this same suite again
           PYTHONPATH=../test/gl python -m pytest -q -n 4 -p gl_shadow -p no:cacheprovider --durations=10 \
             --shard ${{ matrix.shard }}/8 --div-min=2 --deselect tests/test_fw_div2.py::test_whole_suite_under_div_min_2 \
-            --gl-sim "$PWD/../gl/glsim" --gl-report "$RUNNER_TEMP/gl-${{ matrix.shard }}.jsonl" \
+            --gl-sim "$PWD/../gl/record" --gl-report "$RUNNER_TEMP/gl-${{ matrix.shard }}.jsonl" \
             tests/test_fw_*.py tests/test_usb_*.py tests/test_eth_*.py tests/test_spi_e2e.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: gl-report-${{ matrix.shard }}
           path: ${{ runner.temp }}/gl-${{ matrix.shard }}.jsonl
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vectors-${{ matrix.shard }}
+          path: vectors
 
   summary:
     needs: [build, replay]
